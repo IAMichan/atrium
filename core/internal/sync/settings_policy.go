@@ -26,7 +26,6 @@ const (
 var prefKinds = map[string]int{
 	"theme": kindString, "textSize": kindString, "compact": kindBool, "panelOpen": kindBool,
 	"lightVariant": kindString, "darkVariant": kindString, "accent": kindString,
-	"lightColors": kindStringMap, "darkColors": kindStringMap,
 	"messageStyle": kindString, "bubbleWidth": kindString, "corners": kindString,
 	"chatBackground": kindString, "font": kindString, "showAvatars": kindBool, "logoSize": kindString, "logoTone": kindString,
 	"clock": kindString, "inboxWidth": kindNumber, "panelSide": kindString,
@@ -50,6 +49,7 @@ var prefKinds = map[string]int{
 // account, so for these a removal only counts when it says that it was meant (see removalCounts).
 var laterPrefKinds = map[string]int{
 	"phoneTabs": kindStringList, "haptics": kindBool, "mailImages": kindBool,
+	"lightColors": kindStringMap, "darkColors": kindStringMap,
 }
 
 // laterSetting says whether an older Atrium can remove this key without anybody asking for it.
