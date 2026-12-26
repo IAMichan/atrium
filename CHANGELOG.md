@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Atrium in the browser is also on [atrium.infaris.app](https://atrium.infaris.app). The old address keeps working, and you sign in once on each ([docs/web.md](docs/web.md#more-than-one-address)). Who runs Atrium in the cloud can name more addresses for its page with `ATRIUM_CLOUD_PAGES`.
 - Outlook web mailboxes now open in Atrium with their own inbox and folders on desktop and web. Check both parts of the inbox, filter mail by attachments, drag mail to a folder or choose a folder on your phone. **Open in Outlook** still takes you to the site ([docs/mail.md](docs/mail.md)).
 - One list for the drafts, sent mail, archive, junk or trash of all your mailboxes together, below **All inboxes**, also for Outlook on the web ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - More of Outlook on the web in Atrium itself: write, answer and forward without going to its page, which still sends it with your own signature. Snooze mail of every web mailbox: it leaves All inboxes and comes back on top at your time, or at once when somebody writes again. A sign-in code gets its copy button in the list and in the notification without opening the mail, and you can swipe for a star. In the app and in the browser ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
@@ -227,8 +228,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- A file in a chat no longer has a separate save button next to it. Open the file to save it, or use **Save file** in the menu of the message.
+- Notifications show the messages of a chat in the order they were written, with the newest at the bottom, in the app and in the browser.
 - The chat list opens sooner on computers with a long message history, even while the networks are starting.
+- A file in a chat no longer has a separate save button next to it. Open the file to save it, or use **Save file** in the menu of the message.
 - Message search shows results sooner. Large inboxes take fewer requests to reload after a disconnect, and moving through the inbox with the keyboard reuses the order already on screen.
 - Mail opens with all inboxes instead of Today. Today stays at the top of the side bar.
 - Pictures from the internet in a mail load by themselves when you open it, except in junk. They tell the sender that you opened the mail, and trackers in it load too: turn off **Load pictures in mail** in Settings, Accounts to have them wait for a click as before ([docs/privacy.md](docs/privacy.md)).

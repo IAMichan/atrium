@@ -186,7 +186,7 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. What you read elsewhere within a few seconds does not come.
 - Each chat has one notification, with its last four unread messages and how many there are. The newest
-  is on top, and somebody who sends more in a row in a group is named once. The title also names the network, and the account when you have more on that network, such
+  is at the bottom, and somebody who sends more in a row in a group is named once. The title also names the network, and the account when you have more on that network, such
   as “Sanne (3) · WhatsApp · Work”. A sticker, photo or voice message is called what it is.
 - The picture is the profile photo with the logo of the network. An iPhone or iPad always shows the icon
   of Atrium there: Safari does not let a web app choose another one.
@@ -401,6 +401,19 @@ to sign in, its files and the API. Whoever knows the address can open the page, 
 search away for people who try passwords. There is no `robots.txt`, on purpose: an address that a
 search engine may not read can still end up in its list. A link to your server in a chat can show the
 name Atrium with one line about it, the same for every server.
+
+## More than one address
+
+The page of Infaris is on `https://atrium.infaris.app` and on `https://atrium-sync.infaris.app`. It is
+the same server with the same accounts. The app keeps using the second one to sync.
+
+A browser keeps what it knows for each address apart: you sign in once on each, and a passkey only
+works on the address where you made it. On another address, sign in another way first and make a
+passkey there.
+
+With a server of your own, name the other addresses in `ATRIUM_CLOUD_PAGES` of
+[Atrium in the cloud](cloud.md#running-it) if you run that too, and in the allowed origins of the
+service people sign in with.
 
 ## Running it on your own server
 
