@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Outlook web mailboxes now open in Atrium with their own inbox and folders on desktop and web. Check both parts of the inbox, filter mail by attachments, drag mail to a folder or choose a folder on your phone. **Open in Outlook** still takes you to the site ([docs/mail.md](docs/mail.md)).
 - One list for the drafts, sent mail, archive, junk or trash of all your mailboxes together, below **All inboxes**, also for Outlook on the web ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - More of Outlook on the web in Atrium itself: write, answer and forward without going to its page, which still sends it with your own signature. Snooze mail of every web mailbox: it leaves All inboxes and comes back on top at your time, or at once when somebody writes again. A sign-in code gets its copy button in the list and in the notification without opening the mail, and you can swipe for a star. In the app and in the browser ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - A phone gives a small tick when you swipe, hold a chat or message, send, react, vote, turn a switch, choose a tab or pick up a call, and two on Android when something did not work. An iPhone with iOS 26.5 or newer only does so when you tap. Turn it off under Settings, Actions and shortcuts, **Haptic feedback** ([docs/web.md](docs/web.md#on-a-phone)).
@@ -226,8 +227,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Pictures from the internet in a mail load by themselves when you open it, except in junk. They tell the sender that you opened the mail, and trackers in it load too: turn off **Load pictures in mail** in Settings, Accounts to have them wait for a click as before ([docs/privacy.md](docs/privacy.md)).
 - Mail opens with all inboxes instead of Today. Today stays at the top of the side bar.
+- Pictures from the internet in a mail load by themselves when you open it, except in junk. They tell the sender that you opened the mail, and trackers in it load too: turn off **Load pictures in mail** in Settings, Accounts to have them wait for a click as before ([docs/privacy.md](docs/privacy.md)).
 - Chats with their own notifications are easier to find and change in the settings: they are together by what they do, with one line each, and you can search them. Click or tap a chat to choose when it notifies you and with which sound, or to set it back to default.
 - GIFs and stickers load much faster, in the app and in the browser. Trending and the other groups of GIFs show at once with the pictures of the last time, while new ones come for the next time. New GIFs come twice as many at a time, the ones on top first, and stickers that you have seen stay in memory.
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
