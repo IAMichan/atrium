@@ -227,6 +227,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A file in a chat no longer has a separate save button next to it. Open the file to save it, or use **Save file** in the menu of the message.
 - The chat list opens sooner on computers with a long message history, even while the networks are starting.
 - Message search shows results sooner. Large inboxes take fewer requests to reload after a disconnect, and moving through the inbox with the keyboard reuses the order already on screen.
 - Mail opens with all inboxes instead of Today. Today stays at the top of the side bar.
