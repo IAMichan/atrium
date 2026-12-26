@@ -4639,5 +4639,20 @@
   "This is not an address": "Esto no es una dirección",
   "This version of T3 Code speaks another protocol than Atrium. Update both": "Esta versión de T3 Code usa otro protocolo que Atrium. Actualiza ambos",
   "Turn on T3 Connect in T3 Code first, so that Atrium can reach this computer from elsewhere": "Activa primero T3 Connect en T3 Code para que Atrium pueda alcanzar este ordenador desde otro lugar",
-  "Use an https address, or http for a computer in your own network": "Usa una dirección https, o http para un ordenador de tu propia red"
+  "Use an https address, or http for a computer in your own network": "Usa una dirección https, o http para un ordenador de tu propia red",
+  "Back to the colour of the theme": "Volver al color del tema",
+  "Back to the colour of the theme: {0}": "Volver al color del tema: {0}",
+  "Background": "Fondo",
+  "For the dark theme; the light theme has its own. What you do not choose follows the background, and text stays easy to read.": "Para el tema oscuro; el claro tiene los suyos. Lo que no elijas sigue al fondo, y el texto se lee siempre bien.",
+  "For the light theme; the dark theme has its own. What you do not choose follows the background, and text stays easy to read.": "Para el tema claro; el oscuro tiene los suyos. Lo que no elijas sigue al fondo, y el texto se lee siempre bien.",
+  "Hex code: {0}": "Código hexadecimal: {0}",
+  "Messages of others": "Mensajes de otros",
+  "Pick a colour: {0}": "Elige un color: {0}",
+  "This background is too dark for a light theme, so it is shown lighter.": "Este fondo es demasiado oscuro para un tema claro, así que se muestra más claro.",
+  "This background is too light for a dark theme, so it is shown darker.": "Este fondo es demasiado claro para un tema oscuro, así que se muestra más oscuro.",
+  "Use a dark theme": "Usar un tema oscuro",
+  "Use a light theme": "Usar un tema claro",
+  "Your own colours": "Tus propios colores",
+  "Your own colours are gone with the other theme.": "Tus propios colores se han ido con el otro tema.",
+  "Side bar": "Barra lateral"
 }

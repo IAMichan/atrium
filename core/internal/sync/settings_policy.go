@@ -26,6 +26,7 @@ const (
 var prefKinds = map[string]int{
 	"theme": kindString, "textSize": kindString, "compact": kindBool, "panelOpen": kindBool,
 	"lightVariant": kindString, "darkVariant": kindString, "accent": kindString,
+	"lightColors": kindStringMap, "darkColors": kindStringMap,
 	"messageStyle": kindString, "bubbleWidth": kindString, "corners": kindString,
 	"chatBackground": kindString, "font": kindString, "showAvatars": kindBool, "logoSize": kindString, "logoTone": kindString,
 	"clock": kindString, "inboxWidth": kindNumber, "panelSide": kindString,
