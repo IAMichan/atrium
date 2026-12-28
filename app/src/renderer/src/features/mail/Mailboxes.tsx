@@ -25,7 +25,15 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type MouseEvent,
+} from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { getClient } from '@/api/session'
 import type { Mailbox, MailRole } from '@/api/mail'
@@ -37,7 +45,7 @@ import { inboxHasFolders } from '@/lib/mailFolders'
 import type { MailPageId } from '@/store/mail'
 import { showMailKey } from '@/lib/mailKeys'
 import { useStore } from '@/store'
-import { useFolders } from '@/store/mailFolders'
+import { ALL_TOGETHER, useFolders } from '@/store/mailFolders'
 import { ContextMenu } from '../RowMenu'
 import { errorMessage } from '../dialogs/kit'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
@@ -57,6 +65,10 @@ function Count({ n }: { n: number }) {
     </span>
   )
 }
+
+/** The arrow of a row is a part of its button, but it only opens and closes. */
+const onChevron = (e: MouseEvent): boolean =>
+  e.target instanceof Element && !!e.target.closest('.box-chevron')
 
 export function Mailboxes() {
   const boxes = useStore((s) => s.mail.boxes)
@@ -91,6 +103,23 @@ export function Mailboxes() {
       ? inboxHasFolders(s.mail.folders[id])
       : !!s.mail.web[id]?.folders?.some((f) => f.selected)
   })
+  const searching = useStore((s) => !!s.mail.view.search)
+  // The mailbox on the screen is the open one, until somebody closes it. The mail stays then.
+  const here = place[2] ? null : (place[0] ?? ALL_TOGETHER)
+  const shut = useFolders((s) => s.shut)
+  const { setShut } = useFolders.getState()
+  useEffect(() => {
+    // Another place is on the screen: next time the mailbox opens again.
+    if (shut !== null && shut !== here) useFolders.getState().setShut(null)
+  }, [shut, here])
+  const isOpen = (id: string): boolean => here === id && shut !== id
+  /** Pressing a row first goes to its inbox. When that is where you are, it closes or opens. */
+  const press = (id: string, atInbox: boolean, go: () => void): void => {
+    if (here === id && shut === id) setShut(null)
+    else if (here === id && atInbox) setShut(id)
+    else go()
+  }
+  const allOpen = isOpen(ALL_TOGETHER)
   // While mail is dragged its mailbox shows its folders, to drop it in one.
   const target = useFolders((s) => s.drag?.mailbox)
   const over = (event: DragEvent<HTMLElement>, index: number): void => {
@@ -125,23 +154,27 @@ export function Mailboxes() {
         {boxes.length > 0 && (
           <button
             className="box-row"
-            aria-current={(!place[0] && !place[2] && !role) || undefined}
-            aria-expanded={!place[0] && !place[2]}
-            onClick={() => openMail(ALL_INBOXES)}
+            aria-current={(here === ALL_TOGETHER && (!role || !allOpen)) || undefined}
+            aria-expanded={allOpen}
+            onClick={(e) =>
+              press(ALL_TOGETHER, onChevron(e) || (!role && !searching), () =>
+                openMail(ALL_INBOXES),
+              )
+            }
           >
             <span className="box-icon">
               <Mails size={16} aria-hidden="true" />
             </span>
             <span className="truncate">All inboxes</span>
             <ChevronRight
-              className={`box-chevron${!place[0] && !place[2] ? ' open' : ''}`}
+              className={`box-chevron${allOpen ? ' open' : ''}`}
               size={13}
               aria-hidden="true"
             />
             <Count n={total} />
           </button>
         )}
-        {boxes.length > 0 && !place[0] && !place[2] && <Together current={role} />}
+        {boxes.length > 0 && allOpen && <Together current={role} />}
         <ReadyRow />
         {!compact && <PinnedFolders />}
         <div onDrop={drop} onDragEnd={() => setDrag(null)}>
@@ -155,8 +188,21 @@ export function Mailboxes() {
             >
               <BoxRow
                 box={box}
-                open={place[0] === box.id}
-                current={place[0] === box.id && (compact || ((inPage || !place[1]) && !inFolder))}
+                open={compact ? here === box.id : isOpen(box.id)}
+                current={
+                  here === box.id &&
+                  (compact || !isOpen(box.id) || ((inPage || !place[1]) && !inFolder))
+                }
+                onPress={(chevron, go) => {
+                  // Small windows have no folders here, so there is nothing to close.
+                  if (compact) return go()
+                  press(
+                    box.id,
+                    // With folders in it the inbox has a row of its own to go to.
+                    chevron || (!searching && !inPage && (!place[1] || inFolder)),
+                    go,
+                  )
+                }}
                 onDrag={(e) => {
                   e.dataTransfer.effectAllowed = 'move'
                   e.dataTransfer.setData('text/x-atrium-mailbox', box.id)
@@ -164,14 +210,10 @@ export function Mailboxes() {
                 }}
                 onMenu={(x, y) => setMenu({ box, x, y })}
               />
-              {!compact &&
-                ((place[0] === box.id && !inPage) || target === box.id) &&
-                inAtrium(box) && (
-                  <Folders mailbox={box.id} current={place[0] === box.id ? place[1] : null} />
-                )}
-              {!compact && place[0] === box.id && (inPage || !inAtrium(box)) && (
-                <WebFolders box={box} />
+              {!compact && ((isOpen(box.id) && !inPage) || target === box.id) && inAtrium(box) && (
+                <Folders mailbox={box.id} current={place[0] === box.id ? place[1] : null} />
               )}
+              {!compact && isOpen(box.id) && (inPage || !inAtrium(box)) && <WebFolders box={box} />}
             </div>
           ))}
         </div>
@@ -383,12 +425,15 @@ function BoxRow({
   box,
   open,
   current,
+  onPress,
   onDrag,
   onMenu,
 }: {
   box: Mailbox
   open: boolean
   current: boolean
+  /** With what brings its mail on the screen. */
+  onPress: (chevron: boolean, go: () => void) => void
   onDrag: (event: DragEvent) => void
   onMenu: (x: number, y: number) => void
 }) {
@@ -397,6 +442,7 @@ function BoxRow({
   const counted = useStore(
     (s) => open && inAtrium(box, s.mail.view) && inboxHasFolders(s.mail.folders[box.id]),
   )
+  const folders = inAtrium(box) || !!web?.folders?.length
   const problem = boxProblem(box, web)
   const busy = box.state === 'connecting' || web?.status === 'loading'
   const pointing = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -407,7 +453,7 @@ function BoxRow({
       className="box-row"
       draggable
       aria-current={current || undefined}
-      aria-expanded={inAtrium(box) ? open : undefined}
+      aria-expanded={folders ? open : undefined}
       title={`${box.email} · ${boxStatus(box, web)}`}
       onPointerEnter={() => {
         // Not for a pointer that only passes by.
@@ -416,11 +462,16 @@ function BoxRow({
       }}
       onPointerLeave={pointAway}
       onDragStart={onDrag}
-      onClick={() =>
-        web?.status === 'signed_out'
-          ? useStore.getState().openMailboxPage(box.id)
-          : useStore.getState().openMail({ mailbox: box.id, folder: null })
-      }
+      onClick={(e) => {
+        const signedOut = web?.status === 'signed_out'
+        const go = (): void =>
+          signedOut
+            ? useStore.getState().openMailboxPage(box.id)
+            : useStore.getState().openMail({ mailbox: box.id, folder: null })
+        const chevron = onChevron(e)
+        if (folders && (chevron || !signedOut)) onPress(chevron, go)
+        else go()
+      }}
       onContextMenu={(e) => {
         e.preventDefault()
         onMenu(e.clientX, e.clientY)
@@ -439,7 +490,7 @@ function BoxRow({
       </span>
       {busy && <span className="status-dot syncing" aria-hidden="true" />}
       {problem && <span className="status-dot warn" aria-hidden="true" />}
-      {inAtrium(box) && (
+      {folders && (
         <ChevronRight
           className={`box-chevron${open ? ' open' : ''}`}
           size={13}
