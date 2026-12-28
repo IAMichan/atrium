@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- Atrium in the cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
+- Turning on Atrium in the cloud from a browser now asks you to sign in again when you signed in there more than 15 minutes ago. Whoever gets hold of an open browser can then no longer get at what your account syncs that way. The app on your computer still turns it on at any time.
+- The sync server stays within its memory when somebody asks for much and does not read it, small records count for the room they really take, and asking to approve a device no longer tells whether an account exists.
 - On macOS and Linux the databases with your chats, mail, calendars and settings that sync are now readable only by you, each by itself. Until now only the folder around them kept other people on the computer out.
 - AI agents can no longer send files from the folder of the Atrium app itself, such as the sign-ins of web mailboxes, or the saved sign-ins of GitHub CLI, Google Cloud, Claude Code and Codex.
 - Photos and files of disappearing messages, removed chats and removed accounts now also go from your computer, and removing a mailbox removes its words from the search index.
@@ -263,7 +266,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- On a phone the title, the search field and the filters above your mail scroll away with the list, which leaves more room for the mail. The title also sits a little higher.
+- With no mail open, the space beside the list shows what you can do from there, with the keys you chose: open the first unread mail, go through your mail, search or write one.
+- Outlook web mailboxes open older sent conversations and search results faster. Empty folders finish loading sooner when Outlook confirms there are no messages.
+- Mail in **Sent Items** opens faster in Outlook web mailboxes. Atrium can reuse an idle Outlook page and returns it to the inbox after reading the message.
+- On a phone the title, the search field and the filters above your mail scroll away with the list, which leaves more room for the mail. The title also sits a little higher. The mail now goes on below the bar at the bottom, as your chats do, and the side bar of Mail has the same background as the rest, so it no longer stops under the clock.
 - The dot of unread mail stands before the photo, so all names start at the same place. Unread chats have the same dot, grey when the chat is muted, and keep the number at the end.
 - Writing from an Outlook mailbox on the web works as in Outlook: your signature is under the text, with its formatting and logo, and you can change it for that one mail. What you see is what goes out. Below an answer or a forward you see the old mail ([docs/mail.md](docs/mail.md)).
 - An open mailbox in the side bar of Mail can be closed, and so can **All inboxes**: press it again, or press its arrow. The mail on the screen stays.

@@ -387,6 +387,13 @@ the folder is still fresh after any changes already queued for that mailbox.
 
 ## Web mailboxes
 
+Run `ATRIUM_ONLY=ahead node scripts/mail-web.mjs` in `app` with the desktop app and core built
+to measure opening six different messages in Sent Items. The local Outlook fixture takes two
+seconds to start a new page and 300 ms to show a message. The test times the read request up
+to the return of the body, checks the subject, text and HTML, and verifies that the two original
+pages are back in their inboxes. It reports the first read separately from the median of the
+next five. These timings exclude the renderer and the connection from a remote browser.
+
 With the desktop app and core built, run `ATRIUM_ONLY=speed node scripts/mail-web.mjs` in `app`.
 It checks the message IDs and order on every read and reports the median of five reads after
 the first one. It covers Outlook with and without list data, a split inbox, a small inbox and
@@ -411,6 +418,15 @@ from the page and checks that successive screens overlap. It falls back to the h
 list has a gap or stops early. The test covers a blank list, one that stops after four messages
 and a refresh of the first 100 messages with older mail still in the archive. With the two-second
 delay in this fixture, recovering from a blank list took 4.9 s, down from 10.1 s.
+
+The hidden Outlook page can also switch from the inbox to Sent Items and stay there for the
+next click. When a list, search or read finishes, background checks leave the page free for
+two seconds. A check waits at most ten seconds for a gap between clicks. Reading an older
+conversation still requires its exact key in the rows on screen. Run
+`ATRIUM_ONLY=data,lists node scripts/mail-web.mjs` to check two older conversations after a
+100-message list, a competing background job, and an empty folder opened by name. Atrium
+accepts an empty folder early only when Outlook shows a stable zero total for that folder.
+The unread count alone says nothing about the total.
 
 With `ATRIUM_ONLY=pictures node scripts/mail-web.mjs`, a broken picture in an older message
 used to hold up a logo in the open message for 12.1 s. Asking Outlook for just the inline
