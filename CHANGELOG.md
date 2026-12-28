@@ -394,6 +394,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- People without a profile photo show their initials on every network. Teams and some others give a grey picture of a person instead, which Atrium took for a photo. Those that were saved before go away by themselves.
 - People on LinkedIn, Slack and Bluesky no longer show with a long internal ID. The question whether two contacts are the same person gives the name, and the button to unmerge an account is now a small icon that no longer covers the row.
 - Earlier mails in a conversation show with their formatting, the same as the mail that is open. They were plain text, with loose stars where a list was.
 - Mail with tables, such as the ones from GitHub, shows as its sender made it, for every kind of mailbox. Narrow columns were squeezed to one letter wide, and icons and logos in them were flattened or gone.
