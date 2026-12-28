@@ -89,7 +89,7 @@ Your [calendars](calendar.md) have a level of their own, so an agent that may re
 | Ask me | Also make, change and delete events. You see the whole event first, and what it was, and nothing happens without your yes. Showing or hiding a calendar in Atrium happens at once |
 | Everything | The same, without asking |
 
-A change also goes to Google, iCloud or another provider, which can tell the other people in the event. An agent cannot invite people or connect a calendar. The calendars are always those of the computer that the agent runs on.
+A change also goes to Google, iCloud or another provider, which can tell the other people in the event. An agent cannot invite people or connect a calendar. The calendars are those that the app shows: of the computer that the agent runs on, or [in the cloud](calendar.md#in-the-cloud).
 
 ## Voice messages
 

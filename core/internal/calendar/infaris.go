@@ -281,7 +281,7 @@ func (p *infaris) sync(ctx context.Context, a *Account, from, to time.Time) (boo
 	for _, c := range list {
 		sum += c.ID + fmt.Sprint(c.ReadOnly)
 	}
-	scope := idOf(path, sum) + " "
+	scope := idOf(path+zoneOf(from), sum) + " "
 	mark := ""
 	if len(list) > 0 {
 		mark, _ = strings.CutPrefix(list[0].mark, scope)
@@ -309,7 +309,7 @@ func (p *infaris) sync(ctx context.Context, a *Account, from, to time.Time) (boo
 			}
 		}
 		if ok && g.Status != "cancelled" {
-			sorted[i] = append(sorted[i], g.event(&list[i]))
+			sorted[i] = append(sorted[i], g.event(&list[i], from.Location()))
 		}
 	}
 	for i := range list {
@@ -325,7 +325,7 @@ func (p *infaris) sync(ctx context.Context, a *Account, from, to time.Time) (boo
 	return changed, err
 }
 
-func (g *infarisEvent) event(c *Calendar) Event {
+func (g *infarisEvent) event(c *Calendar, here *time.Location) Event {
 	e := Event{
 		remote: cmp.Or(g.Series, g.ID), Title: oneLine(g.Title, 300), Place: oneLine(g.Location, 500), Notes: plain(g.Description),
 		Repeats: g.Repeats || g.Series != "", Guests: len(g.AttendeeIDs) + len(g.Emails), CanEdit: !c.ReadOnly && g.SharedFrom == nil,
@@ -341,7 +341,8 @@ func (g *infarisEvent) event(c *Calendar) Event {
 		e.Color = strings.ToLower(own)
 	}
 	if g.AllDay {
-		e.setDays(wholeDays(g.Start, g.End, g.Zone))
+		first, next := wholeDays(g.Start, g.End, g.Zone)
+		e.setDays(first, next, here)
 	} else {
 		e.Start, e.End = g.Start.UnixMilli(), g.End.UnixMilli()
 	}

@@ -2,8 +2,9 @@ import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CalendarAccount, CalendarProvider } from '@/api/calendar'
 import { getClient } from '@/api/session'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { useCalendar } from '@/store/calendar'
+import { canSignInHere, useCalendar } from '@/store/calendar'
 import { Buttons, closeDialog, Modal, useAction } from '../dialogs/kit'
 import { useBrowserSignIn } from '../useBrowserSignIn'
 
@@ -46,6 +47,8 @@ const WAYS: Way[] = [
   },
 ]
 
+const SHOWN = WAYS.filter((w) => canSignInHere(w.provider))
+
 const APP_PASSWORDS: Partial<Record<CalendarProvider, string>> = {
   google: 'https://myaccount.google.com/apppasswords',
   icloud: 'https://account.apple.com/account/manage',
@@ -59,13 +62,16 @@ const calls = {
 }
 
 export function AddCalendar({ account }: { account?: CalendarAccount }) {
-  const [provider, setProvider] = useState<CalendarProvider>(account?.provider ?? 'infaris')
+  const [provider, setProvider] = useState<CalendarProvider>(
+    account?.provider ?? SHOWN[0]!.provider,
+  )
   const [email, setEmail] = useState(account?.email ?? '')
   const [password, setPassword] = useState('')
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const { busy, error, setError, run } = useAction()
   const { waiting, signIn, stop } = useBrowserSignIn(calls)
+  const server = useCalendar((s) => !!s.overview?.server)
   const way = WAYS.find((w) => w.provider === provider)!
   const passwords = APP_PASSWORDS[provider]
   // In a low window the fields are below the choices: show them after a choice.
@@ -152,13 +158,13 @@ export function AddCalendar({ account }: { account?: CalendarAccount }) {
     >
       {!account && (
         <div className="mail-ways" role="radiogroup" aria-label="Kind of calendar">
-          {WAYS.map((w) => (
+          {SHOWN.map((w) => (
             <label key={w.provider} className="mail-way">
               <input
                 type="radio"
                 name="way"
                 checked={provider === w.provider}
-                data-autofocus={w.provider === 'infaris' || undefined}
+                data-autofocus={w === SHOWN[0] || undefined}
                 disabled={busy}
                 onChange={() => {
                   setProvider(w.provider)
@@ -173,6 +179,14 @@ export function AddCalendar({ account }: { account?: CalendarAccount }) {
             </label>
           ))}
         </div>
+      )}
+
+      {!account && server && (
+        <p className="dlg-note">
+          {isWebVersion
+            ? 'It is kept in the Cloud, so it works on all your devices while your computers are off. Calendar by Infaris and Microsoft you connect in the app on your computer, while it shows the chats of the Cloud.'
+            : 'It is kept in the Cloud, so it works on all your devices while your computers are off.'}
+        </p>
       )}
 
       <span ref={fields} />

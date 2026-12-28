@@ -114,7 +114,7 @@ func (f *feed) sync(ctx context.Context, a *Account, from, to time.Time) (bool, 
 	if err != nil {
 		return false, err
 	}
-	period := from.Format(dayShape) + " "
+	period := periodOf(from)
 	mark := ""
 	if len(list) == 1 {
 		mark, _ = strings.CutPrefix(list[0].mark, period)
@@ -135,7 +135,7 @@ func (f *feed) sync(ctx context.Context, a *Account, from, to time.Time) (bool, 
 	if err != nil {
 		return false, err
 	}
-	more, err := f.s.db.putEvents(ctx, &next[0], expand(cal, from, to))
+	more, err := f.s.db.putEvents(ctx, &next[0], expand(cal, from, to, from.Location()))
 	if err != nil {
 		return changed, err
 	}

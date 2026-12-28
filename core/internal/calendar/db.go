@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/sqlitedb"
 )
@@ -60,15 +61,22 @@ CREATE TABLE IF NOT EXISTS objects (
 	ics BLOB NOT NULL,
 	PRIMARY KEY (calendar_id, href)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS settings (
+	name TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+) WITHOUT ROWID;
 `
+
+// vaultDB is what the vault of an always-on Atrium calls this database.
+const vaultDB = "calendar"
 
 type db struct {
 	w, r    *sql.DB
 	unwatch func()
 }
 
-func openDB(ctx context.Context, path string) (*db, error) {
-	dsn := func(readOnly bool) string {
+func openDB(ctx context.Context, path string, v *atrest.Vault) (*db, error) {
+	dsn := func(readOnly bool) (string, error) {
 		q := url.Values{}
 		for _, p := range []string{"foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "busy_timeout(5000)", "temp_store(MEMORY)", "cache_size(-4096)"} {
 			q.Add("_pragma", p)
@@ -79,9 +87,16 @@ func openDB(ctx context.Context, path string) (*db, error) {
 			q.Add("_pragma", "journal_size_limit(16777216)")
 			q.Add("_pragma", "secure_delete(1)")
 		}
-		return "file:" + path + "?" + q.Encode()
+		return v.DSN(vaultDB, path, q)
 	}
-	w, err := sql.Open(sqlitedb.Name, dsn(false))
+	open := func(readOnly bool) (*sql.DB, error) {
+		at, err := dsn(readOnly)
+		if err != nil {
+			return nil, err
+		}
+		return sql.Open(sqlitedb.Name, at)
+	}
+	w, err := open(false)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +106,7 @@ func openDB(ctx context.Context, path string) (*db, error) {
 		return nil, fmt.Errorf("calendar tables: %w", err)
 	}
 	sqlitedb.Private(path)
-	r, err := sql.Open(sqlitedb.Name, dsn(true))
+	r, err := open(true)
 	if err != nil {
 		_ = w.Close()
 		return nil, err
@@ -104,6 +119,19 @@ func openDB(ctx context.Context, path string) (*db, error) {
 func (d *db) close() error {
 	d.unwatch()
 	return errors.Join(d.r.Close(), d.w.Close())
+}
+
+func (d *db) setting(ctx context.Context, name string) (v string, err error) {
+	err = d.r.QueryRowContext(ctx, `SELECT value FROM settings WHERE name = ?`, name).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return v, err
+}
+
+func (d *db) set(ctx context.Context, name, value string) error {
+	_, err := d.w.ExecContext(ctx, `INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)`, name, value)
+	return err
 }
 
 func (d *db) accounts(ctx context.Context) ([]Account, error) {

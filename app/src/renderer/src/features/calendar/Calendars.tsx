@@ -2,9 +2,8 @@ import { ChevronLeft, ChevronRight, Palette, Plus, RotateCcw } from 'lucide-reac
 import { useEffect, useMemo, useState } from 'react'
 import type { Calendar, CalendarOverview } from '@/api/calendar'
 import { dayKey, daysOf, isOn, monthKey, movedBy } from '@/lib/agenda'
-import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { useCalendar } from '@/store/calendar'
+import { canSignInHere, useCalendar, useCanConnect } from '@/store/calendar'
 import { updatePrefs } from '../customize/actions'
 import { CALENDAR_COLORS, colorStyle, useCalendarColor } from './colors'
 
@@ -153,13 +152,14 @@ export function Calendars({ overview }: { overview: CalendarOverview }) {
     return out
   }, [overview])
   const { openDialog, openSettings } = useStore.getState()
+  const canConnect = useCanConnect()
   const signIn = overview.accounts.filter((a) => a.state === 'needs_sign_in')
   return (
     <div className="cal-list">
       {signIn.map((account) => (
         <div key={account.id} className="cal-problem" role="alert">
           <span>{`${account.name} wants you to sign in again.`}</span>
-          {!isWebVersion && (
+          {canConnect && canSignInHere(account.provider) && (
             <button
               className="link-btn"
               onClick={() => openDialog({ type: 'calendar-add', account })}
@@ -179,7 +179,7 @@ export function Calendars({ overview }: { overview: CalendarOverview }) {
           ))}
         </fieldset>
       ))}
-      {!isWebVersion && (
+      {canConnect && (
         <div className="cal-list-foot">
           <button className="link-btn" onClick={() => openDialog({ type: 'calendar-add' })}>
             <Plus size={14} aria-hidden="true" /> Connect a calendar
