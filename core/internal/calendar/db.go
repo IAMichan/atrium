@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS settings (
 ) WITHOUT ROWID;
 `
 
+// shape is how much of an event is stored. Raise it when Event gets something new: a calendar that
+// did not change is not read again otherwise, and its events would never have it.
+const shape = 1
+
 // vaultDB is what the vault of an always-on Atrium calls this database.
 const vaultDB = "calendar"
 
@@ -105,6 +109,10 @@ func openDB(ctx context.Context, path string, v *atrest.Vault) (*db, error) {
 		_ = w.Close()
 		return nil, fmt.Errorf("calendar tables: %w", err)
 	}
+	if err = readAgain(ctx, w); err != nil {
+		_ = w.Close()
+		return nil, fmt.Errorf("calendar tables: %w", err)
+	}
 	sqlitedb.Private(path)
 	r, err := open(true)
 	if err != nil {
@@ -114,6 +122,16 @@ func openDB(ctx context.Context, path string, v *atrest.Vault) (*db, error) {
 	r.SetMaxOpenConns(2)
 	r.SetMaxIdleConns(2)
 	return &db{w: w, r: r, unwatch: dbidle.Watch(w, r)}, nil
+}
+
+// readAgain forgets what was the same at the servers, once after shape was raised.
+func readAgain(ctx context.Context, w *sql.DB) error {
+	var was int
+	if err := w.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&was); err != nil || was >= shape {
+		return err
+	}
+	_, err := w.ExecContext(ctx, fmt.Sprintf(`UPDATE calendars SET mark = ''; PRAGMA user_version = %d`, shape))
+	return err
 }
 
 func (d *db) close() error {
