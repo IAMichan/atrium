@@ -5156,5 +5156,9 @@
   "Reactions per message of the other": "Reacties per bericht van de ander",
   "Talks begun": "Gesprekken begonnen",
   "Talks with the last word": "Gesprekken met het laatste woord",
-  "Time until an answer": "Tijd tot een antwoord"
+  "Time until an answer": "Tijd tot een antwoord",
+  "Connect a calendar from {0}?": "Agenda koppelen van {0}?",
+  "a CalDAV server": "een CalDAV-server",
+  "an iCal address": "een iCal-adres",
+  "Your AI agent asks for this. You sign in yourself; the agent does not see your password. What agents may do with your calendar stays as you chose it in Settings.": "Je AI-agent vraagt hierom. Je logt zelf in; de agent ziet je wachtwoord niet. Wat agents met je agenda mogen, blijft zoals je het in Instellingen hebt gekozen."
 }

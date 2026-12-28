@@ -5156,5 +5156,9 @@
   "Reactions per message of the other": "Réactions par message de l’autre",
   "Talks begun": "Discussions commencées",
   "Talks with the last word": "Discussions avec le dernier mot",
-  "Time until an answer": "Temps avant une réponse"
+  "Time until an answer": "Temps avant une réponse",
+  "Connect a calendar from {0}?": "Relier un agenda depuis {0} ?",
+  "a CalDAV server": "un serveur CalDAV",
+  "an iCal address": "une adresse iCal",
+  "Your AI agent asks for this. You sign in yourself; the agent does not see your password. What agents may do with your calendar stays as you chose it in Settings.": "Votre agent IA le demande. Vous vous connectez vous-même ; l’agent ne voit pas votre mot de passe. Ce que les agents peuvent faire avec votre agenda reste comme vous l’avez choisi dans les Réglages."
 }
