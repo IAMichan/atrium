@@ -111,6 +111,16 @@ img.box-mark {
   display: none;
 }
 
+/* The logo of a sender, in the place of their photo. */
+.sender-logo > img {
+  display: block;
+  border-radius: 28%;
+}
+
+:root[data-corners='square'] .sender-logo > img {
+  border-radius: var(--r-md);
+}
+
 .mail-logo {
   display: flex;
   flex-wrap: wrap;
@@ -133,6 +143,10 @@ img.box-mark {
 
 .box-chevron {
   flex-shrink: 0;
+  /* Room to press it by itself. */
+  box-sizing: content-box;
+  margin: -8px;
+  padding: 8px;
   color: var(--muted);
   opacity: 0;
   transition: rotate var(--dur-fast) var(--ease);
@@ -392,23 +406,6 @@ img.box-mark {
   font-size: var(--fs-xs);
 }
 
-.box-add {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  margin: 8px;
-  padding: 8px 14px;
-  border-radius: var(--r-md);
-  color: var(--muted);
-  font-size: var(--fs-base);
-}
-
-.box-add:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
 /* ---- List ---- */
 .mail-list .inbox-title .spinner {
   width: 15px;
@@ -491,13 +488,13 @@ img.box-mark {
 .mail-row-wrap .mail-row {
   height: 100%;
   margin: 0;
-  padding: 9px 12px;
+  padding: 9px 12px 9px 16px;
   gap: 11px;
 }
 
 .mail-row-wrap.mail-compact .mail-row {
   align-items: center;
-  padding: 6px 12px;
+  padding: 6px 12px 6px 16px;
 }
 
 .mail-row .row-text {
@@ -509,10 +506,7 @@ img.box-mark {
 }
 
 .mail-pick {
-  position: relative;
-  flex-shrink: 0;
   align-self: flex-start;
-  height: fit-content;
   border-radius: 50%;
 }
 
@@ -540,6 +534,11 @@ img.box-mark {
 
 :root[data-theme='dark'] .mail-dot {
   background: var(--link);
+}
+
+/* Of a muted chat. */
+:root .mail-dot.quiet {
+  background: var(--muted);
 }
 
 .mail-subject {
@@ -1314,6 +1313,13 @@ button.mail-file:hover:not(:disabled) {
   max-width: 208px;
 }
 
+/* Above More at the bottom of the side bar, so you can still press it. */
+@media (min-width: 721px) {
+  .app:has(.mail-boxes) :is(.toast, .update-notice) {
+    bottom: calc(60px + var(--safe-bottom));
+  }
+}
+
 /* ---- Dialogs ---- */
 .mail-form-field {
   display: flex;
@@ -1452,20 +1458,33 @@ button.mail-file:hover:not(:disabled) {
   color: var(--warn);
 }
 
-/* ---- Places beside the mailboxes ---- */
+/* ---- Places beside the mailboxes, always at the bottom ---- */
 .box-places {
-  margin-top: 10px;
-  padding-top: 10px;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  max-height: 65%;
+  padding: 8px;
   border-top: 1px solid var(--border);
 }
 
+.box-places-list {
+  min-height: 0;
+}
+
 .box-row.mail-place {
+  flex-shrink: 0;
   min-height: 34px;
 }
 
 /* Without it nothing says that there is more to see. */
 .mail-place .box-chevron {
   opacity: 1;
+}
+
+/* The places open upwards. */
+.mail-place .box-chevron:not(.open) {
+  rotate: -90deg;
 }
 
 .box-row .box-icon {
@@ -1705,6 +1724,16 @@ button.mail-file:hover:not(:disabled) {
   content: '';
 }
 
+/* Room for the dot of what is unread; the picture stays where it is. */
+.mail-line:has(> .mail-line-main > .row-face:first-child) {
+  margin-left: -16px;
+  padding-left: 6px;
+}
+
+.mail-line + .mail-line:has(> .mail-line-main > .row-face:first-child)::before {
+  left: 62px;
+}
+
 .mail-line:not(:has(.avatar, .mail-mark, .mail-thumb, .box-mark, .rule-switch))::before {
   left: 10px;
 }
@@ -1753,12 +1782,6 @@ button.mail-file:hover:not(:disabled) {
 .mail-line-top b {
   min-width: 0;
   font-weight: var(--fw-medium);
-}
-
-.mail-line-top .mail-dot {
-  display: inline-block;
-  margin-right: 6px;
-  vertical-align: 1px;
 }
 
 .mail-line-sub {
@@ -2141,6 +2164,62 @@ button.mail-file:hover:not(:disabled) {
 .mail-quiet .spinner {
   width: 13px;
   height: 13px;
+}
+
+/* ---- The mail that is answered, below the text ---- */
+.mail-old {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.mail-composer > .mail-old.open {
+  flex: 1 0 200px;
+}
+
+.mail-old-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 24px;
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.mail-old-head:hover {
+  background: var(--hover);
+}
+
+.mail-old-head:focus-visible {
+  outline-offset: -2px;
+}
+
+.mail-old-head > :is(svg, time, span) {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.mail-old-head > svg.open {
+  rotate: 90deg;
+}
+
+.mail-old-head b {
+  font-weight: var(--fw-medium);
+}
+
+.mail-old > .mail-text {
+  height: 0;
+  padding: 4px 24px 16px;
+}
+
+.mail-old-wait {
+  margin: 0;
+  padding: 4px 24px 16px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
 }
 
 /* ---- The conversation above the mail ---- */
@@ -2615,11 +2694,15 @@ button.mail-file:hover:not(:disabled) {
 
 :root[data-variant='zinc'] .mail-row {
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 10px 8px 16px;
 }
 
 :root[data-variant='infaris'] .mail-boxes-list {
   padding: 0 0 8px;
+}
+
+:root[data-variant='infaris'] .box-places {
+  padding: 8px 0;
 }
 
 :root[data-variant='infaris'] .mail-row-wrap {
@@ -2742,16 +2825,6 @@ button.mail-file:hover:not(:disabled) {
     position: absolute;
     top: 5px;
     right: 8px;
-  }
-
-  .box-add {
-    gap: 0;
-    justify-content: center;
-    font-size: 0;
-  }
-
-  .box-add svg {
-    flex-shrink: 0;
   }
 }
 
@@ -2935,6 +3008,10 @@ button.mail-file:hover:not(:disabled) {
 
   .mail-boxes-list {
     padding: 0 4px 8px;
+  }
+
+  .box-places {
+    padding: 8px 4px;
   }
 
   .mail-who {

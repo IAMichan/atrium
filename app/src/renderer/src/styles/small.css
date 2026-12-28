@@ -373,7 +373,7 @@
     margin-top: calc((var(--line) - 12px) / 2);
   }
 
-  :root .inbox-chats .row-wrap:not(.compact) .row-line:last-child > :is(.row-dots, .mail-dot) {
+  :root .inbox-chats .row-wrap:not(.compact) .row-line:last-child > .row-dots {
     margin-top: calc((var(--line) - 7px) / 2);
   }
 
@@ -1268,6 +1268,11 @@
     left: 12px;
     width: auto;
     max-width: none;
+  }
+
+  /* Above More at the bottom of the side bar of Mail. */
+  .app:has(.mail:not(.reading) > .mail-boxes) :is(.toast, .update-notice) {
+    bottom: calc(var(--rail-bar) + 56px);
   }
 
   /* Over the messages, not over the field you write in. */

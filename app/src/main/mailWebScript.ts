@@ -100,14 +100,32 @@ function bodyEditor() {
     list.filter((el) => el.clientHeight > 100).sort((a, b) => size(b) - size(a))[0]
   )
 }
+/** Where the old mail in an answer can start. */
+const OLD = '#appendonsend,#divRplyFwdMsg,[id*=reference-message],.gmail_quote,blockquote,hr'
 /** The text above the old mail in an answer. null when nothing says where that starts. */
 function ownPart(body) {
-  const old = body.querySelector('#appendonsend,#divRplyFwdMsg,[id*=reference-message],.gmail_quote,blockquote,hr')
+  const old = body.querySelector(OLD)
   if (!old) return null
   const range = document.createRange()
   range.setStart(body, 0)
   range.setEndBefore(old)
   return range.toString()
+}
+const filled = (n) => !!clean(n.textContent) || n.nodeType === 1 && (n.tagName === 'IMG' || !!n.querySelector('img'))
+/**
+ * What the page put above the old mail by itself, while nothing was written there yet. sure is false
+ * when nothing says what of it is the signature.
+ */
+function pageSign(body, answer) {
+  const old = all(OLD, body).find((el) => !el.closest('[id^=Signature]'))
+  const above = (n) => !old || !n.contains(old) && !old.contains(n) && !!(n.compareDocumentPosition(old) & 4)
+  // Without a start of the old mail this can be the signature in there. Outlook puts x_ before those.
+  const marked = all('[id^=Signature],[id*=_Signature],.gmail_signature', body).filter((el) => above(el) && (old || !answer || /^Signature/.test(el.id)))
+  const parts = marked.filter((el) => !marked.some((other) => other !== el && other.contains(el)))
+  if (parts.length) return { parts, sure: true }
+  // The names above a quote are no signature.
+  const sure = !answer || !!old && !old.matches('blockquote,.gmail_quote')
+  return { parts: [...body.childNodes].filter((n) => filled(n) && (!sure || above(n))), sure }
 }
 /** Where a text is at the start of the body, whatever its line breaks became. Collapsed: not there. */
 function rangeOf(body, text) {
@@ -199,6 +217,20 @@ function emailsIn(root, skip) {
     if (/^(INPUT|TEXTAREA)$/.test(el.tagName)) add(el.value)
     for (const n of el.childNodes) if (n.nodeType === 3) add(n.data)
   }
+  return [...out]
+}
+/** The addresses in the form of the mail that are of nobody who gets it. */
+function senderIn(body) {
+  const form = formOf(body)
+  if (!form || form === document.body) return []
+  const skip = ['to', 'cc', 'bcc'].map(recipientInput).filter(Boolean)
+  const out = new Set()
+  const look = (el) => {
+    if (el === body || skip.includes(el)) return
+    if (skip.some((s) => el.contains(s)) || el.contains(body)) return [...el.children].forEach(look)
+    emailsIn(el).forEach((email) => out.add(email))
+  }
+  look(form)
   return [...out]
 }
 function recipients(kind) {
@@ -306,6 +338,17 @@ const buttons = (root) => all('button,[role=button],[role=menuitem]', root)
 const folderDialog = () => all('[role=dialog]').find((el) => shown(el) && el.querySelector('[role=treeitem]'))
 const folderRows = (dialog) => all('[role=treeitem]', dialog).slice(0, 1200)
 const folderTitle = (el) => clean(attr(el.querySelector('[title]:not(button)'), 'title') || attr(el, 'title') || ownText(el))
+/** What the page asks in a window of its own, not the one of the mail or of the folders. */
+const questions = () => {
+  const body = bodyEditor()
+  const list = all('[role=dialog],[role=alertdialog]').filter((el) => shown(el) && !(body && el.contains(body)) && !el.querySelector('[role=treeitem]') && buttons(el).length)
+  return list.filter((el) => !list.some((other) => other !== el && el.contains(other)))
+}
+/** What it asks, without the names of its buttons at the end. */
+const questionText = (el) => buttons(el).reverse().reduce((text, b) => {
+  const name = clean(b.innerText)
+  return name && text.endsWith(name) ? text.slice(0, -name.length).trim() : text
+}, clean(el.innerText)).slice(0, 500)
 const canPress = (el) => !el.disabled && attr(el, 'aria-disabled') !== 'true'
 /** The pictures inside the open mail, each once. */
 function inlinePictures(kind) {
@@ -624,9 +667,30 @@ return {
       subject: subject ? subject.value : null,
       body: body ? body.innerText.slice(0, 1100000) : '',
       emails: emailsIn(document.body, body),
+      sender: body ? senderIn(body) : [],
       own: body ? ownPart(body) : null,
       signed: !!body && !!body.querySelector('[id^=Signature],[id*=_Signature],.gmail_signature'),
     }
+  },
+  /** The signature of the page, or null when there is none (yet). Only before anything is written. */
+  sign(answer) {
+    const body = bodyEditor()
+    const { parts, sure } = body ? pageSign(body, answer) : { parts: [] }
+    if (!parts.length) return null
+    return {
+      text: parts.map((n) => n.nodeType === 1 ? n.innerText : n.data).join('\n').slice(0, 1100000),
+      pictures: parts.reduce((n, el) => n + (el.tagName === 'IMG' ? 1 : el.nodeType === 1 ? all('img', el).length : 0), 0),
+      sure,
+    }
+  },
+  /** Takes that signature out, for the one that the person saw. */
+  dropSign(answer) {
+    const body = bodyEditor()
+    const { parts, sure } = body ? pageSign(body, answer) : { parts: [] }
+    if (!parts.length || !sure) return false
+    parts.forEach((n) => n.remove())
+    body.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    return true
   },
   setSubject(text) {
     const field = subjectField()
@@ -696,13 +760,16 @@ return {
     const body = bodyEditor()
     const form = body && formOf(body)
     if (!form) return { names: [], busy: true }
-    const says = (el) => [clean(attr(el, 'title')), clean(attr(el, 'aria-label')), el.children.length ? '' : clean(el.textContent)]
-    const texts = all('*', form)
+    // A label can have more words around the name. In plain text that is a sentence, such as that the
+    // file could not be added, so there only the size may follow.
+    const labels = (el) => [clean(attr(el, 'title')), clean(attr(el, 'aria-label'))]
+    const inLabel = (text, name) => text === name || text.startsWith(name + ' ') || text.includes(' ' + name + ' ') || text.endsWith(' ' + name)
+    const inText = (text, name) => text.startsWith(name) && /^(\s*\(?[\d.,]+\s?[a-z]{1,6}\)?)?$/i.test(text.slice(name.length))
+    const parts = all('*', form)
       .filter((el) => el !== body && !body.contains(el) && !el.contains(body) && shown(el) && !el.closest(LIVE + ',[role=alertdialog],[role=dialog],[role=menu],[role=tooltip]') && !/^(INPUT|TEXTAREA)$/.test(el.tagName))
-      .flatMap(says)
-      .filter(Boolean)
+    const has = (name) => parts.some((el) => labels(el).some((text) => inLabel(text, name)) || (!el.children.length && inText(clean(el.textContent), name)))
     return {
-      names: JSON.parse(json).filter((name) => texts.some((text) => text === clean(name) || text.startsWith(clean(name) + ' ') || text.includes(' ' + clean(name) + ' ') || text.endsWith(' ' + clean(name)))),
+      names: JSON.parse(json).filter((name) => has(clean(name))),
       busy: all('[role=progressbar],[aria-busy=true]', form).some((el) => shown(el) && !body.contains(el)),
     }
   },
@@ -805,6 +872,12 @@ return {
     if (el) press(el)
     return el ? true : pressNamed(buttons(), pattern)
   },
+  questions: () => questions().map((el) => ({ text: questionText(el), buttons: buttons(el).map((b) => names(b)[0] || '').filter(Boolean).slice(0, 10) })),
+  /** Presses a button in the window that asks exactly this. */
+  answer(text, pattern) {
+    const el = questions().find((q) => questionText(q) === text)
+    return !!el && pressNamed(buttons(el), pattern)
+  },
   save() {
     const body = bodyEditor()
     if (body) sendKey(body, 's', 83, true)
@@ -856,6 +929,8 @@ export type MailCall =
   | 'escape'
   | 'search'
   | 'compose'
+  | 'sign'
+  | 'dropSign'
   | 'setSubject'
   | 'setBody'
   | 'addBelow'
@@ -869,6 +944,8 @@ export type MailCall =
   | 'sizePicture'
   | 'addPeople'
   | 'send'
+  | 'questions'
+  | 'answer'
   | 'save'
   | 'notices'
 

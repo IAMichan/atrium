@@ -65,6 +65,8 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/send` | `Outgoing`, `reply_all?` | For a web mailbox the app does it in the page, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/drafts` | `Outgoing`, `reply_all?` | The same |
 | `POST /v1/mail/jobs/{id}` | `{data}` or `{error}`, at most 44 MB | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
+| `POST /v1/mail/jobs/{id}/take` | | The app calls this right before it does a `send`. An error means that the core gave up on that job already: do not send it. A `send` that nobody takes within 30 seconds fails with `offline`, and nothing was sent |
+| `POST /v1/mail/mailboxes/{id}/warm` | | Somebody writes a mail from this web mailbox: the app gets its page ready. Does nothing for other mailboxes |
 
 - Without `folder` and `role` the list is the inbox. With `role` and no `mailbox` it is that folder of all mailboxes together, also those of Outlook on the web, and `refresh` reads all of them again. With `q` it looks everywhere except in junk and trash.
 - `files=1` limits the current list or search to mail with attachments. It keeps the same mailbox and folder scope and applies before pagination.
@@ -103,6 +105,7 @@ These kinds of `mail.job` have an answer of their own:
 | `{action: "move", keys, to}`, or `folder`: `inbox` or `junk`, instead of `to` | The same. `to` is the whole path of the folder. |
 | `{action: "pictures", key, near?}` | `{pictures: [{cid, type, data}]}`, in base64 |
 | `{action: "file", key, name, near?}` | `{name, type, data}`, in base64 |
+| `{action: "warm"}` | Nothing. The page of the mailbox opens out of sight, and nobody waits for the answer. |
 
 `near` says where a message was seen: `{text?, folder?, path?, subject?, tab?}`. `tab` is the part of the inbox, `focused` or `other`, when Outlook has two.
 
@@ -285,6 +288,7 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 | --- | --- | --- |
 | `GET /v1/mail/people` | `q, limit` | Suggestions: `{name, email, received, sent, last}`, ranked by how often and how recent. Every word of `q` has to start a word of the name or address. |
 | `GET /v1/mail/people/{email}` | | `{name, email, received, sent, first, last, unread, mailboxes, files, messages}`. `messages` are the newest 20, `files` the newest 50. |
+| `POST /v1/mail/logos` | body `{domains}`, at most 200 | `{sites, logos}`. `sites` gives the site of each mail domain, without those where everybody can have an address; `logos` is a list of `{site, logo, logo_dark?}` with what is here already. The core looks for the others on the sites themselves, and each that it finds follows with a `mail.logo` event. |
 | `GET /v1/mail/files` | `q, kind, from, mailbox, after, until, before, before_id, limit` | `{files, more}`, newest first |
 
 - A file is `{message_id, mailbox_id, part, name, type, kind, size, subject, from, date}`. Get it with `/v1/mail/messages/{message_id}/files/{part}`.
@@ -296,9 +300,9 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/mail/mailboxes/{id}/signature` | | `{text, full, picture?, formatted?, html?, rich, editable}`, empty for none |
+| `GET /v1/mail/mailboxes/{id}/signature` | | `{text, full, picture?, formatted?, html?, rich, editable, signs}`, empty for none |
 | `PUT /v1/mail/mailboxes/{id}/signature` | `{text?, picture?, formatted?}` or `{html}` | the same |
-| `POST /v1/mail/mailboxes/{id}/signature/sent` | | the same, after taking over the signature of the newest sent mail that has one |
+| `POST /v1/mail/mailboxes/{id}/signature/sent` | | the same, after taking over the signature of the newest sent mail that has one. Also for Outlook on the web, not for Gmail there |
 | `GET /v1/mail/mailboxes/{id}/signature/frame` | | How a signature with formatting looks, as HTML for a frame |
 | `GET /v1/mail/templates` | | A list of `{id, name, subject, text}` |
 | `POST /v1/mail/templates` | `{name, subject, text}` | The template |
@@ -309,6 +313,8 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 `picture` is `{name, type, width, data}`: a PNG, JPEG or GIF of at most 700 kB in base64, and the width in pixels as it is shown. Left out it stays, `null` takes it away. `full` is the text with the line `[image: name]` where the picture goes. A mail with that line is sent with the picture in it, and without the line it goes without.
 
 With `formatted` the signature has formatting and pictures of its own, and `text` is what it says. In a mail where that text is unchanged, the formatted one goes in its place. `formatted: false`, another text or a picture takes the formatting away. `html` is that signature for an editor. `rich: true` says that this core takes `html` in an `Outgoing`, and `editable: true` that it takes `html` here. That goes alone: the core cleans it, makes `text` from it, and refuses more than 2 MB or a picture that is not a PNG, JPEG or GIF of at most 700 kB. Nothing in it is no signature.
+
+In a web mailbox the page puts its own signature under a mail. `signs: true` says that this core can send the one in `html` in its place: give `signed: true` in the `Outgoing`, with the signature in `<div id="Signature">`. Without that part the mail goes out without one. `sign_edited: true` says that the person changed it for this mail; else the one of the page stays when it is the same.
 
 The core does not add a signature by itself: put `full` in the text of the mail. Only the routes for agents add it. They answer with the name of the picture alone and refuse to change it.
 
@@ -325,6 +331,7 @@ The fields are `{first name}`, `{last name}`, `{name}`, `{email}`, `{date}`, `{d
 | `mail.job` | Something to do in the page of a web mailbox |
 | `mail.outbox` | `Planned`, or `{id, mailbox_id, state}` with `sent` or `cancelled` when it is gone |
 | `mail.followup` | `FollowUp`; `state` can also be `answered` (with `answer_id`) or `removed` |
+| `mail.logo` | `{site, logo, logo_dark?}`: the logo of a sender was found |
 | `mail.rules` | `{}`: the rules or their log changed |
 
 ## For agents

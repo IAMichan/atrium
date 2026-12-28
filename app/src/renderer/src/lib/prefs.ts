@@ -137,6 +137,8 @@ export interface Prefs {
   mailInInbox: boolean
   /** Pictures from the internet show when a mail opens, except in junk. */
   mailImages: boolean
+  /** Senders have the logo of their organisation, which the core gets from its site. */
+  mailLogos: boolean
 
   /** The calendar. Damaged values fall back in lib/calendarLook.ts. */
   calendarStyle: string
@@ -159,6 +161,8 @@ export interface Prefs {
   phoneTabs: PhoneTab[]
   /** The pages in the side bar, in their order. Empty: Atrium chooses. */
   railPages: RailPage[]
+  /** The button for a new chat at the top of the side bar. */
+  railNewChat: boolean
 
   /** Seconds to take back a message before it goes out. */
   undoSend: number
@@ -265,6 +269,7 @@ export const defaultPrefs: Prefs = {
   channelsInInbox: false,
   mailInInbox: false,
   mailImages: true,
+  mailLogos: true,
   calendarStyle: 'soft',
   calendarHour: 'normal',
   calendarWeekStart: 'monday',
@@ -278,6 +283,7 @@ export const defaultPrefs: Prefs = {
   calendarMerged: {},
   phoneTabs: [],
   railPages: [],
+  railNewChat: true,
   undoSend: 0,
   snippets: [],
   hotkeys: {},

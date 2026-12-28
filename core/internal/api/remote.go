@@ -230,6 +230,7 @@ var mailRoutes = map[string]bool{
 	"GET /v1/mail/mailboxes":                      true,
 	"PATCH /v1/mail/mailboxes/{id}":               true, // not the password, see patchMailbox
 	"POST /v1/mail/mailboxes/{id}/reconnect":      true,
+	"POST /v1/mail/mailboxes/{id}/warm":           true,
 	"GET /v1/mail/mailboxes/{id}/folders":         true,
 	"POST /v1/mail/mailboxes/{id}/folders":        true,
 	"GET /v1/mail/mailboxes/{id}/signature":       true,
@@ -280,6 +281,7 @@ var mailRoutes = map[string]bool{
 	"GET /v1/mail/newsletters":                    true,
 	"GET /v1/mail/people":                         true,
 	"GET /v1/mail/people/{email}":                 true,
+	"POST /v1/mail/logos":                         true,
 	"GET /v1/mail/files":                          true,
 	"GET /v1/mail/templates":                      true,
 	"POST /v1/mail/templates":                     true,

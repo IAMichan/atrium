@@ -19,6 +19,7 @@ const ACTIONS: readonly string[] = [
   'search',
   'folders',
   'recent',
+  'warm',
   'read',
   'send',
   'draft',
@@ -243,7 +244,7 @@ export function parseJob(value: unknown): MailWebJob | null {
     job.near = near
   }
   if (value.quiet === true && (action === 'folders' || action === 'list')) job.quiet = true
-  if (action === 'folders' || action === 'recent') return job
+  if (action === 'folders' || action === 'recent' || action === 'warm') return job
   if (action === 'send' || action === 'draft') {
     if (value.signature) {
       if (!isText(value.signature, 5000)) return null
@@ -268,6 +269,11 @@ export function parseJob(value: unknown): MailWebJob | null {
       const pictures = parsePictures(value.body_pictures ?? [])
       if (!body || !pictures) return null
       Object.assign(job, { body, body_pictures: pictures })
+      if (value.own_sign === true) {
+        // Without its formatting there is nothing to put in the place of the one of the page.
+        if (job.signature && !job.formatted) return null
+        Object.assign(job, { own_sign: true, keep_sign: value.keep_sign === true })
+      }
     }
     if (value.key && value.forward === true) {
       const names = (value.with ?? []) as unknown[]

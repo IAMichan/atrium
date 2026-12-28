@@ -105,6 +105,11 @@ const api = {
   }),
   setUnread: vi.fn(async () => undefined),
   finishJob: vi.fn(async () => undefined),
+  takeJob: vi.fn(async (_id: string) => undefined),
+  logos: vi.fn(async (_: string[]) => ({
+    sites: { 'em.shop.nl': 'shop.nl', 'late.nl': 'late.nl' },
+    logos: [{ site: 'shop.nl', logo: 'data:shop' }],
+  })),
 }
 
 const initial = useStore.getState()
@@ -330,6 +335,19 @@ describe('mail events', () => {
     expect(notify).toHaveBeenCalledOnce()
   })
 
+  it('asks for the logos of senders once and together, and takes those that come later', async () => {
+    api.logos.mockRejectedValueOnce(new Error('offline'))
+    get().askSenderLogo('fails.nl')
+    await vi.waitFor(() => expect(api.logos).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    for (const d of ['em.shop.nl', 'late.nl', 'em.shop.nl', '', 'fails.nl']) get().askSenderLogo(d)
+    await vi.waitFor(() => expect(get().mail.logos['shop.nl']?.logo).toBe('data:shop'))
+    expect(api.logos).toHaveBeenCalledTimes(2)
+    expect(api.logos).toHaveBeenLastCalledWith(['em.shop.nl', 'late.nl', 'fails.nl'])
+    event('mail.logo', { site: 'late.nl', logo: 'data:late' })
+    expect(Object.keys(get().mail.logos)).toEqual(['shop.nl', 'late.nl'])
+  })
+
   it('does a job once and gives the answer', async () => {
     const job = { id: 'j1', mailbox_id: 'w1', action: 'send' }
     event('mail.job', job)
@@ -337,6 +355,15 @@ describe('mail events', () => {
     await vi.waitFor(() => expect(api.finishJob).toHaveBeenCalled())
     expect(mailWebRun).toHaveBeenCalledOnce()
     expect(api.finishJob).toHaveBeenCalledWith('j1', { data: { messages: [] } })
+  })
+
+  it('sends nothing when the core gave up on it already', async () => {
+    api.takeJob.mockRejectedValueOnce(new Error('That is not waiting any more'))
+    event('mail.job', { id: 'j9', mailbox_id: 'w1', action: 'send' })
+    await vi.waitFor(() => expect(api.finishJob).toHaveBeenCalled())
+    expect(api.takeJob).toHaveBeenCalledWith('j9')
+    expect(mailWebRun).not.toHaveBeenCalled()
+    expect(api.finishJob).toHaveBeenCalledWith('j9', { error: 'That is not waiting any more' })
   })
 
   it('passes on why a job failed, and does no old jobs', async () => {

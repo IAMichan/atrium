@@ -82,6 +82,20 @@ export interface MailAddress {
   email: string
 }
 
+/** The logo of the organisation behind a mail domain, from its own site. */
+export interface MailSenderLogo {
+  site: string
+  logo: string
+  /** For dark themes. Without one `logo` is good there too. */
+  logo_dark?: string
+}
+
+export interface MailSenderLogos {
+  /** The site of each domain that was asked for. */
+  sites: Record<string, string>
+  logos: MailSenderLogo[]
+}
+
 export interface MailAttachment {
   part: string
   name: string
@@ -217,6 +231,10 @@ export interface OutgoingMail {
   text: string
   /** The same with formatting: all of the mail, with its pictures as data: addresses. */
   html?: string
+  /** From a web mailbox: with the signature that is in `html`, or without one when it is not there. */
+  signed?: boolean
+  /** That signature was changed for this mail. */
+  sign_edited?: boolean
   /** The message this answers. */
   reply_to_id?: string
   /** For an answer from a web mailbox, where the page fills in the people. */
@@ -502,6 +520,8 @@ export interface MailSignature {
   rich?: boolean
   /** This core takes a signature with formatting from the editor. */
   editable?: boolean
+  /** From a web mailbox this core sends the signature as it is in the editor. */
+  signs?: boolean
 }
 
 export interface MailTemplate {
@@ -640,6 +660,8 @@ export function mailClient(http: Http) {
     conversation: (id: string, server = false) =>
       get<MailPart[]>(message(id, '/conversation'), server ? { server: 1 } : undefined),
     person: (email: string) => get<MailPerson>(`/v1/mail/people/${enc(email)}`),
+    /** What is known now; the rest follows with mail.logo events. */
+    logos: (domains: string[]) => post<MailSenderLogos>('/v1/mail/logos', { domains }),
     files: (query: MailFileQuery) =>
       get<{ files: MailFile[]; more: boolean }>('/v1/mail/files', { ...query }),
 
@@ -674,6 +696,10 @@ export function mailClient(http: Http) {
     /** A file that goes along with the mail of a job, as base64: the event only names it. */
     jobFile: (id: string, n: number) =>
       get<{ data: string }>(`/v1/mail/jobs/${enc(id)}/files/${n}`).then((f) => f.data),
+    /** Before a mail goes out. It fails when the core has given up on it: then it must not go. */
+    takeJob: (id: string) => post<void>(`/v1/mail/jobs/${enc(id)}/take`),
+    /** Somebody writes a mail from this web mailbox, so its page can open already. */
+    warm: (mailbox: string) => post<void>(box(mailbox, '/warm')),
     finishJob: (id: string, answer: { data: unknown } | { error: string; maybe_sent?: boolean }) =>
       post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }
