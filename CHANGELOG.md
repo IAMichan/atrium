@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - AI agents can ask you to connect a calendar, with `connect_calendar`: Calendar by Infaris with everything in it, Google, iCloud, Microsoft and others. You get the question in Atrium and sign in there yourself. What agents may see of your calendar does not change ([docs/ai-agents.md](docs/ai-agents.md#calendar)).
+- A new mailbox gets the logo of its organisation by itself, from the website of its mail domain ([docs/mail.md](docs/mail.md)). Logos also suit dark themes now, those you had too: no white square around them, and dark letters become lighter.
 - A much larger Wrapped (Numbers page), about what you did not know yet: who you write last before you sleep and first in the morning, the fixed moment you keep for somebody, who came closer and with whom it got quieter, who came back after a long silence, your longest talk, the word that is yours and the one somebody wrote long before you did, who makes you laugh, how differently you write to each person, and where you differ from the people you write with, with a title. It ends with a picture to save or copy, without names unless you want them. It goes on by itself, with a pause. What there is too little of is left out, as is what needs older messages that Atrium does not have. AI agents can read it too, with `story` of `get_statistics`. Everything is counted on your own computer.
 - Change a signature with formatting in Atrium: Mail, Signatures and templates, **Edit signature**. Make the photo or logo smaller by dragging a corner or with a fixed width, crop or replace it, and change the text, fonts, colors and links, in the app and in the browser. The page shows the whole signature without scrolling, and turning one into plain text has an undo. The buttons for a picture are there while you write a mail too ([docs/mail.md](docs/mail.md)).
 - AI agents can do much more in Atrium: read your calendars, find free time and make, change or delete events; read voice messages with the speech model on your computer; make rules for chats and words that notify; see calls and numbers; set your status on Teams; and manage groups, with the description, admins, invite links and who may join. With **Ask me first** you see the whole event, rule or status before it happens ([docs/ai-agents.md](docs/ai-agents.md)).
@@ -255,6 +256,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The side bar of Mail is shorter: Snoozed, Outbox, No answer yet, Files, Newsletters, Rules and Templates are behind **More**, which stays open or closed as you leave it. Closed, it still shows when mail did not go out or an answer did not come ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
+- **Backspace** moves the open or marked mail to the trash, as **Delete** and `#` already did. Holding it down removes one mail only, and **Undo** puts it back.
 - Updates now install by themselves: once nobody touched the computer for five minutes and nothing is going on, such as a call or a file that is not sent, Atrium restarts into the new version and comes back as it was, in the tray or with the same windows. Turn it off with **Update automatically**. Atrium in the browser does the same when nobody touched the page.
 - Refreshing Sent Items in Outlook can use an idle mailbox page. If the list stays blank, Atrium tries a fresh page sooner.
 - Forwarding a message takes two clicks: **Forward** is one of the buttons that show when you point at a message, and every chat in the list has a **Forward** button that sends at once. To forward to more chats, click their names first, as before. If you chose your own buttons in Settings, they stay as they are.
@@ -357,6 +360,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A click on the notification of a chat always opens that chat. On Omarchy a notification that a newer message had replaced only brought Atrium to the front, and a chat that was not loaded yet, such as an archived one or a new one on a phone that was asleep, did not open.
 - **Read privately** also holds with your chats in the cloud or on another computer, and in the browser. Opening a chat there still told the network that you had read it. Marking a chat as unread on the network works there now too. The cloud or that other computer needs this version.
 - GIFs in the picker on a computer show whole again, each in its own shape, in a list that scrolls. They were squeezed into thin strips.
 - Atrium connects again within half a minute when the network changes while it is open, such as when you turn a VPN off. It kept using the old connection, and said for many minutes that your always-on Atrium could not be reached.

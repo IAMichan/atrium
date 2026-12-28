@@ -105,6 +105,12 @@ img.box-mark {
   object-fit: contain;
 }
 
+/* A logo with another picture for dark themes: only one of the two is there. */
+:root:not([data-theme='dark']) .box-mark.in-dark,
+:root[data-theme='dark'] .box-mark.in-light {
+  display: none;
+}
+
 .mail-logo {
   display: flex;
   flex-wrap: wrap;
@@ -1455,6 +1461,11 @@ button.mail-file:hover:not(:disabled) {
 
 .box-row.mail-place {
   min-height: 34px;
+}
+
+/* Without it nothing says that there is more to see. */
+.mail-place .box-chevron {
+  opacity: 1;
 }
 
 .box-row .box-icon {
