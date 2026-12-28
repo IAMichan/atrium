@@ -131,7 +131,7 @@ export type DialogState =
   | { type: 'message-info'; message: Message }
   | { type: 'poll-votes'; message: Message }
   | { type: 'labels'; key: string }
-  | { type: 'label'; label?: Label }
+  | { type: 'label'; label?: Label; chat?: { key: string; labels: string[] } }
   | { type: 'rename'; key: string }
   | { type: 'topic'; chatId: string }
   | { type: 'join-requests'; chatId: string }

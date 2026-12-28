@@ -248,6 +248,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Forwarding a message takes two clicks: **Forward** is one of the buttons that show when you point at a message, and every chat in the list has a **Forward** button that sends at once. To forward to more chats, click their names first, as before. If you chose your own buttons in Settings, they stay as they are.
+- Fewer clicks in more places: a time such as **Tomorrow** sets a reminder or schedules a message at once, a click on a chat opens it with what you share from a mail or another program, and a label that you make from a chat is put on that chat.
 - The time of a message is now inside its bubble, at the bottom right, in every look and not only in that of Infaris. With the message style **Plain lines** it stays where it was. In a group the photo of the sender stands beside the message itself, no longer beside the time or the reactions under it.
 - The side bar starts with your chats, then Mail, and then Today and Calendar.
 - Notifications show the messages of a chat in the order they were written, with the newest at the bottom, in the app and in the browser.

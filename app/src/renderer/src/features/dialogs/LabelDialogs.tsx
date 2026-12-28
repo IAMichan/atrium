@@ -28,6 +28,14 @@ function hoursText(label: Label): string | null {
   return `${h.from} to ${h.to}, ${days}`
 }
 
+/** Gives every chat of a conversation these labels. */
+async function setLabels(chatIds: string[], ids: string[]): Promise<void> {
+  const updated = await Promise.all(chatIds.map((id) => getClient().setChatLabels(id, ids)))
+  useStore.setState((s) => ({
+    chats: { ...s.chats, ...Object.fromEntries(updated.map((c) => [c.id, c])) },
+  }))
+}
+
 export function LabelsDialog({ chatKey }: { chatKey: string }) {
   const conversation = useConversationByKey(chatKey)
   const labelMap = useStore((s) => s.labels)
@@ -59,12 +67,7 @@ export function LabelsDialog({ chatKey }: { chatKey: string }) {
     void run(async () => {
       // Labels that were deleted meanwhile are dropped.
       const ids = labels.filter((l) => chosen.has(l.id)).map((l) => l.id)
-      await Promise.all(conversation.chatIds.map((id) => getClient().setChatLabels(id, ids))).then(
-        (updated) =>
-          useStore.setState((s) => ({
-            chats: { ...s.chats, ...Object.fromEntries(updated.map((c) => [c.id, c])) },
-          })),
-      )
+      await setLabels(conversation.chatIds, ids)
       closeDialog()
     }, 'Could not change the labels. Try again.')
 
@@ -85,7 +88,11 @@ export function LabelsDialog({ chatKey }: { chatKey: string }) {
             <button
               type="button"
               className="btn"
-              onClick={() => useStore.getState().openDialog({ type: 'label' })}
+              onClick={() =>
+                useStore
+                  .getState()
+                  .openDialog({ type: 'label', chat: { key: chatKey, labels: [...chosen] } })
+              }
             >
               New label
             </button>
@@ -153,8 +160,17 @@ export function LabelsDialog({ chatKey }: { chatKey: string }) {
 
 const defaultHours = (): LabelHours => ({ days: WEEKDAYS, from: '09:00', to: '17:00' })
 
-export function LabelDialog({ label }: { label?: Label }) {
+interface LabelDialogProps {
+  label?: Label
+  /** The conversation a new label is for, with the labels that were ticked for it. */
+  chat?: { key: string; labels: string[] }
+}
+
+export function LabelDialog({ label, chat }: LabelDialogProps) {
   const labels = useStore((s) => s.labels)
+  const chatIds = useConversationByKey(chat?.key ?? '')?.chatIds
+  /** Trying again after an error changes the label that was made, instead of making another. */
+  const [id] = useState(() => label?.id ?? newTxnId())
   const [name, setName] = useState(label?.name ?? '')
   const [color, setColor] = useState(label?.color ?? LABEL_COLORS[0] ?? '#0EA5E9')
   const [icon, setIcon] = useState(label?.icon || 'tag')
@@ -164,7 +180,7 @@ export function LabelDialog({ label }: { label?: Label }) {
   const { busy, error, setError, run } = useAction()
 
   const clash = Object.values(labels).some(
-    (l) => l.id !== label?.id && l.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    (l) => l.id !== id && l.name.trim().toLowerCase() === name.trim().toLowerCase(),
   )
   const hoursOk = !hours || (hours.days.length > 0 && hours.from !== hours.to)
   const valid = name.trim() !== '' && !clash && hoursOk
@@ -175,7 +191,7 @@ export function LabelDialog({ label }: { label?: Label }) {
       const position =
         label?.position ?? Math.max(-1, ...Object.values(labels).map((l) => l.position)) + 1
       const saved = await getClient().saveLabel({
-        id: label?.id ?? newTxnId(),
+        id,
         name: name.trim(),
         color,
         icon,
@@ -185,6 +201,10 @@ export function LabelDialog({ label }: { label?: Label }) {
         snoozed_until: label?.snoozed_until,
       })
       useStore.setState((s) => ({ labels: { ...s.labels, [saved.id]: saved } }))
+      if (chat && chatIds) {
+        const ticked = chat.labels.filter((x) => useStore.getState().labels[x])
+        await setLabels(chatIds, [...ticked, saved.id])
+      }
       closeDialog()
     }, 'Could not save the label. Try again.')
   }
