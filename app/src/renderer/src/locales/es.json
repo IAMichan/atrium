@@ -3302,7 +3302,6 @@
   "Looking at what can be moved…": "Mirando qué se puede trasladar…",
   "There is nothing on this computer that can be moved.": "No hay nada en este ordenador que se pueda trasladar.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} ya tiene conexión allí. Quítala allí primero si quieres trasladar esta.",
-  "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} no funciona allí y se queda en este ordenador. Ves esos chats al elegir «Este ordenador» en «Qué chats muestra esta app».",
   "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal no se traslada y se queda en este ordenador. También puedes conectarlo allí, si ese Atrium lo ofrece.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Tus sesiones, mensajes y archivos se envían cifrados, pero se guardan en ese servidor, donde quien lo gestiona puede leerlos.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Una red puede cerrar tu sesión, porque de repente te conectas desde otro sitio. En ese caso, vuelve a conectarla allí.",
@@ -5278,5 +5277,19 @@
   "You chose no mailbox, so agents see no mail.": "No has elegido ningún buzón, así que los agentes no ven correo.",
   "You chose no calendar, so agents see no events.": "No has elegido ningún calendario, así que los agentes no ven eventos.",
   "You have no mailboxes yet.": "Aún no tienes buzones.",
-  "You have no calendars yet.": "Aún no tienes calendarios."
+  "You have no calendars yet.": "Aún no tienes calendarios.",
+  "One of them is in the Cloud and the other on your computer. Atrium cannot put those together yet.": "Uno está en la Nube y el otro en tu ordenador. Atrium todavía no puede unirlos.",
+  "On this computer": "En este ordenador",
+  "on this computer": "en este ordenador",
+  "on your computer": "en tu ordenador",
+  "{0} (on this computer)": "{0} (en este ordenador)",
+  "{0} (on your computer)": "{0} (en tu ordenador)",
+  "Snapchat does not work in the Cloud. Connect it in the Atrium app on your computer, and show the chats of that computer here as well.": "Snapchat no funciona en la Nube. Conéctalo en la app Atrium de tu ordenador y muestra aquí también los chats de ese ordenador.",
+  "Snapchat does not work in the Cloud, only on this computer.": "Snapchat no funciona en la Nube, solo en este ordenador.",
+  "Also show the chats of this computer": "Mostrar también los chats de este ordenador",
+  "Also show the chats of your computer": "Mostrar también los chats de tu ordenador",
+  "Puts the networks that are only connected here, such as Snapchat, in one list with the other chats. They work while this computer is on.": "Reúne en una sola lista las redes conectadas solo aquí, como Snapchat, y los demás chats. Funcionan mientras este ordenador está encendido.",
+  "Puts the networks that are only connected on your computer, such as Snapchat, in one list with those of the Cloud. That computer has to be on, with “Open this computer elsewhere” turned on in its settings.": "Reúne en una sola lista las redes conectadas solo en tu ordenador, como Snapchat, y las de la Nube. Ese ordenador tiene que estar encendido, con «Abrir este ordenador en otro lugar» activado en sus ajustes.",
+  "{0} does not work there and stays on this computer. Its chats show beside the others.": "{0} no funciona allí y se queda en este ordenador. Sus chats aparecen junto a los demás.",
+  "Sign in to this account in the Atrium app on your computer.": "Inicia sesión en esta cuenta en la app Atrium de tu ordenador."
 }

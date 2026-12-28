@@ -3302,7 +3302,6 @@
   "Looking at what can be moved…": "Vérification de ce qui peut être déplacé…",
   "There is nothing on this computer that can be moved.": "Rien sur cet ordinateur ne peut être déplacé.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} y est déjà connecté. Supprimez-le d’abord là-bas si vous voulez déplacer celui-ci.",
-  "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} n’y fonctionne pas et reste sur cet ordinateur. Vous voyez ces discussions en choisissant « Cet ordinateur » sous « Les discussions affichées par cette application ».",
   "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal n’est pas déplacé et reste sur cet ordinateur. Vous pouvez aussi l’y connecter, si cet Atrium le propose.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Vos connexions, messages et fichiers sont envoyés chiffrés, mais conservés sur ce serveur, où la personne qui le gère peut les lire.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Un réseau peut vous déconnecter, car vous vous connectez soudain depuis un autre endroit. Reconnectez-le alors là-bas.",
@@ -5278,5 +5277,19 @@
   "You chose no mailbox, so agents see no mail.": "Vous n’avez choisi aucune boîte mail, donc les agents ne voient aucun e-mail.",
   "You chose no calendar, so agents see no events.": "Vous n’avez choisi aucun agenda, donc les agents ne voient aucun événement.",
   "You have no mailboxes yet.": "Vous n’avez pas encore de boîte mail.",
-  "You have no calendars yet.": "Vous n’avez pas encore d’agenda."
+  "You have no calendars yet.": "Vous n’avez pas encore d’agenda.",
+  "One of them is in the Cloud and the other on your computer. Atrium cannot put those together yet.": "L’un est dans le Cloud et l’autre sur votre ordinateur. Atrium ne peut pas encore les fusionner.",
+  "On this computer": "Sur cet ordinateur",
+  "on this computer": "sur cet ordinateur",
+  "on your computer": "sur votre ordinateur",
+  "{0} (on this computer)": "{0} (sur cet ordinateur)",
+  "{0} (on your computer)": "{0} (sur votre ordinateur)",
+  "Snapchat does not work in the Cloud. Connect it in the Atrium app on your computer, and show the chats of that computer here as well.": "Snapchat ne fonctionne pas dans le Cloud. Connectez-le dans l’application Atrium sur votre ordinateur et affichez aussi ici les discussions de cet ordinateur.",
+  "Snapchat does not work in the Cloud, only on this computer.": "Snapchat ne fonctionne pas dans le Cloud, seulement sur cet ordinateur.",
+  "Also show the chats of this computer": "Afficher aussi les discussions de cet ordinateur",
+  "Also show the chats of your computer": "Afficher aussi les discussions de votre ordinateur",
+  "Puts the networks that are only connected here, such as Snapchat, in one list with the other chats. They work while this computer is on.": "Réunit dans une seule liste les réseaux connectés uniquement ici, comme Snapchat, et les autres discussions. Ils fonctionnent tant que cet ordinateur est allumé.",
+  "Puts the networks that are only connected on your computer, such as Snapchat, in one list with those of the Cloud. That computer has to be on, with “Open this computer elsewhere” turned on in its settings.": "Réunit dans une seule liste les réseaux connectés uniquement sur votre ordinateur, comme Snapchat, et ceux du Cloud. Cet ordinateur doit être allumé, avec « Ouvrir cet ordinateur ailleurs » activé dans ses réglages.",
+  "{0} does not work there and stays on this computer. Its chats show beside the others.": "{0} n’y fonctionne pas et reste sur cet ordinateur. Ses discussions s’affichent avec les autres.",
+  "Sign in to this account in the Atrium app on your computer.": "Connectez-vous à ce compte dans l’application Atrium sur votre ordinateur."
 }

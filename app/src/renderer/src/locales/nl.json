@@ -3302,7 +3302,6 @@
   "Looking at what can be moved…": "Kijken wat er verhuisd kan worden…",
   "There is nothing on this computer that can be moved.": "Er is op deze computer niets dat verhuisd kan worden.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} is daar al gekoppeld. Verwijder het daar eerst als je deze wilt verhuizen.",
-  "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} werkt daar niet en blijft op deze computer. Je ziet die chats als je ‘Deze computer’ kiest onder ‘Welke chats deze app toont’.",
   "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal verhuist niet mee en blijft op deze computer. Je kunt het daar ook koppelen, als die Atrium het aanbiedt.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Je aanmeldingen, berichten en bestanden worden versleuteld verstuurd, maar staan op die server waar de beheerder ze kan lezen.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Een netwerk kan je uitloggen, omdat je opeens vanaf een andere plek verbindt. Koppel het daar dan opnieuw.",
@@ -5278,5 +5277,19 @@
   "You chose no mailbox, so agents see no mail.": "Je hebt geen mailbox gekozen, dus agents zien geen mail.",
   "You chose no calendar, so agents see no events.": "Je hebt geen agenda gekozen, dus agents zien geen afspraken.",
   "You have no mailboxes yet.": "Je hebt nog geen mailboxen.",
-  "You have no calendars yet.": "Je hebt nog geen agenda's."
+  "You have no calendars yet.": "Je hebt nog geen agenda's.",
+  "One of them is in the Cloud and the other on your computer. Atrium cannot put those together yet.": "De ene staat in de Cloud en de andere op je computer. Atrium kan die nog niet samenvoegen.",
+  "On this computer": "Op deze computer",
+  "on this computer": "op deze computer",
+  "on your computer": "op je computer",
+  "{0} (on this computer)": "{0} (op deze computer)",
+  "{0} (on your computer)": "{0} (op je computer)",
+  "Snapchat does not work in the Cloud. Connect it in the Atrium app on your computer, and show the chats of that computer here as well.": "Snapchat werkt niet in de Cloud. Koppel het in de Atrium-app op je computer en toon de chats van die computer hier ook.",
+  "Snapchat does not work in the Cloud, only on this computer.": "Snapchat werkt niet in de Cloud, alleen op deze computer.",
+  "Also show the chats of this computer": "Toon ook de chats van deze computer",
+  "Also show the chats of your computer": "Toon ook de chats van je computer",
+  "Puts the networks that are only connected here, such as Snapchat, in one list with the other chats. They work while this computer is on.": "Zet de netwerken die alleen hier gekoppeld zijn, zoals Snapchat, in één lijst met de andere chats. Ze werken zolang deze computer aanstaat.",
+  "Puts the networks that are only connected on your computer, such as Snapchat, in one list with those of the Cloud. That computer has to be on, with “Open this computer elsewhere” turned on in its settings.": "Zet de netwerken die alleen op je computer gekoppeld zijn, zoals Snapchat, in één lijst met die van de Cloud. Die computer moet aanstaan, met ‘Deze computer op andere apparaten openen’ aan in de instellingen.",
+  "{0} does not work there and stays on this computer. Its chats show beside the others.": "{0} werkt daar niet en blijft op deze computer. De chats staan tussen de andere.",
+  "Sign in to this account in the Atrium app on your computer.": "Log in op dit account in de Atrium-app op je computer."
 }
