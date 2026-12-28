@@ -276,6 +276,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A mail scrolls as a whole: the sender, dates and earlier mails above it scroll away and only its title stays, so there is much more room to read, above all on a phone.
 - Mail uses the whole width of a phone. The strip with icons beside your mail is gone: the menu button at the top left opens your mailboxes and pages with their names, and **New mail** is above the list.
 - The side bar shows how many chats and mails are unread, instead of only a dot.
 - On a Mac the icon in the Dock no longer bounces for every new message or mail. The number on the icon and the notifications stay.
