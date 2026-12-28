@@ -94,8 +94,9 @@ The button with the sliders above the calendar, or Settings, Appearance, More op
 - the day the week starts on, weekends, week numbers, and whether what is over fades
 
 The palette next to a calendar at the side gives it another colour. The palette next to the name of a group
-does that for all its calendars at once, and shows or hides them all. The colours are only in Atrium. These choices, and
-which events you merged, go along with your [account](sync.md). Of a merged event that is a code made from its
+does that for all its calendars at once, and shows or hides them all. The colours are only in Atrium. All
+events of a calendar with a colour of yours get it, also those that came with one of their own. These choices,
+and which events you merged, go along with your [account](sync.md). Of a merged event that is a code made from its
 title and calendar, not the title itself.
 
 ## Fast, also without internet
