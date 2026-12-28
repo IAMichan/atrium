@@ -5,6 +5,7 @@ import { isComposing } from '@/lib/keys'
 import { colorName, LABEL_COLORS } from '@/lib/labels'
 import { newTxnId } from '@/lib/id'
 import { useStore } from '@/store'
+import { setLabels } from '../chatActions'
 import { useConversationByKey, Empty, Modal, closeDialog, useAction } from './kit'
 import { LABEL_ICONS, LabelIcon } from '@/components/LabelIcon'
 
@@ -26,14 +27,6 @@ function hoursText(label: Label): string | null {
             .map((d) => (DAY_NAMES[d] ?? '').slice(0, 3))
             .join(', ')
   return `${h.from} to ${h.to}, ${days}`
-}
-
-/** Gives every chat of a conversation these labels. */
-async function setLabels(chatIds: string[], ids: string[]): Promise<void> {
-  const updated = await Promise.all(chatIds.map((id) => getClient().setChatLabels(id, ids)))
-  useStore.setState((s) => ({
-    chats: { ...s.chats, ...Object.fromEntries(updated.map((c) => [c.id, c])) },
-  }))
 }
 
 export function LabelsDialog({ chatKey }: { chatKey: string }) {

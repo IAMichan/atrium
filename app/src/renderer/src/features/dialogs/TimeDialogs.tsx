@@ -265,12 +265,12 @@ export function RescheduleDialog({ id }: { id: string }) {
   }
 
   const changed = text.trim() !== item.text || at !== item.send_at
-  const save = (): void => {
-    if (!at || !text.trim() || !changed) return
+  const save = (when = at): void => {
+    if (!when || !text.trim() || (text.trim() === item.text && when === item.send_at)) return
     void run(async () => {
       const saved = await getClient().patchScheduled(item.id, {
         text: text.trim() !== item.text ? text.trim() : undefined,
-        send_at: at !== item.send_at ? at : undefined,
+        send_at: when !== item.send_at ? when : undefined,
       })
       useStore.setState((s) => ({ scheduled: { ...s.scheduled, [saved.id]: saved } }))
       closeDialog()
@@ -307,7 +307,7 @@ export function RescheduleDialog({ id }: { id: string }) {
       sub={item.error ? undefined : `Now set for ${describeWhen(item.send_at, Date.now())}.`}
       width={420}
       onClose={closeDialog}
-      onSubmit={removing ? remove : save}
+      onSubmit={() => (removing ? remove() : save())}
       busy={busy}
       error={error ?? (item.error ? `It could not be sent: ${td(item.error)}` : null)}
       foot={
@@ -367,7 +367,7 @@ export function RescheduleDialog({ id }: { id: string }) {
       {item.cancel_on_reply && (
         <p className="dlg-note">Not sent if the other side replies first.</p>
       )}
-      <WhenPicker value={at} onChange={setAt} autoFocusText={false} />
+      <WhenPicker value={at} onChange={setAt} onCommit={save} autoFocusText={false} />
     </Modal>
   )
 }
