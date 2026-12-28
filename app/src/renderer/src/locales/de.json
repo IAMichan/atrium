@@ -3184,6 +3184,8 @@
   "Shows the mail of all inboxes in All chats and Unread, in one list by date. The mail screen stays as it is.": "Zeigt die E-Mails aller Posteingänge in „Alle Chats“ und „Ungelesen“, in einer Liste nach Datum. Die Mail-Ansicht bleibt, wie sie ist.",
   "Load pictures in mail": "Bilder in E-Mails laden",
   "Pictures from the internet show when you open a mail. They tell the sender that you opened it. In junk they always wait for a click.": "Bilder aus dem Internet erscheinen, wenn du eine E-Mail öffnest. Sie verraten dem Absender, dass du sie geöffnet hast. Im Spam warten sie immer auf einen Klick.",
+  "Logos of senders": "Logos von Absendern",
+  "Atrium gets the icon of an organisation from its own website and keeps it here. That site sees your IP address, but not your address or that you got mail. Not for junk.": "Atrium holt das Symbol einer Organisation von ihrer eigenen Website und bewahrt es hier auf. Diese Website sieht deine IP-Adresse, aber nicht deine E-Mail-Adresse oder dass du E-Mails bekommen hast. Nicht bei Spam.",
   "Microsoft 365 or Outlook.com": "Microsoft 365 oder Outlook.com",
   "You sign in with your own browser, often with one click. Your mail is then in Atrium itself.": "Du meldest dich in deinem eigenen Browser an, oft mit einem Klick. Danach sind deine E-Mails direkt in Atrium.",
   "Outlook for work or school, as a web page": "Outlook für Arbeit oder Schule, als Webseite",
