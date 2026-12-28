@@ -38,7 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Change a signature with formatting in Atrium: Mail, Signatures and templates, **Edit signature**. Make the photo or logo smaller by dragging a corner or with a fixed width, crop or replace it, and change the text, fonts, colors and links, in the app and in the browser. The buttons for a picture are there while you write a mail too ([docs/mail.md](docs/mail.md)).
+- Change a signature with formatting in Atrium: Mail, Signatures and templates, **Edit signature**. Make the photo or logo smaller by dragging a corner or with a fixed width, crop or replace it, and change the text, fonts, colors and links, in the app and in the browser. The page shows the whole signature without scrolling, and turning one into plain text has an undo. The buttons for a picture are there while you write a mail too ([docs/mail.md](docs/mail.md)).
 - AI agents can do much more in Atrium: read your calendars, find free time and make, change or delete events; read voice messages with the speech model on your computer; make rules for chats and words that notify; see calls and numbers; set your status on Teams; and manage groups, with the description, admins, invite links and who may join. With **Ask me first** you see the whole event, rule or status before it happens ([docs/ai-agents.md](docs/ai-agents.md)).
 - What agents may do with your calendar is a setting of its own, as it is for mail: nothing, read only, ask me or everything. It starts with nothing, also when agents may do everything with your chats ([docs/ai-agents.md](docs/ai-agents.md#calendar)).
 - AI agents can manage your mail much better: attach files, forward a mail with its files, tidy up everything that a filter finds after showing you what that is, make folders, put rules in another order and read several mails at once. A mail with files always waits for your yes, also when agents may send without asking ([docs/ai-agents.md](docs/ai-agents.md#mail)).
@@ -348,6 +348,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Atrium connects again within half a minute when the network changes while it is open, such as when you turn a VPN off. It kept using the old connection, and said for many minutes that your always-on Atrium could not be reached.
 - Messages that somebody sends within the same second stay in the order they were sent, so the last one in a chat is also the one that the list of chats shows.
 - An emoji that a Slack workspace, Discord server or Telegram made itself shows as its picture in a reaction, instead of as an address, and you can join in with it.
 - Removing somebody from a small Telegram group works, and Atrium no longer offers to unblock somebody on LinkedIn, which only LinkedIn itself can do.
