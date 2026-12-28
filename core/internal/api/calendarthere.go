@@ -155,17 +155,37 @@ func (s *Server) calendarChangedThere(ctx context.Context) bool {
 // --- for agents ---------------------------------------------------------------------------------------
 
 func (s *Server) shownEvent(ctx context.Context, id string) (*calendar.Event, error) {
-	if s.calendarsThere(ctx) {
-		return one(ctx, s, "/v1/calendar/events/", id, func(e *calendar.Event) string { return e.ID })
+	if !s.calendarsThere(ctx) {
+		return s.Calendar.Event(ctx, id)
 	}
-	return s.Calendar.Event(ctx, id)
+	e, err := one(ctx, s, "/v1/calendar/events/", id, func(e *calendar.Event) string { return e.ID })
+	if err != nil {
+		return nil, err
+	}
+	if !calendar.Reaches(ctx, e.CalendarID) {
+		return nil, store.ErrNotFound
+	}
+	e.HideOthers(ctx)
+	return e, nil
+}
+
+func (s *Server) shownOverview(ctx context.Context) (*calendar.Overview, error) {
+	if !s.calendarsThere(ctx) {
+		return s.Calendar.Overview(ctx)
+	}
+	all, err := fromThere[calendar.Overview](ctx, s, "/v1/calendar")
+	if err != nil {
+		return nil, err
+	}
+	all.Limit(ctx)
+	return &all, nil
 }
 
 func (s *Server) shownCalendar(ctx context.Context, id string) (*calendar.Calendar, error) {
 	if !s.calendarsThere(ctx) {
 		return s.Calendar.Calendar(ctx, id)
 	}
-	all, err := fromThere[calendar.Overview](ctx, s, "/v1/calendar")
+	all, err := s.shownOverview(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +195,81 @@ func (s *Server) shownCalendar(ctx context.Context, id string) (*calendar.Calend
 		}
 	}
 	return nil, store.ErrNotFound
+}
+
+// passCalendarOn sends a call of an agent about the calendars to the followed Atrium. That does not
+// know which calendars the person shares with agents, so this side checks what goes there and what
+// comes back. A route that is not named here stays closed when only some are shared.
+func (s *Server) passCalendarOn(w http.ResponseWriter, r *http.Request, pattern string, body []byte) {
+	ctx := r.Context()
+	if !calendar.Limited(ctx) {
+		s.passOn(w, r)
+		return
+	}
+	answer := func(fn func() (any, error)) {
+		s.respond(w, r, func(http.ResponseWriter, *http.Request) (any, error) { return fn() })
+	}
+	_, id, _ := strings.Cut(r.URL.Path, "/calendar/events/")
+	var err error
+	switch pattern {
+	case "GET /v1/calendar":
+		answer(func() (any, error) { return s.shownOverview(ctx) })
+		return
+	case "GET /v1/calendar/events":
+		answer(func() (any, error) { return s.eventsThere(ctx, r.URL.RequestURI(), 0) })
+		return
+	case "GET /v1/calendar/search":
+		// The other side counts closed calendars too, so ask for the most it gives.
+		q := r.URL.Query()
+		most := queryInt(r, "limit")
+		if most <= 0 {
+			most = 30
+		}
+		q.Set("limit", "100")
+		answer(func() (any, error) { return s.eventsThere(ctx, r.URL.Path+"?"+q.Encode(), most) })
+		return
+	case "GET /v1/calendar/events/{id}":
+		answer(func() (any, error) { return s.shownEvent(ctx, id) })
+		return
+	case "PUT /v1/calendar/events/{id}", "DELETE /v1/calendar/events/{id}":
+		_, err = s.shownEvent(ctx, id)
+	case "POST /v1/calendar/events":
+		var in calendar.Draft
+		if json.Unmarshal(body, &in) != nil || !calendar.Reaches(ctx, in.CalendarID) {
+			err = store.ErrNotFound
+		}
+	case "PATCH /v1/calendar/calendars/{id}":
+		if _, id, _ = strings.Cut(r.URL.Path, "/calendar/calendars/"); !calendar.Reaches(ctx, id) {
+			err = store.ErrNotFound
+		}
+	case "POST /v1/calendar/refresh":
+	default:
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		answer(func() (any, error) { return nil, err })
+		return
+	}
+	s.passOn(w, r)
+}
+
+// eventsThere reads a list of events of the followed Atrium as the context may see it, at most `most`
+// unless that is 0.
+func (s *Server) eventsThere(ctx context.Context, path string, most int) ([]json.RawMessage, error) {
+	list, err := fromThere[[]json.RawMessage](ctx, s, path)
+	if err != nil {
+		return nil, err
+	}
+	out := []json.RawMessage{}
+	for _, raw := range list {
+		if most > 0 && len(out) == most {
+			break
+		}
+		if raw = calendar.Shown(ctx, raw); raw != nil {
+			out = append(out, raw)
+		}
+	}
+	return out, nil
 }
 
 // --- giving accounts away -------------------------------------------------------------------------------

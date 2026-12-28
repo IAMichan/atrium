@@ -137,6 +137,6 @@ be there. They then work in the browser and on all your computers, also when tho
 - Of an event of Microsoft that repeats, Atrium only knows that it does, and not how often.
 - Without the [cloud](#in-the-cloud) your calendars stay on the computer where you connected them. They do not
   sync to your other computers. In the [browser](web.md#calendar) you see them through that computer.
-- AI agents can ask you to connect a calendar, but see nothing of it, unless you choose otherwise in Settings, AI and speech ([docs](ai-agents.md#calendar)).
+- AI agents can ask you to connect a calendar, but see nothing of it, unless you choose otherwise in Settings, AI and speech ([docs](ai-agents.md#calendar)). There you can also choose which calendars they get.
 
 What is stored where is in [Privacy](privacy.md).

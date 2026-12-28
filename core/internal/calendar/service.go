@@ -330,6 +330,8 @@ type Overview struct {
 	Calendars []Calendar `json:"calendars"`
 	From      int64      `json:"from"`
 	To        int64      `json:"to"`
+	// NotShared is how many calendars the person keeps from the agent that asks.
+	NotShared int `json:"not_shared,omitempty"`
 	// Server is set on an always-on Atrium, with the time zone that it counts days in.
 	Server bool   `json:"server,omitempty"`
 	Zone   string `json:"zone,omitempty"`
@@ -352,6 +354,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	if s.server {
 		out.Zone = s.here().String()
 	}
+	out.Limit(ctx)
 	return out, nil
 }
 
@@ -385,21 +388,37 @@ func (s *Service) Events(ctx context.Context, from, to int64) ([]json.RawMessage
 	if to <= from || to-from > 800*24*time.Hour.Milliseconds() {
 		return nil, invalid("Ask for at most two years of events")
 	}
-	return s.db.events(ctx, from, to)
+	list, err := s.db.events(ctx, from, to)
+	if err != nil || !Limited(ctx) {
+		return list, err
+	}
+	out := []json.RawMessage{}
+	for _, raw := range list {
+		if raw = Shown(ctx, raw); raw != nil {
+			out = append(out, raw)
+		}
+	}
+	return out, nil
 }
 
-// CalendarPatch is what the person chooses about a calendar.
 // Event gives one event, or one time of an event that repeats.
 func (s *Service) Event(ctx context.Context, id string) (*Event, error) {
 	e, err := s.db.event(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	if !Reaches(ctx, e.CalendarID) {
+		return nil, ErrNotFound
+	}
+	e.HideOthers(ctx)
 	return &e, nil
 }
 
 // Calendar gives one calendar.
 func (s *Service) Calendar(ctx context.Context, id string) (*Calendar, error) {
+	if !Reaches(ctx, id) {
+		return nil, ErrNotFound
+	}
 	c, err := s.db.calendar(ctx, id)
 	if err != nil {
 		return nil, err
@@ -414,11 +433,15 @@ func (d Draft) Checked(was *Event) (Draft, error) {
 	return d, d.check()
 }
 
+// CalendarPatch is what the person chooses about a calendar.
 type CalendarPatch struct {
 	Visible *bool `json:"visible"`
 }
 
 func (s *Service) PatchCalendar(ctx context.Context, id string, p CalendarPatch) (*Calendar, error) {
+	if !Reaches(ctx, id) {
+		return nil, ErrNotFound
+	}
 	if p.Visible != nil {
 		if _, err := s.db.w.ExecContext(ctx, `UPDATE calendars SET visible = ? WHERE id = ?`, *p.Visible, id); err != nil {
 			return nil, err
@@ -600,6 +623,9 @@ func (s *Service) Remove(ctx context.Context, id string) error {
 // --- changing events ----------------------------------------------------------
 
 func (s *Service) place(ctx context.Context, calendarID string) (*Account, *Calendar, error) {
+	if !Reaches(ctx, calendarID) {
+		return nil, nil, ErrNotFound
+	}
 	c, err := s.db.calendar(ctx, calendarID)
 	if err != nil {
 		return nil, nil, err

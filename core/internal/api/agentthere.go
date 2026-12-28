@@ -328,6 +328,10 @@ func (s *Server) agentTarget(api http.Handler, call agentCall, body []byte) http
 			return
 		}
 		defer stop()
+		if calendarRoutes[call.pattern] {
+			s.passCalendarOn(w, r, call.pattern, body)
+			return
+		}
 		s.passOn(w, r)
 	})
 }
