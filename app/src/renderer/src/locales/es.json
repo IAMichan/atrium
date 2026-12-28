@@ -5046,6 +5046,7 @@
   "New mail came in this folder in the meantime, so nothing was removed. Look again and try once more": "Entretanto llegó correo nuevo a esta carpeta, así que no se eliminó nada. Vuelve a mirar e inténtalo de nuevo",
   "There are folders in this folder. Remove those first": "Hay carpetas dentro de esta carpeta. Elimínalas primero",
   "The rule “{0}” moves mail to this folder. Change or remove that rule first": "La regla «{0}» mueve correo a esta carpeta. Cambia o elimina primero esa regla",
+  "The mail server did not move this mail. Try again later. It said: {0}": "El servidor de correo no movió este correo. Vuelve a intentarlo más tarde. El servidor dijo: {0}",
   "The mail server did not remove this folder: {0}": "El servidor de correo no eliminó esta carpeta: {0}",
   "The mail server did not move the mail in this folder to the trash, so the folder is still there: {0}": "El servidor de correo no movió el correo de esta carpeta a la papelera, así que la carpeta sigue ahí: {0}",
   "The mailbox needs this folder, so it stays as it is": "El buzón necesita esta carpeta, así que se queda como está",
