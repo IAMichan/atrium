@@ -264,6 +264,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Outlook web mailboxes open older sent conversations and search results faster. Empty folders finish loading sooner when Outlook confirms there are no messages.
 - Mail in **Sent Items** opens faster in Outlook web mailboxes. Atrium can reuse an idle Outlook page and returns it to the inbox after reading the message.
+- Scrolling up at the top of your mail checks for new mail, as the button does. On a phone or tablet you pull the list down and let go.
 - On a phone the title, the search field and the filters above your mail scroll away with the list, which leaves more room for the mail. The title also sits a little higher.
 - The dot of unread mail stands before the photo, so all names start at the same place. Unread chats have the same dot, grey when the chat is muted, and keep the number at the end.
 - Writing from an Outlook mailbox on the web works as in Outlook: your signature is under the text, with its formatting and logo, and you can change it for that one mail. What you see is what goes out. Below an answer or a forward you see the old mail ([docs/mail.md](docs/mail.md)).
