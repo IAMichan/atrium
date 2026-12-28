@@ -83,6 +83,20 @@ var agentCalls = []agentCall{
 	{"GET /v1/triggers", agent.LevelRead, ""},
 	{"GET /v1/storage", agent.LevelRead, ""},
 	{"GET /v1/sync/status", agent.LevelRead, ""},
+	{"GET /v1/calls/history", agent.LevelRead, ""},
+	{"GET /v1/stats/chats", agent.LevelRead, ""},
+	{"GET /v1/stats/years/{year}", agent.LevelRead, ""},
+	{"GET /v1/rules", agent.LevelRead, ""},
+	{"POST /v1/rules/try", agent.LevelRead, ""},
+	{"GET /v1/rules/log", agent.LevelRead, ""},
+	{"GET /v1/alert-words", agent.LevelRead, ""},
+	{"GET /v1/accounts/{id}/status", agent.LevelRead, ""},
+	{"POST /v1/accounts/{id}/invites", agent.LevelRead, ""},
+	{"GET /v1/chats/{id}/join-requests", agent.LevelRead, ""},
+	{"GET /v1/calendar", agent.LevelRead, ""},
+	{"GET /v1/calendar/events", agent.LevelRead, ""},
+	{"GET /v1/calendar/events/{id}", agent.LevelRead, ""},
+	{"POST /v1/calendar/refresh", agent.LevelRead, ""},
 
 	// The questions name a chat the way the person sees it, so an agent may not choose that name.
 	{"PATCH /v1/chats", agent.LevelAsk, "rename_chat"},
@@ -108,6 +122,28 @@ var agentCalls = []agentCall{
 	{"POST /v1/history", agent.LevelAsk, "import_history"},
 	{"POST /v1/sync/now", agent.LevelAsk, ""},
 
+	// A rule goes on after the agent is gone, and can hide messages, so the person sees it first.
+	{"POST /v1/rules", agent.LevelAsk, "save_rule"},
+	{"DELETE /v1/rules/{id}", agent.LevelAsk, ""},
+	{"POST /v1/rules/order", agent.LevelAsk, ""},
+	{"POST /v1/rules/log/{n}/undo", agent.LevelAsk, ""},
+	{"PUT /v1/alert-words", agent.LevelAsk, ""},
+	{"POST /v1/accounts/{id}/meetings", agent.LevelAsk, ""},
+	{"PATCH /v1/calendar/calendars/{id}", agent.LevelAsk, ""},
+	// Others can share a calendar, and what is gone at its provider does not come back.
+	{"POST /v1/calendar/events", agent.LevelAsk, "add_event"},
+	{"PUT /v1/calendar/events/{id}", agent.LevelAsk, "change_event"},
+	{"DELETE /v1/calendar/events/{id}", agent.LevelAsk, "delete_event"},
+
+	{"PUT /v1/accounts/{id}/status", agent.LevelAsk, "work_status"},
+	{"POST /v1/accounts/{id}/join", agent.LevelAsk, "join"},
+	{"POST /v1/messages/{id}/join", agent.LevelAsk, "join_invite"},
+	{"POST /v1/messages/{id}/press", agent.LevelAsk, "press"},
+	{"POST /v1/chats/{id}/contacts", agent.LevelAsk, "contacts"},
+	{"PUT /v1/chats/{id}/topic", agent.LevelAsk, "topic"},
+	{"PUT /v1/chats/{id}/members/{person}/admin", agent.LevelAsk, "admin"},
+	{"POST /v1/chats/{id}/invite-link", agent.LevelAsk, "invite_link"},
+	{"PUT /v1/chats/{id}/join-requests/{person}", agent.LevelAsk, "join_request"},
 	{"POST /v1/chats/{id}/read", agent.LevelAsk, "read_receipt"},
 	{"POST /v1/chats/{id}/messages", agent.LevelAsk, "send"},
 	{"POST /v1/chats/{id}/polls", agent.LevelAsk, "poll"},
@@ -160,7 +196,7 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		return
 	}
 	from := s.shown()
-	if from != "" && !opensThere(call.pattern) && !ownRoutes[call.pattern] {
+	if from != "" && !opensThere(call.pattern) && !ownRoutes[call.pattern] && !calendarRoutes[call.pattern] {
 		fail(onlyHere())
 		return
 	}
@@ -220,7 +256,7 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		if err != nil {
 			return nil, err
 		}
-		if s.shown() != from {
+		if s.shown() != from && !calendarRoutes[call.pattern] {
 			return nil, errors.New("Atrium shows other chats now, so nothing was done") //nolint:revive,staticcheck // a sentence for people
 		}
 		if call.notice != alwaysAsk {
@@ -244,8 +280,11 @@ func sameAct(shown, now agent.Act) bool {
 	answers := shown.Kind == "send" || shown.Kind == "schedule"
 	return shown.Kind == now.Kind && shown.Chat == now.Chat && shown.ChatWas == now.ChatWas && shown.Name == now.Name &&
 		slices.Equal(shown.People, now.People) && shown.Text == now.Text && shown.File == now.File && shown.Size == now.Size &&
-		shown.At == now.At && shown.Network == now.Network && shown.AskPhone == now.AskPhone && (answers || shown.Was == now.Was)
+		shown.At == now.At && shown.Network == now.Network && shown.AskPhone == now.AskPhone && (answers || shown.Was == now.Was) &&
+		sameEvent(shown.Event, now.Event) && sameEvent(shown.EventWas, now.EventWas)
 }
+
+func sameEvent(a, b *agent.ActEvent) bool { return a == b || a != nil && b != nil && *a == *b }
 
 // ownTxn gives what an agent sends a new client_txn_id. With that of an earlier message the network
 // would send that one again, and not what the person was asked about.
@@ -505,6 +544,9 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 			return act, err
 		}
 		act.Network = acc.Network
+		if call.notice == "work_status" || call.notice == "join" {
+			act.Name = cmp.Or(acc.CustomName, acc.DisplayName, acc.Handle) // there can be more accounts of one network
+		}
 	case strings.HasPrefix(path, "scheduled/"):
 		planned, err := s.shownScheduled(ctx, id)
 		if err != nil {
@@ -524,6 +566,9 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 			}
 		}
 		return act, nil
+	case strings.HasPrefix(path, "calendar/"):
+		err := s.describeEvent(r, &act, body)
+		return act, calendarError(err)
 	}
 
 	if len(in.Mentions) > 0 && chat != nil {
@@ -634,6 +679,9 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		}
 	case "disappearing":
 		act.Seconds = in.Seconds
+	default:
+		err := s.describeMore(r, call, body, &act, chat, msg)
+		return act, err
 	case "import_history":
 		// Without a name the route means WhatsApp.
 		act.Network, act.AskPhone = cmp.Or(in.Network, "whatsapp"), in.AskPhone

@@ -789,6 +789,28 @@ export interface AgentAct {
   as_agent?: boolean
   /** The import of older messages asks the user's phone too. */
   ask_phone?: boolean
+  /** An event as it will be, and as it is now. */
+  event?: AgentActEvent
+  event_was?: AgentActEvent
+  /** A rule for chats as it will be; one with an id is there already. */
+  rule?: NewChatRule & { id?: string }
+  /** Only what changes. */
+  work_status?: { availability?: Availability; note?: string; away?: AwayReply }
+}
+
+export interface AgentActEvent {
+  calendar: string
+  title: string
+  start?: number
+  end?: number
+  /** For whole days, as "2026-12-28". */
+  day?: string
+  last_day?: string
+  place?: string
+  notes?: string
+  link?: string
+  repeat?: 'day' | 'week' | 'month' | 'year'
+  guests?: number
 }
 
 export interface StyleCount {

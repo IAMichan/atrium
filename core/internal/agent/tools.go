@@ -51,7 +51,8 @@ func (t tool) do(ctx context.Context, c *client, raw json.RawMessage) (any, erro
 	return shape(out, t.detail), nil
 }
 
-var tools = slices.Concat(accountTools, readTools, sendTools, otherTools, organizeTools, groupTools, mailTools, mailToolsExtra, appTools)
+var tools = slices.Concat(accountTools, statusTools, readTools, moreReadTools, sendTools, moreSendTools, otherTools, organizeTools, ruleTools,
+	groupTools, moreGroupTools, calendarTools, mailTools, mailToolsExtra, appTools)
 
 func findTool(name string) (tool, bool) {
 	i := slices.IndexFunc(tools, func(t tool) bool { return t.name == name })
@@ -59,6 +60,26 @@ func findTool(name string) (tool, bool) {
 		return tool{}, false
 	}
 	return tools[i], true
+}
+
+// groupNames are the groups of tools, in their order.
+func groupNames() []string {
+	out := []string{}
+	for _, t := range tools {
+		if !slices.Contains(out, t.group) {
+			out = append(out, t.group)
+		}
+	}
+	return out
+}
+
+func findGroup(name string) (string, bool) {
+	for _, g := range groupNames() {
+		if strings.EqualFold(g, strings.TrimSpace(name)) {
+			return g, true
+		}
+	}
+	return "", false
 }
 
 // path fills ids into a route.

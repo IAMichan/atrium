@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -29,6 +30,10 @@ func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	route("GET /v1/agent/requests/{id}", s.agentCheck)
 	s.agentMailRoutes(mux, route)
 	route("POST /v1/agent/files", s.agentFile)
+	route("GET /v1/agent/tools", func(http.ResponseWriter, *http.Request) (any, error) {
+		return map[string]any{"tools": s.Agent.Tools()}, nil
+	})
+	route("POST /v1/agent/tools/{name}", s.agentTool)
 	mux.HandleFunc("POST /v1/agent/app", s.agentApp)
 	for _, call := range agentCalls {
 		mux.HandleFunc(strings.Replace(call.pattern, "/v1/", "/v1/agent/", 1), func(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +212,23 @@ func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error
 		return agentResult(s.doAct(r)) // the core does these itself
 	}
 	return agentResult(s.agentRequests.Set(id, in.Status, in.AccountID))
+}
+
+// agentTool runs a tool as MCP does. The tool makes its own calls with the key of the agent, which
+// check the level and ask the person.
+func (s *Server) agentTool(w http.ResponseWriter, r *http.Request) (any, error) {
+	in, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
+	if err != nil {
+		return nil, badRequest("The request is too large")
+	}
+	out, err := s.Agent.Call(r.Context(), r.PathValue("name"), in)
+	switch {
+	case errors.Is(err, agent.ErrNoTool):
+		return nil, &apiError{http.StatusNotFound, "not_found", "There is no such tool. See GET /v1/agent/tools"}
+	case err != nil:
+		return nil, badRequest(sentence(err.Error()))
+	}
+	return out, nil
 }
 
 func agentResult(out agent.Request, err error) (any, error) {

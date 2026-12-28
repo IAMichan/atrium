@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 // What an agent can ask for. The person answers in the app.
@@ -141,6 +142,29 @@ type Act struct {
 	AsAgent bool `json:"as_agent,omitempty"`
 	// AskPhone says that an import of older messages asks the phone of the person too.
 	AskPhone bool `json:"ask_phone,omitempty"`
+	// Event is an event as it will be, EventWas as it is now.
+	Event    *ActEvent `json:"event,omitempty"`
+	EventWas *ActEvent `json:"event_was,omitempty"`
+	// Rule is a rule for chats as it will be.
+	Rule *model.ChatRule `json:"rule,omitempty"`
+	// WorkStatus is what changes of what colleagues see.
+	WorkStatus *model.WorkStatusPatch `json:"work_status,omitempty"`
+}
+
+// ActEvent is an event of a calendar, with everything that the calendar gets.
+type ActEvent struct {
+	Calendar string `json:"calendar"`
+	Title    string `json:"title"`
+	Start    int64  `json:"start,omitempty"`
+	End      int64  `json:"end,omitempty"`
+	Day      string `json:"day,omitempty"`
+	LastDay  string `json:"last_day,omitempty"`
+	Place    string `json:"place,omitempty"`
+	Notes    string `json:"notes,omitempty"`
+	Link     string `json:"link,omitempty"`
+	Repeat   string `json:"repeat,omitempty"`
+	// Guests are other people in it, whom the provider can tell.
+	Guests int `json:"guests,omitempty"`
 }
 
 // MoveAccount is one account to connect. Label says whose it is, for the person.

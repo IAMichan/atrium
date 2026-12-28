@@ -37,9 +37,9 @@ const LEVELS: { value: AgentLevel; label: string }[] = [
 const LEVEL_HINTS: Record<AgentLevel, string> = {
   accounts:
     'See, rename and reconnect your accounts, and ask to add or remove one. No chats, no messages.',
-  read: 'Also read and search all your chats and files, and see your settings. It changes nothing.',
-  ask: 'Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, or does anything else that other people can notice, you see it here and decide.',
-  full: 'Also send, edit and delete messages in your name without asking. A message from someone else could mislead an agent, so only choose this when you trust it.',
+  read: 'Also read and search all your chats, files and calendars, and see your settings. It changes nothing.',
+  ask: 'Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, changes your calendar, or does anything else that other people can notice, you see it here and decide.',
+  full: 'Also send, edit and delete messages in your name and change your calendar without asking. A message from someone else could mislead an agent, so only choose this when you trust it.',
 }
 
 /** The switch for AI agents, and what to paste to connect one. */

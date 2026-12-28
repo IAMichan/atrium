@@ -15,6 +15,9 @@ An AI agent on your computer, such as Claude Code or Codex, can work in Atrium f
    - "Remind me tomorrow at 9 to answer Tom."
    - "Move everything from Beeper to Atrium."
    - "Turn on dark mode and mute notifications until Monday."
+   - "Find an hour with Sanne next week and put it in my calendar."
+   - "What was said in that voice message from Tom?"
+   - "Mute every group chat about the sale from now on."
 
 Atrium has to be open. It works with any client that supports [MCP](https://modelcontextprotocol.io) over stdio.
 
@@ -23,8 +26,8 @@ Atrium has to be open. It works with any client that supports [MCP](https://mode
 | Level | What it adds |
 | --- | --- |
 | **Accounts only** (the start) | See, rename and reconnect your accounts, and ask to add or remove one. |
-| **Read** | Read and search all chats, messages, contacts and files, and see your settings. |
-| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. So does another name for a chat or contact, and merging contacts: the questions name people that way. |
+| **Read** | Read and search all chats, messages, contacts, files and calendars, and see your settings. |
+| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. So does another name for a chat or contact, and merging contacts: the questions name people that way. A change of your calendar and a new or changed rule for chats wait too. |
 | **Everything** | The same, without asking. |
 
 With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. A question that you do not answer expires after 15 minutes, and nothing happens.
@@ -56,11 +59,13 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 
 | | Tools |
 | --- | --- |
-| Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` |
-| Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `get_writing_style` `check_writing` `load_history` `get_history_import` `set_history_import` `list_files` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `fetch_files` `export_chat` `refresh_stories` |
-| Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` `save_writing_style` |
+| Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` `get_work_status` `set_work_status` |
+| Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `get_writing_style` `check_writing` `load_history` `get_history_import` `set_history_import` `list_files` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `fetch_files` `export_chat` `refresh_stories` `transcribe_message` `list_calls` `get_statistics` |
+| Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` `save_writing_style` `send_contact` `press_button` |
 | Organize | `update_chats` `mark_read` `mark_unread` `list_labels` `save_label` `delete_label` `set_chat_labels` `list_reminders` `save_reminder` `delete_reminder` `save_message` `rename_contact` `merge_contacts` `split_contact` `list_merge_suggestions` `dismiss_merge_suggestion` |
-| Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` |
+| Rules | `list_chat_rules` `try_chat_rule` `save_chat_rule` `delete_chat_rule` `order_chat_rules` `list_rule_changes` `undo_rule_change` `get_alert_words` `set_alert_words` |
+| Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` `set_group_description` `set_admin` `get_invite_link` `list_join_requests` `answer_join_request` `look_at_invite` `join_group` `create_meeting` |
+| Calendar | `list_calendars` `list_events` `find_free_time` `create_event` `update_event` `delete_event` `show_calendar` `refresh_calendars` |
 | Agents | `wait_for_message` `list_triggers` `save_trigger` `delete_trigger` |
 | Mail | `mail_overview` `list_mailboxes` `list_mail` `read_mail` `read_mail_conversation` `inspect_mail` `read_mail_invitation` `answer_mail_invitation` `list_mail_folders` `find_mail_people` `find_mail_files` `download_mail_file` `change_mail` `snooze_mail` `remind_mail` `draft_mail` `send_mail` `schedule_mail` `list_planned_mail` `change_planned_mail` `list_newsletters` `unsubscribe_mail` `list_mail_rules` `try_mail_rule` `save_mail_rule` `remove_mail_rule` `undo_mail_rules` `list_mail_templates` `fill_mail_template` `save_mail_template` `set_mail_signature` `add_mailboxes` `update_mailbox` `reconnect_mailbox` `remove_mailbox` |
 | App | `get_settings` `change_settings` `set_chat_options` `open_chat` `update_atrium` `get_storage` `clean_storage` `get_sync_status` `sync_now` |
@@ -68,6 +73,18 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 An agent only sees the tools of the level you chose. When you change the level, it gets the new list at once if it supports that; otherwise start it again.
 
 Reading never marks a chat as read. `mark_read` tells nobody, unless the agent asks for it with `tell_sender`. Not every network can do everything: `get_chat` says what is possible in a chat.
+
+## Calendar
+
+An agent sees the [calendars](calendar.md) in Atrium with the level **Read**, and finds the time that you are free. Making, changing and deleting an event changes it at Google, iCloud or another provider too, so with **Ask me first** you see the whole event first, and what it was. An agent cannot invite people or connect a calendar. The calendars are always those of the computer that the agent runs on.
+
+## Voice messages
+
+`transcribe_message` turns a voice message into text, only with the speech model on this computer (Settings, AI and speech) and while the Atrium window is open. Without that model it is refused: the voice of someone else never goes to a service without your click.
+
+## Ready-made questions
+
+Over MCP Atrium also gives prompts, which many clients show as commands: `catch_up`, `answer`, `plan_day`, `find_a_time` and `tidy_up`. In Claude Code type `/` and look for `atrium`.
 
 ## Older messages, photos and files
 
@@ -128,6 +145,16 @@ atriumd cli wait-for-message --chat-id ID
 - When T3 Code waits for an answer from you in that thread, the messages wait too.
 - Triggers stay on this computer and are not synced.
 
+## Fewer tools
+
+An agent that reads every tool first pays for that. Start it with only the groups you need; those for accounts always come along. The names are in the table above.
+
+```sh
+atriumd mcp --only reading,messages,calendar
+```
+
+This only makes the list shorter. What an agent may do is up to the level.
+
 ## From the command line
 
 Every tool is also a command, for scripts and for agents that work in a terminal. Choose **Command line** in the settings for the full path of the program.
@@ -150,6 +177,18 @@ atriumd cli change-settings theme=dark compact=true
 - Times are `"2026-05-31 09:00"` (your time), ISO 8601, or from now: `+30m`, `+2h`, `+3d`.
 
 The levels are the same as for MCP: a command can do no more than an agent.
+
+## Over HTTP
+
+A script can use the same tools without starting a program. The address and the key are in `access.json` (see [How it works](#how-it-works)); read them again for each run, because they change.
+
+```sh
+cd ~/.config/Atrium/core/agent
+curl -s -H "Authorization: Bearer $(jq -r .token access.json)" \
+  -d '{"query": "from:sanne"}' "$(jq -r .url access.json)/v1/agent/tools/search"
+```
+
+`GET /v1/agent/tools` lists the tools with their arguments. Tools that read or write files on the computer only work with `atriumd cli` and `atriumd mcp`. More in [api.md](api.md#ai-agents).
 
 ## Mail
 
