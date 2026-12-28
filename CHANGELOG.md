@@ -39,12 +39,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Change a signature with formatting in Atrium: Mail, Signatures and templates, **Edit signature**. Make the photo or logo smaller by dragging a corner or with a fixed width, crop or replace it, and change the text, fonts, colors and links, in the app and in the browser. The page shows the whole signature without scrolling, and turning one into plain text has an undo. The buttons for a picture are there while you write a mail too ([docs/mail.md](docs/mail.md)).
+- AI agents can do much more in Atrium: read your calendars, find free time and make, change or delete events; read voice messages with the speech model on your computer; make rules for chats and words that notify; see calls and numbers; set your status on Teams; and manage groups, with the description, admins, invite links and who may join. With **Ask me first** you see the whole event, rule or status before it happens ([docs/ai-agents.md](docs/ai-agents.md)).
+- What agents may do with your calendar is a setting of its own, as it is for mail: nothing, read only, ask me or everything. It starts with nothing, also when agents may do everything with your chats ([docs/ai-agents.md](docs/ai-agents.md#calendar)).
+- AI agents can manage your mail much better: attach files, forward a mail with its files, tidy up everything that a filter finds after showing you what that is, make folders, put rules in another order and read several mails at once. A mail with files always waits for your yes, also when agents may send without asking ([docs/ai-agents.md](docs/ai-agents.md#mail)).
+- For AI agents: ready-made questions such as `catch_up`, `plan_day` and `clean_mail`, a shorter list of tools with `atriumd mcp --only`, calls that can be stopped, and every tool over HTTP for scripts ([docs/ai-agents.md](docs/ai-agents.md#over-http)).
 - Choose which pages are in the side bar, and in which order, as you could already for the bar of a phone: **More**, **Change this bar**, or Settings, Appearance, **Side bar**. The others are under **More**. Your choice syncs, so the app and Atrium in the browser look the same.
 - Your calendars in Atrium. Sign in once to Calendar by Infaris and everything you connected there comes along, or connect Google, iCloud, Microsoft, a CalDAV server or an iCal address. See a day, week, month or list, make, change and delete events, and find them on Today. Drag an event to move it, choose a colour for each calendar, and set how the calendar looks: tinted, solid or outlined events, the height of an hour, working hours, weekends and week numbers. The page opens at once because the events are on your computer. **Mailboxes from Calendar** fills in the addresses of your mailboxes. It works in the browser too; connecting a calendar happens in the app ([docs/calendar.md](docs/calendar.md)).
 - Choose where a chat goes when you delete it: **Only from Atrium** keeps it on the network and on your phone, and **Everywhere** also removes it from your account there. The first works on every network. Old messages do not come back; a new one shows the chat again.
 - Your status on Microsoft Teams: available, busy, away and the others, a status message, and automatic replies while you are away. It is behind **Status** next to the account in Settings, Accounts. The plus in a Teams chat puts the link to a new meeting in your message.
 - Old messages of encrypted Messenger chats: **Old encrypted messages** next to the account asks for your PIN or recovery code of Messenger and then gets them.
 - Sticker packs of WhatsApp, Signal and Telegram: paste the link of a pack in the stickers, and send from it. Moving stickers that Atrium cannot send are left out, and it says how many.
+- Your own stickers of WhatsApp: the stickers show your favourites from WhatsApp and the ones you sent, also from your phone, in the app and in the browser.
 - The buttons below a message of a Telegram bot, and invitations to a WhatsApp group that you can accept in the chat.
 - Read and change the description of a group, make members admin, copy or replace the invite link of a WhatsApp group, let in people who asked to join, and join a WhatsApp or Telegram group or channel with a link. Each only where the network has it.
 - Hidden text on Telegram, Signal and Discord is covered until you press it, also in the list, in notifications and in quotes. Write it yourself as `||text||`, or select text and press **Hidden text**.
@@ -248,9 +253,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The app and the browser no longer call it your always-on Atrium, but simply the Cloud. When the Cloud is full, the browser now says so when it finds none of your computers.
+- The time of a message is now inside its bubble, at the bottom right, in every look and not only in that of Infaris. With the message style **Plain lines** it stays where it was. In a group the photo of the sender stands beside the message itself, no longer beside the time or the reactions under it.
 - Forwarding a message takes two clicks: **Forward** is one of the buttons that show when you point at a message, and every chat in the list has a **Forward** button that sends at once. To forward to more chats, click their names first, as before. If you chose your own buttons in Settings, they stay as they are.
 - Fewer clicks in more places: a time such as **Tomorrow** sets a reminder or schedules a message at once, a click on a chat opens it with what you share from a mail or another program, and a label that you make from a chat is put on that chat.
-- The time of a message is now inside its bubble, at the bottom right, in every look and not only in that of Infaris. With the message style **Plain lines** it stays where it was. In a group the photo of the sender stands beside the message itself, no longer beside the time or the reactions under it.
 - The side bar starts with your chats, then Mail, and then Today and Calendar.
 - Notifications show the messages of a chat in the order they were written, with the newest at the bottom, in the app and in the browser.
 - The chat list opens sooner on computers with a long message history, even while the networks are starting.
@@ -346,6 +352,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Atrium connects again within half a minute when the network changes while it is open, such as when you turn a VPN off. It kept using the old connection, and said for many minutes that your always-on Atrium could not be reached.
+- The stickers of a WhatsApp or Signal chat open again when you have not added a sticker pack. They showed “This part of Atrium stopped working”.
 - Messages that somebody sends within the same second stay in the order they were sent, so the last one in a chat is also the one that the list of chats shows.
 - An emoji that a Slack workspace, Discord server or Telegram made itself shows as its picture in a reaction, instead of as an address, and you can join in with it.
 - Removing somebody from a small Telegram group works, and Atrium no longer offers to unblock somebody on LinkedIn, which only LinkedIn itself can do.

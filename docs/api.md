@@ -94,7 +94,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 | `DELETE /v1/accounts/{id}` | | `204`. Logs out and removes the local data of this account. |
 | `GET /v1/accounts/{id}/status` | | What colleagues see of a Microsoft Teams account: `{availability, note, away?: {on, text, outside?, from?, until?}}`. `availability` is `available`, `busy`, `do_not_disturb`, `be_right_back`, `away` or `offline`, and empty when Teams says something else. `away` are the automatic replies, with `outside` for people of other organisations and `from` and `until` in milliseconds; it is left out when the organisation does not let Atrium see them. `422` on other networks. |
 | `PUT /v1/accounts/{id}/status` | `{availability?, note?, away?}` | `204`. Changes only what is given. `availability: "auto"` lets Teams choose again, and an empty `note` removes it (at most 280 characters). |
-| `GET /v1/accounts/{id}/sticker-packs` | | List of `StickerPack`: `{url, name, added?, stickers?: [{id, media_id, url, mime, label?}], moving?}`, here without the stickers. Only WhatsApp, Signal and Telegram have packs. |
+| `GET /v1/accounts/{id}/sticker-packs` | | List of `StickerPack`: `{url, name, added?, own?, stickers?: [{id, media_id, url, mime, label?}], moving?}`, here without the stickers. Only WhatsApp, Signal and Telegram have packs. WhatsApp also has one with `own`: the favourites of the user there and the stickers they sent. |
 | `POST /v1/accounts/{id}/sticker-packs` | `{url, add?: bool}` | The `StickerPack` behind a link, with its `stickers`. With `add` it stays in the list. `moving` counts the stickers that Atrium cannot send because they move. |
 | `DELETE /v1/accounts/{id}/sticker-packs` | query `url` | `204`. Takes a pack out of the list. |
 | `POST /v1/accounts/{id}/meetings` | `{subject}` | `{link}`: the link to a new Microsoft Teams meeting that can start right away. Nothing is sent. Needs `capabilities.meeting` in the chat. |
@@ -131,8 +131,8 @@ How an agent uses this is in [ai-agents.md](ai-agents.md). The app uses these ro
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/agent-access` | | `{enabled, level, command, args}`. `level` is `accounts`, `read`, `ask` or `full`, and empty while it is off. `command` with `args` is the MCP server an agent starts. |
-| `PUT /v1/agent-access` | `{enabled, level?}` | The same. Without a level it keeps the one it has, or starts with `accounts`. Another level makes a new key and declines the open actions. Off removes the key and declines all open requests. |
+| `GET /v1/agent-access` | | `{enabled, level, mail, calendar, command, args}`. `level` is `accounts`, `read`, `ask` or `full`, and empty while it is off. `mail` and `calendar` are choices of their own: `off`, `read`, `ask` or `full`. `command` with `args` is the MCP server an agent starts. |
+| `PUT /v1/agent-access` | `{enabled?, level?, mail?, calendar?}` | The same. Without a level it keeps the one it has, or starts with `accounts`. Another level makes a new key and declines the open actions. Off removes the key and declines all open requests. |
 | `GET /v1/agent-requests` | | The open requests, oldest first: `{id, action: "add" \| "remove" \| "move" \| "act", network, flow_id?, account_id?, source?, accounts?: [{network, label?}], act?, status, result?, error?, created_at}`. |
 | `POST /v1/agent-requests/{id}` | `{status: "accepted" \| "done" \| "declined", account_id?}` | The request. For an `act`, `accepted` makes the core do it, once, and the answer is `done` with a `result` or `failed` with an `error`. For the others the core only passes the answer on: the client does the sign-in or removal itself. `409 finished` when it was already finished. |
 | `GET /v1/triggers` | | `{triggers: [Trigger]}`: `{chat_id, chat, network, thread?, project?, started?, target, task?, paused?, problem?, created_at, last_at?, count?}`. What starts an agent in T3 Code when someone else's agent writes in a chat. |
@@ -140,16 +140,18 @@ How an agent uses this is in [ai-agents.md](ai-agents.md). The app uses these ro
 | `DELETE /v1/chats/{id}/trigger` | | `204`. |
 | `POST /v1/agent-app/{id}` | `{result}` or `{error}` | `204`. The answer to an `agent.app` event. `404` when nobody waits for it any more. |
 
-An `act` says in the terms of the user what will happen: `{kind, network?, chat?, from?, text?, was?, file?, name?, people?, at?, seconds?, report?}`. `text` is what will be sent, `was` the message that it changes, removes or answers.
+An `act` says in the terms of the user what will happen: `{kind, network?, chat?, from?, text?, was?, file?, name?, people?, at?, seconds?, report?, event?, event_was?, rule?, work_status?}`. `text` is what will be sent, `was` the message that it changes, removes or answers.
 
 The agent key opens only these, and `403` for everything else. The API token does not open them.
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/agent/status` | | As `/v1/health`, with the `level`. |
-| `/v1/agent/...` | As `/v1/...` | As `/v1/...`, for the routes in `core/internal/api/agentcalls.go`: chats, messages, media, search, contacts, labels, reminders, scheduled messages, people, groups, storage. `403 not_allowed` when the level is too low. At level `ask`, what others can notice gives `202` with a request of `action: "act"`, finished or after 25 seconds. |
+| `GET /v1/agent/status` | | As `/v1/health`, with the `level` and those for `mail` and `calendar`. |
+| `/v1/agent/...` | As `/v1/...` | As `/v1/...`, for the routes in `core/internal/api/agentcalls.go`: chats, messages, media, search, contacts, labels, reminders, scheduled messages, people, groups, rules, calls, numbers, calendars, storage. `403 not_allowed` when the level is too low; for calendars that is the one of `calendar`. At level `ask`, what others can notice gives `202` with a request of `action: "act"`, finished or after 25 seconds. |
+| `GET /v1/agent/tools` | | `{tools: [{name, title, description, inputSchema, annotations}]}`: the tools of the level now, as MCP lists them. |
+| `POST /v1/agent/tools/{name}` | The arguments of the tool | What the tool gives. `400` with what went wrong, `404` for an unknown tool. What needs a yes gives `{request_id, status: "waiting"}` after 25 seconds: follow it with the tool `check_request`. Tools that use files on the computer are refused. |
 | `POST /v1/agent/files?name=` | The bytes of a file | `{media_id, name, mime, size}`, to send with `media_id`. |
-| `POST /v1/agent/app` | `{type, data}` | What the window answers. `type` is `settings.get`, `settings.set`, `chat.set`, `drafts.get`, `drafts.set`, `open`, `update.get`, `update.check` or `update.install`. `504 no_window` after 20 seconds without an answer. |
+| `POST /v1/agent/app` | `{type, data}` | What the window answers. `type` is `settings.get`, `settings.set`, `chat.set`, `drafts.get`, `drafts.set`, `open`, `update.get`, `update.check`, `update.install` or `transcribe` (`{message_id}`, up to 50 seconds). `504 no_window` after 20 seconds without an answer. |
 | `POST /v1/agent/requests` | `{action: "add", network, flow_id?}` `{action: "remove", account_id}` or `{action: "move", source?: "beeper", accounts?: [{network, label?}]}` (1 to 50 accounts, unless there is a source) | The request, `waiting`. The same question twice gives the open request. At most 10 open, each waits 15 minutes for a first answer. |
 | `GET /v1/agent/requests/{id}` | | The request, when it is finished or after 25 seconds. |
 
@@ -479,6 +481,7 @@ Calendars of the person: Calendar by Infaris, Google, iCloud, Microsoft, CalDAV 
 | --- | --- | --- |
 | `GET /v1/calendar` | | `{accounts, calendars, from, to}`. `from` and `to` are the time of which events are kept here: 3 months back to about a year ahead. The `state` of an account is `connecting`, `connected`, `offline` or `needs_sign_in`. |
 | `GET /v1/calendar/events` | | Query `from` and `to`, at most 800 days. Every event in that time, also of calendars that are not `visible`. Each time of an event that repeats is an event of its own. Whole days have `day` and `last_day` ("2026-12-28", both included). |
+| `GET /v1/calendar/events/{id}` | | One event, or one time of an event that repeats. |
 | `POST /v1/calendar/refresh` | | `204` at once. Looks at every account that was not looked at in the last 15 seconds. |
 | `PATCH /v1/calendar/calendars/{id}` | `{visible}` | the calendar. Only for Atrium: nothing changes at the provider. |
 | `POST /v1/calendar/events` | `{calendar_id, title, start, end, day?, last_day?, place?, notes?, link?, repeat?, zone, key}` | `204`, when it is in the calendar at the provider and here. `repeat` is `day`, `week`, `month` or `year`. The same `key` makes it once. |
