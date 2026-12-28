@@ -12,6 +12,7 @@ const (
 	icoHead  = 6
 	icoEntry = 16
 	dibHead  = 40
+	icoMost  = 32 // how many pictures are looked at: a file can name thousands, all in the same place
 )
 
 // icoPicture gives the largest picture in a Windows icon (favicon.ico) as a PNG, or nil when it has
@@ -22,7 +23,7 @@ func icoPicture(data []byte) []byte {
 	}
 	var best []byte
 	largest := 0
-	for i := range int(binary.LittleEndian.Uint16(data[4:])) {
+	for i := range min(icoMost, int(binary.LittleEndian.Uint16(data[4:]))) {
 		at := icoHead + i*icoEntry
 		if at+icoEntry > len(data) {
 			break
