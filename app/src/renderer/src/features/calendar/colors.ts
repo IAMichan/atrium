@@ -32,6 +32,16 @@ export function colorOfCalendar(
   return chosen && HEX.test(chosen) ? chosen : c?.color
 }
 
+/** Your own colors with these calendars in one color, or back in the ones they came with. */
+export function withColor(
+  own: Record<string, string>,
+  ids: readonly string[],
+  color: string | null,
+): Record<string, string> {
+  const rest = Object.entries(own).filter(([id]) => !ids.includes(id))
+  return Object.fromEntries(color ? [...rest, ...ids.map((id) => [id, color])] : rest)
+}
+
 export const useCalendarColor = (c: Calendar | undefined): string | undefined =>
   colorOfCalendar(
     c,

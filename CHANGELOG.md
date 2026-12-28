@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Change a whole group of calendars at once: the palette next to the name of an account gives all its calendars one colour, puts the original colours back, or shows or hides them all ([docs/calendar.md](docs/calendar.md#make-it-yours)).
 - Add a passkey for Atrium in the browser from the settings there, shortly after you signed in, and not only when the page asks for it. The app has a button that opens the browser for it.
 - Split screen: two to four pages of Atrium beside each other in one window, such as your mail and your chats, or two chats. Choose **Split screen** in **More** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>), or **Open beside** in the menu of a chat or with a right click on a page in the side bar. Drag the border to change the widths. Also in the browser ([docs/web.md](docs/web.md#split-screen-and-more-windows)).
 - Several windows: **New window** in **More** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd>), or **Open in own window** on a page in the side bar, opens any page in a window of its own, so your mail can be on one screen and your chats on another. The app puts the windows back at the next start.
