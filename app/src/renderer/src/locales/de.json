@@ -4489,6 +4489,9 @@
   "The page of {0} did not take the text. Nothing was sent.": "Die Seite von {0} hat den Text nicht übernommen. Es wurde nichts gesendet.",
   "{0} was too slow to send this mail. Nothing was sent.": "{0} war zu langsam, um diese E-Mail zu senden. Es wurde nichts gesendet.",
   "{0} did not show that the mail was sent. Look in your sent mail before you try again.": "{0} hat nicht angezeigt, dass die E-Mail gesendet wurde. Sieh in deinen gesendeten E-Mails nach, bevor du es noch einmal versuchst.",
+  "{0} asks something first: “{1}”. Nothing was sent. Send this mail in the page of the mailbox.": "{0} fragt zuerst etwas: „{1}“. Es wurde nichts gesendet. Sende diese E-Mail auf der Seite des Postfachs.",
+  "No window of Atrium could send this from the page of the mailbox, so nothing was sent; open Atrium on your computer and try again": "Kein Fenster von Atrium konnte dies über die Seite des Postfachs senden, daher wurde nichts gesendet; öffne Atrium auf deinem Computer und versuche es noch einmal",
+  "The mail in {0} changed meanwhile. Nothing was sent.": "Die E-Mail in {0} hat sich inzwischen geändert. Es wurde nichts gesendet.",
   "{0} did not open an answer. Nothing was saved.": "{0} hat keine Antwort geöffnet. Es wurde nichts gespeichert.",
   "The answer in {0} changed meanwhile. Nothing was sent.": "Die Antwort in {0} hat sich inzwischen geändert. Es wurde nichts gesendet.",
   "{0} did not open a new mail. Nothing was sent.": "{0} hat keine neue E-Mail geöffnet. Es wurde nichts gesendet.",
@@ -4926,7 +4929,6 @@
   "{0}, {1} to {2}": "{0}, {1} bis {2}",
   "{0}, {1} to {2}, {3}": "{0}, {1} bis {2}, {3}",
   "{0}, {1} events": "{0}, {1} Termine",
-  "{0} more": "{0} weitere",
   "Mailboxes from Calendar": "Postfächer aus Calendar",
   "These are in Calendar by Infaris too. Atrium fills in the address. You sign in once or type the password, because Calendar does not give passwords away.": "Diese sind auch in Calendar by Infaris. Atrium trägt die Adresse ein. Du meldest dich einmal an oder gibst das Passwort ein, denn Calendar gibt keine Passwörter heraus.",
   "There are no mailboxes in Calendar.": "In Calendar gibt es keine Postfächer.",
@@ -5186,5 +5188,6 @@
   "Show my signature here": "Meine Signatur hier anzeigen",
   "Atrium could not get your signature": "Atrium konnte deine Signatur nicht abrufen",
   "Earlier mail": "Frühere Mail",
-  "Comes under the mail that you write in Atrium. Without one here, Outlook puts its own under it.": "Kommt unter die Mails, die du in Atrium schreibst. Ohne eine Signatur hier setzt Outlook die eigene darunter."
+  "Comes under the mail that you write in Atrium. Without one here, Outlook puts its own under it.": "Kommt unter die Mails, die du in Atrium schreibst. Ohne eine Signatur hier setzt Outlook die eigene darunter.",
+  "View and calendars": "Ansicht und Kalender"
 }
