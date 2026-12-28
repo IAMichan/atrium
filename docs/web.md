@@ -135,6 +135,8 @@ delete events, and choose what to show.
 The browser shows the calendars of the cloud when there are any, or when no computer with calendars can be
 reached.
 
+The requests come from your mail, so the browser has them once you allow mail there.
+
 ## What your computer does for the browser
 
 Ask your messages, help with writing, translations, GIFs and voice messages as text need a key or a
