@@ -42,7 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- AI agents can add a picture as the background of your chats, with `add_chat_background`, and switch between your pictures ([docs/ai-agents.md](docs/ai-agents.md#chat-backgrounds)).
 - Add a passkey for Atrium in the browser from the settings there, shortly after you signed in, and not only when the page asks for it. The app has a button that opens the browser for it.
+- Change a whole group of calendars at once: the palette next to the name of an account gives all its calendars one colour, puts the original colours back, or shows or hides them all ([docs/calendar.md](docs/calendar.md#make-it-yours)).
 - Split screen: two to four pages of Atrium beside each other in one window, such as your mail and your chats, or two chats. Choose **Split screen** in **More** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>), or **Open beside** in the menu of a chat or with a right click on a page in the side bar. Drag the border to change the widths. Also in the browser ([docs/web.md](docs/web.md#split-screen-and-more-windows)).
 - Several windows: **New window** in **More** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd>), or **Open in own window** on a page in the side bar, opens any page in a window of its own, so your mail can be on one screen and your chats on another. The app puts the windows back at the next start.
 - See the chats of the Cloud and those of your computer in one list, so you no longer switch between them. Turn on **Also show the chats of this computer** in the More menu of the side bar, or in Settings, Cloud and browser. Snapchat, which does not work in the Cloud, then shows beside the rest, in the app and in the browser ([docs/cloud.md](docs/cloud.md#the-chats-of-this-computer-beside-it)).
@@ -274,6 +276,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Mail uses the whole width of a phone. The strip with icons beside your mail is gone: the menu button at the top left opens your mailboxes and pages with their names, and **New mail** is above the list.
 - The side bar shows how many chats and mails are unread, instead of only a dot.
 - On a Mac the icon in the Dock no longer bounces for every new message or mail. The number on the icon and the notifications stay.
 - The notification of a mail goes away when you read, move or delete that mail, also on another screen or in another mail program, as it already did for chats. One about more mails goes when all of them were read. In Safari and Firefox it goes when you open Atrium there. In the app and in the browser ([docs/web.md](docs/web.md#notifications)).
@@ -394,8 +397,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- People without a profile photo show their initials on every network. Teams and some others give a grey picture of a person instead, which Atrium took for a photo. Those that were saved before go away by themselves.
+- The colour you choose for a calendar in Atrium is now the colour of all its events. An event that came with a colour of its own, such as one that a colleague shared, kept that one.
 - People on LinkedIn, Slack and Bluesky no longer show with a long internal ID. The question whether two contacts are the same person gives the name, and the button to unmerge an account is now a small icon that no longer covers the row.
+- People without a profile photo show their initials on every network. Teams and some others give a grey picture of a person instead, which Atrium took for a photo. Those that were saved before go away by themselves.
 - Earlier mails in a conversation show with their formatting, the same as the mail that is open. They were plain text, with loose stars where a list was.
 - Mail with tables, such as the ones from GitHub, shows as its sender made it, for every kind of mailbox. Narrow columns were squeezed to one letter wide, and icons and logos in them were flattened or gone.
 - Signing in to Outlook on the web on macOS and Linux no longer gets stuck when Microsoft asks for a passkey, which Atrium cannot get there. Microsoft now asks for something else, such as your password or the app on your phone ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
