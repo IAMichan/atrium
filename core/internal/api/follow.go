@@ -46,7 +46,8 @@ func (s *Server) followed(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.following() && !asksHere(r) {
 			_, pattern := mux.Handler(r)
-			if opensThere(pattern) && (pattern != mediaRoute || !s.mediaHere(r)) {
+			there := opensThere(pattern) && (pattern != mediaRoute || !s.mediaHere(r))
+			if there || s.calendarOpensThere(r.Context(), pattern, r.URL.Path) {
 				s.passOn(w, r)
 				return
 			}
@@ -126,7 +127,7 @@ func (c *checked) WriteHeader(status int) {
 const sourceChanged = "source.changed"
 
 // localEvent says which events are about this computer. Mailboxes and calendars are, wherever the chats
-// come from.
+// come from; calendars can also be there, see calendarChangedThere.
 func localEvent(typ string) bool {
 	return strings.HasPrefix(typ, "sync.") || strings.HasPrefix(typ, "agent.") || strings.HasPrefix(typ, "mail.") ||
 		strings.HasPrefix(typ, "calendar.") || typ == sourceChanged
@@ -183,6 +184,14 @@ func (s *Server) followStream(w http.ResponseWriter, r *http.Request) {
 	}()
 	since, _ := strconv.ParseUint(r.URL.Query().Get("since"), 10, 64)
 	_ = s.Source.Listen(ctx, since, func(e webaccess.Event) error {
+		if e.Type == calendarChanged {
+			go func() { // it asks there, which this has to make room for
+				if s.calendarChangedThere(ctx) {
+					_ = local(calendarChanged, map[string]string{})
+				}
+			}()
+			return nil
+		}
 		if localEvent(e.Type) && e.Type != sourceChanged { // that one: accounts moved to it
 			return nil // about the other computer
 		}
