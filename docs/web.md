@@ -142,17 +142,31 @@ A PDF opens in the reader of the browser. An iPhone, iPad or Android phone has n
 page, so there Atrium draws the pages itself: pinch or use the buttons to zoom, and tap a link to open
 it. Selecting text and typing a password do not work there; save the file for that.
 
-## Chats in their own window
+## Split screen and more windows
 
-**Open in own window** in the menu of a chat gives it a small window beside the others, as in the app.
-Allow pop-ups for Atrium when the browser asks. A phone or tablet does not have it. Each window has a
-connection of its own, and they close when you sign out.
+As in the app you can have several pages at once, such as your mail and your chats:
+
+- **Split screen** in **More** puts two to four pages beside each other. A right click on a page in the
+  side bar, or the menu of a chat, has **Open beside**. Drag the border to change the widths. In a window
+  that is too narrow the pages become tabs.
+- **New window** in **More**, or **Open in own window** in the same menus, opens a page in another window,
+  for example on a second screen. Allow pop-ups for Atrium when the browser asks.
+
+Each page has a connection of its own, and the windows close when you sign out. The tab that you started
+with gives the notifications. A phone or tablet has neither of these.
+
+One thing differs from the app: there the windows are back when Atrium starts again. A browser does not
+let a page open windows by itself, so here only the split screen comes back.
+
+For the split screen the page may show itself in a frame (`frame-ancestors 'self'`). Other sites still
+cannot.
 
 ## Shortcuts
 
-The shortcuts are those of the app, with one other: a browser keeps <kbd>Ctrl</kbd> <kbd>N</kbd> for a
+The shortcuts are those of the app, with two others: a browser keeps <kbd>Ctrl</kbd> <kbd>N</kbd> for a
 window of its own, so in a tab **New chat** and **New mail** are <kbd>Ctrl</kbd> <kbd>Shift</kbd>
-<kbd>O</kbd> (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>O</kbd> on a Mac). Installed, Atrium has the keys of the app.
+<kbd>O</kbd> (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>O</kbd> on a Mac). It keeps <kbd>Ctrl</kbd> <kbd>Shift</kbd>
+<kbd>N</kbd> too, so in a tab **New window** has no shortcut. Installed, Atrium has the keys of the app.
 What you choose yourself in Settings goes first.
 
 ## Mail links
@@ -397,6 +411,8 @@ The server signs a browser out after 30 days without use, and after 180 days in 
 refuses what a browser never has to do: change the password or the recovery key, approve or sign out
 devices, and delete the account. That goes for every session that was
 made in a browser, so one that is stolen cannot take over the account. Do those things in the app.
+Turning on [Atrium in the cloud](cloud.md) is only possible within 15 minutes after you signed in there: otherwise
+sign out and in again, or do it in the app. Turning it off and locking it always work.
 When you sign out while the server cannot be reached, the page says so: remove the browser from the
 list of devices on your computer then.
 
