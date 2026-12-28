@@ -71,16 +71,85 @@ type agentEvents struct {
 	}
 }
 
+func allowCalendar(t *testing.T, ts *httptest.Server, level string) {
+	t.Helper()
+	if code := call(t, ts, "PUT", "/v1/agent-access", map[string]any{"enabled": true, "calendar": level}, nil); code != 200 {
+		t.Fatalf("calendar %s: %d", level, code)
+	}
+}
+
+func TestTheCalendarHasALevelOfItsOwn(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgentCalendar(t)
+	c := startMCP(t, dir)
+
+	// Everything with the chats is nothing with the calendar, which starts closed.
+	allow(t, ts, "full")
+	if names := c.names(); !slices.Contains(names, "send_message") || slices.Contains(names, "list_events") {
+		t.Errorf("tools without the calendar: %v", names)
+	}
+	if text, failed := c.tool("list_events", nil); !failed || !strings.Contains(text, "calendar") {
+		t.Errorf("events were read: %s", text)
+	}
+	if code := call(t, ts, "PUT", "/v1/agent-access", map[string]any{"calendar": "root"}, nil); code != 400 {
+		t.Errorf("an unknown level: %d", code)
+	}
+
+	// And the other way around.
+	allowCalendar(t, ts, "ask")
+	allow(t, ts, "accounts")
+	if names := c.names(); !slices.Contains(names, "create_event") || slices.Contains(names, "list_chats") {
+		t.Errorf("tools with only the calendar: %v", names)
+	}
+	var status struct{ Level, Mail, Calendar string }
+	if c.must("get_status", nil, &status); status.Level != "accounts" || status.Mail != "off" || status.Calendar != "ask" {
+		t.Errorf("status %+v", status)
+	}
+
+	// Less counts right away, also for a question that is open.
+	asked := make(chan bool, 1)
+	go func() {
+		_, failed := c.tool("create_event", map[string]any{"title": "Eye test", "start": time.Now().Add(time.Hour).Format(time.RFC3339)})
+		asked <- failed
+	}()
+	open := func() (list []agent.Request) { call(t, ts, "GET", "/v1/agent-requests", nil, &list); return list }
+	for i := 0; len(open()) == 0; i++ {
+		if i > 200 {
+			t.Fatal("nothing was asked")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	allow(t, ts, "read") // that is about the chats
+	if len(open()) != 1 {
+		t.Error("the level for chats closed a question about the calendar")
+	}
+	allowCalendar(t, ts, "read")
+	if len(open()) != 0 {
+		t.Error("the question is still open")
+	}
+	if !<-asked {
+		t.Error("the event was made")
+	}
+	if text, failed := c.tool("delete_event", map[string]any{"event_id": "x"}); !failed || !strings.Contains(text, "not allowed") {
+		t.Errorf("deleting with the level read: %s", text)
+	}
+	var access struct{ Mail, Calendar string }
+	call(t, ts, "PUT", "/v1/agent-access", map[string]any{"enabled": false}, nil)
+	if call(t, ts, "GET", "/v1/agent-access", nil, &access); access.Calendar != "read" || access.Mail != "off" {
+		t.Errorf("the choice is gone: %+v", access)
+	}
+}
+
 func TestAnAgentPlansInTheCalendar(t *testing.T) {
 	t.Parallel()
 	ts, dir := serveAgentCalendar(t)
 	c := startMCP(t, dir)
 
-	allow(t, ts, "read")
+	allowCalendar(t, ts, "read")
 	if names := c.names(); !slices.Contains(names, "list_events") || slices.Contains(names, "create_event") {
 		t.Errorf("tools for reading: %v", names)
 	}
-	allow(t, ts, "ask")
+	allowCalendar(t, ts, "ask")
 	start := time.Now().Add(26 * time.Hour).Truncate(time.Minute)
 	find := func() agentEvents {
 		var out agentEvents
@@ -116,7 +185,7 @@ func TestAnAgentPlansInTheCalendar(t *testing.T) {
 		t.Errorf("the person saw %+v and %+v", act.EventWas, act.Event)
 	}
 
-	allow(t, ts, "full")
+	allowCalendar(t, ts, "full")
 	c.must("delete_event", map[string]any{"event_id": find().Events[0].ID}, nil)
 	if got = find(); len(got.Events) != 0 {
 		t.Errorf("still there: %+v", got)
@@ -204,7 +273,8 @@ func TestToolsWorkOverHTTPButNotOnFiles(t *testing.T) {
 
 func TestPromptsAndGroupsOfTheMCPServer(t *testing.T) {
 	t.Parallel()
-	_, dir := serveAgent(t)
+	ts, dir := serveAgent(t)
+	allowCalendar(t, ts, "read")
 	c := startMCP(t, dir)
 	var list struct{ Prompts []struct{ Name string } }
 	if c.request("prompts/list", nil, &list); len(list.Prompts) < 4 {

@@ -42,6 +42,11 @@ var prompts = []prompt{
 			"Show it to me before you send it. When they choose a time, make the event with create_event.",
 	},
 	{
+		name: "clean_mail", title: "Clean up my mail", help: "What can go, what needs you, and rules that keep it tidy.",
+		text: "Help me clean up my mail in Atrium. See who most of the mail in the inbox is from (tidy_mail without filters and without apply, list_newsletters) and what still needs me (mail_overview, unread mail of people). " +
+			"Propose in one list, with numbers: what to archive or throw away, which folders and rules would keep it tidy (try_mail_rule) and what to unsubscribe from. Leave out mail that waits for my answer. Change nothing before I agree.",
+	},
+	{
 		name: "tidy_up", title: "Tidy up my inbox", help: "What can be archived, muted or left to a rule.",
 		text: "Look through my inbox in Atrium and propose how to tidy it up: which chats can be archived, muted or moved to low priority, and which rules (try_chat_rule) would keep it tidy. " +
 			"Show me the list with the reason for each, and do it after I agree.",

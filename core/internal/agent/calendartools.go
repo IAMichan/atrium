@@ -36,12 +36,12 @@ const (
 
 var calendarTools = []tool{
 	{
-		group: "Calendar", name: "list_calendars", title: "List calendars", level: LevelRead, reads: true, exact: true,
+		group: "Calendar", name: "list_calendars", title: "List calendars", level: LevelAccounts, calendar: MailRead, reads: true, exact: true,
 		help: "The calendars of the user, from Google, iCloud, Microsoft and others, with their account and its state. read_only calendars cannot be changed. from and to are the time of which events are here. Connecting an account is up to the user: Atrium, Calendar.",
 		run:  listCalendars,
 	},
 	{
-		group: "Calendar", name: "list_events", title: "List events", level: LevelRead, reads: true,
+		group: "Calendar", name: "list_events", title: "List events", level: LevelAccounts, calendar: MailRead, reads: true,
 		help: "The events in a time, in order of start: 7 days from now without from and to. Whole days have day and last_day. Each time of an event that repeats is an event of its own. Events of calendars that the user hides are left out unless you ask for them.",
 		params: []param{
 			moment("from", "The start of the time, now by default."), moment("to", "The end of it, 7 days after from by default."),
@@ -51,7 +51,7 @@ var calendarTools = []tool{
 		run: listEvents,
 	},
 	{
-		group: "Calendar", name: "find_free_time", title: "Find free time", level: LevelRead, reads: true,
+		group: "Calendar", name: "find_free_time", title: "Find free time", level: LevelAccounts, calendar: MailRead, reads: true,
 		help: "The times without an event, to plan something: 7 days from now without from and to, between 09:00 and 17:00 on Monday to Friday. Events of whole days do not count as busy, but are in whole_days, because they can be a holiday or a trip. Knows only the calendars of the user, not of other people.",
 		params: []param{
 			moment("from", "The start of the time, now by default."), moment("to", "The end of it, 7 days after from by default."),
@@ -62,7 +62,7 @@ var calendarTools = []tool{
 		run: findFreeTime,
 	},
 	{
-		group: "Calendar", name: "create_event", title: "Make an event", level: LevelAsk, public: true,
+		group: "Calendar", name: "create_event", title: "Make an event", level: LevelAccounts, calendar: MailAsk, public: true,
 		help: "Puts an event in a calendar of the user. It cannot invite people. Look at list_events first when it could overlap.",
 		params: []param{
 			need(text("title", "What it is.")), text("calendar_id", "From list_calendars. Without it the main calendar of the user that can be changed."),
@@ -72,7 +72,7 @@ var calendarTools = []tool{
 		run: createEvent,
 	},
 	{
-		group: "Calendar", name: "update_event", title: "Change an event", level: LevelAsk, public: true,
+		group: "Calendar", name: "update_event", title: "Change an event", level: LevelAccounts, calendar: MailAsk, public: true,
 		help: "Changes an event; what you leave out stays the same. Of an event that repeats only this time. With a new start and no end it keeps its length. An event with can_edit false belongs to somebody else. Its provider can tell the guests.",
 		params: []param{
 			eventID, text("title", "What it is."), moment("start", "When it starts."), moment("end", "When it ends."),
@@ -81,7 +81,7 @@ var calendarTools = []tool{
 		run: updateEvent,
 	},
 	{
-		group: "Calendar", name: "delete_event", title: "Delete an event", level: LevelAsk, public: true, destroys: true,
+		group: "Calendar", name: "delete_event", title: "Delete an event", level: LevelAccounts, calendar: MailAsk, public: true, destroys: true,
 		help:   "Deletes an event, also at its provider. Of an event that repeats only this time, unless you say series.",
 		params: []param{eventID, yesNo("series", "Every time of an event that repeats.")},
 		run: func(ctx context.Context, c *client, a args) (any, error) {
@@ -93,13 +93,13 @@ var calendarTools = []tool{
 		},
 	},
 	{
-		group: "Calendar", name: "show_calendar", title: "Show or hide a calendar", level: LevelAsk,
+		group: "Calendar", name: "show_calendar", title: "Show or hide a calendar", level: LevelAccounts, calendar: MailAsk,
 		help:   "Shows or hides a calendar in Atrium. Nothing changes at its provider.",
 		params: []param{need(text("calendar_id", "The id from list_calendars.")), need(yesNo("visible", "Whether it shows."))},
 		run:    simple("PATCH", "/calendar/calendars/%s", []string{"calendar_id"}, "visible"), exact: true,
 	},
 	{
-		group: "Calendar", name: "refresh_calendars", title: "Refresh the calendars", level: LevelRead,
+		group: "Calendar", name: "refresh_calendars", title: "Refresh the calendars", level: LevelAccounts, calendar: MailRead,
 		help: "Looks for changes at the providers. It goes on in the background: list the events again after some seconds.",
 		run:  simple("POST", "/calendar/refresh", nil),
 	},

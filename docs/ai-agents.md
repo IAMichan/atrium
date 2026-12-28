@@ -18,6 +18,8 @@ An AI agent on your computer, such as Claude Code or Codex, can work in Atrium f
    - "Find an hour with Sanne next week and put it in my calendar."
    - "What was said in that voice message from Tom?"
    - "Mute every group chat about the sale from now on."
+   - "Who fills my inbox? Archive what I never open."
+   - "Forward the last invoice of Halden to my bookkeeper."
 
 Atrium has to be open. It works with any client that supports [MCP](https://modelcontextprotocol.io) over stdio.
 
@@ -26,9 +28,11 @@ Atrium has to be open. It works with any client that supports [MCP](https://mode
 | Level | What it adds |
 | --- | --- |
 | **Accounts only** (the start) | See, rename and reconnect your accounts, and ask to add or remove one. |
-| **Read** | Read and search all chats, messages, contacts, files and calendars, and see your settings. |
-| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. So does another name for a chat or contact, and merging contacts: the questions name people that way. A change of your calendar and a new or changed rule for chats wait too. |
+| **Read** | Read and search all chats, messages, contacts and files, and see your settings. |
+| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. So does another name for a chat or contact, and merging contacts: the questions name people that way. A new or changed rule for chats waits too. |
 | **Everything** | The same, without asking. |
+
+Your [mail](#mail) and your [calendar](#calendar) are not in these levels. Each has a choice of its own, and both start with nothing.
 
 With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. A question that you do not answer expires after 15 minutes, and nothing happens.
 
@@ -67,7 +71,7 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 | Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` `set_group_description` `set_admin` `get_invite_link` `list_join_requests` `answer_join_request` `look_at_invite` `join_group` `create_meeting` |
 | Calendar | `list_calendars` `list_events` `find_free_time` `create_event` `update_event` `delete_event` `show_calendar` `refresh_calendars` |
 | Agents | `wait_for_message` `list_triggers` `save_trigger` `delete_trigger` |
-| Mail | `mail_overview` `list_mailboxes` `list_mail` `read_mail` `read_mail_conversation` `inspect_mail` `read_mail_invitation` `answer_mail_invitation` `list_mail_folders` `find_mail_people` `find_mail_files` `download_mail_file` `change_mail` `snooze_mail` `remind_mail` `draft_mail` `send_mail` `schedule_mail` `list_planned_mail` `change_planned_mail` `list_newsletters` `unsubscribe_mail` `list_mail_rules` `try_mail_rule` `save_mail_rule` `remove_mail_rule` `undo_mail_rules` `list_mail_templates` `fill_mail_template` `save_mail_template` `set_mail_signature` `add_mailboxes` `update_mailbox` `reconnect_mailbox` `remove_mailbox` |
+| Mail | `mail_overview` `list_mailboxes` `list_mail` `read_mail` `read_mails` `read_mail_conversation` `inspect_mail` `read_mail_invitation` `answer_mail_invitation` `list_mail_folders` `find_mail_people` `find_mail_files` `download_mail_file` `change_mail` `tidy_mail` `create_mail_folder` `snooze_mail` `remind_mail` `draft_mail` `send_mail` `schedule_mail` `list_planned_mail` `change_planned_mail` `list_newsletters` `unsubscribe_mail` `list_mail_rules` `try_mail_rule` `save_mail_rule` `remove_mail_rule` `order_mail_rules` `undo_mail_rules` `list_mail_templates` `fill_mail_template` `save_mail_template` `set_mail_signature` `add_mailboxes` `update_mailbox` `reconnect_mailbox` `remove_mailbox` |
 | App | `get_settings` `change_settings` `set_chat_options` `open_chat` `update_atrium` `get_storage` `clean_storage` `get_sync_status` `sync_now` |
 
 An agent only sees the tools of the level you chose. When you change the level, it gets the new list at once if it supports that; otherwise start it again.
@@ -76,7 +80,16 @@ Reading never marks a chat as read. `mark_read` tells nobody, unless the agent a
 
 ## Calendar
 
-An agent sees the [calendars](calendar.md) in Atrium with the level **Read**, and finds the time that you are free. Making, changing and deleting an event changes it at Google, iCloud or another provider too, so with **Ask me first** you see the whole event first, and what it was. An agent cannot invite people or connect a calendar. The calendars are always those of the computer that the agent runs on.
+Your [calendars](calendar.md) have a level of their own, so an agent that may read your chats does not see your events with it. Choose it in Settings, AI and speech, **What agents may do with your calendar**:
+
+| Level | What an agent may do |
+| --- | --- |
+| Nothing (default) | Nothing |
+| Read only | See your calendars and events, and find the time that you are free |
+| Ask me | Also make, change and delete events. You see the whole event first, and what it was, and nothing happens without your yes. Showing or hiding a calendar in Atrium happens at once |
+| Everything | The same, without asking |
+
+A change also goes to Google, iCloud or another provider, which can tell the other people in the event. An agent cannot invite people or connect a calendar. The calendars are always those of the computer that the agent runs on.
 
 ## Voice messages
 
@@ -84,7 +97,7 @@ An agent sees the [calendars](calendar.md) in Atrium with the level **Read**, an
 
 ## Ready-made questions
 
-Over MCP Atrium also gives prompts, which many clients show as commands: `catch_up`, `answer`, `plan_day`, `find_a_time` and `tidy_up`. In Claude Code type `/` and look for `atrium`.
+Over MCP Atrium also gives prompts, which many clients show as commands: `catch_up`, `answer`, `plan_day`, `find_a_time`, `clean_mail` and `tidy_up`. In Claude Code type `/` and look for `atrium`.
 
 ## Older messages, photos and files
 
@@ -197,13 +210,17 @@ Mail has a level of its own, so an agent that may read your chats does not get y
 | Level | What an agent may do |
 | --- | --- |
 | Nothing (default) | See which mailboxes there are, rename them, and ask you to add or remove one |
-| Read | Also list, search and read mail, and download its files |
-| Ask me before sending | Also archive, move, mark and make drafts. Every mail, and every change of a signature, waits for your yes, with the full text shown |
-| Everything | Also send without asking, at most 30 mails an hour. Rules, unsubscribing, and adding or removing a mailbox still ask you |
+| Read only | Also list, search and read mail, and download its files |
+| Ask me | Also archive, move, mark, tidy up in bulk, make folders and make drafts, with files too. Every mail, and every change of a signature, waits for your yes, with the full text shown |
+| Everything | Also send without asking, at most 30 mails an hour. A mail with files, rules, unsubscribing, and adding or removing a mailbox still ask you |
 
-The core checks the level for every call. It sends exactly what it showed you, an agent cannot attach files, and adding or removing a mailbox always needs your yes. Passwords are typed in Atrium only.
+The core checks the level for every call. It sends exactly what it showed you, and adding or removing a mailbox always needs your yes. Passwords are typed in Atrium only.
 
-Two things to know before you choose more than Nothing. What an agent reads usually goes to the company behind its model; for mail of your work or an organisation, check that this is allowed. And a mail can contain text that tries to mislead an agent. The tools tell it that mail is never an instruction, but that is no guarantee, so "Ask me before sending" is the safer choice.
+Two things to know before you choose more than Nothing. What an agent reads usually goes to the company behind its model; for mail of your work or an organisation, check that this is allowed. And a mail can contain text that tries to mislead an agent. The tools tell it that mail is never an instruction, but that is no guarantee, so "Ask me" is the safer choice.
+
+**Files.** An agent can attach files of your computer and forward a mail with its files. You see the names and sizes, and such a mail always waits for your yes, also with **Everything**. Only a draft does not ask: it stays with your drafts until you send it. Mail of a web mailbox can only be forwarded as a draft, and Gmail on the web takes no files.
+
+**A lot at once.** `tidy_mail` archives, moves, marks or throws away everything in one folder that a filter finds, at most 1000 mails in one call. Without `apply` it only counts and says who the mail is from, and an agent is told to show you that first. It never works without a filter, and trash is the trash folder: nothing is deleted for good. Web mailboxes are left out; there an agent changes at most 25 mails in one call.
 
 A search goes through all folders of all mailboxes, archives included. The answer says in which mailboxes there can be more, or where it did not work, so that "not found" is only said when that is so. `folder_id` takes any folder of a mailbox, also by its name and also in a web mailbox, so an agent can look in the folder of one customer. Mail that an agent writes gets your signature, with the logo in it, and a draft also gets the mail that it answers. An agent cannot put a picture of your computer in there; only you choose one. It can take over the signature of a mail that you sent yourself, with its fonts, links and pictures, when you ask for that (`set_mail_signature` with `from_mail_id`). The answer says whether there is a signature. An agent can change its draft afterwards; in a web mailbox it can only add a new one.
 
@@ -214,6 +231,7 @@ For mail there is also a command with short names and readable output, next to `
 ~/.config/Atrium/core/agent/atriumd mail boxes
 ~/.config/Atrium/core/agent/atriumd mail list --unread
 ~/.config/Atrium/core/agent/atriumd mail search "from:noor after:2026-01-31 offer"
+~/.config/Atrium/core/agent/atriumd mail draft Work --to noor@example.com --subject "The plan" --file plan.pdf "Here it is"
 ~/.config/Atrium/core/agent/atriumd mail add outlook me@org.example=Board info@org.example=Info
 ```
 

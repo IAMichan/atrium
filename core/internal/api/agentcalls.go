@@ -33,7 +33,7 @@ const maxPreview = 32 << 20
 // agentCall is a route of the API that agents may use, as /v1/agent/... instead of /v1/... .
 type agentCall struct {
 	pattern string
-	level   agent.Level
+	level   agent.Level // for /v1/calendar the one that the person chose for the calendars
 	// notice names an action that other people can notice, or that cannot be undone on a network.
 	// The person says yes to it first, unless agents have full access. alwaysAsk has no such exception.
 	notice string
@@ -185,13 +185,34 @@ func levelError(have, need agent.Level) error {
 		"They can change it in Atrium: Settings, AI and speech, What agents may do: " + want}
 }
 
+// levelFor is what the person allows for this call: the calendars have a choice of their own.
+func (s *Server) levelFor(call agentCall) (agent.Level, error) {
+	if !calendarRoutes[call.pattern] {
+		level := s.Agent.Level()
+		return level, levelError(level, call.level)
+	}
+	level := agent.LevelAccounts // nothing of a calendar
+	if chosen := s.Agent.CalendarLevel(); chosen != agent.MailOff {
+		level = agent.Level(chosen)
+	}
+	if level.Includes(call.level) {
+		return level, nil
+	}
+	want := `"Read only" or higher`
+	if call.level != agent.LevelRead {
+		want = `"Ask me" or "Everything"`
+	}
+	return level, &apiError{http.StatusForbidden, "not_allowed", "The user has not allowed AI agents to do this with the calendars. " +
+		"They can change it in Atrium: Settings, AI and speech, What agents may do with your calendar: " + want}
+}
+
 // agentServe passes a call of an agent on to the API, or asks the person first.
 func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.ServeMux, call agentCall) {
 	fail := func(err error) {
 		s.respond(w, r, func(http.ResponseWriter, *http.Request) (any, error) { return nil, err })
 	}
-	level := s.Agent.Level()
-	if err := levelError(level, call.level); err != nil {
+	level, err := s.levelFor(call)
+	if err != nil {
 		fail(err)
 		return
 	}

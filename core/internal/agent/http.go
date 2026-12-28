@@ -18,7 +18,7 @@ var (
 
 // Tools are the tools that agents may use now, as MCP lists them.
 func (a *Access) Tools() []map[string]any {
-	return listTools(allowed{a.Level(), a.MailLevel()}, nil)
+	return listTools(allowed{a.Level(), a.MailLevel(), a.CalendarLevel()}, nil)
 }
 
 // Call runs a tool. The core does it here with the key of the agent, so the level and the questions to

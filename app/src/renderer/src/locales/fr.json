@@ -161,6 +161,9 @@
   "Almost there.": "C’est presque prêt.",
   "Already in Atrium": "Déjà dans Atrium",
   "Already use Atrium on another computer?": "Vous utilisez déjà Atrium sur un autre ordinateur ?",
+  "Also read and search all your chats and files, and see your settings. It changes nothing.": "Peut aussi lire toutes vos discussions et tous vos fichiers, y chercher et voir vos réglages. Il ne modifie rien.",
+  "Also send, edit and delete messages in your name without asking. A message from someone else could mislead an agent, so only choose this when you trust it.": "Peut aussi envoyer, modifier et supprimer des messages en votre nom sans demander. Un message de quelqu’un d’autre pourrait induire un agent en erreur : ne choisissez cette option que si vous lui faites confiance.",
+  "Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, or does anything else that other people can notice, you see it here and decide.": "Peut aussi ranger vos discussions et modifier des réglages de lui-même. Avant qu’il n’envoie, ne modifie ou ne supprime un message, ou fasse quoi que ce soit d’autre que les autres peuvent remarquer, vous le voyez ici et vous décidez.",
   "Always on": "Toujours actif",
   "Also sync mail passwords": "Synchroniser aussi les mots de passe mail",
   "Always read privately": "Toujours lire en privé",
@@ -2628,7 +2631,7 @@
   "Agents see which mailboxes you have, but no mail.": "Les agents voient quelles boîtes mail vous avez, mais aucun e-mail.",
   "Agents can list, search and read your mail. They change nothing.": "Les agents peuvent lister, rechercher et lire vos e-mails. Ils ne modifient rien.",
   "Agents can also archive, delete and make drafts. Before a mail goes out, Atrium shows it to you and asks.": "Les agents peuvent aussi archiver, supprimer et créer des brouillons. Avant qu’un e-mail ne parte, Atrium vous le montre et vous demande.",
-  "Agents can do all of that and send mail in your name without asking, at most 30 an hour. A mail that was sent cannot be taken back.": "Les agents peuvent faire tout cela et envoyer des e-mails en votre nom sans demander, au maximum 30 par heure. Un e-mail envoyé ne peut plus être rattrapé.",
+  "Agents can do all of that and send mail in your name without asking, at most 30 an hour. Atrium still asks before a mail with files goes out. A mail that was sent cannot be taken back.": "Les agents peuvent faire tout cela et envoyer des e-mails en votre nom sans demander, au maximum 30 par heure. Atrium demande quand même avant d’envoyer un e-mail avec des fichiers. Un e-mail envoyé ne peut plus être rattrapé.",
   "What agents may do with your mail": "Ce que les agents peuvent faire avec vos e-mails",
   "What an agent reads goes to the company behind its model. A mail can also hold text that tries to mislead an agent, so only allow what you need.": "Ce qu’un agent lit est envoyé à l’entreprise derrière son modèle. Un e-mail peut aussi contenir du texte qui cherche à tromper un agent : n’autorisez donc que ce dont vous avez besoin.",
   "Junk": "Indésirables",
@@ -5031,7 +5034,10 @@
   "When a message comes in": "À l’arrivée d’un message",
   "This rule is off.": "Cette règle est désactivée.",
   "Link to join": "Lien pour participer",
-  "Also read and search all your chats, files and calendars, and see your settings. It changes nothing.": "Aussi lire et parcourir tous vos chats, fichiers et agendas, et voir vos réglages. Rien ne change.",
-  "Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, changes your calendar, or does anything else that other people can notice, you see it here and decide.": "Aussi ranger vos chats et modifier des réglages de lui-même. Avant qu’il envoie, modifie ou supprime un message, change votre agenda ou fasse autre chose que d’autres peuvent remarquer, vous le voyez ici et vous décidez.",
-  "Also send, edit and delete messages in your name and change your calendar without asking. A message from someone else could mislead an agent, so only choose this when you trust it.": "Aussi envoyer, modifier et supprimer des messages en votre nom et changer votre agenda sans demander. Un message de quelqu’un d’autre peut tromper un agent : ne choisissez ceci que si vous lui faites confiance."
+  "Agents see nothing of your calendars.": "Les agents ne voient rien de vos agendas.",
+  "Agents can see your events and find free time. They change nothing.": "Les agents peuvent voir vos événements et trouver du temps libre. Ils ne modifient rien.",
+  "Agents can also make, change and delete events. Atrium shows you each change first and asks.": "Les agents peuvent aussi créer, modifier et supprimer des événements. Atrium vous montre d’abord chaque changement et vous demande.",
+  "Agents can do all of that without asking. The other people in an event can get a message about a change.": "Les agents peuvent faire tout cela sans demander. Les autres participants d’un événement peuvent recevoir un message en cas de changement.",
+  "What agents may do with your calendar": "Ce que les agents peuvent faire avec votre agenda",
+  "What an agent reads goes to the company behind its model. An event can also hold text from others that tries to mislead an agent, so only allow what you need.": "Ce qu’un agent lit est envoyé à l’entreprise derrière son modèle. Un événement peut aussi contenir du texte d’autres personnes qui cherche à tromper un agent : n’autorisez donc que ce dont vous avez besoin."
 }
