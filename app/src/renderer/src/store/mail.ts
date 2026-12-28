@@ -10,6 +10,7 @@ import type {
   MailPage,
   MailQuery,
   MailRole,
+  MailSenderLogo,
   MailSignature,
   MailUnsearched,
   Mailbox,
@@ -97,6 +98,10 @@ export interface MailState {
   about: boolean
   /** Sign-in codes in new mail; empty when the core found none. */
   codes: Record<string, string>
+  /** The site of the organisation behind a mail domain, as far as it was asked. */
+  sites: Record<string, string>
+  /** The logo of each of those sites. */
+  logos: Record<string, MailSenderLogo>
   /** The signature of each mailbox that was needed so far. */
   signatures: Record<string, string>
   /** The same ones with their formatting and pictures. */
@@ -128,6 +133,8 @@ export interface MailState {
 export interface MailActions {
   loadMail(): Promise<void>
   mailEvent(event: StreamEvent, late?: boolean): void
+  /** Gets the logo of who is behind a mail domain, once. */
+  askSenderLogo(domain: string): void
   /** Shows the mail screen, or one place in it. */
   openMail(place?: MailPlace): void
   openMailPage(page: MailPageId): void
@@ -213,6 +220,9 @@ const REST_MS = 250
 const LEFT_MS = 1000
 /** A sign-in code is of no use after this. */
 const CODE_MS = 3_600_000
+/** How long questions for logos wait for each other, and how many go at once. */
+const LOGOS_MS = 50
+const LOGOS_MOST = 100
 /** After a reconnect the stream first repeats what was missed. */
 const LATE_JOB = 'Atrium was reconnecting. Try again.'
 
@@ -234,6 +244,8 @@ export function initialMail(): MailState {
     leaving: [],
     about: false,
     codes: {},
+    sites: {},
+    logos: {},
     signatures: {},
     signs: {},
     textOnly: false,
@@ -312,6 +324,24 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     set((s) => ({
       mail: { ...s.mail, ...(typeof change === 'function' ? change(s.mail) : change) },
     }))
+
+  const logosAsked = new Set<string>()
+  const logosWaiting: string[] = []
+  const readLogos = async (): Promise<void> => {
+    while (logosWaiting.length > 0) {
+      const domains = logosWaiting.splice(0, LOGOS_MOST)
+      try {
+        const { sites, logos } = await getClient().mail.logos(domains)
+        patch((m) => ({
+          sites: { ...m.sites, ...sites },
+          logos: { ...m.logos, ...Object.fromEntries(logos.map((l) => [l.site, l])) },
+        }))
+      } catch {
+        // Letters are fine too; a row that comes on screen later asks again.
+        for (const d of domains) logosAsked.delete(d)
+      }
+    }
+  }
 
   /** Changes that the core has not confirmed yet; a list read meanwhile must not undo them. */
   const marking = new Map<string, Partial<MailMessage>>()
@@ -505,23 +535,49 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     return !!web && !pageDoesMore(mail().boxes.find((b) => b.id === web.mailbox))
   }
 
+  /** Checks the inbox of every mailbox, and gives the names of those where that did not work. */
+  async function checkInboxes(): Promise<string[]> {
+    const { boxes } = mail()
+    const missed = new Set<string>()
+    const check = async (box: Mailbox): Promise<void> => {
+      try {
+        if (box.state === 'needs_password') throw new Error('It has no password')
+        const web = box.kind === 'web'
+        await getClient().mail.refresh({ mailbox: box.id, ...(web && { check: 1 as const }) })
+      } catch {
+        missed.add(box.id)
+      }
+    }
+    // The pages of web mailboxes share one hidden window, and waiting for it counts as their time.
+    const pages = async (): Promise<void> => {
+      for (const box of boxes) if (box.kind === 'web') await check(box)
+    }
+    await Promise.all([pages(), ...boxes.filter((b) => b.kind !== 'web').map(check)])
+    return boxes.filter((b) => missed.has(b.id)).map((b) => b.name)
+  }
+
   /** Asks the servers for news. An explicit check of Outlook waits for the page, even with no unread mail. */
   async function refresh(place: MailPlace, check = false): Promise<void> {
     const own = mail().boxes.some((b) => b.kind === 'imap')
-    if (isWeb(place) || !(place.mailbox || place.role || own)) return
+    const every = check && !place.mailbox && !place.role
+    if (isWeb(place) || !(place.mailbox || place.role || own || every)) return
     const all: MailView = { ...place, filter: 'all', search: '' }
     const key = viewKey(all)
     const web = boxOf(place)?.kind === 'web'
     const askPage = web && (check || !place.folder)
     // The trash of a web mailbox is only read now, which takes seconds. Until then it is not empty.
-    const slow = !!place.role || web
+    const slow = check || !!place.role || web
     if (slow && mail().reading === key) return
     const turn = ++latestRefresh
     patch({ reading: slow ? key : null, refreshProblem: null })
     try {
-      await getClient().mail.refresh({ ...queryOf(all), ...(askPage && { check: 1 }) })
+      if (every) {
+        const missed = await checkInboxes()
+        if (missed.length > 0 && turn === latestRefresh)
+          patch({ refreshProblem: { key, message: `Could not check: ${missed.join(', ')}` } })
+      } else await getClient().mail.refresh({ ...queryOf(all), ...(askPage && { check: 1 }) })
     } catch (error) {
-      if (web && turn === latestRefresh)
+      if ((web || check) && turn === latestRefresh)
         patch({ refreshProblem: { key, message: reason(error, 'Could not load your mail') } })
     } finally {
       if (slow && turn === latestRefresh) {
@@ -938,11 +994,23 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         case 'mail.rules':
           moreChanged()
           break
+        case 'mail.logo': {
+          const logo = event.data as MailSenderLogo
+          patch((m) => ({ logos: { ...m.logos, [logo.site]: logo } }))
+          break
+        }
         case 'mail.job':
           // Never in a browser: the core keeps these to the window of the app.
           if (!isWebVersion) void runJob(event.data as MailWebJob, late)
           break
       }
+    },
+
+    askSenderLogo(domain) {
+      if (!domain || logosAsked.has(domain)) return
+      logosAsked.add(domain)
+      // The rows of a list ask one by one, and go together.
+      if (logosWaiting.push(domain) === 1) setTimeout(() => void readLogos(), LOGOS_MS)
     },
 
     openMail(place) {
