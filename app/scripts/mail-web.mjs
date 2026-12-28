@@ -755,6 +755,10 @@ const testLists = jobPart(
         ],
         'both parts of the empty inbox',
       )
+      const from = Date.now()
+      const empty = await page.run('nl', 'list', { path: 'Postvak IN', limit: 30 })
+      same(empty.messages, [], 'empty by name too')
+      assert(Date.now() - from < 3000, 'waited for more mail despite the zero total')
       const { messages } = await page.run('nl', 'search', { text: 'mail 3', limit: 5 })
       same(messages.length, 5, 'results')
     })
@@ -954,6 +958,7 @@ const testData = jobPart(
   'data',
   9362,
   {
+    older: { lang: 'nl', count: 120, data: true },
     plain: { lang: 'nl', count: 12, tree: true, late: true },
     twice: { lang: 'en', count: 6, tree: true, data: true, twice: 'Subject 1 ', files: 'window' },
     data: { lang: 'nl', count: 60, tree: true, tabs: true, data: true, hover: true },
@@ -1023,11 +1028,42 @@ const testData = jobPart(
       checkWhole(first, mail)
       const next = await whole('data', server.user('data').inbox[4])
       checkWhole(next, server.user('data').inbox[4])
+      const sent = server.user('data').sent[0]
+      checkWhole(await whole('data', sent, { path: 'Verzonden items' }), sent)
       await page.evaluate('window.atrium.mailWebHide()')
       const old = server.user('data').nested.Years[90]
       const deep = await whole('data', old, { path: 'Postvak IN > Customers > Years' })
       checkWhole(deep, old)
       return `${first.ms} ms with a new page, then ${next.ms} ms, from a folder ${deep.ms} ms`
+    })
+    await step('older sent conversations reuse the hidden list', async () => {
+      const { sent, inbox } = server.user('older')
+      sent.splice(0, sent.length, ...inbox.splice(0))
+      const list = async (limit) => {
+        const { messages } = await page.run('older', 'list', { folder: 'sent', limit })
+        same(
+          messages.map((m) => m.key),
+          sent.slice(0, limit).map((m) => m.key),
+          'sent order',
+        )
+      }
+      await page.run('older', 'folders')
+      await list(100)
+      const target = (await mailPages()).find((t) => t.url.endsWith('/mail/sentitems'))
+      await inTarget(target, 'window.kept = true')
+      const first = await whole('older', sent[33], { folder: 'sent' })
+      checkWhole(first, sent[33])
+      const next = await whole('older', sent[60], { path: 'Verzonden items' })
+      checkWhole(next, sent[60])
+      // A background check of another mailbox yields to the next click, then still finishes.
+      const [checked] = await Promise.all([
+        page.run('twice', 'folders', { quiet: true }),
+        list(30).then(async () => {
+          assert(await inTarget(target, 'window.kept'), 'reloaded Sent Items')
+        }),
+      ])
+      assert(checked.folders.length > 0, 'the background job was lost')
+      return `${first.ms} ms, then ${next.ms} ms`
     })
     await step('several mails at once, in view and far below', async () => {
       const { inbox, trash } = server.user('data')
@@ -1534,7 +1570,8 @@ async function testAhead(display) {
   const app = await start('ahead', port, display, { a: slow, b: slow, c: slow })
   const { server, step } = app
   const sent = server.user('b').sent
-  for (let i = 1; i < 105; i++) sent.push({ ...sent[0], key: sent[0].key + i })
+  for (let i = 1; i < 105; i++)
+    sent.push({ ...sent[0], key: sent[0].key + i, subject: `Sent ${i}`, body: `Letter ${i}` })
   let page = await app.open()
   const boxes = ['a', 'b', 'c'].map((id) => box(id))
   const timed = async (fn) => {
@@ -1634,6 +1671,31 @@ async function testAhead(display) {
       same(complete, false, 'more mail remains')
       same((await targets(port)).length, 2, 'pages')
     })
+    await step('open different mails in Sent Items from an idle inbox', async () => {
+      const times = []
+      for (const { key, subject, body } of sent.slice(3, 9)) {
+        const start = Date.now()
+        const result = await page.run('b', 'read', {
+          key,
+          whole: true,
+          near: { path: 'Sent Items', subject },
+        })
+        times.push(Date.now() - start)
+        same([result.subject, result.parts.at(-1)?.text], [subject, body], 'opened mail')
+        assert(result.parts.at(-1).html.includes(body), 'another mail in the reading pane')
+      }
+      const pages = await targets(port)
+      same(pages.length, 2, 'no extra Outlook page')
+      for (const target of pages) {
+        const inbox = await inTarget(
+          target,
+          `window.same && document.querySelector('[role=treeitem][aria-selected=true]')?.title.startsWith('Inbox')`,
+        )
+        assert(inbox, 'did not return to the inbox')
+      }
+      const first = times.shift()
+      return `first ${first} ms, median of the next five ${times.sort((a, b) => a - b)[2]} ms`
+    })
     await step('a search there needs no other page, and leaves the inbox as it was', async () => {
       let most = 0
       let busy = true
@@ -1692,6 +1754,8 @@ async function testAhead(display) {
       await step(
         `a page stuck at ${count} sent mails switches to another page promptly`,
         async () => {
+          // Leave the hidden page in a different mailbox so the stalled page really gets tried.
+          await page.run('c', 'folders')
           for (const target of await targets(port)) {
             if (await inTarget(target, 'window.same === true'))
               await inTarget(target, `window.partialSent = ${count}`)
