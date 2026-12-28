@@ -77,3 +77,14 @@ func TestDarkHTML(t *testing.T) {
 		t.Errorf("changed without the dark theme: %s", got)
 	}
 }
+
+func TestDarkPage(t *testing.T) {
+	for in, want := range map[string]string{
+		"0f1115": "0f1115", "0F1115": "0f1115", "000000": "000000",
+		"": "", "ffffff": "", "0f111": "", "0f11155": "", "#0f1115": "", "0f1115\n": "", "0f1115}<b>": "",
+	} {
+		if got := DarkPage(in); got != want {
+			t.Errorf("DarkPage(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

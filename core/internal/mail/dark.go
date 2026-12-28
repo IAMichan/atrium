@@ -54,8 +54,15 @@ func newDarkPage(hex string) *darkPage {
 	return &darkPage{r, g, b}
 }
 
-// IsDark says whether a mail can be shown on a page of this color, such as 0f1115.
-func IsDark(hex string) bool { return newDarkPage(hex) != nil }
+// DarkPage gives the color of a page that a mail can be shown on, such as 0f1115, and nothing for
+// anything else. It is written again from its number, so it can go into a page as it is.
+func DarkPage(hex string) string {
+	n, err := strconv.ParseUint(hex, 16, 32)
+	if err != nil || newDarkPage(hex) == nil {
+		return ""
+	}
+	return fmt.Sprintf("%06x", n)
+}
 
 func useOf(property string) colorUse {
 	switch p := strings.ToLower(property); {

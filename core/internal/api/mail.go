@@ -425,10 +425,7 @@ func (s *Server) mailFrame(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	own := "http://" + r.Host
 	token := url.QueryEscape(r.URL.Query().Get("token"))
-	dark := r.URL.Query().Get("dark")
-	if !mail.IsDark(dark) {
-		dark = ""
-	}
+	dark := mail.DarkPage(r.URL.Query().Get("dark"))
 	body, _, err := s.Mail.HTML(r.Context(), id, dark, func(part string) string {
 		return fmt.Sprintf("%s/v1/mail/messages/%s/files/%s?token=%s", own, url.PathEscape(id), part, token)
 	})
