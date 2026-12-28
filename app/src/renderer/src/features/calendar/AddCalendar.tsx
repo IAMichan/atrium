@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CalendarAccount, CalendarProvider } from '@/api/calendar'
 import { getClient } from '@/api/session'
+import type { AgentRequest } from '@/api/types'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { canSignInHere, useCalendar } from '@/store/calendar'
@@ -61,11 +62,18 @@ const calls = {
   cancel: (id: string) => getClient().calendar.cancelSignIn(id),
 }
 
-export function AddCalendar({ account }: { account?: CalendarAccount }) {
+export function AddCalendar({
+  account,
+  ask,
+}: {
+  account?: CalendarAccount
+  /** What an AI agent asked for, filled in already. */
+  ask?: AgentRequest
+}) {
   const [provider, setProvider] = useState<CalendarProvider>(
-    account?.provider ?? SHOWN[0]!.provider,
+    account?.provider ?? ask?.calendar?.provider ?? SHOWN[0]!.provider,
   )
-  const [email, setEmail] = useState(account?.email ?? '')
+  const [email, setEmail] = useState(account?.email ?? ask?.calendar?.email ?? '')
   const [password, setPassword] = useState('')
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
@@ -83,12 +91,23 @@ export function AddCalendar({ account }: { account?: CalendarAccount }) {
     fields.current?.parentElement?.lastElementChild?.scrollIntoView({ block: 'nearest' })
   }, [provider])
 
+  const finished = useRef(false)
+  const answer = (status: 'done' | 'declined'): void => {
+    if (!ask || finished.current) return
+    finished.current = true
+    void useStore
+      .getState()
+      .answerAgent(ask, status)
+      .catch(() => undefined)
+  }
   const close = (): void => {
     stop()
     closeDialog()
+    answer('declined')
   }
 
   const added = async (a: CalendarAccount): Promise<void> => {
+    answer('done')
     await useCalendar.getState().load()
     const s = useStore.getState()
     if (a.secret_in === 'file')
@@ -164,7 +183,9 @@ export function AddCalendar({ account }: { account?: CalendarAccount }) {
                 type="radio"
                 name="way"
                 checked={provider === w.provider}
-                data-autofocus={w === SHOWN[0] || undefined}
+                data-autofocus={
+                  w.provider === (ask?.calendar?.provider ?? SHOWN[0]!.provider) || undefined
+                }
                 disabled={busy}
                 onChange={() => {
                   setProvider(w.provider)
