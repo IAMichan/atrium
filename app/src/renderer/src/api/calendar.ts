@@ -138,6 +138,11 @@ export function calendarClient({
     overview: () => get<CalendarOverview>('/v1/calendar'),
     /** From what Atrium keeps, so at once. */
     events: (from: number, to: number) => get<CalendarItem[]>('/v1/calendar/events', { from, to }),
+    /** Every event with these words, what comes next first. Also from this computer. */
+    search: (
+      query: { q?: string; from?: number; to?: number; limit?: number },
+      signal?: AbortSignal,
+    ) => get<CalendarItem[]>('/v1/calendar/search', query, signal),
     /** Looks at the servers now; `calendar.changed` tells when something is different. */
     refresh: () => post<void>('/v1/calendar/refresh', { zone: ownZone() }),
     place: () => get<CalendarPlace>('/v1/calendar/place'),
