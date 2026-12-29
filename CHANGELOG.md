@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Status page can show the stories of one network: choose **WhatsApp** or **Instagram** above them, with how many people have something new there. The viewer and **Mark all as seen** then keep to that network too.
 - Put your mailboxes in groups, such as Work and Private, that you can close: right-click a mailbox and choose **Group**. They sync with your Atrium account, and AI agents can make and change them ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Share a screen or a window in a call on WhatsApp and Telegram, in the app and in the browser, and see what the other person shares. Your screen takes the place of your camera, which comes back when you stop. The browser of a phone cannot share a screen. Not yet tested in a real call.
+- Hands-free works with your chats in the Cloud. In the app it is about all your accounts together, in the Cloud and on this computer: you hear new messages of both, and an answer goes out from the right one. In the browser it works too, also with your computers off, for the chats in the Cloud and with an AI key there ([docs/hands-free.md](docs/hands-free.md#with-your-chats-in-the-cloud)).
 - The calendar looks and works like the one of Apple: 2 days beside each other, events that lie on each other with a bar in their colour, a red line for now, and on a phone a week to swipe, round buttons at the bottom and days that move along with your finger ([docs/calendar.md](docs/calendar.md#use-it)).
 - A notification before an event starts, 10 minutes ahead unless you choose something else, with a button to join the meeting ([docs/calendar.md](docs/calendar.md#use-it)).
 - Connect the calendar along with the account: after you connect Microsoft Teams, or add a mailbox of Microsoft, Gmail, iCloud, Fastmail and some others, Atrium offers its calendar too, with the address filled in ([docs/calendar.md](docs/calendar.md#connect-a-calendar)).
@@ -59,7 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Many more keyboard shortcuts. <kbd>G</kbd> and then a letter goes to a page: <kbd>A</kbd> for the calendar, <kbd>M</kbd> for mail, <kbd>D</kbd> for Today and <kbd>C</kbd> for the chats. On the message you point at, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the photo, <kbd>O</kbd> opens it and <kbd>D</kbd> saves it. There are keys for a new mail, a new event and the next event as well. Press <kbd>?</kbd> for all of them, now with those of mail, the calendar and photos; most can be changed in Settings, Actions and shortcuts.
 - **Edit chat**: <kbd>Ctrl</kbd> <kbd>T</kbd> (<kbd>Alt</kbd> <kbd>T</kbd> in a browser tab) puts everything you can change about a chat on one screen, such as its name, labels, notifications, sound and whether you read privately.
 - From an invitation in a mail, or the answer of somebody to yours, you go to the event in your calendar with **Open in calendar**. Is it not in there, then **Show this day** shows what else you have.
-- Put an event in another calendar: open it, choose **Edit** and pick the **Calendar**. It also works from one account to another. AI agents can do it with `update_event` ([docs/calendar.md](docs/calendar.md)).
+- Put an event in another calendar: open it, choose **Edit** and pick the **Calendar**, each with its own colour. It also works from one account to another. AI agents can do it with `update_event` ([docs/calendar.md](docs/calendar.md)).
 - **Show that I read it when I answer** in Settings, Privacy: when you read a chat privately and send a message or react, the others then do see that you read it, and the chat is read on your phone too. Off by default.
 - Click a name or address in a mail, of the sender or of anyone it went to, for a card of that person: write them a mail, open your chat with them, copy the address, or see their latest mail and everything they sent ([docs/mail.md](docs/mail.md)).
 - See the technical details of a photo, video, sound or file: the info button in the viewer, or **I**, shows the type, size in MB and dimensions, of a photo an estimate of the quality, of a video the length and frame rate, and the device, date and place when they are still in it. **More details** adds the rest, such as the color profile, codecs, data rate, print size, checksum and all camera settings. The panel stays open or closed as you leave it, in the app and in the browser.
@@ -307,6 +308,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In the browser you choose another computer in a menu in Settings, Cloud and browser, which comes up from the bottom on a phone, instead of on a page without a way back. When that computer cannot be reached, a back button brings you to the one you came from.
 - Above the days of the calendar the date now comes first and then the name of the day, such as "28 Mon".
 - Short messages in Atrium, such as “Archived” or “Could not reconnect”, look like the cards of new messages: in the colours of your theme, with a button to close them and an icon that tells whether it worked, went wrong or can be undone.
 - Swiping feels smoother everywhere: chats, mail and messages, the days of the calendar, photos and the panels from the bottom go on at the speed of your finger when you let go, and you can take them again while they still move. A photo now follows your finger to the next one ([docs/web.md](docs/web.md#on-a-phone)).
@@ -442,8 +444,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The number of unread mails goes down as soon as you read, archive or delete a mail. It waited for the mail server, and for a web mailbox sometimes minutes.
+- Moving a mail of Outlook on the web to a folder works again, also to a folder inside another one such as **Inbox > Board**. Atrium stopped with “could not choose the folder for sure”, because Outlook did not notice the choice while its page was hidden.
 - On Windows and Linux there is no empty bar above your chats any more. The page goes on to the top of the window, with the window buttons in the heading of the chat, the mail or the calendar. You move the window by that heading. In a narrow window, with a split screen and in a window that shows its name, the bar stays.
+- The number of unread mails goes down as soon as you read, archive or delete a mail. It waited for the mail server, and for a web mailbox sometimes minutes.
 - On Hyprland, Sway and other systems that manage the windows themselves, Atrium no longer has an empty bar at the top, below the title bar of the system.
 - With more than 1000 contacts you can merge people from the contact details again. Everybody in your groups counts as a contact, and those could push out the people you have a chat with: then the accounts and **Merge with another contact** were missing. Suggestions to merge now also start with people you have a chat with.
 - Changing an event only says that you already have something then when you move it to another time, and no longer because of the same event in another calendar.
