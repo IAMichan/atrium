@@ -2,13 +2,32 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
-import { jobsFor, packersChanged } from './ci-changes.mjs'
+import { coreTests, jobsFor, packersChanged } from './ci-changes.mjs'
 
 const jobs = (...files) =>
   Object.entries(jobsFor(files))
     .filter(([, run]) => run)
     .map(([job]) => job)
     .join(' ')
+
+test('each native test runs once per system, including examples and fuzz seeds', () => {
+  const letters = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', (c) => `Test${c}ase`)
+  const names = [...letters, 'Test', 'Test_One', 'Test2', 'TestÉ', 'Example', 'FuzzDecode']
+  for (const os of ['ubuntu-latest', 'windows-latest', 'macos-latest']) {
+    const groups = coreTests(false).include.filter((job) => job.os === os)
+    assert.equal(groups.filter((job) => job.group === 'packages').length, 1)
+    for (const name of names) {
+      const runs = groups.filter(({ filter }) => {
+        if (!filter) return false
+        const [flag, pattern] = filter.split('=')
+        return new RegExp(pattern).test(name) === (flag === '-run')
+      })
+      assert.equal(runs.length, 1, `${os} ${name}`)
+    }
+    const full = coreTests(true).include.filter((job) => job.os === os)
+    assert.deepEqual(full, [{ os, group: 'all', filter: '' }])
+  }
+})
 
 test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('README.md', 'docs/web.md', 'docs/images/logo.svg'), '')
@@ -42,6 +61,7 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('scripts/sign-release.mjs'), 'workflows installers')
   assert.equal(jobs('.github/workflows/build.yml'), 'workflows installers')
   assert.equal(jobs('.github/workflows/installer.yml'), 'workflows installers')
+  assert.equal(jobs('core/scripts/build-core.sh'), 'core smoke installers')
   assert.equal(jobs('app/scripts/build-desktop.sh'), 'app smoke installers')
   assert.equal(jobs('app/scripts/msi.cjs'), 'app smoke installers')
   assert.equal(jobs('.github/actions/app/action.yml'), 'workflows app smoke installers')

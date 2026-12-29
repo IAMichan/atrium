@@ -43,6 +43,27 @@ export function packersChanged(before, after) {
   return versions(before) !== versions(after)
 }
 
+/**
+ * A normal pull request splits the longest suites, including their serial tests.
+ * When building installers, leave runners free for packaging. There is time
+ * to run the full suite on each system in parallel with the builds.
+ */
+export function coreTests(installers) {
+  const include = []
+  for (const os of ['ubuntu-latest', 'windows-latest', 'macos-latest']) {
+    if (installers) {
+      include.push({ os, group: 'all', filter: '' })
+      continue
+    }
+    const ranges = os === 'macos-latest' ? ['A-M'] : ['A-H', 'I-S']
+    for (const group of ranges) include.push({ os, group, filter: `-run=^Test[${group}]` })
+    // The complement includes examples, fuzz seeds and new names outside the ranges.
+    include.push({ os, group: 'rest', filter: `-skip=^Test[${ranges.join('')}]` })
+    include.push({ os, group: 'packages', filter: '' })
+  }
+  return { include }
+}
+
 /** files: the changed paths, or null when unknown. packers: see packersChanged. */
 export function jobsFor(files, packers = false) {
   // The installers of main are built and tried by the Beta workflow.
@@ -89,5 +110,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   }
   console.error(files ? files.join('\n') : 'No commit to compare with: everything runs.')
-  for (const [job, run] of Object.entries(jobsFor(files, packers))) console.log(`${job}=${run}`)
+  const jobs = jobsFor(files, packers)
+  for (const [job, run] of Object.entries(jobs)) console.log(`${job}=${run}`)
+  const tests = coreTests(process.env.EVENT === 'pull_request' && jobs.installers)
+  console.log(`tests=${JSON.stringify(tests)}`)
 }

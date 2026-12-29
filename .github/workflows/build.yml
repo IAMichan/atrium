@@ -10,6 +10,10 @@ on:
         description: Version without the v, such as 0.2.0 or 0.2.0-beta.1
         type: string
         required: true
+      check-core:
+        description: Also build every command and vet the three primary targets for a pull request
+        type: boolean
+        default: false
       sha:
         description: Commit to build
         type: string
@@ -57,18 +61,24 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: ${{ matrix.goos }}-${{ matrix.goarch }}
-      - name: Build and pack atriumd and atrium-sync
+      - name: Build the core
         working-directory: core
         env:
-          CGO_ENABLED: "0"
+          TARGET: ${{ matrix.goos }}-${{ matrix.goarch }}
+          VERSION: ${{ inputs.version }}
+          CHECK_CORE: ${{ inputs.check-core }}
+        run: bash scripts/build-core.sh "$TARGET" "$VERSION"
+      - name: Pack only atriumd and atrium-sync
+        working-directory: core
+        env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          VERSION: ${{ inputs.version }}
-          VERSION_PKG: github.com/IAMichan/atrium/core/internal/version
         run: |
           out="dist/$GOOS-$GOARCH"
           mkdir -p "$out"
-          go build -trimpath -ldflags "-s -w -X $VERSION_PKG.Version=$VERSION" -o "$out/" ./cmd/atriumd ./cmd/atrium-sync
+          suffix=""
+          if [ "$GOOS" = windows ]; then suffix=.exe; fi
+          cp dist/bin/{atriumd,atrium-sync}"$suffix" "$out/"
           cp ../LICENSE ../NOTICE ../THIRD-PARTY-LICENSES.txt "$out/"
           name="atrium-core-$GOOS-$GOARCH"
           if [ "$GOOS" = "windows" ]; then

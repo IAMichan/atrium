@@ -28,6 +28,7 @@ jobs:
     outputs:
       workflows: ${{ steps.diff.outputs.workflows }}
       core: ${{ steps.diff.outputs.core }}
+      tests: ${{ steps.diff.outputs.tests }}
       app: ${{ steps.diff.outputs.app }}
       smoke: ${{ steps.diff.outputs.smoke }}
       image: ${{ steps.diff.outputs.image }}
@@ -67,6 +68,7 @@ jobs:
     with:
       version: 0.0.0-beta.1
       sha: ${{ github.sha }}
+      check-core: ${{ needs.changes.outputs.core == 'true' }}
 
   workflows:
     name: workflows
@@ -92,30 +94,14 @@ jobs:
         run: node --test scripts/*.test.mjs
 
   core:
-    name: core (${{ matrix.os }}, ${{ matrix.tests.name }})
+    name: core (${{ matrix.os }}, ${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        # Split the long, serial suites too. The complement includes examples, fuzz seeds
-        # and any new test whose name does not start with one of these letters.
-        tests:
-          - { name: A-H, filter: '-run=^Test[A-H]' }
-          - { name: I-S, filter: '-run=^Test[I-S]' }
-          - { name: rest, filter: '-skip=^Test[A-S]' }
-          - { name: packages, filter: '' }
-        # On installer PRs leave the Macs available for packaging. There is
-        # time to run all native suites on one Mac while the installers build.
-        include: >-
-          ${{ fromJSON(github.event_name == 'pull_request' && needs.changes.outputs.installers == 'true'
-          && '[{"os":"macos-latest","tests":{"name":"all","filter":"all"}}]'
-          || '[{"os":"macos-latest","tests":{"name":"A-M","filter":"-run=^Test[A-M]"}},
-               {"os":"macos-latest","tests":{"name":"rest","filter":"-skip=^Test[A-M]"}},
-               {"os":"macos-latest","tests":{"name":"packages","filter":""}}]') }}
+      matrix: ${{ fromJSON(needs.changes.outputs.tests) }}
     env:
       CGO_ENABLED: "0"
     defaults:
@@ -128,9 +114,9 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: test
-          save: ${{ github.event_name == 'push' && startsWith(matrix.tests.name, 'A-') }}
+          save: ${{ github.event_name == 'push' && startsWith(matrix.group, 'A-') }}
       - name: Format check
-        if: runner.os == 'Linux' && matrix.tests.name == 'A-H'
+        if: runner.os == 'Linux' && (matrix.group == 'packages' || matrix.group == 'all')
         shell: bash
         run: |
           unformatted="$(gofmt -l .)"
@@ -144,16 +130,17 @@ jobs:
       - name: Test
         shell: bash
         env:
-          FILTER: ${{ matrix.tests.filter }}
+          FILTER: ${{ matrix.filter }}
+          GROUP: ${{ matrix.group }}
         run: |
-          slow=(./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail)
-          if [ "$FILTER" = all ]; then
-            go test -p 8 "${slow[@]}" ./internal/sync ./...
+          slow=(./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail ./internal/sync)
+          if [ "$GROUP" = all ]; then
+            go test -p 8 "${slow[@]}" ./...
           elif [ -n "$FILTER" ]; then
-            go test -p 4 "$FILTER" "${slow[@]}"
+            go test -p 6 -parallel 6 "$FILTER" "${slow[@]}"
           else
             go list "${slow[@]}" > "$RUNNER_TEMP/slow"
-            go list ./... | grep -Fxv -f "$RUNNER_TEMP/slow" | xargs go test -p 8 ./internal/sync ./internal/store
+            go list ./... | grep -Fxv -f "$RUNNER_TEMP/slow" | xargs go test -p 8 ./internal/store ./internal/syncserver
           fi
 
   # Every system the release is built for; a pull request does one of each kind. Vet runs here too:
@@ -163,7 +150,10 @@ jobs:
   cross:
     name: build ${{ matrix.target }}
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    # The installer workflow builds and vets these targets itself.
+    if: >-
+      needs.changes.outputs.core == 'true' &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.installers != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -181,21 +171,11 @@ jobs:
         with:
           cache: ${{ matrix.target }}
           save: ${{ github.event_name == 'push' }}
-      - name: Build every command (pure Go)
+      - name: Build every command and vet the primary targets
         working-directory: core
         env:
-          CGO_ENABLED: "0"
           TARGET: ${{ matrix.target }}
-        run: |
-          mkdir -p dist
-          GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go build -trimpath -ldflags "-s -w" -o dist/ ./cmd/...
-      - name: Vet
-        if: contains(fromJSON('["linux-amd64", "darwin-arm64", "windows-amd64"]'), matrix.target)
-        working-directory: core
-        env:
-          CGO_ENABLED: "0"
-          TARGET: ${{ matrix.target }}
-        run: GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go vet -trimpath ./...
+        run: bash scripts/build-core.sh "$TARGET"
 
   # Keeps the caches for the core of the installers filled, so that a release does not compile
   # libsignal and the connectors again. Done in seconds when they are there. Not part of ci-ok:
@@ -233,7 +213,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, 'format:check', typecheck, test, 'build:web']
+        task: [lint, typecheck, test]
     defaults:
       run:
         working-directory: app
@@ -244,7 +224,15 @@ jobs:
       - uses: ./.github/actions/app
         with:
           save: ${{ github.event_name == 'push' && matrix.task == 'lint' }}
-      - run: npm run "${{ matrix.task }}"
+      - name: Check the app
+        env:
+          TASK: ${{ matrix.task }}
+        run: |
+          case "$TASK" in
+            lint) node ../scripts/together.mjs "lint=npm run lint" "format=npm run format:check" ;;
+            test) node ../scripts/together.mjs "test=npm test" "web=npm run build:web" ;;
+            typecheck) npm run typecheck ;;
+          esac
 
   # This is also the desktop build for an app-only test or tooling change.
   smoke:
