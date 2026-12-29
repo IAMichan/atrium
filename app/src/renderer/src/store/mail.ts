@@ -11,6 +11,7 @@ import type {
   MailQuery,
   MailRole,
   MailSenderLogo,
+  MailSenderPhoto,
   MailSignature,
   MailUnsearched,
   Mailbox,
@@ -21,6 +22,7 @@ import type { StreamEvent } from '@/api/types'
 import { busyPlace, showNotice } from '@/lib/front'
 import { isExtra, leads } from '@/lib/page'
 import { clearReadMail, mayShowMail, toldMail, type MailNotice } from '@/lib/mailNotices'
+import type { Notice } from '@/lib/notices'
 import { notify as notifyComputer } from '@/lib/notify'
 import { wasShown } from '@/lib/shown'
 import { newTxnId } from '@/lib/id'
@@ -107,6 +109,8 @@ export interface MailState {
   sites: Record<string, string>
   /** The logo of each of those sites. */
   logos: Record<string, MailSenderLogo>
+  /** Photos out of Microsoft 365, by address in small letters. */
+  photos: Record<string, string>
   /** The signature of each mailbox that was needed so far. */
   signatures: Record<string, string>
   /** The same ones with their formatting and pictures. */
@@ -140,6 +144,8 @@ export interface MailActions {
   mailEvent(event: StreamEvent, late?: boolean): void
   /** Gets the logo of who is behind a mail domain, once. */
   askSenderLogo(domain: string): void
+  /** Gets the photo of an address out of Microsoft 365, once. */
+  askSenderPhoto(email: string): void
   /** Shows the mail screen, or one place in it. */
   openMail(place?: MailPlace): void
   openMailPage(page: MailPageId): void
@@ -227,7 +233,7 @@ const REST_MS = 250
 const LEFT_MS = 1000
 /** A sign-in code is of no use after this. */
 const CODE_MS = 3_600_000
-/** How long questions for logos wait for each other, and how many go at once. */
+/** How long questions for logos and photos wait for each other, and how many go at once. */
 const LOGOS_MS = 50
 const LOGOS_MOST = 100
 /** After a reconnect the stream first repeats what was missed. */
@@ -254,6 +260,7 @@ export function initialMail(): MailState {
     codes: {},
     sites: {},
     logos: {},
+    photos: {},
     signatures: {},
     signs: {},
     textOnly: false,
@@ -335,23 +342,37 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       mail: { ...s.mail, ...(typeof change === 'function' ? change(s.mail) : change) },
     }))
 
-  const logosAsked = new Set<string>()
-  const logosWaiting: string[] = []
-  const readLogos = async (): Promise<void> => {
-    while (logosWaiting.length > 0) {
-      const domains = logosWaiting.splice(0, LOGOS_MOST)
-      try {
-        const { sites, logos } = await getClient().mail.logos(domains)
-        patch((m) => ({
-          sites: { ...m.sites, ...sites },
-          logos: { ...m.logos, ...Object.fromEntries(logos.map((l) => [l.site, l])) },
-        }))
-      } catch {
+  /** The rows of a list ask one by one, and go together. Everything is asked once. */
+  const together = (read: (list: string[]) => Promise<void>): ((one: string) => void) => {
+    const asked = new Set<string>()
+    const waiting: string[] = []
+    const readAll = async (): Promise<void> => {
+      while (waiting.length > 0) {
+        const list = waiting.splice(0, LOGOS_MOST)
         // Letters are fine too; a row that comes on screen later asks again.
-        for (const d of domains) logosAsked.delete(d)
+        await read(list).catch(() => list.forEach((one) => asked.delete(one)))
       }
     }
+    return (one) => {
+      if (!one || asked.has(one)) return
+      asked.add(one)
+      if (waiting.push(one) === 1) setTimeout(() => void readAll(), LOGOS_MS)
+    }
   }
+  const askLogo = together(async (domains) => {
+    const { sites, logos } = await getClient().mail.logos(domains)
+    patch((m) => ({
+      sites: { ...m.sites, ...sites },
+      logos: { ...m.logos, ...Object.fromEntries(logos.map((l) => [l.site, l])) },
+    }))
+  })
+  const putPhotos = (photos: MailSenderPhoto[]): void => {
+    if (photos.length > 0)
+      patch((m) => ({
+        photos: { ...m.photos, ...Object.fromEntries(photos.map((p) => [p.email, p.photo])) },
+      }))
+  }
+  const askPhoto = together(async (emails) => putPhotos(await getClient().mail.photos(emails)))
 
   /** Changes that the core has not confirmed yet; a list read meanwhile must not undo them. */
   const marking = new Map<string, Partial<MailMessage>>()
@@ -697,11 +718,18 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     return leads(get()) && prefs.notifications && !isQuiet(prefs, Date.now())
   }
 
-  function notify(title: string, body: string, link: string, about?: MailNotice): void {
+  function notify(
+    title: string,
+    body: string,
+    link: string,
+    about?: MailNotice,
+    from?: Pick<Notice, 'mail' | 'box'>,
+  ): void {
     const place = busyPlace()
     if (place) {
       // The mail page shows it already.
-      if (!place.open.includes('mail')) showNotice(place, { title, body, chatId: link, tag: link })
+      if (!place.open.includes('mail'))
+        showNotice(place, { title, body, chatId: link, tag: link, ...from })
       return
     }
     playSound(get().prefs.sound)
@@ -738,12 +766,14 @@ export function createMailActions(set: SetState, get: Get): MailActions {
               'Click to copy the code and open the mail',
               `mail:code:${code}:${first.id}`,
               about,
+              { mail: first },
             )
           : notify(
               several ? `${who} · ${box.name}` : who,
               preview ? first.subject || first.snippet || 'No subject' : 'New mail',
               `mail:${first.id}`,
               about,
+              { mail: first },
             )
       if (preview && mayHaveCode(first)) void codeIn(first.id).then(tell)
       else tell('')
@@ -755,6 +785,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       preview ? senders : 'New mail',
       `mailbox:${mailboxId}`,
       about,
+      { box },
     )
   }
 
@@ -1036,6 +1067,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
           patch((m) => ({ logos: { ...m.logos, [logo.site]: logo } }))
           break
         }
+        case 'mail.photo':
+          putPhotos([event.data as MailSenderPhoto])
+          break
         case 'mail.job':
           // Never in a browser: the core keeps these to the window of the app.
           if (!isWebVersion && leads(get())) void runJob(event.data as MailWebJob, late)
@@ -1043,12 +1077,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       }
     },
 
-    askSenderLogo(domain) {
-      if (!domain || logosAsked.has(domain)) return
-      logosAsked.add(domain)
-      // The rows of a list ask one by one, and go together.
-      if (logosWaiting.push(domain) === 1) setTimeout(() => void readLogos(), LOGOS_MS)
-    },
+    askSenderLogo: askLogo,
+    askSenderPhoto: askPhoto,
 
     openMail(place) {
       if (get().soloKey) return // A window for one chat has no other screens.
@@ -1590,7 +1620,13 @@ export function createMailActions(set: SetState, get: Get): MailActions {
             const fresh = (now?.unread ?? 0) - before
             if (!now?.notify || fresh <= 0 || !mayNotify()) return
             const text = fresh === 1 ? '1 new mail' : `${fresh} new mails`
-            notify(now.name, text, `mailbox:${now.id}`, { ids: [], box: now.id, before })
+            notify(
+              now.name,
+              text,
+              `mailbox:${now.id}`,
+              { ids: [], box: now.id, before },
+              { box: now },
+            )
           }, COUNT_MS),
         )
       }

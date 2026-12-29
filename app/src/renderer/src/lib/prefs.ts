@@ -74,6 +74,9 @@ export type LogoTone = 'quiet' | 'color'
 export type ClockFormat = 'system' | '12' | '24'
 export type PanelSide = 'right' | 'left'
 
+export const STORY_VIEWS = ['chats', 'always', 'never'] as const
+export type StoryViews = (typeof STORY_VIEWS)[number]
+
 export interface Prefs {
   theme: ThemeMode
   textSize: TextSize
@@ -123,6 +126,10 @@ export interface Prefs {
   /** Read without telling the other side. */
   hideReceipts: boolean
   hideTyping: boolean
+  /** An answer in a chat that is read privately tells after all that you read it. The core does it. */
+  readOnAnswer: boolean
+  /** Whether people can see that you looked at their story: as with receipts in chats, or by itself. */
+  storyViews: StoryViews
   hideDeleted: boolean
   /** Chats and mail are blurred while Atrium is not the window in front. */
   privacyScreen: boolean
@@ -152,6 +159,8 @@ export interface Prefs {
   /** Minutes of a new event. */
   calendarLength: number
   calendarDimPast: boolean
+  /** Minutes before an event that Atrium tells about it; -1 is never. */
+  calendarAlert: number
   /** Your own colour for a calendar, "#rrggbb" by its id. Only in Atrium. */
   calendarColors: Record<string, string>
   /** Which events that are the same show as one, see lib/mergeEvents.ts. */
@@ -205,6 +214,10 @@ export interface Prefs {
   cleanLinks: boolean
   bigEmoji: boolean
   linkPreviews: boolean
+  /** The technical details show beside a photo, video or file that is open. */
+  viewerDetails: boolean
+  /** And all of them, with what few people look for. */
+  viewerDetailsMore: boolean
 
   /** The voice message right after the one that ended plays too. */
   playNextVoice: boolean
@@ -263,6 +276,8 @@ export const defaultPrefs: Prefs = {
   quietTo: '07:00',
   hideReceipts: false,
   hideTyping: false,
+  readOnAnswer: false,
+  storyViews: 'chats',
   hideDeleted: false,
   privacyScreen: false,
   mirror: false,
@@ -281,6 +296,7 @@ export const defaultPrefs: Prefs = {
   calendarTo: '17:00',
   calendarLength: 60,
   calendarDimPast: true,
+  calendarAlert: 10,
   calendarColors: {},
   calendarMerged: {},
   phoneTabs: [],
@@ -311,6 +327,8 @@ export const defaultPrefs: Prefs = {
   cleanLinks: true,
   bigEmoji: true,
   linkPreviews: true,
+  viewerDetails: false,
+  viewerDetailsMore: false,
   playNextVoice: true,
   readOnArchive: false,
   aiUrl: 'https://api.openai.com/v1',
@@ -332,6 +350,10 @@ export function privacyOf(prefs: Prefs, key: string): Privacy {
   if (own !== undefined) return { receipts: !own, typing: !own }
   return { receipts: !prefs.hideReceipts, typing: !prefs.hideTyping }
 }
+
+/** Whether people can see that you looked at their story. The core has the same rule (TellsStories). */
+export const storiesShown = (prefs: Prefs): boolean =>
+  prefs.storyViews === 'always' || (prefs.storyViews === 'chats' && !prefs.hideReceipts)
 
 /** Every chat is read privately, except those with their own choice. Typing may still show. */
 export const privateByDefault = (prefs: Prefs): boolean => prefs.hideReceipts

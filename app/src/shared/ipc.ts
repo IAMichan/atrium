@@ -391,6 +391,18 @@ export interface MailWebRecent {
   }[]
 }
 
+/** The photo of somebody, as the page of a web mailbox loaded it for itself. */
+export interface MailWebPhoto {
+  email: string
+  /** In base64. Empty when the page heard that there is none. */
+  data: string
+}
+
+export interface MailWebPhotos {
+  id: string
+  photos: MailWebPhoto[]
+}
+
 export interface MailWebSettings {
   /** How many pages stay in memory at the same time, 1 to 10; 0 lets the memory of the computer decide. */
   awake: number
@@ -504,7 +516,7 @@ export interface AtriumBridge {
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
   /** Shows a PDF, Word, Excel, csv or text file of a chat or a mail in a window of its own. */
   openFile(file: { url: string; name: string }): Promise<void>
-  /** Prepares the same kinds of file for a frame in the viewer and gives the address of that frame. */
+  /** Prepares such a file, but no PDF, for a frame in the viewer and gives the address of that frame. */
   showFile(file: { url: string; name: string }): Promise<string>
   /** Escape was pressed while such a frame had the keys. */
   onLeaveFile(listener: () => void): () => void
@@ -565,6 +577,7 @@ export interface AtriumBridge {
   mailWebStates?(): Promise<MailWebState[]>
   onMailWebState(listener: (state: MailWebState) => void): () => void
   onMailWebRecent(listener: (recent: MailWebRecent) => void): () => void
+  onMailWebPhotos?(listener: (photos: MailWebPhotos) => void): () => void
   /** Someone clicked an email address in another program: the mailto: address. */
   onMailto(listener: (url: string) => void): () => void
   /**
@@ -658,6 +671,7 @@ export const IPC = {
   mailWebOpen: 'atrium:mail-web-open',
   mailWebCheck: 'atrium:mail-web-check',
   mailWebRecent: 'atrium:mail-web-recent',
+  mailWebPhotos: 'atrium:mail-web-photos',
   mailto: 'atrium:mailto',
   mailtoDefault: 'atrium:mailto-default',
   shared: 'atrium:shared',

@@ -46,8 +46,11 @@ interface CalendarState {
   /** The month was scrolled to this day. */
   passed(at: number): void
   toggle(ids: readonly string[], visible: boolean): Promise<void>
-  /** Gives whether it was saved. A merged event changes in every calendar that allows it. */
-  save(draft: CalendarDraft, event?: CalendarItem): Promise<boolean>
+  /**
+   * Gives whether it was saved. A merged event changes in every calendar that allows it. With `series`
+   * every time of an event that repeats changes, or the event starts to repeat.
+   */
+  save(draft: CalendarDraft, event?: CalendarItem, series?: boolean): Promise<boolean>
   remove(event: CalendarItem, series: boolean): void
 }
 
@@ -79,8 +82,14 @@ let toldZone = false
 /** The last change per event. The next one waits for it, because it goes on with what that one left. */
 const queue = new Map<string, Promise<boolean>>()
 
-const itemOf = (draft: CalendarDraft, id: string, from?: CalendarItem): CalendarItem => ({
+const itemOf = (
+  draft: CalendarDraft,
+  id: string,
+  from?: CalendarItem,
+  series = false,
+): CalendarItem => ({
   ...from,
+  color: from?.calendar_id === draft.calendar_id ? from.color : undefined,
   id,
   calendar_id: draft.calendar_id,
   title: draft.title,
@@ -91,9 +100,12 @@ const itemOf = (draft: CalendarDraft, id: string, from?: CalendarItem): Calendar
   place: draft.place,
   notes: draft.notes,
   link: draft.link,
-  repeats: from?.repeats ?? !!draft.repeat,
-  // A new event gets its own id from the core, and one time of a series can get another one.
-  ...(from && !from.repeats ? { can_edit: true } : { can_edit: false, saving: true }),
+  repeats: series && draft.repeat ? draft.repeat !== 'never' : (from?.repeats ?? !!draft.repeat),
+  // A new event gets its own id from the core, and one time of a series or one that goes to another
+  // calendar can get another one.
+  ...(from && !from.repeats && !series && from.calendar_id === draft.calendar_id
+    ? { can_edit: true }
+    : { can_edit: false, saving: true }),
 })
 
 /** What is the same as before stays the same object, so that nothing is worked out or drawn again. */
@@ -311,10 +323,13 @@ export const useCalendar = create<CalendarState>((set, get) => {
         })
     },
 
-    async save(draft, event) {
+    async save(draft, event, series = false) {
       if (event?.merged) {
         const copies = event.merged.filter((e) => e.can_edit)
-        const saved = copies.map((e) => get().save(draftForCopy(e, event, draft), e))
+        // A copy of only this one time does not start to repeat because the others do.
+        const saved = copies.map((e) =>
+          get().save(draftForCopy(e, event, draft), e, series && (e.repeats || !event.repeats)),
+        )
         return (await Promise.all(saved)).every(Boolean)
       }
       const calendar = getClient().calendar
@@ -322,13 +337,18 @@ export const useCalendar = create<CalendarState>((set, get) => {
       const id = event?.id ?? `new-${key}`
       return during(
         id,
-        itemOf(draft, id, event),
-        () => (event ? calendar.change(event.id, draft) : calendar.create(draft, key)),
+        itemOf(draft, id, event, series),
+        () => (event ? calendar.change(event.id, draft, series) : calendar.create(draft, key)),
         {
           text: 'The event could not be saved',
           label: 'Open again',
           retry: () =>
-            useStore.getState().openDialog({ type: 'calendar-edit', event, start: draft }),
+            useStore.getState().openDialog({
+              type: 'calendar-edit',
+              event,
+              start: draft,
+              ...(series && { series }),
+            }),
         },
       )
     },

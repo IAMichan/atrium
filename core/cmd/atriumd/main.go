@@ -312,6 +312,18 @@ func run(o options) error {
 		})
 	}
 
+	if calendars != nil {
+		pusher.Events = func(ctx context.Context, from, to time.Time) ([]push.Event, error) {
+			list, err := calendars.Soon(ctx, from, to)
+			out := make([]push.Event, len(list))
+			for i, e := range list {
+				out[i] = push.Event{ID: e.ID, Title: e.Title, Place: e.Place, Link: e.Link, Start: time.UnixMilli(e.Start)}
+			}
+			return out, err
+		}
+		go pusher.WatchEvents(ctx)
+	}
+
 	var backend api.Backend
 	var moveOut *move.Sender
 	var moveIn *move.Receiver
@@ -326,6 +338,8 @@ func run(o options) error {
 		mgr.Vault = o.vault
 		mgr.SignIns = signIns
 		mgr.Private = syncer.ReadsPrivately
+		mgr.ReadsOnAnswer = syncer.ReadsOnAnswer
+		mgr.TellsStories = syncer.TellsStories
 		if o.alwaysOn {
 			moveIn = &move.Receiver{Log: log, Store: st, Media: md, Hub: hub, Nets: mgr, Dir: o.dataDir, Vault: o.vault, Context: ctx}
 			err = moveIn.Recover(ctx)

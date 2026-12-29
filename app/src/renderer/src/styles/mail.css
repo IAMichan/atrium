@@ -963,6 +963,11 @@ button.mail-to:hover {
   text-align: left;
 }
 
+.mail-files .mail-files-all {
+  padding: 0;
+  border: 0;
+}
+
 button.mail-file:hover:not(:disabled) {
   background: var(--hover);
 }
@@ -1005,16 +1010,6 @@ button.mail-file:hover:not(:disabled) {
   min-height: 200px;
   overflow: hidden;
   background: var(--field);
-}
-
-.mail-document {
-  display: flex;
-  height: 70vh;
-  background: var(--field);
-}
-
-.mail-document > * {
-  flex: 1;
 }
 
 .mail-picture img {
@@ -1119,6 +1114,20 @@ button.mail-file:hover:not(:disabled) {
   background: var(--field);
   font-size: var(--fs-base);
   cursor: default;
+}
+
+/* The name opens a menu; the cross beside it takes somebody out. */
+.mail-chip .mail-chip-name {
+  display: block;
+  width: auto;
+  height: 100%;
+  color: inherit;
+}
+
+.mail-chip .mail-chip-name:is(:hover, [aria-expanded='true']) {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .mail-chip button {
@@ -2415,6 +2424,12 @@ button.mail-file:hover:not(:disabled) {
   user-select: text;
 }
 
+.mail-talk-from {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
 /* An earlier mail stays small above the open one, and scrolls by itself. */
 .mail-talk-text.formatted {
   padding: 2px 10px 10px;
@@ -2613,6 +2628,107 @@ button.mail-file:hover:not(:disabled) {
 
 .mail-sender-link .btn + .btn {
   margin-top: 6px;
+}
+
+/* ---- Mail in the details of a chat ---- */
+.contact-mail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.contact-mail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.contact-mail-head .btn {
+  flex-shrink: 0;
+  color: var(--text);
+}
+
+.contact-mail > .link-btn {
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+}
+
+/* ---- The card of a person, from a name or address in a mail ---- */
+.person-link {
+  max-width: 100%;
+  border-radius: var(--r-xs);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.person-link:is(:hover, [aria-expanded='true']) :is(b, bdi) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Also over a dialog, such as that of an event. */
+.float.person-card {
+  z-index: 55;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.person-card-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px 10px 8px;
+}
+
+.person-card-who > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.person-card-who b {
+  font-weight: var(--fw-semibold);
+}
+
+.person-card-who span:not(.avatar, .avatar *) {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.person-card > .warn {
+  margin: 0;
+  padding: 0 8px 10px;
+  font-size: var(--fs-sm);
+}
+
+.person-card > .btn {
+  width: calc(100% - 16px);
+  margin: 0 8px 8px;
+}
+
+.person-card section {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.person-card section > h3 {
+  padding: 0 10px 4px;
+}
+
+.person-card time {
+  flex-shrink: 0;
 }
 
 /* ---- A summary or translation ---- */

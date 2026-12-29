@@ -16,6 +16,7 @@ const ONLY_IN_APP = new Set([
   'mail-check',
   'mail-index',
   'agents',
+  'agent-messages',
   'agents-mail',
   'agents-calendar',
   'agents-mailboxes',
@@ -102,6 +103,12 @@ const ENTRIES: SettingEntry[] = [
     section: 'accounts',
     title: 'Open mail links in Atrium',
     words: 'mailto default app email address',
+  },
+  {
+    id: 'agent-messages',
+    section: 'extras',
+    title: 'Allow agent messages',
+    words: 'mcp ai claude codex robot mark as_agent write send chat permission',
   },
   {
     id: 'agents-mail',
@@ -290,6 +297,18 @@ const ENTRIES: SettingEntry[] = [
     section: 'privacy',
     title: 'Hide read receipts',
     words: 'seen blue ticks incognito private',
+  },
+  {
+    id: 'read-on-answer',
+    section: 'privacy',
+    title: 'Show that I read it when I answer',
+    words: 'seen blue ticks reply react private incognito receipts whatsapp',
+  },
+  {
+    id: 'story-views',
+    section: 'privacy',
+    title: 'Show that I looked at stories',
+    words: 'seen status updates instagram whatsapp viewed private incognito',
   },
   {
     id: 'hide-typing',
@@ -500,7 +519,7 @@ const ENTRIES: SettingEntry[] = [
     title: 'Snippets',
     words: 'canned replies templates text shortcuts slash',
   },
-  { id: 'new-label', section: 'writing', title: 'Labels', words: 'tags order edit create' },
+  { id: 'new-label', section: 'rules', title: 'Labels', words: 'tags order edit create' },
   {
     id: 'new-rule',
     section: 'rules',

@@ -7,6 +7,7 @@ import {
   File as FileIcon,
   Forward,
   Image as ImageIcon,
+  Info,
   MessageSquare,
   Music,
   Play,
@@ -20,11 +21,11 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type RefObject,
 } from 'react'
 import { Avatar } from '@/components/Avatar'
 import { bridgeError } from '@/lib/ai'
 import { displayName, readerName } from '@/lib/files'
+import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { formatClock, formatDayLabel, formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import type { MediaItem, MediaLightbox } from '@/store/types'
@@ -34,48 +35,28 @@ import { copyPicture, isPicture, saveAttachments, srcOf } from './thread-parts/s
 import { VideoPoster } from './thread-parts/VideoPoster'
 import { useAhead } from './viewer/ahead'
 import { DocumentStage, OtherStage } from './viewer/FileStage'
+import { FileDetails } from './viewer/FileDetails'
+import { trapTab, useViewerFocus } from './viewer/focus'
 import { ImageStage } from './viewer/ImageStage'
 import { stageOf } from './viewer/kind'
 import { useLiveItems } from './viewer/live'
+import { PhotoDetails } from './viewer/PhotoDetails'
 import { PlayerStage } from './viewer/PlayerStage'
 import { shownPicture } from './viewer/preview'
 import { WaitingStage } from './viewer/WaitingStage'
 
-const FOCUSABLE =
-  'button:not(:disabled), a[href], video[controls], audio[controls], iframe, [tabindex="0"]'
 const THUMB_WINDOW = 30
 /** A video shows its picture this close to the current one; further away an icon does. */
 const THUMB_VIDEOS = 6
 const THUMB_WIDTH = 64
 
+async function fetchFile(url: string): Promise<Blob> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Atrium could not read this file.')
+  return response.blob()
+}
+
 const close = (): void => useStore.getState().setLightbox(null)
-
-/** Takes focus while the viewer is open and gives it back afterwards. */
-function useViewerFocus(): RefObject<HTMLDivElement | null> {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    ref.current?.focus()
-    return () => {
-      if (before?.isConnected) before.focus({ preventScroll: true })
-    }
-  }, [])
-  return ref
-}
-
-/** Keeps Tab inside the viewer. */
-function trapTab(event: ReactKeyboardEvent, root: HTMLElement | null): void {
-  const nodes = [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
-  const first = nodes[0]
-  const last = nodes.at(-1)
-  if (event.shiftKey && (document.activeElement === first || document.activeElement === root)) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first?.focus()
-  }
-}
 
 export function Viewer() {
   const lightbox = useStore((s) => s.lightbox)
@@ -145,6 +126,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   const item = items[at]
   useAhead(items, at)
   const chat = useStore((s) => (item ? s.chats[item.message.chat_id] : undefined))
+  const wantsDetails = useStore((s) => s.prefs.viewerDetails)
 
   const go = useCallback(
     (delta: number) => setIndex((i) => clamp(i + delta, 0, Math.max(0, count - 1))),
@@ -160,6 +142,9 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   const { message, attachment } = item
   const stage = stageOf(attachment)
   const file = attachment.kind === 'file'
+  // Also when it is not here yet, so its details are those of a photo from the start.
+  const photo = stage === 'image' || attachment.kind === 'image'
+  const toggleDetails = (): void => useStore.getState().setPref('viewerDetails', !wantsDetails)
   const name =
     displayName(attachment.name) ||
     (file ? 'File' : attachment.kind === 'video' ? 'Video' : 'Photo')
@@ -182,12 +167,28 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
       return
     }
     if (mod || event.altKey) return
+    const tag = (event.target as HTMLElement).tagName
+    if (tag !== 'INPUT' && event.key.toLowerCase() === 'i') {
+      event.preventDefault()
+      if (!event.repeat) toggleDetails()
+      return
+    }
     // Space and the arrows belong to the player and to a text while they have focus.
-    if (/^(VIDEO|AUDIO|PRE)$/.test((event.target as HTMLElement).tagName)) return
+    if (/^(VIDEO|AUDIO|PRE|INPUT)$/.test(tag)) return
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: count - 1 }[event.key]
-    if (to === undefined) return
+    if (to !== undefined && count > 1) {
+      event.preventDefault()
+      setIndex(clamp(to, 0, count - 1))
+      return
+    }
+    // The keys of a message work on the photo that is open too.
+    const combo = comboOf(event.nativeEvent)
+    const id = combo && findHotkey(combo, useStore.getState().prefs.hotkeys)
+    if ((id === 'msgCopy' || id === 'msgCopyImage') && picture) void copyPicture(attachment)
+    else if (id === 'msgSave' && here) save()
+    else if (id === 'msgForward' && canForward) forward()
+    else return
     event.preventDefault()
-    setIndex(clamp(to, 0, count - 1))
   }
 
   const here = !attachment.state
@@ -205,6 +206,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
           .showToast(bridgeError(e, 'Could not open this file'), { tone: 'error' }),
       )
 
+  const canForward = here && message.status !== 'pending' && message.status !== 'failed'
   const canReply = chat?.kind !== 'status' && allows(message, 'reply', chat?.capabilities)
   const reply = (): void => {
     close()
@@ -222,7 +224,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   return (
     <div
       ref={ref}
-      className="lightbox"
+      className={`lightbox ${stage === 'document' ? 'reading' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={`${name}, ${at + 1} of ${count}`}
@@ -253,6 +255,16 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
           </span>
         </div>
         <div className="lightbox-tools">
+          <button
+            type="button"
+            className="icon-btn lightbox-info"
+            aria-label="Details"
+            title="Details (I)"
+            aria-pressed={wantsDetails}
+            onClick={toggleDetails}
+          >
+            <Info size={18} />
+          </button>
           {picture && (
             <button
               type="button"
@@ -297,7 +309,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
               <Reply size={18} />
             </button>
           )}
-          {here && message.status !== 'pending' && message.status !== 'failed' && (
+          {canForward && (
             <button
               type="button"
               className="icon-btn"
@@ -329,76 +341,99 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
         </div>
       </header>
 
-      {stage === 'waiting' ? (
-        <WaitingStage key={key} attachment={attachment} message={message} />
-      ) : stage === 'image' ? (
-        <ImageStage
-          key={key}
-          src={srcOf(attachment)}
-          preview={
-            attachment.kind === 'image'
-              ? // Else the one the strip below shows.
-                (shownPicture(document.images, attachment.url) ?? srcOf(attachment, THUMB_WIDTH))
-              : undefined
-          }
-          width={attachment.width}
-          height={attachment.height}
-          name={name}
-          onBackdrop={close}
-          onSwipe={go}
-          onSave={save}
-        />
-      ) : stage === 'video' || stage === 'audio' ? (
-        <PlayerStage
-          key={key}
-          src={srcOf(attachment)}
-          name={name}
-          audio={stage === 'audio'}
-          onSave={save}
-        />
-      ) : stage === 'document' ? (
-        <DocumentStage key={key} attachment={attachment} onSave={save} />
-      ) : (
-        <OtherStage key={key} attachment={attachment} onSave={save} />
-      )}
+      <div className="lightbox-main">
+        <div className="lightbox-body">
+          {stage === 'waiting' ? (
+            <WaitingStage key={key} attachment={attachment} message={message} />
+          ) : stage === 'image' ? (
+            <ImageStage
+              key={key}
+              src={srcOf(attachment)}
+              preview={
+                attachment.kind === 'image'
+                  ? // Else the one the strip below shows.
+                    (shownPicture(document.images, attachment.url) ??
+                    srcOf(attachment, THUMB_WIDTH))
+                  : undefined
+              }
+              width={attachment.width}
+              height={attachment.height}
+              name={name}
+              onBackdrop={close}
+              onSwipe={go}
+              onSave={save}
+            />
+          ) : stage === 'video' || stage === 'audio' ? (
+            <PlayerStage
+              key={key}
+              src={srcOf(attachment)}
+              name={name}
+              audio={stage === 'audio'}
+              onSave={save}
+            />
+          ) : stage === 'document' ? (
+            <DocumentStage
+              key={key}
+              url={srcOf(attachment)}
+              name={readable ?? attachment.name}
+              load={() => fetchFile(srcOf(attachment))}
+              onSave={save}
+              onWindow={window.atrium && openWindow}
+            />
+          ) : (
+            <OtherStage key={key} attachment={attachment} onSave={save} />
+          )}
 
-      {at > 0 && (
-        <button
-          type="button"
-          className="lightbox-nav prev"
-          aria-label="Previous"
-          onClick={() => go(-1)}
-        >
-          <ChevronLeft size={24} />
-        </button>
-      )}
-      {at < count - 1 && (
-        <button type="button" className="lightbox-nav next" aria-label="Next" onClick={() => go(1)}>
-          <ChevronRight size={24} />
-        </button>
-      )}
+          {at > 0 && (
+            <button
+              type="button"
+              className="lightbox-nav prev"
+              aria-label="Previous"
+              onClick={() => go(-1)}
+            >
+              <ChevronLeft size={24} />
+            </button>
+          )}
+          {at < count - 1 && (
+            <button
+              type="button"
+              className="lightbox-nav next"
+              aria-label="Next"
+              onClick={() => go(1)}
+            >
+              <ChevronRight size={24} />
+            </button>
+          )}
 
-      {message.text && <p className="lightbox-caption">{message.text}</p>}
+          {message.text && <p className="lightbox-caption">{message.text}</p>}
 
-      {count > 1 && (
-        <div
-          className="lightbox-thumbs"
-          role="group"
-          aria-label={file ? 'All files' : 'All photos and videos'}
-        >
-          {items.map((it, i) =>
-            Math.abs(i - at) > THUMB_WINDOW ? null : (
-              <Thumb
-                key={thumbKey(it, i)}
-                item={it}
-                near={Math.abs(i - at) <= THUMB_VIDEOS}
-                current={i === at}
-                onPick={() => setIndex(i)}
-              />
-            ),
+          {count > 1 && (
+            <div
+              className="lightbox-thumbs"
+              role="group"
+              aria-label={file ? 'All files' : 'All photos and videos'}
+            >
+              {items.map((it, i) =>
+                Math.abs(i - at) > THUMB_WINDOW ? null : (
+                  <Thumb
+                    key={thumbKey(it, i)}
+                    item={it}
+                    near={Math.abs(i - at) <= THUMB_VIDEOS}
+                    current={i === at}
+                    onPick={() => setIndex(i)}
+                  />
+                ),
+              )}
+            </div>
           )}
         </div>
-      )}
+        {wantsDetails &&
+          (photo ? (
+            <PhotoDetails key={`details:${key}`} attachment={attachment} />
+          ) : (
+            <FileDetails key={`details:${key}`} attachment={attachment} />
+          ))}
+      </div>
     </div>
   )
 }

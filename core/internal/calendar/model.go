@@ -209,11 +209,15 @@ type Draft struct {
 	Place      string `json:"place"`
 	Notes      string `json:"notes"`
 	Link       string `json:"link"`
-	Repeat     string `json:"repeat"` // day, week, month, year or empty
-	Zone       string `json:"zone"`   // the time zone of the person, such as Europe/Amsterdam
+	Repeat     string `json:"repeat"` // day, week, month, year or empty; Never for a series that stops
+	// Rule says more about it than Repeat: on which days, and until when.
+	Rule *ical.Repeats `json:"rule,omitempty"`
+	Zone string        `json:"zone"` // the time zone of the person, such as Europe/Amsterdam
 
 	key     string // the same for every attempt to make it
 	unnamed bool   // it has no name now either, so it can stay without
+	from    *Event // what it was in the calendar that it comes from
+	file    []byte // the calendar file it was in, when it goes to a calendar that has those too
 }
 
 const dayShape = "2006-01-02"
@@ -243,16 +247,14 @@ func (d *Draft) check() error {
 	} else if d.Start <= 0 || d.End < d.Start {
 		return invalid("The event ends before it starts")
 	}
-	if d.Repeat != "" && repeatRule[d.Repeat] == "" {
-		return invalid("Atrium does not know that way of repeating")
+	if err := d.checkRepeats(); err != nil {
+		return err
 	}
 	if _, err := time.LoadLocation(d.Zone); err != nil || d.Zone == "" || strings.EqualFold(d.Zone, "local") {
 		d.Zone = "UTC"
 	}
 	return nil
 }
-
-var repeatRule = map[string]string{"day": "FREQ=DAILY", "week": "FREQ=WEEKLY", "month": "FREQ=MONTHLY", "year": "FREQ=YEARLY"}
 
 const maxNotes = 8000
 

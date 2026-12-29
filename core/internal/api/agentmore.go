@@ -45,7 +45,7 @@ func (s *Server) describeEvent(r *http.Request, act *agent.Act, body []byte) err
 		if !e.CanEdit {
 			return badRequest("Only who made this event can change it")
 		}
-		was, place = e, e.CalendarID // an event stays in its calendar
+		was, place = e, e.CalendarID
 	}
 	c, err := s.shownCalendar(ctx, place)
 	if err != nil {
@@ -67,14 +67,26 @@ func (s *Server) describeEvent(r *http.Request, act *agent.Act, body []byte) err
 	if err != nil {
 		return err
 	}
+	if was != nil && in.CalendarID != "" && in.CalendarID != place {
+		if c, err = s.shownCalendar(ctx, in.CalendarID); err != nil {
+			return err
+		}
+		if c.ReadOnly {
+			return badRequest("You can only look at this calendar")
+		}
+	}
 	act.Event = &agent.ActEvent{Calendar: c.Name, Title: d.Title, Start: d.Start, End: d.End, Day: d.Day, LastDay: d.LastDay,
-		Place: d.Place, Notes: d.Notes, Link: d.Link, Repeat: d.Repeat}
+		Place: d.Place, Notes: d.Notes, Link: d.Link, Repeat: d.Repeat, Rule: d.Rule}
 	if d.Day != "" {
 		act.Event.Start, act.Event.End = 0, 0
 	}
 	if was != nil {
-		act.Event.Repeat = "" // a change is about this time only
 		act.Event.Guests = was.Guests
+		if r.URL.Query().Get("series") == "1" && (was.Repeats || d.Rule != nil) {
+			act.Kind = "change_series"
+		} else {
+			act.Event.Repeat, act.Event.Rule = "", nil // a change is about this time only
+		}
 	}
 	return nil
 }

@@ -25,18 +25,11 @@ import {
   SunMoon,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
 import type { MailAddress, MailAttachment, MailBody, MailMessage } from '@/api/mail'
 import { Popover } from '@/components/Popover'
-import {
-  formatAddress,
-  messageFolder,
-  pageDoesMore,
-  pageLabel,
-  personName,
-  webMailOf,
-} from '@/lib/mail'
+import { formatAddress, pageDoesMore, pageLabel, personName, webMailOf } from '@/lib/mail'
 import { useDarkPage } from '@/hooks/useDarkPage'
 import { isReadyAnswer } from '@/lib/mailAnswers'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
@@ -53,12 +46,22 @@ import { toggleStar, toggleUnread } from './keys'
 import { askSnooze } from './later'
 import { askLeave } from './leave'
 import { MoveMenu } from './MoveMenu'
-import { canShow, MAX_PREVIEW, openMailFile, PREVIEW, saveMailFile } from './openFile'
+import {
+  canShow,
+  MAX_PREVIEW,
+  openMailFile,
+  PREVIEW,
+  saveMailFile,
+  saveMailFiles,
+} from './openFile'
 import { prepareAnswer, useAnswers } from './ready'
 import { RemindMenu } from './RemindMenu'
+import { useMailRole } from './role'
+import { PersonButton } from './PersonCard'
 import { Sender } from './Sender'
 import { shareMail, shareMailFile } from './share'
 import { attempt } from './pages/kit'
+import { MailDetails } from './MailDetails'
 import { MailFace } from './MailFace'
 import { MailFrame } from './MailFrame'
 import { canPlan, MailMoments, planMail } from './MailMoments'
@@ -76,6 +79,9 @@ export function Reader({ id }: { id: string }) {
   const byItself = useStore((s) => s.prefs.mailImages)
   const images = asked || (byItself && !body?.junk)
   const about = useStore((s) => s.mail.about)
+  // Somebody else in this mail that the panel is about, until it closes.
+  const [picked, setPicked] = useState<MailAddress | null>(null)
+  if (picked && !about) setPicked(null)
   const { loadMailBody, openInPage, openMessageMail } = useStore.getState()
   const web = !!webMailOf(id)
   // The list of a web mailbox does not know everyone, nor the time to the minute.
@@ -115,6 +121,14 @@ export function Reader({ id }: { id: string }) {
   const mine = m.from.email.toLowerCase() === box?.email.toLowerCase()
   // About your own mail the other side is who it went to.
   const who = mine ? (m.to?.[0] ?? m.from) : m.from
+  const shown = picked ?? who
+  const verified = mine ? undefined : insight?.verified
+  // Nothing to pay or call from a mail that Atrium warns about, and that is only known a moment later.
+  const trusted = !!insight && !body?.junk && !insight.warnings?.some((w) => w.level === 'caution')
+  const showPerson = (person: MailAddress): void => {
+    setAbout(true)
+    setPicked(person)
+  }
   return (
     <>
       <section className="mail-reader" aria-label="Mail">
@@ -145,13 +159,19 @@ export function Reader({ id }: { id: string }) {
                 <MailFace who={m.from} size={36} mail={m} />
               </button>
               <div>
-                <div className="mail-from">
+                <PersonButton
+                  who={m.from}
+                  mail={m}
+                  verified={verified}
+                  className="mail-from"
+                  onAbout={() => showPerson(m.from)}
+                >
                   <b className="truncate" dir="auto">
                     {personName(m.from)}
                   </b>
                   {m.from.name && <span className="truncate">{m.from.email}</span>}
-                </div>
-                <People to={m.to ?? []} cc={m.cc ?? []} own={box?.email ?? ''} />
+                </PersonButton>
+                <People m={m} own={box?.email ?? ''} onAbout={showPerson} />
               </div>
               <time dateTime={new Date(m.date).toISOString()}>{mailWhen(m.date)}</time>
             </div>
@@ -159,15 +179,16 @@ export function Reader({ id }: { id: string }) {
               (web && !pageDoesMore(box) ? (
                 <PageFiles files={files} label={pageLabel(box)} onOpen={() => openInPage(id)} />
               ) : (
-                <Files id={id} files={files} web={web} />
+                <Files id={id} title={m.subject} files={files} web={web} />
               ))}
           </header>
           <InsightLines m={m} insight={insight} images={images} />
-          <InviteCard state={invite} />
+          <InviteCard state={invite} m={m} />
           {body?.has_html && !invite.invite && <MailMoments m={m} body={body} />}
+          {body?.has_html && !mine && !m.list && trusted && <MailDetails m={m} body={body} />}
           <AiNote help={help} />
           <ReadyNote id={id} />
-          <Conversation key={id} id={id} parts={parts} />
+          <Conversation key={id} id={id} parts={parts} onAbout={showPerson} />
           {body?.remote_images && !images && (
             <div className="mail-notice">
               <span>
@@ -239,9 +260,9 @@ export function Reader({ id }: { id: string }) {
       </section>
       {about && (
         <Sender
-          key={who.email}
-          who={who}
-          verified={mine ? undefined : insight?.verified}
+          key={shown.email}
+          who={shown}
+          verified={shown.email === m.from.email ? verified : undefined}
           current={id}
           onClose={() => setAbout(false)}
         />
@@ -326,12 +347,7 @@ function Toolbar({
   onOriginal: () => void
   onAbout: () => void
 }) {
-  const folder = useStore((s) => messageFolder(m, s.mail.folders[m.mailbox_id]))
-  const role = useStore((s) => {
-    // The list says where web mail is: what was thrown away has a way back.
-    const { role: listed } = s.mail.view
-    return folder?.role ?? (m.web && m.folder && !s.mail.page ? listed : undefined)
-  })
+  const { folder, role } = useMailRole(m)
   const { moveMail, closeMessageMail, loadMailFolders, snoozeMail, openDialog, openInPage } =
     useStore.getState()
   const web = page !== null
@@ -475,6 +491,7 @@ function Toolbar({
                 }}
               />
             )}
+            <div className="menu-sep" role="separator" />
             {canPlan() && role !== 'drafts' && (
               <MenuButton
                 icon={CalendarPlus}
@@ -493,16 +510,7 @@ function Toolbar({
                 void shareMail(m.id)
               }}
             />
-            {(!web || more) && role !== 'junk' && (
-              <MenuButton
-                icon={ShieldAlert}
-                label="Move to junk"
-                onClick={() => {
-                  close()
-                  void moveMail(ids, { role: 'junk' })
-                }}
-              />
-            )}
+            {(!web || (more && role !== 'junk')) && <div className="menu-sep" role="separator" />}
             {!web && !mine && role !== 'drafts' && (
               <MenuButton
                 icon={Filter}
@@ -520,6 +528,16 @@ function Toolbar({
                 onClick={() => {
                   close()
                   void askLeave(m.id)
+                }}
+              />
+            )}
+            {(!web || more) && role !== 'junk' && (
+              <MenuButton
+                icon={ShieldAlert}
+                label="Move to junk"
+                onClick={() => {
+                  close()
+                  void moveMail(ids, { role: 'junk' })
                 }}
               />
             )}
@@ -587,22 +605,40 @@ function MenuButton({
   )
 }
 
-/** "To you and 3 others"; a click shows every address. */
-function People({ to, cc, own }: { to: MailAddress[]; cc: MailAddress[]; own: string }) {
+/** "To you and 3 others"; a click shows every address, and a click on one the card of that person. */
+function People({
+  m,
+  own,
+  onAbout,
+}: {
+  m: MailMessage
+  own: string
+  onAbout: (who: MailAddress) => void
+}) {
   const [open, setOpen] = useState(false)
+  const { to = [], cc = [] } = m
   const all = [...to, ...cc]
   if (all.length === 0) return <span className="mail-to">No recipients shown</span>
   const name = (a: MailAddress): string =>
     `${a.email.toLowerCase() === own.toLowerCase() ? 'you' : personName(a)}`
+  const each = (list: MailAddress[]): ReactNode =>
+    list.map((a, i) => (
+      <Fragment key={i}>
+        {i > 0 && ', '}
+        <PersonButton who={a} mail={m} onAbout={() => onAbout(a)}>
+          <bdi>{formatAddress(a)}</bdi>
+        </PersonButton>
+      </Fragment>
+    ))
   if (open)
     return (
       <dl className="mail-people">
         <dt>To</dt>
-        <dd>{to.map(formatAddress).join(', ')}</dd>
+        <dd>{each(to)}</dd>
         {cc.length > 0 && (
           <>
             <dt>Cc</dt>
-            <dd>{cc.map(formatAddress).join(', ')}</dd>
+            <dd>{each(cc)}</dd>
           </>
         )}
       </dl>
@@ -663,7 +699,20 @@ function PageFiles({
   )
 }
 
-function Files({ id, files, web }: { id: string; files: MailAttachment[]; web: boolean }) {
+/** Not the name of a part: those are numbers. */
+const ALL = 'all'
+
+function Files({
+  id,
+  title,
+  files,
+  web,
+}: {
+  id: string
+  title: string
+  files: MailAttachment[]
+  web: boolean
+}) {
   const [busy, setBusy] = useState<string | null>(null)
   const [broken, setBroken] = useState<string[]>([])
 
@@ -731,6 +780,24 @@ function Files({ id, files, web }: { id: string; files: MailAttachment[]; web: b
           </li>
         )
       })}
+      {files.length > 1 && (
+        <li className="mail-files-all">
+          <button
+            type="button"
+            className="btn"
+            title="All files in one zip"
+            disabled={busy !== null}
+            onClick={() => void run(ALL, saveMailFiles(id, title, files))}
+          >
+            {busy === ALL ? (
+              <span className="spinner" aria-hidden="true" />
+            ) : (
+              <Download size={15} aria-hidden="true" />
+            )}
+            Download all
+          </button>
+        </li>
+      )}
     </ul>
   )
 }

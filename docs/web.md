@@ -140,6 +140,10 @@ delete events, and choose what to show.
 The browser shows the calendars of the cloud when there are any, or when no computer with calendars can be
 reached.
 
+The [notification before an event](calendar.md#use-it) shows in Atrium while you are busy in it. For one while
+Atrium is closed, turn on **Also before an event**, see [below](#notifications). Without that it only comes while
+Atrium is open in the browser. The app on a computer gives them as long as it runs, also in the tray.
+
 The requests come from your mail, so the browser has them once you allow mail there.
 
 ## The chats of your computer beside those of the cloud
@@ -161,9 +165,11 @@ the same chats, or an AI key in the cloud.
 A key that you [saved in the cloud](cloud.md#keys-and-settings) needs no computer: the cloud does it then.
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
-A PDF opens in the reader of the browser. An iPhone, iPad or Android phone has none that works inside a
-page, so there Atrium draws the pages itself: pinch or use the buttons to zoom, and tap a link to open
-it. Selecting text and typing a password do not work there; save the file for that.
+Atrium draws a PDF itself, the same as in the app: zoom with the buttons, a pinch or Ctrl and the wheel,
+select text, tap a link, and type the password of a file that has one. **Print or search** opens it in the
+reader of the browser, in the same place. An iPhone, iPad or Android phone has none that works inside a
+page, so the button is not there; save the file for that. In the app the button opens the file in a window
+of its own.
 
 ## Split screen and more windows
 
@@ -186,10 +192,11 @@ cannot.
 
 ## Shortcuts
 
-The shortcuts are those of the app, with two others: a browser keeps <kbd>Ctrl</kbd> <kbd>N</kbd> for a
+The shortcuts are those of the app, with three others: a browser keeps <kbd>Ctrl</kbd> <kbd>N</kbd> for a
 window of its own, so in a tab **New chat** and **New mail** are <kbd>Ctrl</kbd> <kbd>Shift</kbd>
 <kbd>O</kbd> (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>O</kbd> on a Mac). It keeps <kbd>Ctrl</kbd> <kbd>Shift</kbd>
-<kbd>N</kbd> too, so in a tab **New window** has no shortcut. Installed, Atrium has the keys of the app.
+<kbd>N</kbd> too, so in a tab **New window** has no shortcut, and <kbd>Ctrl</kbd> <kbd>T</kbd> for
+a new tab, so there **Edit chat** is <kbd>Alt</kbd> <kbd>T</kbd>. Installed, Atrium has the keys of the app.
 What you choose yourself in Settings goes first.
 
 ## Mail links
@@ -210,7 +217,8 @@ These only work in the app on the computer, and the computer refuses them when a
   Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the cloud only
   signing in to Calendar by Infaris and Microsoft needs the app
 - the keys of the AI service and GIF search, unless your chats are in the cloud, and the speech model
-- AI agents, hands-free, backups and cleaning up files
+- AI agents, hands-free, backups and cleaning up files. Whether agents may send agent messages is one of
+  those settings, because it is about the agents on that computer. Hiding agent messages in a chat works here
 - keeping view-once and disappearing messages, and showing who typed but sent nothing, unless your chats
   are in the cloud or on an always-on Atrium: you see here whether they are on
 - searching all mail on the computer, and how the pages of web mailboxes stay awake
@@ -238,7 +246,7 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. What you read elsewhere within a few seconds does not come.
 - While you are busy in Atrium you see new messages and mail in Atrium itself, in the corner at the top, and not as a
-  notification of the browser or phone as well. A chat that is open shows nothing extra. The app on a computer does the same.
+  notification of the browser or phone as well. A mail has the photo or logo of its sender there, as in the list of mail. A chat that is open shows nothing extra. The app on a computer does the same.
   You are busy in it while the mouse is on its window, or while you type in it. With the mouse on another screen, or after two minutes
   without touching anything, you get the normal notification. The page tells your Atrium what it showed, so that one sends nothing to
   this browser; that also works for Atrium in the cloud, once it has this version. A browser cannot see the mouse on its own tabs and
@@ -264,6 +272,12 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
   the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.
+- **Also before an event** tells of what begins in the calendars that you see, as long before as you chose in the
+  calendar. A change of that time counts here once Atrium was open in this browser. It is there when the Atrium
+  that you are connected to has the calendars: the cloud, an always-on Atrium, or your computer while it is on. With
+  your chats in the cloud and your calendars still on a computer, [move them](calendar.md#in-the-cloud) first.
+  Android and computers have a button to join the meeting; Safari has no buttons. Leave it off when the calendar
+  of your phone tells you already, or you hear everything twice.
 - **Do not disturb** in the app is about that computer. Use the one of your phone here.
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,

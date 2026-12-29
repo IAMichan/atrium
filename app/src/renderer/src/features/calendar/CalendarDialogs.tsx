@@ -5,6 +5,7 @@ import { SampleOnly } from '../Sample'
 import { AddCalendar } from './AddCalendar'
 import { EditEvent } from './EditEvent'
 import { EventDialog } from './EventDialog'
+import { FreeTimeDialog } from './FreeTimeDialog'
 import { MailboxesDialog } from './MailboxesDialog'
 
 /** The dialogs of the calendar, opened with `openDialog` like all others. */
@@ -15,7 +16,16 @@ export function CalendarDialogs() {
     case 'calendar-event':
       return <EventDialog key={dialog.event.id} event={dialog.event} />
     case 'calendar-edit':
-      return <EditEvent event={dialog.event} start={dialog.start} source={dialog.source} />
+      return (
+        <EditEvent
+          event={dialog.event}
+          start={dialog.start}
+          source={dialog.source}
+          series={dialog.series}
+        />
+      )
+    case 'calendar-free':
+      return <FreeTimeDialog />
     case 'calendar-add':
       if (sample)
         return (

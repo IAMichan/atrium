@@ -111,6 +111,7 @@ const api = {
     sites: { 'em.shop.nl': 'shop.nl', 'late.nl': 'late.nl' },
     logos: [{ site: 'shop.nl', logo: 'data:shop' }],
   })),
+  photos: vi.fn(async (_: string[]) => [{ email: 'noor@org.nl', photo: 'data:noor' }]),
 }
 
 const initial = useStore.getState()
@@ -339,7 +340,12 @@ describe('mail events', () => {
     }
     event('mail.new', { mailbox_id: 'b1', notify: true, messages: [mail(9)] })
     expect(notify).toHaveBeenCalledOnce()
-    expect(useNotices.getState().list).toMatchObject([{ title: 'Noor', chatId: 'mail:m9' }])
+    event('mail.new', { mailbox_id: 'b1', notify: true, messages: [mail(7), mail(8)] })
+    // With what the card needs to show the logo of the mailbox, or of who wrote.
+    expect(useNotices.getState().list).toMatchObject([
+      { chatId: 'mailbox:b1', box: { id: 'b1' } },
+      { title: 'Noor', chatId: 'mail:m9', mail: { id: 'm9' } },
+    ])
     delete window.atriumFront
   })
 
@@ -354,6 +360,16 @@ describe('mail events', () => {
     expect(api.logos).toHaveBeenLastCalledWith(['em.shop.nl', 'late.nl', 'fails.nl'])
     event('mail.logo', { site: 'late.nl', logo: 'data:late' })
     expect(Object.keys(get().mail.logos)).toEqual(['shop.nl', 'late.nl'])
+  })
+
+  it('asks for the photos of senders once and together, and takes those that come later', async () => {
+    for (const e of ['noor@org.nl', 'tim@org.nl', 'noor@org.nl', '']) get().askSenderPhoto(e)
+    await vi.waitFor(() => expect(get().mail.photos['noor@org.nl']).toBe('data:noor'))
+    expect(api.photos).toHaveBeenCalledOnce()
+    expect(api.photos).toHaveBeenCalledWith(['noor@org.nl', 'tim@org.nl'])
+    event('mail.photo', { email: 'tim@org.nl', photo: 'data:tim' })
+    event('mail.photo', { email: 'noor@org.nl', photo: '' })
+    expect(get().mail.photos).toEqual({ 'noor@org.nl': '', 'tim@org.nl': 'data:tim' })
   })
 
   it('does a job once and gives the answer', async () => {

@@ -60,12 +60,14 @@ describe('changes that are on their way', () => {
       save(draft(at(28, 11))),
       save(draft(at(28, 11)), event({ id: 'r', repeats: true })),
       save(draft(at(28, 11)), event()),
+      save({ ...draft(at(28, 11)), calendar_id: 'd' }, event({ id: 'm', color: '#123456' })),
     ]
-    const { r, e1, ...rest } = useCalendar.getState().waiting
+    const { r, e1, m, ...rest } = useCalendar.getState().waiting
     expect(r).toMatchObject({ can_edit: false, saving: true })
     expect(Object.values(rest)[0]).toMatchObject({ can_edit: false, saving: true })
     expect(e1).toMatchObject({ can_edit: true })
-    await vi.waitFor(() => expect(open).toHaveLength(3))
+    expect(m).toMatchObject({ calendar_id: 'd', color: undefined, can_edit: false, saving: true })
+    await vi.waitFor(() => expect(open).toHaveLength(4))
     open.forEach((done) => done())
     await Promise.all(all)
   })
@@ -101,6 +103,27 @@ it('changes and deletes a merged event in every calendar that allows it', async 
       ['e2', true],
     ]),
   )
+})
+
+it('changes a whole series, but not a loose copy of one time', async () => {
+  const calls: unknown[][] = []
+  setClient({
+    calendar: {
+      change: async (...a: unknown[]) => void calls.push([a[0], a[2]]),
+      events,
+      overview: async () => useCalendar.getState().overview,
+    },
+  } as unknown as AtriumClient)
+  const { save } = useCalendar.getState()
+  const loose = event({ id: 'e2', calendar_id: 'd' })
+  const merged = event({ repeats: true, merged: [event({ repeats: true }), loose] })
+  await save(draft(at(28, 11)), merged, true)
+  await save({ ...draft(at(28, 11)), rule: { every: 'week', interval: 1 } }, loose, true)
+  expect(calls).toEqual([
+    ['e1', true],
+    ['e2', false],
+    ['e2', true],
+  ])
 })
 
 it('tells going to a day from scrolling past it', () => {

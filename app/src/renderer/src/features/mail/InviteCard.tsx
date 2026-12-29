@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   CalendarPlus,
   Download,
   Link,
@@ -7,11 +8,13 @@ import {
   TriangleAlert,
   UserRound,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
-import type { MailAnswer, MailBody, MailInvite } from '@/api/mail'
+import type { CalendarItem } from '@/api/calendar'
+import type { MailAnswer, MailBody, MailInvite, MailMessage } from '@/api/mail'
 import { useNow } from '@/hooks/useNow'
+import { eventOfInvite, shownItems } from '@/lib/agenda'
 import { bridgeError } from '@/lib/ai'
 import { td, uiLanguage } from '@/lib/i18n'
 import {
@@ -19,17 +22,23 @@ import {
   answerLabel,
   calendarEvent,
   dayLeaf,
+  dayOf,
   isOver,
   kindText,
   repeatText,
   whenText,
 } from '@/lib/invite'
 import { formatAddress } from '@/lib/mail'
+import { mergeEvents } from '@/lib/mergeEvents'
+import { addDays, startOfDay } from '@/lib/time'
 import { useStore } from '@/store'
+import { useCalendar } from '@/store/calendar'
+import { PlaceLink } from '../calendar/PlaceLink'
 import { errorMessage } from '../dialogs/kit'
 import { forgetInvite, keepInvite } from './invites'
 import { saveMailFile } from './openFile'
-import { canOpenEvent, openEvent } from '@/lib/calendar'
+import { PersonButton } from './PersonCard'
+import { canOpenEvent, openEvent, showEvent, showInCalendar } from '@/lib/calendar'
 
 const isCalendar = (a: { type: string; name: string }): boolean =>
   a.type === 'text/calendar' || a.type === 'application/ics' || /\.ics$/i.test(a.name)
@@ -68,7 +77,7 @@ export function useInvite(body: MailBody | undefined): InviteState {
 }
 
 /** An invitation above the text of the mail. Everything in it was written by the sender. */
-export function InviteCard({ state }: { state: InviteState }) {
+export function InviteCard({ state, m }: { state: InviteState; m: MailMessage }) {
   const now = useNow()
   const { invite: i, problem, offline, load } = state
   if (problem)
@@ -82,7 +91,22 @@ export function InviteCard({ state }: { state: InviteState }) {
         )}
       </p>
     )
-  if (!i) return null
+  return i && <Card i={i} m={m} state={state} now={now} />
+}
+
+function Card({
+  i,
+  m,
+  state,
+  now,
+}: {
+  i: MailInvite
+  m: MailMessage
+  state: InviteState
+  now: number
+}) {
+  const at = (i.day ? dayOf(i.day) : i.start) || null
+  const { connected, event } = useInCalendar(i, at)
   const leaf = dayLeaf(i)
   const when = whenText(i)
   const off = i.kind === 'cancelled'
@@ -120,7 +144,7 @@ export function InviteCard({ state }: { state: InviteState }) {
         )}
         {i.place && (
           <p>
-            <MapPin size={14} aria-hidden="true" /> <span dir="auto">{i.place}</span>
+            <MapPin size={14} aria-hidden="true" /> <PlaceLink place={i.place} />
           </p>
         )}
         {i.link && (
@@ -134,11 +158,13 @@ export function InviteCard({ state }: { state: InviteState }) {
         {i.organizer && (
           <p>
             <UserRound size={14} aria-hidden="true" />
-            <span dir="auto">
-              {(i.guests ?? 0) > 1
-                ? `${formatAddress(i.organizer)}, with ${i.guests} guests`
-                : formatAddress(i.organizer)}
-            </span>
+            <PersonButton who={i.organizer} mail={m}>
+              <bdi>
+                {(i.guests ?? 0) > 1
+                  ? `${formatAddress(i.organizer)}, with ${i.guests} guests`
+                  : formatAddress(i.organizer)}
+              </bdi>
+            </PersonButton>
           </p>
         )}
         {i.warning && (
@@ -148,7 +174,17 @@ export function InviteCard({ state }: { state: InviteState }) {
         )}
         <div className="mail-invite-row">
           {asks && i.can_answer && <Answers i={i} state={state} />}
-          <Keep i={i} />
+          {connected && at !== null && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => (event ? showEvent(event) : showInCalendar(at))}
+            >
+              <CalendarDays size={15} aria-hidden="true" />{' '}
+              {event ? 'Open in calendar' : 'Show this day'}
+            </button>
+          )}
+          <Keep i={i} there={!!event} />
         </div>
         {asks && <AnswerNotes i={i} />}
         {off && (
@@ -157,6 +193,29 @@ export function InviteCard({ state }: { state: InviteState }) {
       </div>
     </section>
   )
+}
+
+/** Whether there are calendars in Atrium, and the event of this invitation when it is in one that shows. */
+function useInCalendar(
+  i: MailInvite,
+  at: number | null,
+): { connected: boolean; event?: CalendarItem } {
+  const months = useCalendar((s) => s.months)
+  const waiting = useCalendar((s) => s.waiting)
+  const calendars = useCalendar((s) => s.overview?.calendars)
+  const choices = useStore((s) => s.prefs.calendarMerged)
+  const connected = !!calendars?.length
+  // The month of the event may not have been read yet.
+  useEffect(() => {
+    if (connected && at !== null) useCalendar.getState().peek(at)
+  }, [connected, at])
+  const event = useMemo(() => {
+    if (!calendars || at === null) return undefined
+    const day = startOfDay(at)
+    const events = shownItems(months, waiting, calendars, day, addDays(day, 1))
+    return eventOfInvite(mergeEvents(events, choices), i)
+  }, [months, waiting, calendars, choices, i, at])
+  return { connected, event }
 }
 
 /** What was answered to this version of the event. */
@@ -264,7 +323,8 @@ async function sendAnswer(i: MailInvite, said: MailAnswer, state: InviteState): 
   }
 }
 
-function Keep({ i }: { i: MailInvite }) {
+/** `there` says that the event is in a calendar already. */
+function Keep({ i, there }: { i: MailInvite; there: boolean }) {
   const save = (): void =>
     void saveMailFile(i.message_id, { part: i.part, name: 'invite.ics', type: 'text/calendar' })
   const event = canOpenEvent() ? calendarEvent(i) : null
@@ -280,14 +340,16 @@ function Keep({ i }: { i: MailInvite }) {
   }
   return (
     <>
-      <button
-        className="btn"
-        title={event ? undefined : 'Downloads a file that you open with your calendar'}
-        onClick={add}
-      >
-        <CalendarPlus size={15} aria-hidden="true" /> Add to calendar
-      </button>
-      {event && (
+      {!there && (
+        <button
+          className="btn"
+          title={event ? undefined : 'Downloads a file that you open with your calendar'}
+          onClick={add}
+        >
+          <CalendarPlus size={15} aria-hidden="true" /> Add to calendar
+        </button>
+      )}
+      {(event || there) && (
         <button
           className="icon-btn small"
           aria-label="Download the calendar file"
