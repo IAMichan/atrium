@@ -1,10 +1,10 @@
-// WiX otherwise spends over two minutes compressing the cabinet at its highest
-// level. A smaller LZX window keeps the cabinet compressed and embedded.
+// WiX can compress separate cabinets in parallel. Keep its highest compression
+// and embed every cabinet so the installer is still a single file.
 const { readFileSync, writeFileSync } = require('node:fs')
 
-exports.default = function compressCabinet(project) {
+exports.default = function splitCabinets(project) {
   const xml = readFileSync(project, 'utf8')
-  const fast = xml.replace(/(<MediaTemplate\b[^>]*\bCompressionLevel=)"high"/, '$1"low"')
-  if (fast === xml) throw new Error('The WiX cabinet settings have changed')
-  writeFileSync(project, fast)
+  const template = '<MediaTemplate CompressionLevel="high" EmbedCab="yes"'
+  if (!xml.includes(template + '/>')) throw new Error('The WiX cabinet settings have changed')
+  writeFileSync(project, xml.replace(template, template + ' MaximumUncompressedMediaSize="64"'))
 }

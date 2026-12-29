@@ -19,6 +19,23 @@ permissions:
   contents: read
 
 jobs:
+  mac:
+    name: mac ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, core: darwin-amd64 }
+          - { arch: arm64, core: darwin-arm64 }
+    uses: ./.github/workflows/installer.yml
+    with:
+      version: ${{ inputs.version }}
+      sha: ${{ inputs.sha }}
+      os: mac
+      arch: ${{ matrix.arch }}
+      core: ${{ matrix.core }}
+      target: zip
+
   core:
     name: core ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
@@ -167,20 +184,3 @@ jobs:
       arch: ${{ matrix.arch }}
       core: ${{ matrix.core }}
       target: ${{ matrix.target }}
-
-  mac:
-    name: mac ${{ matrix.arch }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: x64, core: darwin-amd64 }
-          - { arch: arm64, core: darwin-arm64 }
-    uses: ./.github/workflows/installer.yml
-    with:
-      version: ${{ inputs.version }}
-      sha: ${{ inputs.sha }}
-      os: mac
-      arch: ${{ matrix.arch }}
-      core: ${{ matrix.core }}
-      target: zip

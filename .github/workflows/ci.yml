@@ -57,6 +57,17 @@ jobs:
           fi
           node scripts/ci-changes.mjs "$base" | tee -a "$GITHUB_OUTPUT"
 
+  # The same build and tests as for a release, before a change to them reaches main.
+  installers:
+    name: installers
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.installers == 'true'
+    cache-mode: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: 0.0.0-beta.1
+      sha: ${{ github.sha }}
+
   workflows:
     name: workflows
     needs: changes
@@ -97,14 +108,14 @@ jobs:
           - { name: I-S, filter: '-run=^Test[I-S]' }
           - { name: rest, filter: '-skip=^Test[A-S]' }
           - { name: packages, filter: '' }
-        # Leave room for both Mac builds on installer PRs.
-        include:
-          - os: macos-latest
-            tests: { name: A-M, filter: '-run=^Test[A-M]' }
-          - os: macos-latest
-            tests: { name: rest, filter: '-skip=^Test[A-M]' }
-          - os: macos-latest
-            tests: { name: packages, filter: '' }
+        # On installer PRs leave the Macs available for packaging. There is
+        # time to run all native suites on one Mac while the installers build.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && needs.changes.outputs.installers == 'true'
+          && '[{"os":"macos-latest","tests":{"name":"all","filter":"all"}}]'
+          || '[{"os":"macos-latest","tests":{"name":"A-M","filter":"-run=^Test[A-M]"}},
+               {"os":"macos-latest","tests":{"name":"rest","filter":"-skip=^Test[A-M]"}},
+               {"os":"macos-latest","tests":{"name":"packages","filter":""}}]') }}
     env:
       CGO_ENABLED: "0"
     defaults:
@@ -136,8 +147,10 @@ jobs:
           FILTER: ${{ matrix.tests.filter }}
         run: |
           slow=(./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail)
-          if [ -n "$FILTER" ]; then
-            go test "$FILTER" "${slow[@]}"
+          if [ "$FILTER" = all ]; then
+            go test -p 8 "${slow[@]}" ./internal/sync ./...
+          elif [ -n "$FILTER" ]; then
+            go test -p 4 "$FILTER" "${slow[@]}"
           else
             go list "${slow[@]}" > "$RUNNER_TEMP/slow"
             go list ./... | grep -Fxv -f "$RUNNER_TEMP/slow" | xargs go test -p 8 ./internal/sync ./internal/store
@@ -386,17 +399,6 @@ jobs:
           docker exec sync /atrium-sync -healthcheck
           docker stop sync
           test "$(docker inspect -f '{{.State.ExitCode}}' sync)" = 0
-
-  # The same build and tests as for a release, before a change to them reaches main.
-  installers:
-    name: installers
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.installers == 'true'
-    cache-mode: read
-    uses: ./.github/workflows/build.yml
-    with:
-      version: 0.0.0-beta.1
-      sha: ${{ github.sha }}
 
   ci-ok:
     name: ci-ok

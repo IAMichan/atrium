@@ -175,11 +175,12 @@ jobs:
       fail-fast: false
       matrix:
         check: >-
-          ${{ fromJSON(contains(fromJSON('["zip","AppImage","nsis"]'), inputs.target)
-          && '["update","install"]' || '["install"]') }}
+          ${{ fromJSON(inputs.os == 'mac' && inputs.arch == 'arm64' && '["update","zip","dmg"]'
+          || contains(fromJSON('["zip","AppImage","nsis"]'), inputs.target) && '["update","install"]'
+          || '["install"]') }}
     env:
       ATRIUM_VERSION: ${{ inputs.version }}
-      RELEASE: ${{ inputs.version }}-files-${{ inputs.os }}-${{ inputs.arch }}-${{ inputs.target }}
+      RELEASE: ${{ inputs.version }}-files-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.check == 'dmg' && 'dmg' || inputs.target }}
       NEXT: ${{ inputs.version }}-next-${{ inputs.os }}-${{ inputs.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -197,7 +198,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: matrix.check != 'update'
         with:
-          pattern: ${{ inputs.os == 'mac' && format('{0}-files-mac-{1}-@(dmg|zip)', inputs.version, inputs.arch) || env.RELEASE }}
+          pattern: ${{ inputs.os == 'mac' && matrix.check == 'install' && format('{0}-files-mac-{1}-@(dmg|zip)', inputs.version, inputs.arch) || env.RELEASE }}
           merge-multiple: true
           path: files
       # Keep the two versions apart, even though their filenames match.
@@ -247,19 +248,24 @@ jobs:
             Try-App (Resolve-Path files\Atrium-win-x64-portable.exe).Path
           }
 
-      - name: Mac disk image and zip
-        if: inputs.os == 'mac' && matrix.check == 'install'
+      - name: Mac disk image or zip
+        if: inputs.os == 'mac' && matrix.check != 'update'
         env:
           ARCH: ${{ inputs.arch }}
+          CHECK: ${{ matrix.check }}
         run: |
-          mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/zip"
-          ditto -xk "files/Atrium-mac-$ARCH.zip" "$RUNNER_TEMP/zip" &
-          unpack=$!
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/mnt" "files/Atrium-mac-$ARCH.dmg"
-          cp -R "$RUNNER_TEMP/mnt/Atrium.app" "$RUNNER_TEMP/dmg/"
-          hdiutil detach "$RUNNER_TEMP/mnt"
-          wait "$unpack"
+          # Keep the two Intel installs together. On the slower path through
+          # the native arm64 build each format gets its own display.
           for kind in dmg zip; do
+            if [ "$CHECK" != install ] && [ "$CHECK" != "$kind" ]; then continue; fi
+            mkdir -p "$RUNNER_TEMP/$kind"
+            if [ "$kind" = dmg ]; then
+              hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/mnt" "files/Atrium-mac-$ARCH.dmg"
+              cp -R "$RUNNER_TEMP/mnt/Atrium.app" "$RUNNER_TEMP/dmg/"
+              hdiutil detach "$RUNNER_TEMP/mnt"
+            else
+              ditto -xk "files/Atrium-mac-$ARCH.zip" "$RUNNER_TEMP/zip"
+            fi
             app="$RUNNER_TEMP/$kind/Atrium.app"
             codesign --verify --deep --strict "$app"
             ATRIUM_EXE="$app/Contents/MacOS/Atrium" node app/scripts/smoke.mjs
