@@ -320,10 +320,19 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   }, [hasContent, place])
 
   // Rows are measured after the first paint and the composer can grow; keep the end in view.
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onResize = useCallback(() => {
-    if (opening.current) place()
-    else if (atBottom.current) toBottom()
+    if (opening.current) return place()
+    if (!atBottom.current) return
+    toBottom()
+    // Safari on a phone can put the list back where it was when it got smaller all at once, as it
+    // does for the keyboard of Atrium.
+    clearTimeout(again.current)
+    again.current = setTimeout(() => {
+      if (atBottom.current && !pointerHeld.current) toBottom()
+    }, 60)
   }, [toBottom, place])
+  useEffect(() => () => clearTimeout(again.current), [])
 
   const readerMoved = useCallback(() => {
     lastInput.current = Date.now()

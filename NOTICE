@@ -72,6 +72,10 @@ App (Node)
   Inter, via @fontsource-variable/inter        SIL Open Font License 1.1
   Instrument Sans, via @fontsource-variable/instrument-sans  SIL Open Font License 1.1
   JetBrains Mono, via @fontsource-variable/jetbrains-mono    SIL Open Font License 1.1
+  Words of the own keyboard (app/src/renderer/src/features/keyboard/data)
+    How often Dutch and English words and pairs of words occur, counted in
+    OpenSubtitles 2018 from OPUS (opus.nlpl.eu, P. Lison and J. Tiedemann, 2016),
+    made from the subtitles of www.opensubtitles.org. No sentences are included.
   Network logos (app/src/renderer/src/lib/logos.ts, docs/images/networks)
     Paths from Simple Icons                    CC0-1.0
     LinkedIn and Slack marks do not come from Simple Icons; see logos.ts

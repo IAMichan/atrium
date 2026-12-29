@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { BottomSheet } from '@/components/BottomSheet'
 import { usePhone } from '@/hooks/useNarrow'
 import { trapTab } from '@/lib/focusTrap'
+import { isOnKeys } from '@/lib/ownKeys'
 import { safeArea } from '@/lib/safeArea'
 import { isTouch } from '@/lib/screen'
 import { clamp } from './format'
@@ -93,7 +94,7 @@ function FloatingPanel({
     const ignored = 'el' in anchor ? anchor.el : null
     const onPointer = (event: PointerEvent): void => {
       const target = event.target as Node
-      if (panel.current?.contains(target) || ignored?.contains(target)) return
+      if (panel.current?.contains(target) || ignored?.contains(target) || isOnKeys(target)) return
       close.current()
     }
     const onKey = (event: KeyboardEvent): void => {
@@ -102,7 +103,7 @@ function FloatingPanel({
       close.current()
     }
     const onScroll = (event: Event): void => {
-      if (!panel.current?.contains(event.target as Node)) close.current()
+      if (!panel.current?.contains(event.target as Node) && !isOnKeys(event.target)) close.current()
     }
     const onBlur = (): void => close.current()
     // On a phone the size also changes when its keyboard comes up, for a field in here.

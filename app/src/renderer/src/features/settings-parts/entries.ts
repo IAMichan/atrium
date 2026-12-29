@@ -1,4 +1,5 @@
 import { hapticsBy } from '@/lib/haptics'
+import { isTouch } from '@/lib/screen'
 import { HOTKEYS } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
@@ -439,6 +440,12 @@ const ENTRIES: SettingEntry[] = [
   },
   { id: 'undo-send', section: 'writing', title: 'Undo send', words: 'take back delay' },
   {
+    id: 'own-keyboard',
+    section: 'writing',
+    title: 'Keyboard of Atrium',
+    words: 'phone iphone ios apple typing autocorrect suggestions bar arrows swipe toetsenbord',
+  },
+  {
     id: 'play-next-voice',
     section: 'shortcuts',
     title: 'Play voice messages one after another',
@@ -730,6 +737,7 @@ const ENTRIES: SettingEntry[] = [
 export const SETTING_ENTRIES = ENTRIES.filter(
   (e) =>
     (e.id !== 'haptics' || hapticsBy() !== null) &&
+    (e.id !== 'own-keyboard' || isTouch()) &&
     (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),
 )
 

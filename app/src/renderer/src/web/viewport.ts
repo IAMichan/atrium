@@ -1,3 +1,4 @@
+import { followOwnKeys, makeRoom, ownKeysHeight, takeRoomBack } from '@/lib/ownKeys'
 import { isInstalled } from './installed'
 
 /** Smaller differences are bars of the browser, not a keyboard. */
@@ -70,7 +71,6 @@ function showField(): void {
 export function followKeyboard(): () => void {
   const view = window.visualViewport
   if (!view) return () => undefined
-  const { style, dataset } = document.documentElement
   const iPhone = onIPhone()
   let shown = 0 // the height that the field was last scrolled into
   const tallest = new Map<number, number>() // by width: upright and on its side
@@ -114,17 +114,25 @@ export function followKeyboard(): () => void {
     return missing >= BAR.min && missing <= BAR.max ? known : height
   }
   const reset = (): void => {
-    style.removeProperty('--app-height')
-    style.removeProperty('--safe-bottom')
-    style.removeProperty('--under-keyboard')
-    delete dataset.keyboard
+    takeRoomBack()
     shown = 0
+  }
+  const cover = (full: number, covered: number): void => {
+    const visible = Math.round(full - covered)
+    // Nothing where the browser made the page smaller: going on there would let the page scroll.
+    const page = iPhone ? full : window.innerHeight
+    makeRoom(visible, covered, Math.max(0, Math.round(page - visible)))
+    // The field can be further down in a dialog or a mail than what is left of it.
+    if (shown !== visible && isWriting()) showField()
+    shown = visible
   }
   const fit = (): void => {
     clearTimeout(again)
     // Zoomed in with two fingers the visible part is smaller too, but nothing covers the page.
     if (view.scale >= 1.05) return reset()
     const full = fullHeight()
+    const own = ownKeysHeight()
+    if (own) return cover(full, own)
     if (full - view.height <= KEYBOARD) return reset()
     const told = Math.round(full - view.height)
     if (iPhone) {
@@ -139,25 +147,15 @@ export function followKeyboard(): () => void {
     }
     if (iPhone && !isWriting()) {
       reset()
-      style.setProperty('--app-height', `${full}px`)
+      document.documentElement.style.setProperty('--app-height', `${full}px`)
     } else {
-      const covered = withBar(told)
-      const visible = Math.round(full - covered)
-      style.setProperty('--app-height', `${visible}px`)
-      style.setProperty('--safe-bottom', '0px')
-      style.setProperty('--keyboard-height', `${covered}px`)
-      // Nothing where the browser made the page smaller: going on there would let the page scroll.
-      const page = iPhone ? full : window.innerHeight
-      style.setProperty('--under-keyboard', `${Math.max(0, Math.round(page - visible))}px`)
-      dataset.keyboard = ''
-      // The field can be further down in a dialog or a mail than what is left of it.
-      if (shown !== visible && isWriting()) showField()
-      shown = visible
+      cover(full, withBar(told))
     }
     window.scrollTo(0, 0)
   }
   const leave = (): void => {
-    if (iPhone && document.visibilityState === 'hidden' && isWriting())
+    // The own keyboard comes without that bar, so it can stay.
+    if (iPhone && document.visibilityState === 'hidden' && isWriting() && !ownKeysHeight())
       (document.activeElement as HTMLElement).blur()
     fit()
   }
@@ -166,9 +164,11 @@ export function followKeyboard(): () => void {
   window.addEventListener('resize', fit)
   window.addEventListener('pageshow', fit)
   document.addEventListener('visibilitychange', leave)
+  const leaveKeys = followOwnKeys(fit)
   fit()
   return () => {
     clearTimeout(again)
+    leaveKeys()
     view.removeEventListener('resize', fit)
     view.removeEventListener('scroll', fit)
     window.removeEventListener('resize', fit)

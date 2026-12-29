@@ -1181,7 +1181,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   aria-autocomplete={showSuggest ? 'list' : undefined}
                   aria-controls={showSuggest ? 'composer-suggest' : undefined}
                   aria-activedescendant={showSuggest ? suggestId(picked) : undefined}
-                  data-composer
+                  data-composer={chat.id}
                   onChange={(e) => change(e.target.value, e.target.selectionStart)}
                   spellCheck={spellcheck}
                   onSelect={(e) => {

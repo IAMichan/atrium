@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { coverWithKeys } from '@/lib/ownKeys'
 import { followKeyboard } from './viewport'
 
 const values = new Map<string, string>()
@@ -114,6 +115,18 @@ describe('followKeyboard', () => {
   it('does not take turning the phone for a keyboard', () => {
     Object.assign(page, { innerWidth: 800, innerHeight: 400 })
     show(400)
+    expect(root.dataset.keyboard).toBeUndefined()
+  })
+
+  it('makes room for the own keyboard, which the page knows nothing of', () => {
+    coverWithKeys(300)
+    expect(values.get('--app-height')).toBe('500px')
+    expect(values.get('--keyboard-height')).toBe('300px')
+    expect(root.dataset.keyboard).toBe('')
+    show(800) // still there after the page looks again
+    expect(values.get('--app-height')).toBe('500px')
+    coverWithKeys(0)
+    expect(values.get('--app-height')).toBeUndefined()
     expect(root.dataset.keyboard).toBeUndefined()
   })
 

@@ -212,6 +212,8 @@ export interface Prefs {
   rowSwipeRight: ChatGesture
   /** A phone ticks when you swipe, hold or tap a button. */
   haptics: boolean
+  /** Atrium's own keyboard on a phone, in place of the one of the system. */
+  ownKeyboard: boolean
 
   /** Enter sends, or Ctrl/Cmd and Enter with Enter for a new line. */
   enterSends: 'enter' | 'mod'
@@ -346,6 +348,7 @@ export const defaultPrefs: Prefs = {
   rowSwipeLeft: 'none',
   rowSwipeRight: 'none',
   haptics: true,
+  ownKeyboard: false,
   enterSends: 'enter',
   formatBar: true,
   spellcheck: true,

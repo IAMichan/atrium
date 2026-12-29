@@ -31,7 +31,7 @@ import {
 
 const COLUMNS = 8
 /** By the key of the group in emojibase. */
-const GROUP_ICONS: Record<string, LucideIcon> = {
+export const GROUP_ICONS: Record<string, LucideIcon> = {
   'smileys-emotion': Smile,
   'people-body': Hand,
   'animals-nature': PawPrint,
