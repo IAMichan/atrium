@@ -1,4 +1,5 @@
 import type { HistoryAnswer, HistoryImport } from '@/api/types'
+import { displayName } from '@/lib/files'
 
 const whatsapp = (h: HistoryAnswer): HistoryImport => ({
   ...h,
@@ -25,3 +26,7 @@ export function withHistory(
 
 /** It goes on by itself, also when it has to wait for something. */
 export const isImporting = (h: HistoryImport): boolean => h.state !== 'idle' && h.state !== 'done'
+
+/** The chat an import is busy with. WhatsApp and Signal call someone without a name or number "Unknown". */
+export const chatName = (title: string): string =>
+  title === 'Unknown' ? 'Unnamed chat' : displayName(title)

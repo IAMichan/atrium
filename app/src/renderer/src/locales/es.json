@@ -2535,6 +2535,7 @@
   "{0} was removed": "{0} se ha quitado",
   "{0} works in “{1}” now": "{0} funciona ahora en «{1}»",
   "Now in “{0}”: {1}": "Ahora en «{0}»: {1}",
+  "Now: {0}": "Ahora: {0}",
   "{0} was signed out": "Se ha cerrado la sesión de {0}",
   "{0} {1} will be read.": "Se leerán {0} {1}.",
   "{0}, after {1}": "{0}, después de {1}",

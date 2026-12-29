@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryImport } from '@/api/types'
-import { histories, isImporting, withHistory } from './history'
+import { chatName, histories, isImporting, withHistory } from './history'
 
 const one = (network: HistoryImport['network'], more: Partial<HistoryImport> = {}) =>
   ({
@@ -18,6 +18,11 @@ const one = (network: HistoryImport['network'], more: Partial<HistoryImport> = {
 const old = { state: 'running', chats: 9, done: 3, messages: 50, waiting: 7 } as const
 
 describe('the import of every network', () => {
+  it('does not show the "Unknown" of a network as if it were a state', () => {
+    expect(chatName('Unknown')).toBe('Unnamed chat')
+    expect(chatName('Sanne')).toBe('Sanne')
+  })
+
   it('takes the list of the core', () => {
     const networks = [one('whatsapp', { source: 'phone' }), one('discord')]
     expect(histories({ ...networks[0]!, networks })).toBe(networks)

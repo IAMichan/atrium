@@ -17,6 +17,8 @@ import { Wrapped } from './Wrapped'
 const SHOWN = 10
 /** While an import runs the numbers grow; counting everything again is not free. */
 const REFRESH_MS = 60_000
+/** After a failure, such as a short break in the connection to the Cloud. Twice as long each time. */
+const RETRY_MS = 5000
 
 /** How much you wrote with whom, the import of everything, and the year in review. */
 export function StatsPage() {
@@ -44,20 +46,29 @@ export function StatsPage() {
 
   useEffect(() => {
     let alive = true
+    let timer: number | undefined
+    let failures = 0
     const load = (): void =>
       void getClient()
         .yearStats(year)
         .then((s) => {
           if (!alive) return
+          failures = 0
           setCounted({ year, stats: s })
           setFailed(false)
+          if (running) timer = window.setTimeout(load, REFRESH_MS)
         })
-        .catch(() => alive && setFailed(true))
+        .catch(() => {
+          if (!alive) return
+          failures += 1
+          // One miss is often over at the next try, so only then it says so.
+          if (failures > 1) setFailed(true)
+          timer = window.setTimeout(load, Math.min(RETRY_MS * 2 ** (failures - 1), REFRESH_MS))
+        })
     load()
-    const timer = running ? window.setInterval(load, REFRESH_MS) : undefined
     return () => {
       alive = false
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
   }, [year, running, attempt])
 
