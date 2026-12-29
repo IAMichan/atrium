@@ -48,7 +48,15 @@ foreach ($t in $tools) {
   if (Test-Path (Join-Path $dir '.done')) { continue }
   Write-Host "Getting $($t.Name)"
   $zip = Join-Path $Work $t.File
-  Invoke-WebRequest -UseBasicParsing -Uri $t.Url -OutFile $zip
+  # One of these sites being away for a moment must not cost a whole release.
+  for ($try = 1; ; $try++) {
+    try { Invoke-WebRequest -UseBasicParsing -Uri $t.Url -OutFile $zip; break }
+    catch {
+      if ($try -ge 5) { throw }
+      Write-Host "That did not work, trying again: $($_.Exception.Message)"
+      Start-Sleep -Seconds (15 * $try)
+    }
+  }
   $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash
   if ($hash -ne $t.Hash) { throw "$($t.Name) has another checksum than expected: $hash" }
   if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
