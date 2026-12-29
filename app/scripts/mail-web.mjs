@@ -967,6 +967,7 @@ const testData = jobPart(
     older: { lang: 'nl', count: 120, data: true },
     plain: { lang: 'nl', count: 12, tree: true, late: true },
     twice: { lang: 'en', count: 6, tree: true, data: true, twice: 'Subject 1 ', files: 'window' },
+    redraws: { lang: 'nl', count: 6, tree: true, data: true, redraws: 2 },
     data: { lang: 'nl', count: 60, tree: true, tabs: true, data: true, hover: true },
   },
   [],
@@ -1184,6 +1185,15 @@ const testData = jobPart(
       await page.refused(page.run('data', 'move', vague), /no folder “Halden”/)
       same(all(), before, 'mail moved after all')
       return `2 in ${ms} ms`
+    })
+    await step('to a folder, also when the page closes the menus for it at first', async () => {
+      const { inbox, nested } = server.user('redraws')
+      const [mail] = inbox
+      const to = 'Postvak IN > Customers > Halden'
+      const from = Date.now()
+      await page.run('redraws', 'move', { key: mail.key, to })
+      assert(nested.Halden.includes(mail) && !inbox.includes(mail), 'it is not in the folder')
+      return `${Date.now() - from} ms`
     })
     await step('what a search found goes to a folder and to the archive', async () => {
       const { inbox, nested, archive } = server.user('data')

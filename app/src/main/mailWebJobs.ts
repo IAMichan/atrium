@@ -1410,19 +1410,7 @@ export class MailJob {
     )
     // The button works for the mail that is selected.
     await this.pressRow(key)
-    const menu = (): Promise<boolean | null> =>
-      this.page.call<boolean>('command', kind, key, COMMANDS.moveTo)
-    const fromRow = (pattern: string): Promise<boolean | null> =>
-      this.page.poll(() => this.page.call<boolean>('menuCommand', pattern), this.by(MENU_MS))
-    let pressed: boolean | null = await this.page.poll(menu, await this.barUntil())
-    if (!pressed) {
-      await this.page.call('menu', kind, key)
-      pressed = await fromRow(COMMANDS.moveTo)
-    }
-    if (!pressed || !(await fromRow(COMMANDS.otherFolder))) {
-      await this.page.call('escape')
-      throw noButton
-    }
+    if (!(await this.askFolder(key))) throw noButton
     try {
       if ((await this.choose(folder)) === 'here') {
         await this.page.call('moveButton', COMMANDS.cancel)
@@ -1446,6 +1434,37 @@ export class MailJob {
       if (rows && !rows.some((row) => row.key === key)) return true
       return isNew && !!(await says())
     })
+  }
+
+  /**
+   * Opens the window that asks for a folder, with the button of the toolbar or else the menu of the
+   * row. Outlook draws both again when something changes, such as right after an answer went out, and
+   * a menu that was open is gone then. Nothing moves before a folder is chosen, so it can try again.
+   */
+  private async askFolder(key: string): Promise<boolean> {
+    const { kind } = this.page
+    const inMenu = (pattern: string, ms: number): Promise<boolean | null> =>
+      this.page.poll(() => this.page.call<boolean>('menuCommand', pattern), this.by(ms))
+    const fromBar = async (): Promise<boolean | null> =>
+      this.page.poll(
+        () => this.page.call<boolean>('command', kind, key, COMMANDS.moveTo),
+        await this.barUntil(),
+      )
+    const fromRow = async (): Promise<boolean | null> => {
+      await this.page.call('menu', kind, key)
+      return inMenu(COMMANDS.moveTo, MENU_MS)
+    }
+    for (const [open, ms] of [
+      [fromBar, BAR_MS],
+      [fromRow, MENU_MS],
+      [fromBar, BAR_MS],
+      [fromRow, MENU_MS],
+    ] as const) {
+      this.goOn()
+      if ((await open()) && (await inMenu(COMMANDS.otherFolder, ms))) return true
+      await this.page.call('escape')
+    }
+    return false
   }
 
   private async isSearching(): Promise<boolean> {
