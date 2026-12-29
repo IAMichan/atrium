@@ -14,6 +14,35 @@ export interface CalendarSource {
 const ITS_OWN = 'Infaris'
 const BETWEEN = ' · '
 
+export type CalendarService = 'google' | 'icloud' | 'outlook'
+
+const GROUPS: Record<string, CalendarService> = {
+  Google: 'google',
+  iCloud: 'icloud',
+  Outlook: 'outlook',
+}
+const PROVIDERS: Partial<Record<CalendarAccount['provider'], CalendarService>> = {
+  google: 'google',
+  icloud: 'icloud',
+  microsoft: 'outlook',
+}
+/** Where a calendar address or a CalDAV server of these services is. */
+const HOSTS: [RegExp, CalendarService][] = [
+  [/(^|\.)google(usercontent)?\.com$/i, 'google'],
+  [/(^|\.)icloud\.com$/i, 'icloud'],
+  [/(^|\.)(outlook|live|office|office365)\.com$/i, 'outlook'],
+]
+
+/** The service whose mark an account without a logo gets, or what comes along with it as `group`. */
+export function serviceOf(
+  account: Pick<CalendarAccount, 'provider' | 'host'> | undefined,
+  group?: string,
+): CalendarService | undefined {
+  if (group && group !== ITS_OWN) return GROUPS[group.split(BETWEEN)[0]!]
+  if (!account) return undefined
+  return PROVIDERS[account.provider] ?? HOSTS.find(([at]) => at.test(account.host ?? ''))?.[1]
+}
+
 /** The logo for the calendars of an account that have this group. */
 export function logoOf(
   logos: CalendarLogo[] | undefined,

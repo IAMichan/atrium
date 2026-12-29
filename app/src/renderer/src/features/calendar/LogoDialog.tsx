@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { MailPicture } from '@/api/mail'
 import { getClient } from '@/api/session'
-import { logoOf } from '@/lib/calendarSources'
+import { logoOf, serviceOf } from '@/lib/calendarSources'
 import { useCalendar } from '@/store/calendar'
 import { Buttons, closeDialog, Modal, useAction } from '../dialogs/kit'
 import { LogoField } from '../mail/LogoField'
@@ -11,6 +11,9 @@ import { CalendarMark } from './CalendarMark'
 export function LogoDialog({ calendarId, name }: { calendarId: string; name: string }) {
   const calendar = useCalendar((s) => s.overview?.calendars.find((c) => c.id === calendarId))
   const logos = useCalendar((s) => s.overview?.logos)
+  const account = useCalendar((s) =>
+    s.overview?.accounts.find((a) => a.id === calendar?.account_id),
+  )
   // The new picture; null takes the logo away, undefined leaves it.
   const [picture, setPicture] = useState<MailPicture | null>()
   const { busy, error, run } = useAction()
@@ -44,7 +47,13 @@ export function LogoDialog({ calendarId, name }: { calendarId: string; name: str
       foot={<Buttons onClose={closeDialog} label="Save" busyLabel="Saving…" busy={busy} />}
     >
       <LogoField
-        mark={<CalendarMark calendar={calendar} logo={shown} />}
+        mark={
+          <CalendarMark
+            calendar={calendar}
+            logo={shown}
+            service={serviceOf(account, calendar.group)}
+          />
+        }
         has={!!shown}
         busy={busy}
         run={run}

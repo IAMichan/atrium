@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Calendar, CalendarAccount, CalendarPlace } from '@/api/calendar'
 import { getClient } from '@/api/session'
 import { useNow } from '@/hooks/useNow'
-import { logoOf, sourcesOf, type CalendarSource } from '@/lib/calendarSources'
+import { logoOf, serviceOf, sourcesOf, type CalendarSource } from '@/lib/calendarSources'
 import { td } from '@/lib/i18n'
 import { formatMoment } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
@@ -156,7 +156,7 @@ function OnThisComputer() {
         .filter((a) => place.there || left[a.id])
         .map((a) => (
           <div key={a.id} className="srow account">
-            <CalendarMark />
+            <CalendarMark service={serviceOf(a)} />
             <div className="srow-text">
               <b className="truncate">
                 <bdi>{a.name}</bdi>
@@ -215,7 +215,7 @@ function AccountRow({ account: a }: { account: CalendarAccount }) {
   return (
     <>
       <div className="srow account">
-        <CalendarMark calendar={own[0]} logo={logoOf(logos, a.id)} />
+        <CalendarMark calendar={own[0]} logo={logoOf(logos, a.id)} service={serviceOf(a)} />
         <div className="srow-text">
           <b className="truncate">
             <bdi>{a.name}</bdi>
@@ -293,7 +293,11 @@ function SourceRow({ source, through: a }: { source: CalendarSource; through: Ca
   ]
   return (
     <div className="srow account">
-      <CalendarMark calendar={source.calendars[0]} logo={logoOf(logos, a.id, source.group)} />
+      <CalendarMark
+        calendar={source.calendars[0]}
+        logo={logoOf(logos, a.id, source.group)}
+        service={serviceOf(a, source.group)}
+      />
       <div className="srow-text">
         <b className="truncate">
           <bdi>{name}</bdi>

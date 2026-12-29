@@ -153,8 +153,9 @@ it, also those that came with one of their own. These choices, and which events 
 [account](sync.md). Of a merged event that is a code made from its title and calendar, not the title itself.
 
 An account gets the logo of its organisation by itself, in the place of the calendar icon in Settings, Accounts, as a
-mailbox does: Atrium takes the icon from the website of its mail domain ([privacy](privacy.md)). An account at Gmail,
-iCloud, Outlook.com or another service where everybody can have an address keeps the calendar icon. **Logo**, next to an
+mailbox does: Atrium takes the icon from the website of its mail domain ([privacy](privacy.md)). Without such a domain,
+as with a calendar address, that is the website of the server. An account at Google, iCloud or Outlook without a logo
+shows the mark of that service, and any other keeps the calendar icon. **Logo**, next to an
 account there, puts a picture of yours in its place or takes the logo away, and then it stays away. Accounts that
 come along with Calendar by Infaris each have one of their own. Only you see it. It stays where the calendars are: on
 this computer, or in the cloud and then on all your devices. An [AI agent](ai-agents.md#calendar) can set it too.
