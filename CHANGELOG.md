@@ -239,6 +239,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings, Actions and shortcuts: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
 - More shortcuts: Alt with the arrow keys opens the next or previous chat, Alt+1 to Alt+4 switch between the filters, Ctrl with the arrow keys picks the message you answer, Ctrl+Z takes back the last action, and Ctrl+\ hides the inbox. Press ? for all of them.
 - Buttons for bold, italic, strikethrough and code when you select text in the message field. In Settings, Writing you can also send with Ctrl+Enter, turn smileys into emoji and switch off the spelling check.
+- Give the icon of Atrium another colour: a preset, the same as your accent colour or one of your own, on its colour or on a light or dark square. It changes in the taskbar, next to the clock and on the shortcuts on Windows and Linux, in the Dock while Atrium is open on a Mac, and on the tab of a browser. Settings, Appearance, **App icon**.
 - Choose whose emoji you see: those of your system, or of Apple, Google, Microsoft or Twemoji when that font is on your device. Settings, Appearance, Shape and type, **Emoji style**.
 - Messages with only emoji are large, and previews of links can be switched off, in Settings, Appearance.
 - Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
@@ -450,6 +451,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Your own Gmail or other mailbox shows its logo for dark themes beside mail that you sent too, without the white circle, as in the list of mailboxes.
+- A mail of Outlook on the web that you found by searching can be moved to a folder. Atrium did not find the button for it, because Outlook hides that while it searches. Archiving and other changes to a mail that you found also start sooner.
+- Folders of Outlook on the web have the right name and number of unread mails again when the page only writes them next to each other.
 - Moving a mail of Outlook on the web to a folder works again, also to a folder inside another one such as **Inbox > Board**. Atrium stopped with “could not choose the folder for sure”, because Outlook did not notice the choice while its page was hidden.
 - On Windows and Linux there is no empty bar above your chats any more. The page goes on to the top of the window, with the window buttons in the heading of the chat, the mail or the calendar. You move the window by that heading. In a narrow window, with a split screen and in a window that shows its name, the bar stays.
 - An event that a colleague shared with you through Calendar by Infaris no longer says **Not answered yet** after you accepted it. It shows your answer when Calendar tells it, and otherwise leaves that line out.
