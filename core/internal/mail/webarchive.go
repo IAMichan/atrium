@@ -69,12 +69,23 @@ CREATE TRIGGER IF NOT EXISTS web_lines_gone AFTER DELETE ON web_lines BEGIN
 END;
 `
 
-// placeColumns came later. away is for junk and trash with all folders in them: those are only read when
-// somebody opens them, and no search, count or list of other mail has what is in there.
+// What away says of a folder. Junk is only read when somebody opens it, and no search has what is in
+// there. The trash is read and searched like the rest, but no count or list of other mail has it.
+const (
+	awayJunk  = 1 // until the first look at the folders after an update, this can be the trash too
+	awayTrash = 2
+)
+
+// placeColumns came later. away is for junk and trash with all folders in them.
 var placeColumns = [][2]string{{"role", "TEXT NOT NULL DEFAULT ''"}, {"away", "INTEGER NOT NULL DEFAULT 0"}}
 
 // notAway leaves out the lines of a table that are in junk or trash.
 func notAway(line string) string {
+	return `NOT EXISTS (SELECT 1 FROM web_folders g WHERE g.away != 0 AND g.mailbox_id = ` + line + `.mailbox_id AND g.path = ` + line + `.path)`
+}
+
+// notJunkLine leaves out the lines that are in junk.
+func notJunkLine(line string) string {
 	return `NOT EXISTS (SELECT 1 FROM web_folders g WHERE g.away = 1 AND g.mailbox_id = ` + line + `.mailbox_id AND g.path = ` + line + `.path)`
 }
 
@@ -88,7 +99,7 @@ type WebFolder struct {
 }
 
 // toRead is for a folder that has to be read: never done, changed since, or a while ago.
-const toRead = `(away = 0 AND tries < ? AND total != 0 AND (read_total != total OR read_at < ?))`
+const toRead = `(away != 1 AND tries < ? AND total != 0 AND (read_total != total OR read_at < ?))`
 
 func toReadArgs() []any {
 	return []any{archiveTries, time.Now().Add(-archiveAnew).UnixMilli()}
@@ -179,11 +190,10 @@ func (s *Service) PutWebFolders(ctx context.Context, mailboxID string, folders [
 	if len(folders) == 0 {
 		return invalid("The page shows no folders")
 	}
-	var away []string // junk and trash, with what is in them
-	for _, f := range folders {
-		if f.Role == RoleJunk || f.Role == RoleTrash {
-			away = append(away, f.Key)
-		}
+	inside := func(key, role string) bool { // or that folder itself
+		return slices.ContainsFunc(folders, func(a WebFolder) bool {
+			return a.Role == role && (key == a.Key || strings.HasPrefix(key, a.Key+" > "))
+		})
 	}
 	return s.db.tx(ctx, func(tx *sql.Tx) error {
 		var kept []string
@@ -191,7 +201,12 @@ func (s *Service) PutWebFolders(ctx context.Context, mailboxID string, folders [
 			if f.Key == "" || len(f.Key) > 1000 || len(kept) >= maxFolders {
 				continue
 			}
-			gone := slices.ContainsFunc(away, func(a string) bool { return f.Key == a || strings.HasPrefix(f.Key, a+" > ") })
+			away := 0
+			if inside(f.Key, RoleJunk) {
+				away = awayJunk
+			} else if inside(f.Key, RoleTrash) {
+				away = awayTrash
+			}
 			role := ""
 			if f.Role == RoleJunk || f.Role == RoleTrash {
 				role = f.Role
@@ -202,7 +217,7 @@ func (s *Service) PutWebFolders(ctx context.Context, mailboxID string, folders [
 			}
 			kept = append(kept, f.Key)
 			if _, err := tx.ExecContext(ctx, `INSERT INTO web_folders (mailbox_id, path, name, total, role, away) VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT (mailbox_id, path) DO UPDATE SET tries = 0, total = excluded.total, role = excluded.role, away = excluded.away`, mailboxID, f.Key, clip(oneLine(f.Name), 200), total, role, gone); err != nil {
+				ON CONFLICT (mailbox_id, path) DO UPDATE SET tries = 0, total = excluded.total, role = excluded.role, away = excluded.away`, mailboxID, f.Key, clip(oneLine(f.Name), 200), total, role, away); err != nil {
 				return err
 			}
 		}
@@ -224,13 +239,13 @@ func (s *Service) PutWebFolders(ctx context.Context, mailboxID string, folders [
 }
 
 // readFolder reads the lines of the folder that needs it most: the small ones first, so that most
-// folders can be searched soon.
+// folders can be searched soon, and the trash last.
 func (s *Service) readFolder(ctx context.Context, mailboxID string) (bool, error) {
 	var path string
 	var total, before int
 	var at int64
 	err := s.db.r.QueryRowContext(ctx, `SELECT path, total, read_total, read_at FROM web_folders WHERE mailbox_id = ? AND `+toRead+`
-		ORDER BY tries, read_total != -2, total LIMIT 1`, append([]any{mailboxID}, toReadArgs()...)...).Scan(&path, &total, &before, &at)
+		ORDER BY tries, read_total != -2, away, total, path LIMIT 1`, append([]any{mailboxID}, toReadArgs()...)...).Scan(&path, &total, &before, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -352,14 +367,14 @@ func (s *Service) WebArchived(ctx context.Context, mailboxID string) (bool, erro
 		return false, ErrNotFound
 	}
 	var folders, never int
-	err := s.db.r.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(read_total = -2 AND tries < ?), 0) FROM web_folders WHERE mailbox_id = ? AND away = 0`, archiveTries, mailboxID).Scan(&folders, &never)
+	err := s.db.r.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(read_total = -2 AND tries < ?), 0) FROM web_folders WHERE mailbox_id = ? AND away != 1`, archiveTries, mailboxID).Scan(&folders, &never)
 	return folders > 0 && never == 0, err
 }
 
 // webIndex says how far the archives of web mailboxes are, counted in mail of the folders.
 func (s *Service) webIndex(ctx context.Context) ([]Indexed, error) {
 	rows, err := s.db.r.QueryContext(ctx, `SELECT m.id, m.name, SUM(MAX(f.total, 0)), SUM(CASE WHEN f.read_total = -2 THEN 0 ELSE MAX(f.total, 0) END), SUM(f.read_total = -2 AND f.tries < ?)
-		FROM web_folders f JOIN mailboxes m ON m.id = f.mailbox_id WHERE f.away = 0 GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
+		FROM web_folders f JOIN mailboxes m ON m.id = f.mailbox_id WHERE f.away != 1 GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
 	if err != nil {
 		return nil, err
 	}
@@ -421,7 +436,7 @@ func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 		add(`l.path = ?`, q.FolderID)
 		folder = `l.path` // undo must use the folder that was open, even when the thread is in several
 	} else {
-		add(notAway("l"))
+		add(notJunkLine("l"))
 	}
 	if !search.After.IsZero() {
 		add(`l.date >= ?`, search.After.UnixMilli())

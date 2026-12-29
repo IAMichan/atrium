@@ -2,6 +2,8 @@ package mail
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -37,6 +39,24 @@ func (d *db) webPlaces(ctx context.Context, role, mailboxID string) ([]webPlace,
 		}
 	}
 	return out, rows.Err()
+}
+
+// markWebTrash says of messages in web mailboxes which ones were thrown away.
+func (d *db) markWebTrash(ctx context.Context, list []Message) error {
+	if !slices.ContainsFunc(list, func(m Message) bool { return m.Web && m.Folder != "" }) {
+		return nil
+	}
+	trash, err := d.webPlaces(ctx, RoleTrash, "")
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		m := &list[i]
+		m.InTrash = m.InTrash || m.Web && slices.ContainsFunc(trash, func(p webPlace) bool {
+			return p.box == m.MailboxID && (m.Folder == p.path || strings.HasPrefix(m.Folder, p.path+" > "))
+		})
+	}
+	return nil
 }
 
 // roleList is a list of the mail in the folders with a role.

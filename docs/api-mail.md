@@ -70,7 +70,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/jobs/{id}/take` | | The app calls this right before it does a `send`. An error means that the core gave up on that job already: do not send it. A `send` that nobody takes within 30 seconds fails with `offline`, and nothing was sent |
 | `POST /v1/mail/mailboxes/{id}/warm` | | Somebody writes a mail from this web mailbox: the app gets its page ready. Does nothing for other mailboxes |
 
-- Without `folder` and `role` the list is the inbox. With `role` and no `mailbox` it is that folder of all mailboxes together, also those of Outlook on the web, and `refresh` reads all of them again. With `q` it looks everywhere except in junk and trash.
+- Without `folder` and `role` the list is the inbox. With `role` and no `mailbox` it is that folder of all mailboxes together, also those of Outlook on the web, and `refresh` reads all of them again. With `q` it looks everywhere except in junk. A message that was thrown away has `in_trash: true`; for a web mailbox only in a search.
 - `files=1` limits the current list or search to mail with attachments. It keeps the same mailbox and folder scope and applies before pagination.
 - For one Outlook web mailbox, `refresh` with `check=1` waits for the page to check both parts of the inbox even when no mail is unread. With a `folder` it checks that folder again even if Atrium just read it.
 - `q` can have the filters `from:`, `to:`, `subject:`, `after:`, `before:` (days, as `2026-01-31`) and `has:file`, and words in double quotes that belong together. The Dutch and German names work too. What is no filter is text.

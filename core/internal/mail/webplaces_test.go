@@ -97,17 +97,20 @@ func TestTrashOfAWebMailbox(t *testing.T) {
 	app.set("Deleted Items", "Deleted Items", RoleTrash, row("both"), row("old"))
 	app.set("Deleted Items > Ann", "Ann", "", row("inside"))
 	at := &archiveState{}
-	for range 4 {
+	step := func() {
+		t.Helper()
 		if _, err := s.archiveStep(t.Context(), box, at); err != nil {
 			t.Fatal(err)
 		}
 	}
+	step() // the folders
+	step() // the inbox goes before the trash
 	trash := Query{MailboxID: box, FolderID: "Deleted Items"}
 	if got := subjectsOf(s.mustList(t, trash)); got != "" {
-		t.Errorf("read without anybody asking: %s", got)
+		t.Errorf("read before the inbox: %s", got)
 	}
-	if done, err := s.WebArchived(t.Context(), box); err != nil || !done {
-		t.Errorf("the trash keeps the archive from being done: %v %v", done, err)
+	if done, err := s.WebArchived(t.Context(), box); err != nil || done {
+		t.Errorf("done without the trash: %v %v", done, err)
 	}
 	// The first time it waits for the page.
 	app.check = true
@@ -115,6 +118,10 @@ func TestTrashOfAWebMailbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.check = false
+	step() // the folder in the trash
+	if done, err := s.WebArchived(t.Context(), box); err != nil || !done {
+		t.Errorf("not done: %v %v", done, err)
+	}
 	if got := len(s.mustList(t, trash)); got != 2 {
 		t.Errorf("trash: %d", got)
 	}
@@ -123,10 +130,13 @@ func TestTrashOfAWebMailbox(t *testing.T) {
 			t.Errorf("the open folder is where undo should put %s: %q", m.Subject, m.Folder)
 		}
 	}
-	if got := subjectsOf(s.mustList(t, Query{MailboxID: box, Text: "old"})); got != "" {
-		t.Errorf("a search found what was thrown away: %s", got)
+	for key, want := range map[string]string{"both": "Inbox", "old": "Deleted Items", "inside": "Deleted Items > Ann"} {
+		got := s.mustList(t, Query{MailboxID: box, Text: key})
+		if len(got) != 1 || got[0].Folder != want || got[0].InTrash != (key != "both") {
+			t.Errorf("a search for %s: %+v", key, got)
+		}
 	}
-	for key, want := range map[string]bool{"here": false, "both": false, "old": true, "inside": false} {
+	for key, want := range map[string]bool{"here": false, "both": false, "old": true, "inside": true} {
 		if got, err := s.WebInTrash(t.Context(), box, key); err != nil || got != want {
 			t.Errorf("%s in the trash: %v %v", key, got, err)
 		}

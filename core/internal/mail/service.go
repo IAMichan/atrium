@@ -857,18 +857,29 @@ func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
 	if q.Text == "" {
 		return page, nil
 	}
-	// In Gmail one message is in several folders. A search shows it once.
-	seen := map[string]bool{}
-	page.Messages = slices.DeleteFunc(page.Messages, func(m Message) bool {
-		if m.messageID == "" {
-			return false
+	page.Messages = once(page.Messages)
+	return page, s.db.markWebTrash(ctx, page.Messages)
+}
+
+// once leaves out copies: in Gmail one message is in several folders. The one that was not thrown away
+// says most.
+func once(list []Message) []Message {
+	at := map[string]int{}
+	out := list[:0]
+	for _, m := range list {
+		if m.messageID != "" {
+			key := m.MailboxID + "\x00" + m.messageID
+			if i, had := at[key]; had {
+				if out[i].InTrash && !m.InTrash {
+					out[i] = m
+				}
+				continue
+			}
+			at[key] = len(out)
 		}
-		key := m.MailboxID + "\x00" + m.messageID
-		had := seen[key]
-		seen[key] = true
-		return had
-	})
-	return page, nil
+		out = append(out, m)
+	}
+	return out
 }
 
 // targets are the folders a query is about.

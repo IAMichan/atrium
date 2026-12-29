@@ -140,6 +140,8 @@ export interface MailMessage {
   web?: boolean
   /** In which folder of the web mailbox a search found it: "Inbox > Clients > Ann". */
   folder?: string
+  /** It was thrown away. Of a web mailbox only a search tells. */
+  in_trash?: boolean
   /** When it came back to the inbox after it was put off; its place in the list follows that. */
   returned_at?: number
 }

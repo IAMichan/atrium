@@ -104,13 +104,13 @@ func TestArchiveOfAWebMailbox(t *testing.T) {
 	if ready() {
 		t.Error("ready before anything was read")
 	}
-	if got := read(true); got != "[Inbox:5000 "+halden+":5000]" || !ready() {
+	if got := read(true); got != "[Inbox:5000 "+halden+":5000 Deleted:5000 Deleted > Old:5000]" || !ready() {
 		t.Errorf("first: %s", got)
 	}
-	// By words, by the folder, by the sender and by date; never what was thrown away.
+	// By words, by the folder, by the sender and by date; also what was thrown away.
 	for text, want := range map[string]string{
-		"offer": "Offer for the stand", "halden": "Lunch,Offer for the stand,Thank you", "from:piet": "Thank you",
-		"halden before:2024-01-15": "Thank you", "subject:thank": "Thank you", "away": "", "customers": "", "start h2": "Offer for the stand",
+		"offer": "Offer for the stand,Offer that went away,Offer of before", "halden": "Lunch,Offer for the stand,Thank you", "from:piet": "Thank you",
+		"halden before:2024-01-15": "Thank you", "subject:thank": "Thank you", "away": "Offer that went away", "customers": "", "start h2": "Offer for the stand",
 	} {
 		if got := find(text); got != want {
 			t.Errorf("%s: %q", text, got)
@@ -118,6 +118,11 @@ func TestArchiveOfAWebMailbox(t *testing.T) {
 	}
 	if got := subjectsOf(s.mustList(t, Query{})); got != "" {
 		t.Errorf("the archive is in the inbox: %s", got)
+	}
+	for i, m := range s.mustList(t, Query{Text: "offer"}) {
+		if m.InTrash != (i > 0) {
+			t.Errorf("%s in the trash: %v", m.Subject, m.InTrash)
+		}
 	}
 	m := s.mustList(t, Query{Text: "offer"})[0]
 	if m.Folder != halden || !m.Web || s.WebNear(t.Context(), box, "h2") != (Near{Path: halden, Subject: "Offer for the stand"}) {
@@ -142,11 +147,16 @@ func TestArchiveOfAWebMailbox(t *testing.T) {
 	}
 	// One went away there, and one is thrown away from here.
 	app.set(halden, "Halden", "", row("h3", "Noor", "Invoice", 30), row("h1", "Piet", "Thank you", 10))
-	if got := read(true); got != "["+halden+":5000]" || find("offer") != "" {
+	if got := read(true); got != "["+halden+":5000]" || find("offer stand") != "" {
 		t.Errorf("one less: %s", got)
 	}
 	if err := s.WebDone(t.Context(), box, "h3", Job{Action: JobTrash}); err != nil || find("invoice") != "" {
 		t.Error("still there", err)
+	}
+	// The trash is read again soon, without another look at the folders.
+	app.set("Deleted", "Deleted", RoleTrash, row("h3", "Noor", "Invoice", 30), row("d1", "Noor", "Offer that went away", 5))
+	if got := read(false); got != "[Deleted:51]" || find("invoice") != "Invoice" || s.mustList(t, Query{Text: "invoice"})[0].Folder != "Deleted" {
+		t.Errorf("after it was thrown away: %s %s", got, find("invoice"))
 	}
 
 	// Somebody needs the page every time: what came in counts, and it does not go on forever.
@@ -171,7 +181,7 @@ func TestArchiveOfAWebMailbox(t *testing.T) {
 	app.set("Long", "Long", "")
 	read(true)
 	index, err := s.Index(t.Context())
-	if err != nil || len(index) != 1 || !index[0].Web || !index[0].Done || index[0].Total != 4 || index[0].Ready != 3 {
+	if err != nil || len(index) != 1 || !index[0].Web || !index[0].Done || index[0].Total != 7 || index[0].Ready != 6 {
 		t.Errorf("%+v %v", index, err)
 	}
 	if err = s.ForgetWeb(t.Context(), box); err != nil || find("halden") != "" || ready() {
@@ -218,7 +228,7 @@ func TestWebArchivePagesCountDistinctConversations(t *testing.T) {
 	const deep = "Inbox > Project"
 	if err := s.PutWebFolders(ctx, box, []WebFolder{
 		{Key: "Inbox", Name: "Inbox"}, {Key: deep, Name: "Project"},
-		{Key: "Trash", Name: "Trash", Role: RoleTrash},
+		{Key: "Trash", Name: "Trash", Role: RoleTrash}, {Key: "Junk", Name: "Junk", Role: RoleJunk},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -238,14 +248,15 @@ func TestWebArchivePagesCountDistinctConversations(t *testing.T) {
 	put("Inbox", append(rows, first, WebRow{Key: "a", Subject: "Offer A", Date: 2})...)
 	put(deep, first, WebRow{Key: "b", Subject: "Offer B", Date: 2})
 	put("Trash", WebRow{Key: "d", Subject: "Offer D", Date: 4})
-	q := Query{Text: "offer", Limit: 2}
+	put("Junk", WebRow{Key: "e", Subject: "Offer E", Date: 5})
+	q := Query{Text: "offer", Limit: 3}
 	page, err := s.List(ctx, q)
-	if err != nil || !page.More || subjectsOf(page.Messages) != "Offer C,Offer B" || page.Messages[0].Folder != deep {
+	if err != nil || !page.More || subjectsOf(page.Messages) != "Offer D,Offer C,Offer B" || page.Messages[1].Folder != deep {
 		t.Fatalf("first page: %+v, %v", page, err)
 	}
-	last := page.Messages[1]
+	last := page.Messages[2]
 	q.Before, q.BeforeID = last.Date, last.ID
-	if got := subjectsOf(s.mustList(t, q)); got != "Offer A,Offer" {
+	if got := subjectsOf(s.mustList(t, q)); got != "Offer A,Offer,Offer" {
 		t.Errorf("second page: %s", got)
 	}
 	q = Query{MailboxID: box, FolderID: deep, Limit: 2}

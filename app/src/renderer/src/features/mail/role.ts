@@ -9,6 +9,7 @@ export function useMailRole(m: MailMessage | undefined): {
 } {
   const folder = useStore((s) => m && messageFolder(m, s.mail.folders[m.mailbox_id]))
   const role = useStore((s) => {
+    if (!folder && m?.in_trash) return 'trash'
     // The list says where web mail is: what was thrown away has a way back.
     const { role: listed } = s.mail.view
     return folder?.role ?? (m?.web && m.folder && !s.mail.page ? listed : undefined)

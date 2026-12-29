@@ -374,8 +374,8 @@ type Unsearched struct {
 	Err       error  `json:"-"`
 }
 
-// SearchServers lets the servers look, in every folder but junk and trash, and brings what they find
-// to this computer. A folder that is here completely needs no server, except the ones where most
+// SearchServers lets the servers look, in every folder but junk, and brings what they find to
+// this computer. A folder that is here completely needs no server, except the ones where most
 // mail is: a server also looks in files.
 func (s *Service) SearchServers(ctx context.Context, q Query) (missed []Unsearched, err error) {
 	search := ParseSearch(q.Text)
@@ -466,7 +466,12 @@ func (s *Service) searchFolders(ctx context.Context, q Query) (map[string][]Fold
 			return nil, err
 		}
 		if i := slices.IndexFunc(list, func(f Folder) bool { return f.Role == RoleArchive }); i >= 0 && m.Provider == ProviderGmail {
-			out[m.ID] = list[i : i+1] // everything of Gmail is in there
+			out[m.ID] = list[i : i+1 : i+1] // everything of Gmail is in there, except the trash
+			for _, f := range list {
+				if f.Role == RoleTrash && !whole[f.ID] {
+					out[m.ID] = append(out[m.ID], f)
+				}
+			}
 			continue
 		}
 		out[m.ID] = nil // without folders it never connected, and that has to be said
@@ -477,11 +482,17 @@ func (s *Service) searchFolders(ctx context.Context, q Query) (map[string][]Fold
 				}
 			}
 		}
+		var trash []Folder // the last one to look in
 		for _, f := range list {
-			if !slices.Contains(append(main, RoleJunk, RoleTrash), f.Role) && !whole[f.ID] {
+			switch {
+			case whole[f.ID] || f.Role == RoleJunk || slices.Contains(main, f.Role):
+			case f.Role == RoleTrash:
+				trash = append(trash, f)
+			default:
 				out[m.ID] = append(out[m.ID], f)
 			}
 		}
+		out[m.ID] = append(out[m.ID], trash...)
 		if len(out[m.ID]) == 0 {
 			out[m.ID] = []Folder{{MailboxID: m.ID, Role: RoleInbox}}
 		}

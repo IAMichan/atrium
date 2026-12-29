@@ -70,7 +70,8 @@ func TestAllMailCanBeSearchedHere(t *testing.T) {
 				"from:noor":                       "Quote",
 				`van:"noor visser" heeft:bijlage`: "Quote",
 				"kiwi before:2019-05-07":          "Quote",
-				"kiwi after:2019-05-07":           "",
+				"kiwi after:2019-05-07":           "Thrown away",
+				"kiwi":                            "Thrown away,Quote",
 				"subject:kiwi":                    "",
 				"subject:quote to:me":             "Quote",
 				"aan:iemand@anders.example":       "",
@@ -79,6 +80,12 @@ func TestAllMailCanBeSearchedHere(t *testing.T) {
 			} {
 				if got := s.finds(t, Query{Text: text}); got != want {
 					t.Errorf("%s: %q", text, got)
+				}
+			}
+
+			for _, m := range s.mustList(t, Query{Text: "kiwi"}) {
+				if m.InTrash != (m.Subject == "Thrown away") {
+					t.Errorf("%s in the trash: %v", m.Subject, m.InTrash)
 				}
 			}
 
@@ -91,7 +98,7 @@ func TestAllMailCanBeSearchedHere(t *testing.T) {
 			eventually(t, "the new one", func() bool { return s.finds(t, Query{Text: "papaya"}) == "Later" })
 
 			// Nothing is downloaded twice: a mail opens with all it has.
-			got, err := s.Get(t.Context(), s.mustList(t, Query{Text: "kiwi"})[0].ID)
+			got, err := s.Get(t.Context(), s.mustList(t, Query{Text: "kiwi cafe"})[0].ID)
 			if err != nil || !got.HasHTML || !strings.Contains(got.Text, "café") {
 				t.Errorf("%+v %v", got, err)
 			}
@@ -127,7 +134,8 @@ func TestIndexingCanBeOff(t *testing.T) {
 	if err := p.user.Create("Old", nil); err != nil {
 		t.Fatal(err)
 	}
-	p.deliver(t, "Old", plainMail("a@example.com", "Far away", "a papaya"), imap.FlagSeen)
+	p.deliverAt(t, "Old", plainMail("a@example.com", "Far away", "a papaya"), time.Now().Add(-time.Hour), imap.FlagSeen)
+	p.deliver(t, "Trash", plainMail("a@example.com", "Thrown away", "a papaya"), imap.FlagSeen)
 	indexSoon(t)
 	s := open(t, t.TempDir())
 	if err := s.SetIndexing(t.Context(), false); err != nil {
@@ -141,13 +149,82 @@ func TestIndexingCanBeOff(t *testing.T) {
 	}
 	// The server looks in every folder then.
 	missed, err := s.SearchServers(t.Context(), Query{Text: "papaya"})
-	if err != nil || len(missed) != 0 || s.finds(t, Query{Text: "papaya"}) != "Far away" {
+	if err != nil || len(missed) != 0 || s.finds(t, Query{Text: "papaya"}) != "Thrown away,Far away" {
 		t.Errorf("%+v %v", missed, err)
 	}
 	if err = s.SetIndexing(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
 	s.indexed(t)
+}
+
+// All Mail of Gmail has everything except the trash, and junk is never searched.
+func TestSearchGoesThroughTheTrash(t *testing.T) {
+	s := open(t, t.TempDir())
+	ctx := t.Context()
+	for _, q := range []string{
+		`INSERT INTO mailboxes (id, kind, provider, name, email, sender, position) VALUES ('g', 'imap', 'gmail', 'G', 'g@example.com', '', 1), ('m', 'imap', 'imap', 'M', 'm@example.com', '', 2)`,
+		`INSERT INTO folders (id, mailbox_id, path, name, role) VALUES ('gi', 'g', 'INBOX', 'INBOX', 'inbox'), ('ga', 'g', 'All', 'All', 'archive'), ('gt', 'g', 'Bin', 'Bin', 'trash'), ('gj', 'g', 'Spam', 'Spam', 'junk'), ('gl', 'g', 'Label', 'Label', ''),
+			('mi', 'm', 'INBOX', 'INBOX', 'inbox'), ('mt', 'm', 'Bin', 'Bin', 'trash'), ('mj', 'm', 'Spam', 'Spam', 'junk'), ('mo', 'm', 'Old', 'Old', '')`,
+	} {
+		if _, err := s.db.w.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked := func() string {
+		t.Helper()
+		found, err := s.searchFolders(ctx, Query{Text: "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, box := range []string{"g", "m"} {
+			for _, f := range found[box] {
+				out = append(out, f.ID)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	if got := asked(); got != "ga gt mi mo mt" {
+		t.Errorf("the servers look in %s", got)
+	}
+	// What is here completely needs no server.
+	if _, err := s.db.w.Exec(`UPDATE folders SET filled_at = 1, filled_total = total`); err != nil {
+		t.Fatal(err)
+	}
+	if got := asked(); got != "ga mi" {
+		t.Errorf("the servers look again in %s", got)
+	}
+	var fill []string
+	rows, err := s.db.r.Query(`SELECT f.id FROM folders f JOIN mailboxes m ON m.id = f.mailbox_id WHERE m.id = 'g' AND f.` + notJunk + ` AND NOT ` + inAllMail + ` ORDER BY f.id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		fill = append(fill, id)
+	}
+	if got := strings.Join(fill, " "); got != "ga gt" {
+		t.Errorf("made searchable: %s", got)
+	}
+
+	// Of two copies the one that was not thrown away is shown.
+	if _, err := s.db.putMessages(ctx, []Message{
+		{ID: "z", MailboxID: "m", FolderID: "mt", uid: 1, messageID: "a@x", Subject: "Melon", Date: 5},
+		{ID: "a", MailboxID: "m", FolderID: "mo", uid: 1, messageID: "a@x", Subject: "Melon", Date: 5},
+		{ID: "b", MailboxID: "m", FolderID: "mt", uid: 2, messageID: "b@x", Subject: "Melon seeds", Date: 4},
+		{ID: "c", MailboxID: "m", FolderID: "mj", uid: 1, messageID: "c@x", Subject: "Melon junk", Date: 3},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := s.mustList(t, Query{Text: "melon"})
+	if len(got) != 2 || got[0].ID != "a" || got[0].InTrash || got[1].ID != "b" || !got[1].InTrash {
+		t.Errorf("%+v", got)
+	}
 }
 
 func TestServersFindWhatIsOnlyInAFile(t *testing.T) {

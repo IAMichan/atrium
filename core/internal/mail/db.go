@@ -335,14 +335,15 @@ func filesJSON(files []Attachment) string {
 }
 
 const messageCols = `x.id, x.mailbox_id, x.folder_id, x.uid, x.message_id, x.refs, x.subject, x.from_name, x.from_email, x.people, x.date, x.size,
-	x.snippet, x.unread, x.starred, x.answered, x.has_files, x.files, x.has_body, x.sort, x.snoozed, x.woken, x.headed, x.reply_to_msg, x.list_key != '', x.auto`
+	x.snippet, x.unread, x.starred, x.answered, x.has_files, x.files, x.has_body, x.sort, x.snoozed, x.woken, x.headed, x.reply_to_msg, x.list_key != '', x.auto,
+	x.folder_id IN (SELECT id FROM folders WHERE role = 'trash')`
 
 func scanMessage(row scanner) (Message, error) {
 	var m Message
 	var refs, who, files string
 	var unread, woken bool
 	err := row.Scan(&m.ID, &m.MailboxID, &m.FolderID, &m.uid, &m.messageID, &refs, &m.Subject, &m.From.Name, &m.From.Email, &who, &m.Date, &m.size,
-		&m.Snippet, &unread, &m.Starred, &m.Answered, &m.HasFiles, &files, &m.hasBody, &m.sort, &m.SnoozedUntil, &woken, &m.headed, &m.inReplyTo, &m.List, &m.auto)
+		&m.Snippet, &unread, &m.Starred, &m.Answered, &m.HasFiles, &files, &m.hasBody, &m.sort, &m.SnoozedUntil, &woken, &m.headed, &m.inReplyTo, &m.List, &m.auto, &m.InTrash)
 	if err != nil {
 		return m, missing(err)
 	}
@@ -426,8 +427,8 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 		where = append(where, `x.folder_id IN (SELECT id FROM folders WHERE role = ?)`)
 		args = append(args, q.Role)
 	default:
-		// A search looks everywhere except where people throw things away.
-		where = append(where, `x.folder_id NOT IN (SELECT id FROM folders WHERE role IN ('junk', 'trash'))`)
+		// A search looks everywhere except in junk, so also in what was thrown away.
+		where = append(where, `x.folder_id NOT IN (SELECT id FROM folders WHERE role = 'junk')`)
 	}
 	if q.MailboxID != "" && !picked {
 		where = append(where, `x.mailbox_id = ?`)
