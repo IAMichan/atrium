@@ -11,6 +11,7 @@ vi.mock('@/store', () => ({ useStore: { getState: () => state } }))
 vi.mock('@/lib/web', () => web)
 
 const { signInAtBox } = await import('./signIn')
+const { useHome } = await import('@/lib/home')
 
 const box = (provider: string, kind: Mailbox['kind']): Mailbox =>
   ({ id: 'm1', provider, kind, email: 'anna@example.com' }) as Mailbox
@@ -36,6 +37,17 @@ describe('signInAtBox', () => {
     signInAtBox(box('outlook', 'web'))
     expect(state.openMailboxPage).toHaveBeenCalledWith('m1')
     expect(state.openDialog).not.toHaveBeenCalled()
+  })
+
+  it('takes the new password in the browser for a mailbox in the Cloud', () => {
+    web.isWebVersion = true
+    useHome.setState({ cloudMail: true })
+    signInAtBox({ ...box('gmail', 'imap'), in_cloud: true })
+    expect(state.openDialog).toHaveBeenCalledWith({ type: 'mail-edit', id: 'm1' })
+    signInAtBox({ ...box('microsoft', 'imap'), in_cloud: true })
+    expect(state.openDialog).toHaveBeenCalledTimes(1)
+    expect(state.showToast).toHaveBeenCalledTimes(1)
+    useHome.setState({ cloudMail: false })
   })
 
   it('says in the browser that it happens on the computer', () => {

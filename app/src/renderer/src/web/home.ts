@@ -27,6 +27,7 @@ interface Info {
   mail: boolean
   /** Not there in an older Atrium. */
   mail_ask?: MailAsk
+  has_mail?: boolean
   has_calendar?: boolean
   /** Calendars are connected there. An older Atrium does not say it. */
   calendars?: boolean
@@ -41,6 +42,7 @@ interface Candidate {
   mail: MailState
   window: boolean
   ask?: MailAsk
+  hasMail?: boolean
   hasCalendar?: boolean
   calendars?: boolean
   mailboxes?: boolean
@@ -95,6 +97,25 @@ export const mailInCloud = (
   host: string,
 ): boolean => !!cloud?.mailboxes && !(computer?.mail === 'here' && computer.mailWith === host)
 
+/**
+ * Whether a mailbox can be added to the always-on Atrium from here. Not while a computer shows only its
+ * own mail: the first mailbox there would take the place of those on this page.
+ */
+export const canAddToCloud = (
+  cloud: Pick<Candidate, 'hasMail' | 'mailboxes'> | null,
+  computer: Pick<Candidate, 'mail' | 'mailboxes' | 'mailWith'> | null,
+  host: string,
+): boolean =>
+  !!cloud?.hasMail &&
+  (!!cloud.mailboxes ||
+    computer?.mail !== 'here' ||
+    computer.mailboxes === false ||
+    computer.mailWith === host)
+
+/** Adding a mailbox, which a browser only does in the Cloud. */
+const addsMailbox = (path: string, method: string | undefined): boolean =>
+  method === 'POST' && path === '/v1/mail/mailboxes'
+
 export class Home {
   private at: Tunnel | null = null
   /** The computer that does the AI help. */
@@ -108,6 +129,8 @@ export class Home {
   private alwaysOn: boolean | undefined
   /** What that one last said about itself. */
   private cloud: Candidate | null = null
+  /** The computer as it was at the last look. */
+  private computer: Candidate | null = null
 
   constructor(
     private session: WebSession,
@@ -131,12 +154,28 @@ export class Home {
   /** With the chats of the computer beside those of the Cloud, when the person wants that. */
   readonly transport = new Both(
     {
-      fetch: (path, init) => this.tunnelFor(path).fetch(path, init),
+      fetch: (path, init) => this.fetch(path, init),
       listen: (since) => this.main.listen(since),
     },
     null,
     false,
   )
+
+  private async fetch(
+    path: string,
+    init: Parameters<Tunnel['fetch']>[1],
+  ): ReturnType<Tunnel['fetch']> {
+    const adds = addsMailbox(path, init.method)
+    if (!this.alwaysOn || (!adds && !/^\/v1\/mail\/guess(\?|$)/.test(path)))
+      return this.tunnelFor(path).fetch(path, init)
+    const res = await this.main.fetch(path, init)
+    // The first one there: from now on the mail comes from there, also what is asked right after this.
+    if (adds && res.ok && this.cloud && !this.cloud.mailboxes) {
+      this.cloud = { ...this.cloud, mailboxes: true }
+      this.use(this.computer)
+    }
+    return res
+  }
 
   /** For a file that is not where the chats of the Cloud are. */
   beside = (): Tunnel | null => (this.at !== this.main && webShowsBoth() ? this.at : null)
@@ -264,6 +303,7 @@ export class Home {
         mail: info.mail ? 'here' : 'off',
         window: info.window,
         ask: info.mail_ask,
+        hasMail: info.has_mail,
         hasCalendar: info.has_calendar,
         calendars: info.calendars,
         mailboxes: info.mailboxes,
@@ -275,6 +315,7 @@ export class Home {
   }
 
   private use(found: Candidate | null): void {
+    this.computer = found
     const before = useHome.getState()
     const cloudMail = mailInCloud(this.cloud, found, this.main.host)
     const mail = cloudMail ? 'here' : (found?.mail ?? 'away')
@@ -300,6 +341,7 @@ export class Home {
       window: next && found?.window ? next.host : null,
       cloudCalendars,
       cloudMail,
+      canAddMail: canAddToCloud(this.cloud, found, this.main.host),
       mailWithChats: cloudMail || next === this.main,
     })
     const newMail = cloudMail !== before.cloudMail || (moved && !cloudMail)

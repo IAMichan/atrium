@@ -1,5 +1,6 @@
 import type { Mailbox } from '@/api/mail'
 import { inAtrium } from '@/lib/mail'
+import { useHome } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 
@@ -9,7 +10,9 @@ import { useStore } from '@/store'
  */
 export function signInAtBox(box: Mailbox): void {
   const { openDialog, openMailboxPage, showToast } = useStore.getState()
-  if (isWebVersion && inAtrium(box)) {
+  // The Cloud takes a new password from here. The page of Microsoft needs the computer.
+  const inCloud = !!box.in_cloud && useHome.getState().cloudMail && box.provider !== 'microsoft'
+  if (isWebVersion && inAtrium(box) && !inCloud) {
     showToast('Sign in to this mailbox in Atrium on your computer')
     return
   }

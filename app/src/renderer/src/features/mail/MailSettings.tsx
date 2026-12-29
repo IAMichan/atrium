@@ -5,7 +5,7 @@ import { getClient } from '@/api/session'
 import { td } from '@/lib/i18n'
 import { waitsFor } from '@/lib/mail'
 import { CHECK_MINUTES } from '@/lib/mailPrefs'
-import { useHome } from '@/lib/home'
+import { useCanAddMailbox, useHome } from '@/lib/home'
 import { askForMailLinks, canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -28,24 +28,39 @@ export function MailSettings() {
   const { openDialog } = useStore.getState()
   const at = useHome((s) => s.mail)
   const ask = useHome((s) => s.ask)
-  // Adding and removing mailboxes, and how their pages work, belong to the computer.
+  const canAdd = useCanAddMailbox()
+  // A browser adds and removes them in the Cloud; the rest belongs to the computer.
   if (isWebVersion)
     return (
       <Group title="Mailboxes">
         {at === 'here' && boxes.map((b) => <MailboxRow key={b.id} box={b} />)}
-        <Row
-          id="add-mailbox"
-          title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
-          hint={
-            at === 'off'
-              ? ask === 'waiting'
-                ? 'Atrium on your computer now asks whether mail may be in the browser.'
-                : 'Turn it on in Atrium on your computer: Settings, Cloud and browser.'
-              : 'You add and remove them in Atrium on your computer.'
-          }
-        >
-          {at === 'off' && ask === 'none' && <AskForMail />}
-        </Row>
+        {canAdd && (
+          <div className="srow srow-foot">
+            <button
+              className="btn"
+              type="button"
+              id="s-add-mailbox"
+              onClick={() => openDialog({ type: 'mail-add' })}
+            >
+              <Plus size={15} aria-hidden="true" /> Add mailbox
+            </button>
+          </div>
+        )}
+        {(!canAdd || at === 'off') && (
+          <Row
+            id={canAdd ? 'mail-off' : 'add-mailbox'}
+            title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
+            hint={
+              at === 'off'
+                ? ask === 'waiting'
+                  ? 'Atrium on your computer now asks whether mail may be in the browser.'
+                  : 'Turn it on in Atrium on your computer: Settings, Cloud and browser.'
+                : 'You add and remove them in Atrium on your computer.'
+            }
+          >
+            {at === 'off' && ask === 'none' && <AskForMail />}
+          </Row>
+        )}
       </Group>
     )
   return (
@@ -351,7 +366,7 @@ function MailboxRow({ box }: { box: Mailbox }) {
       </div>
       <div className="srow-actions">
         {box.state === 'needs_password' ? (
-          !isWebVersion &&
+          (!isWebVersion || (box.in_cloud && cloudMail && box.provider !== 'microsoft')) &&
           !first && (
             <button type="button" className="btn" onClick={() => signInAtBox(box)}>
               {box.provider === 'microsoft' ? 'Sign in' : 'New password'}

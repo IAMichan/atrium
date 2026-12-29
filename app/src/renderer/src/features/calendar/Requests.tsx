@@ -9,7 +9,7 @@ import { td } from '@/lib/i18n'
 import { dayLeaf, dayOf, repeatText, whenText } from '@/lib/invite'
 import { formatAddress } from '@/lib/mail'
 import { requestsOf } from '@/lib/today'
-import { isWebVersion } from '@/lib/web'
+import { useCanAddMailbox } from '@/lib/home'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
 import { usePanels } from '@/store/calendarPanels'
@@ -87,6 +87,7 @@ function Nothing(props: {
   close: () => void
 }) {
   const { hasMail, waiting, error, reload, close } = props
+  const canAdd = useCanAddMailbox()
   if (error)
     return (
       <p>
@@ -100,7 +101,7 @@ function Nothing(props: {
     return (
       <p>
         Invitations in your mail show up here, so that you can answer them.{' '}
-        {!isWebVersion && (
+        {canAdd && (
           <button
             type="button"
             className="link-btn"

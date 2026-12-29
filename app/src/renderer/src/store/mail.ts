@@ -62,7 +62,7 @@ import { mailOfRow, mailRowKey } from '@/lib/mixed'
 import { omit } from './reducers'
 import { inboxKeys, mailBeside, mixedView, readsHere } from './selectors'
 import type { Get, Set as SetState } from './slice'
-import { mailHere } from '@/lib/home'
+import { canAddMailbox, mailHere } from '@/lib/home'
 
 export interface MailList {
   ids: readonly string[]
@@ -1796,8 +1796,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (!from) {
         const own =
           'For Gmail on the web you write in its own page. Add a Gmail or IMAP mailbox to write here.'
-        if (isWebVersion) {
-          // A mailbox is added on the computer. When mail is not here, its page says why.
+        if (!canAddMailbox() || !mailHere()) {
+          // This mailbox is added on the computer. When mail is not here, its page says why.
           if (!mailHere()) get().openMail()
           else
             get().showToast(
