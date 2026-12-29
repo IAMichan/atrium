@@ -41,7 +41,7 @@ func TestASilentChatIsOnlyLeftWhenThePhoneIsThere(t *testing.T) {
 
 func TestTheImportEndsWithoutAChatThatThePhoneIsSilentAbout(t *testing.T) {
 	old := silentFor
-	silentFor = time.Millisecond
+	silentFor = time.Hour // the answers about the other chats are signs of the phone too
 	t.Cleanup(func() { silentFor = old })
 	m, net := startDisk(t, "1@lid", "2@lid")
 	net.silent = "1@lid"
@@ -55,6 +55,9 @@ func TestTheImportEndsWithoutAChatThatThePhoneIsSilentAbout(t *testing.T) {
 	if st.State == model.HistoryIdle {
 		t.Fatal("it stopped without a sign of the phone")
 	}
+	h.mu.Lock()
+	silentFor = time.Millisecond
+	h.mu.Unlock()
 	for i := 0; i < 500; i++ { // the phone shows that it is there, now and then
 		h.mu.Lock()
 		h.heard = time.Now()
