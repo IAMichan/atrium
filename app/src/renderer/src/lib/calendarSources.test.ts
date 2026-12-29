@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Calendar, CalendarAccount } from '@/api/calendar'
-import { logoOf, sourcesOf } from './calendarSources'
+import { logoOf, serviceOf, sourcesOf } from './calendarSources'
 
 const account = { id: 'a', provider: 'infaris', name: 'Calendar', state: 'connected' } as const
 const calendar = (id: string, group?: string, account_id = 'a'): Calendar => ({
@@ -54,5 +54,24 @@ describe('logoOf', () => {
     expect(logoOf(logos, 'a', 'Google · me@home.example')).toBeUndefined()
     expect(logoOf(logos, 'b')).toBeUndefined()
     expect(logoOf(undefined, 'a')).toBeUndefined()
+  })
+})
+
+describe('serviceOf', () => {
+  it('knows the service of an account and of what comes along with it', () => {
+    expect(serviceOf({ provider: 'icloud' })).toBe('icloud')
+    expect(serviceOf({ provider: 'microsoft' })).toBe('outlook')
+    expect(serviceOf(account, 'iCloud · me@home.example')).toBe('icloud')
+    expect(serviceOf(account, 'Outlook · me@work.example')).toBe('outlook')
+    expect(serviceOf(account, 'CalDAV · me@work.example')).toBeUndefined()
+    expect(serviceOf(account, 'Infaris')).toBeUndefined()
+    expect(serviceOf(undefined)).toBeUndefined()
+  })
+
+  it('knows the service behind a calendar address', () => {
+    expect(serviceOf({ provider: 'feed', host: 'calendar.google.com' })).toBe('google')
+    expect(serviceOf({ provider: 'feed', host: 'outlook.office365.com' })).toBe('outlook')
+    expect(serviceOf({ provider: 'feed', host: 'p12-caldav.icloud.com' })).toBe('icloud')
+    expect(serviceOf({ provider: 'feed', host: 'notgoogle.com' })).toBeUndefined()
   })
 })

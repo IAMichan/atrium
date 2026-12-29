@@ -144,3 +144,21 @@ func TestLogosAreFound(t *testing.T) {
 		t.Errorf("asked %v", sites.asked)
 	}
 }
+
+func TestHostDomain(t *testing.T) {
+	for _, c := range []struct{ provider, host, want string }{
+		{ProviderFeed, "agenda.shop.nl", "agenda.shop.nl"},
+		{ProviderCalDAV, "cloud.shop.nl", "cloud.shop.nl"},
+		{ProviderFeed, "calendar.google.com", ""},
+		{ProviderFeed, "outlook.office365.com", ""},
+		{ProviderFeed, "p12-caldav.icloud.com", ""},
+		{ProviderFeed, "127.0.0.1", ""},
+		{ProviderFeed, "localhost", ""},
+		{ProviderFeed, "", ""},
+		{ProviderMicrosoft, "graph.example.com", ""},
+	} {
+		if got := hostDomain(Account{Provider: c.provider, Host: c.host}); got != c.want {
+			t.Errorf("%s at %q: %q, not %q", c.provider, c.host, got, c.want)
+		}
+	}
+}

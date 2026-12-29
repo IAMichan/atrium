@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"time"
 
@@ -26,7 +27,7 @@ type seenLogo struct {
 }
 
 // findLogos looks in the background for the logos of an account and of those that come along with it,
-// on the sites of their mail domains. Each is looked for once, also of an account that is here longer.
+// on the sites of their mail domains or, without one, of their server. Each is looked for once, also of an account that is here longer.
 func (s *Service) findLogos(accountID string) {
 	if s.logos == nil || s.demo {
 		return
@@ -82,6 +83,9 @@ func (s *Service) lookForLogos(ctx context.Context, accountID string) error {
 			email = addressIn.FindString(group)
 		}
 		domain := mail.LogoDomain(email)
+		if domain == "" && group == "" {
+			domain = hostDomain(a)
+		}
 		if domain == "" {
 			continue
 		}
@@ -102,6 +106,23 @@ func (s *Service) lookForLogos(ctx context.Context, accountID string) error {
 	}
 	return nil
 }
+
+// hostDomain is the domain of the server of an account whose address says nothing about an
+// organisation, such as a calendar address. The app has the marks of Google, iCloud and Outlook itself.
+func hostDomain(a Account) string {
+	switch a.Provider {
+	case ProviderInfaris, ProviderCalDAV, ProviderFeed:
+	default:
+		return ""
+	}
+	if a.Host == "" || bigHosts.MatchString(a.Host) {
+		return ""
+	}
+	return mail.LogoDomain("calendar@" + a.Host)
+}
+
+// bigHosts has the services of HOSTS in calendarSources.ts.
+var bigHosts = regexp.MustCompile(`(?i)(^|\.)(google|googleusercontent|icloud|outlook|live|office|office365)\.com$`)
 
 // lookAt gives the logo of a domain. Only one at a time may look, see findLogos.
 func (s *Service) lookAt(ctx context.Context, domain string) seenLogo {
