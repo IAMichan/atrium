@@ -43,8 +43,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Hands-free in the browser of your phone works without an AI key in the Cloud. While your computer is on, its speech model turns what you say into text, and the AI that you chose there, such as Claude Code, works out what Atrium does not know ([docs/hands-free.md](docs/hands-free.md#without-an-ai-key)).
+- Use a sound file of your own for new messages, such as an mp3: Settings, Notifications, **Add your own sound**. You can also choose it for one chat. Atrium makes a loud file softer and plays at most 10 seconds. The file stays on the device where you added it; your other devices play Soft instead.
 - The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.
+- Hands-free in the browser of your phone works without an AI key in the Cloud. While your computer is on, its speech model turns what you say into text, and the AI that you chose there, such as Claude Code, works out what Atrium does not know ([docs/hands-free.md](docs/hands-free.md#without-an-ai-key)).
 - Choose the microphone for voice messages, calls and hands-free in Settings, System. When a voice message records nothing at all, Atrium says so and lets you choose another microphone right there.
 - Choose which photo you see for a person you merged from several networks, such as the one of WhatsApp. Choose one network for everybody in Settings, Appearance, **Photo of merged people**, or choose for one person under **Photo** in the details of the chat and in **Edit chat**. It is the same on all your devices.
 - Atrium fills in the mail servers for KPN addresses, such as kpnmail.nl, planet.nl and xs4all.nl, and tells where to make the password. Is your mail not moved to KPN Mail en Cloud yet, then one click fills in the old servers. Not yet tested with a real account ([docs/mail.md](docs/mail.md#kpn)).
@@ -464,8 +465,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The app icon you choose in Settings, Appearance now also shows in the menu and the dock on Linux, with the AppImage and the `.deb`. Desktops there kept showing the old one. A running window can keep it until you start Atrium again.
 - A web address without `https://`, such as `atrium.infaris.app`, is now a link that you can click, in chats, mails in plain text and the notes of events. Addresses in messages with formatting are links too.
 - Links also work in the text under a photo, statuses, polls, translations, voice messages as text, the description of a group you are invited to, and the place of an event.
+- The lists of links, in a chat and in all files, and searching with `has:link` also find addresses without `https://`.
 - A link that ends with a bracket of its own, such as `https://en.wikipedia.org/wiki/Mercury_(planet)`, opens the right page, and `<https://example.com>` no longer takes the `>` along.
 - An address such as `www.example.com` or `example.com` in a mail you write is a link for who gets it.
 - The Cloud is back sooner after an update or a bad connection. After a restart your app or browser gives the key back within seconds, also when the first try fails, and a connection that died during a sleep or a change of network is noticed within about 25 seconds instead of more than a minute.
