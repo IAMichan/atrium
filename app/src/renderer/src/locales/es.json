@@ -5610,5 +5610,13 @@
   "Search the calendar  /": "Buscar en el calendario  /",
   "Manage calendars": "Gestionar los calendarios",
   "Calendar tools": "Herramientas del calendario",
-  "Could not connect {0}. {1}": "No se pudo conectar {0}. {1}"
+  "Could not connect {0}. {1}": "No se pudo conectar {0}. {1}",
+  "New group": "Grupo nuevo",
+  "New group…": "Grupo nuevo…",
+  "Edit group": "Editar grupo",
+  "Edit group…": "Editar grupo…",
+  "Ungroup": "Desagrupar",
+  "New group of mailboxes…": "Grupo nuevo de buzones…",
+  "There is already a group with this name.": "Ya hay un grupo con este nombre.",
+  "Only you see it. Your mail stays where it is.": "Solo tú lo ves. Tu correo se queda donde está."
 }
