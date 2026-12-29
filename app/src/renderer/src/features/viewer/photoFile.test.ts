@@ -2,9 +2,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Attachment } from '@/api/types'
-import { MoreFacts, ratioOf } from './MoreFacts'
+import { MoreFacts } from './MoreFacts'
 import { PhotoFacts } from './PhotoDetails'
 import { readHead, readPhoto, shutter } from './photoFile'
+import { ratioOf } from './ratio'
 
 vi.mock('@/store', () => ({ useStore: () => null }))
 
@@ -246,6 +247,7 @@ describe('the details beside a photo', () => {
     const shown = renderToStaticMarkup(
       createElement(MoreFacts, {
         attachment: { ...photo, id: 'ab'.repeat(32) },
+        size: photo.size,
         file: { format: 'JPEG', profile: 'Display P3', extra: { flash: false, bias: 0 } },
       }),
     ).replace(/<[^>]+>/g, ' ')

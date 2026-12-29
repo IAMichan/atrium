@@ -212,10 +212,10 @@ export interface Prefs {
   cleanLinks: boolean
   bigEmoji: boolean
   linkPreviews: boolean
-  /** The technical details show beside a photo that is open. */
-  photoDetails: boolean
+  /** The technical details show beside a photo, video or file that is open. */
+  viewerDetails: boolean
   /** And all of them, with what few people look for. */
-  photoDetailsMore: boolean
+  viewerDetailsMore: boolean
 
   /** The voice message right after the one that ended plays too. */
   playNextVoice: boolean
@@ -324,8 +324,8 @@ export const defaultPrefs: Prefs = {
   cleanLinks: true,
   bigEmoji: true,
   linkPreviews: true,
-  photoDetails: false,
-  photoDetailsMore: false,
+  viewerDetails: false,
+  viewerDetailsMore: false,
   playNextVoice: true,
   readOnArchive: false,
   aiUrl: 'https://api.openai.com/v1',

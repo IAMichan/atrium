@@ -21,3 +21,12 @@ export function Fact({ label, title, children }: Props) {
     </div>
   )
 }
+
+/** The core names a file after its content. */
+export function Checksum({ id }: { id: string }) {
+  return (
+    <Fact label="SHA-256" title="The same for every exact copy of this file">
+      {/^[0-9a-f]{64}$/.test(id) ? <code>{id}</code> : null}
+    </Fact>
+  )
+}

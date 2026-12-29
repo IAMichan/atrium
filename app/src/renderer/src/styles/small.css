@@ -1359,7 +1359,7 @@
     flex-direction: column;
   }
 
-  .photo-details {
+  .viewer-details {
     width: auto;
     max-height: 45%;
     padding: 4px 16px 16px;

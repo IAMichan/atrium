@@ -1,50 +1,28 @@
-import { ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import type { Attachment } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { formatBuild, formatFileSize } from '@/lib/time'
-import { useStore } from '@/store'
-import { srcOf } from '../thread-parts/save'
+import { DetailsPanel } from './DetailsPanel'
 import { MoreFacts } from './MoreFacts'
 import { Fact, plain, whole } from './Fact'
 import { readHead, readPhoto, shutter, type CameraData, type PhotoFile } from './photoFile'
 
-type Read = { size: number; file: PhotoFile | null } | 'loading' | 'failed'
+const read = async (
+  url: string,
+  signal: AbortSignal,
+): Promise<{ size: number; file: PhotoFile | null }> => {
+  const { head, size } = await readHead(url, signal)
+  return { size, file: readPhoto(head) }
+}
 
 /** The technical details of a photo, beside it. What the file says itself comes from its start. */
 export function PhotoDetails({ attachment }: { attachment: Attachment }) {
-  const here = !attachment.state
-  const url = here ? srcOf(attachment) : null
-  const [read, setRead] = useState<Read>('loading')
-  const more = useStore((s) => s.prefs.photoDetailsMore)
-
-  useEffect(() => {
-    if (!url) return
-    const stop = new AbortController()
-    readHead(url, stop.signal)
-      .then(({ head, size }) => setRead({ size, file: readPhoto(head) }))
-      .catch(() => {
-        if (!stop.signal.aborted) setRead('failed')
-      })
-    return () => stop.abort()
-  }, [url])
-
-  const done = typeof read === 'object' ? read : null
   return (
-    <aside className="photo-details" aria-label="Photo details">
-      <PhotoFacts attachment={attachment} size={done?.size} file={done?.file ?? null} />
-      <button
-        type="button"
-        className="photo-more"
-        aria-expanded={more}
-        onClick={() => useStore.getState().setPref('photoDetailsMore', !more)}
-      >
-        More details <ChevronDown size={16} aria-hidden="true" />
-      </button>
-      {more && <MoreFacts attachment={attachment} size={done?.size} file={done?.file ?? null} />}
-      {here && read === 'failed' && <p>The rest could not be read from the photo.</p>}
-      {!here && <p>The rest shows when the photo is here.</p>}
-    </aside>
+    <DetailsPanel
+      attachment={attachment}
+      read={read}
+      usual={(file, size) => <PhotoFacts attachment={attachment} size={size} file={file} />}
+      more={(file, size) => <MoreFacts attachment={attachment} size={size} file={file} />}
+    />
   )
 }
 

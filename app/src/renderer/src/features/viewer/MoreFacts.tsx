@@ -2,8 +2,9 @@ import type { Attachment } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { dateLocale } from '@/lib/i18n'
 import { formatBuild } from '@/lib/time'
-import { Fact, plain, whole } from './Fact'
+import { Checksum, Fact, plain, whole } from './Fact'
 import type { ExtraData, PhotoFile } from './photoFile'
+import { ratioOf } from './ratio'
 
 const twoDigits = new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 2 })
 const signed = new Intl.NumberFormat(dateLocale, {
@@ -42,24 +43,13 @@ const METERING: Record<number, string | undefined> = {
   6: 'Partial',
 }
 
-/** "4:3", or "1.78:1" when no small numbers say it. */
-export function ratioOf(width: number, height: number): string {
-  let [a, b] = [width, height]
-  while (b) [a, b] = [b, a % b]
-  const [w, h] = [width / a, height / a]
-  if (Math.max(w, h) <= 21) return `${w}:${h}`
-  return width >= height
-    ? `${twoDigits.format(width / height)}:1`
-    : `1:${twoDigits.format(height / width)}`
-}
-
 const PRINT_DPI = 300
 const centimeters = (pixels: number): string => plain((pixels / PRINT_DPI) * 2.54)
 
 /** What only some people look for, below the usual details. */
 export function MoreFacts({
   attachment: a,
-  size = a.size,
+  size,
   file,
 }: {
   attachment: Attachment
@@ -98,10 +88,7 @@ export function MoreFacts({
           {file?.alpha === undefined ? null : file.alpha ? 'Yes' : 'No'}
         </Fact>
         <Fact label="Animation">{file?.animated ? 'Yes' : null}</Fact>
-        {/* The core names a file after its content. */}
-        <Fact label="SHA-256" title="The same for every exact copy of this file">
-          {/^[0-9a-f]{64}$/.test(a.id) ? <code>{a.id}</code> : null}
-        </Fact>
+        <Checksum id={a.id} />
       </dl>
       {file?.extra && <ExtraFacts extra={file.extra} />}
     </>
