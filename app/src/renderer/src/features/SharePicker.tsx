@@ -17,7 +17,7 @@ export function SharePicker({ choice }: { choice: Choice }) {
     <Modal
       label="Share your screen"
       title="Share your screen"
-      sub="The other person sees everything on what you pick, also notifications."
+      sub="Everybody in the call sees everything on what you pick, also notifications."
       width={640}
       onClose={() => pick(null)}
       foot={

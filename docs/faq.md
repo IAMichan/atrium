@@ -30,11 +30,15 @@ WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Goog
 
 ## Can I call with it?
 
-Yes, one person at a time, with or without video, on WhatsApp and Telegram. Use the phone or the camera above the chat. A call to you rings in Atrium and still on your phone too. **Calls**, under More in the side bar, has the calls of all your chats. This is new and not yet tested with real accounts, so keep your phone near for a call that matters, and never count on Atrium for an emergency number.
+Yes, with or without video, on WhatsApp and Telegram, with one person or with a group. Use the phone or the camera above the chat. A call to you rings in Atrium and still on your phone too. **Calls**, under More in the side bar, has the calls of all your chats. This is new and not yet tested with real accounts, so keep your phone near for a call that matters, and never count on Atrium for an emergency number.
 
 During a call you can share a screen or a window with the button next to the camera, and see what the other person shares. Your screen takes the place of your camera, and goes without the sound of your computer. The browser of a phone cannot share a screen.
 
-Group calls and calls on other networks do not work. A call on another network that Atrium hears about shows in the chat, and you answer it on your phone. Atrium only knows the WhatsApp calls that came while it was connected.
+In a call on WhatsApp you can add others with the button with the person and the plus, also when it began with one person. When you call a WhatsApp group you first choose whose phones ring. No more than 32 people fit in a call, and a voice call with a group cannot become a video call, so start it as one.
+
+The call of a Telegram group is what Telegram calls a video chat: it waits in the group until people join, and no phone rings. Everybody can join one, only an admin can start one. You can ask members of the group to join. To a Telegram call with one person you cannot add others in Atrium: Telegram uses another kind of encryption for that, which Atrium does not have yet.
+
+Calls on other networks do not work. A call on another network that Atrium hears about shows in the chat, and you answer it on your phone. Atrium only knows the WhatsApp calls that came while it was connected.
 
 The WhatsApp side is a community project, [meowcaller](https://github.com/purpshell/meowcaller), that worked out how its calls go. WhatsApp does not support it and can change it at any time. The sound is standard Opus, which the WhatsApp apps also use with devices that do not have their newest codec.
 

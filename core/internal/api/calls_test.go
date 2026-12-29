@@ -138,13 +138,118 @@ func TestCallComesInAndIsDeclined(t *testing.T) {
 func TestCallsOnlyWhereTheyWork(t *testing.T) {
 	t.Parallel()
 	ts := serve(t)
-	for _, ch := range []model.Chat{chatOn(t, ts, "group", "whatsapp", "telegram", "signal"), chatOn(t, ts, "dm", "signal", "instagram", "messenger", "discord")} {
+	for _, ch := range []model.Chat{chatOn(t, ts, "group", "slack", "discord", "signal"), chatOn(t, ts, "dm", "signal", "instagram", "messenger", "discord")} {
 		if ch.Capabilities.Call || ch.Capabilities.VideoCall {
 			t.Errorf("%s %s: %+v", ch.Network, ch.Kind, ch.Capabilities)
 		}
 		if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1"}, nil); code != 400 {
 			t.Errorf("%s %s: %d", ch.Network, ch.Kind, code)
 		}
+	}
+}
+
+func theGroup(t *testing.T, ts *httptest.Server, title string) model.Chat {
+	t.Helper()
+	var page struct{ Chats []model.Chat }
+	call(t, ts, "GET", "/v1/chats?limit=200", nil, &page)
+	for _, ch := range page.Chats {
+		if ch.Title == title && ch.Network == "whatsapp" {
+			return ch
+		}
+	}
+	t.Fatalf("the demo has no %q", title)
+	return model.Chat{}
+}
+
+func inCall(t *testing.T, ts *httptest.Server, n int) model.Call {
+	t.Helper()
+	for range 400 {
+		var list []model.Call
+		if call(t, ts, "GET", "/v1/calls", nil, &list); len(list) == 1 && len(list[0].People) == n {
+			there := 0
+			for _, p := range list[0].People {
+				if p.State == calls.PersonConnected {
+					there++
+				}
+			}
+			if there == n {
+				return list[0]
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("there were never %d people in the call", n)
+	return model.Call{}
+}
+
+func TestGroupCall(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	ch := theGroup(t, ts, "Sunday football")
+	var made model.Call
+	if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1", "people": []string{"wa-tom", "wa-lisa"}}, &made); code != 200 || !made.Group || len(made.People) != 2 {
+		t.Fatalf("%d %+v", code, made)
+	}
+	in := inCall(t, ts, 2)
+	if in.State != calls.Active || !in.CanAdd || in.People[0].Stream == in.People[1].Stream {
+		t.Fatalf("%+v", in)
+	}
+	path := "/v1/calls/" + made.ID
+	if code := call(t, ts, "POST", path+"/people", map[string]any{"client": "other-app", "people": []string{"wa-mum"}}, nil); code != 409 {
+		t.Fatalf("another app could add somebody: %d", code)
+	}
+	for code, bad := range map[int][]string{400: {""}, 422: {"nobody"}} {
+		if got := call(t, ts, "POST", path+"/people", map[string]any{"client": "test-app-1", "people": bad}, nil); got != code {
+			t.Errorf("%q: %d", bad, got)
+		}
+	}
+	if code := call(t, ts, "POST", path+"/people", map[string]any{"client": "test-app-1", "people": []string{"wa-mum"}}, nil); code >= 300 {
+		t.Fatalf("adding: %d", code)
+	}
+	inCall(t, ts, 3)
+	if code := call(t, ts, "POST", path+"/hangup", map[string]any{"client": "test-app-1"}, nil); code >= 300 {
+		t.Fatal(code)
+	}
+	if m := lastCall(t, ts, ch.ID); !m.Call.Group || m.Call.Result != model.CallAnswered {
+		t.Fatalf("%+v", m.Call)
+	}
+}
+
+// TestCallBecomesGroup adds somebody to a call with one person.
+func TestCallBecomesGroup(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	ch := chatOn(t, ts, "dm", "whatsapp")
+	add := "wa-tom"
+	var made model.Call
+	if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1", "people": []string{add}}, nil); code != 400 {
+		t.Fatalf("people for a chat with one person: %d", code)
+	}
+	if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1"}, &made); code != 200 || made.Group || made.CanAdd {
+		t.Fatalf("%d %+v", code, made)
+	}
+	in := map[string]any{"client": "test-app-1", "people": []string{add}}
+	if code := call(t, ts, "POST", "/v1/calls/"+made.ID+"/people", in, nil); code != 400 {
+		t.Fatalf("while it still rings: %d", code)
+	}
+	theCall(t, ts, calls.Active)
+	if code := call(t, ts, "POST", "/v1/calls/"+made.ID+"/people", in, nil); code >= 300 {
+		t.Fatalf("adding: %d", code)
+	}
+	if now := inCall(t, ts, 2); !now.Group || now.People[0].Name != ch.Title || now.People[1].ID != add {
+		t.Fatalf("%+v", now)
+	}
+}
+
+func TestCallTooManyPeople(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	ch := theGroup(t, ts, "Street party committee")
+	if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1"}, nil); code == 200 {
+		t.Fatal("200 people were called")
+	}
+	if code := call(t, ts, "POST", "/v1/chats/"+ch.ID+"/call", map[string]any{"client": "test-app-1", "people": []string{"wa-crowd-1", "wa-crowd-2"}}, nil); code != 200 {
+		t.Fatal(code)
 	}
 }
 

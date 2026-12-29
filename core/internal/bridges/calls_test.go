@@ -47,6 +47,7 @@ type fakeTelegram struct {
 }
 
 type fakeSide struct {
+	tgRoomAPI
 	srv  *fakeTelegram
 	id   int64
 	peer *fakeSide
@@ -394,6 +395,7 @@ func TestCallOf(t *testing.T) {
 		{"telegram", event.MessageEventContent{MsgType: event.MsgNotice, Body: "Video call rejected"}, &model.CallRecord{Video: true, Result: model.CallDeclined}},
 		{"telegram", event.MessageEventContent{MsgType: event.MsgNotice, Body: "Call disconnected"}, &model.CallRecord{Result: model.CallFailed}},
 		{"telegram", event.MessageEventContent{MsgType: event.MsgNotice, Body: "Call ended (" + exfmt.Duration(3905*time.Second) + ")"}, &model.CallRecord{Result: model.CallAnswered, Seconds: 3905}},
+		{"telegram", event.MessageEventContent{MsgType: event.MsgNotice, Body: "Ended the video chat (" + exfmt.Duration(125*time.Second) + ")"}, &model.CallRecord{Group: true, Video: true, Result: model.CallAnswered, Seconds: 125}},
 		{"telegram", event.MessageEventContent{MsgType: event.MsgText, Body: "Call missed"}, nil},
 		{"telegram", event.MessageEventContent{MsgType: event.MsgNotice, Body: "Call missed because of the rain"}, nil},
 		{"whatsapp", event.MessageEventContent{MsgType: event.MsgText, Body: "Incoming call.", BeeperActionMessage: action("")}, &model.CallRecord{}},

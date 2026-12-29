@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/bridgev2/database"
 	"maunium.net/go/mautrix/bridgev2/networkid"
 	"maunium.net/go/mautrix/id"
 
@@ -17,15 +18,18 @@ import (
 
 // caller places calls for one account. There is one for each account on a network that can.
 type caller interface {
-	// place starts a call to the other person of a chat and gives its network side.
-	place(ctx context.Context, portal *bridgev2.Portal, info model.Call) (*calls.Call, error)
+	// place starts a call to the other person of a chat, or to a group, and gives its network side.
+	// people are the ones to ring in a group; when there are none it is everybody.
+	place(ctx context.Context, portal *bridgev2.Portal, info model.Call, people []string) (*calls.Call, error)
+	// groups says whether a chat with more people can be called.
+	groups(portal *bridgev2.Portal) bool
 }
 
 // Calls has the calls that ring or are going on.
 func (m *Manager) Calls() *calls.Book { return m.book }
 
-// StartCall calls the person of a direct chat. client is the app that has the sound.
-func (m *Manager) StartCall(ctx context.Context, chat *model.Chat, video bool, client string) (*model.Call, error) {
+// StartCall calls the person of a direct chat, or a group. client is the app that has the sound.
+func (m *Manager) StartCall(ctx context.Context, chat *model.Chat, video bool, client string, people []string) (*model.Call, error) {
 	nb, ul, err := m.connectedLogin(ctx, chat.AccountID)
 	if err != nil {
 		return nil, err
@@ -41,7 +45,7 @@ func (m *Manager) StartCall(ctx context.Context, chat *model.Chat, video bool, c
 	c, err := by.(caller).place(ctx, portal, model.Call{
 		AccountID: chat.AccountID, Network: chat.Network, ChatID: chat.ID, Name: chat.Title, AvatarURL: chat.AvatarURL,
 		Video: video, Outgoing: true, Client: client,
-	})
+	}, people)
 	if err != nil {
 		return nil, err
 	}
@@ -49,9 +53,16 @@ func (m *Manager) StartCall(ctx context.Context, chat *model.Chat, video bool, c
 	return &info, nil
 }
 
-// canCall says whether there is somebody to call in a direct chat.
+// canCall says whether there is somebody to call in a chat.
 func (m *Manager) canCall(ul *bridgev2.UserLogin, portal *bridgev2.Portal) bool {
-	if _, ok := m.callers.Load(AccountID(string(ul.Bridge.ID), ul.ID)); !ok || portal.OtherUserID == "" {
+	by, ok := m.callers.Load(AccountID(string(ul.Bridge.ID), ul.ID))
+	if !ok {
+		return false
+	}
+	if portal.RoomType != database.RoomTypeDM {
+		return portal.RoomType != database.RoomTypeSpace && by.(caller).groups(portal)
+	}
+	if portal.OtherUserID == "" {
 		return false
 	}
 	if ul.Client.IsThisUser(m.ctx, portal.OtherUserID) {

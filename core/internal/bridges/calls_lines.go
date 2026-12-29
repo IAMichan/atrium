@@ -53,17 +53,26 @@ var (
 	timePart         = regexp.MustCompile(`(\d+) (second|minute|hour|day)`)
 )
 
+// secondsIn reads a length such as "2 minutes and 3 seconds".
+func secondsIn(text string) int {
+	all := 0
+	for _, part := range timePart.FindAllStringSubmatch(text, -1) {
+		n, _ := strconv.Atoi(part[1])
+		all += n * map[string]int{"second": 1, "minute": 60, "hour": 3600, "day": 86400}[part[2]]
+	}
+	return all
+}
+
 // telegramCall reads the line of the Telegram connector about a call that is over.
 func telegramCall(body string) *model.CallRecord {
+	if length, ok := strings.CutPrefix(body, "Ended the video chat ("); ok {
+		return &model.CallRecord{Group: true, Video: true, Result: model.CallAnswered, Seconds: secondsIn(length)}
+	}
 	at := telegramCallLine.FindStringSubmatch(body)
 	if at == nil {
 		return nil
 	}
-	r := &model.CallRecord{Video: at[1] == "Video call"}
-	for _, part := range timePart.FindAllStringSubmatch(at[3], -1) {
-		n, _ := strconv.Atoi(part[1])
-		r.Seconds += n * map[string]int{"second": 1, "minute": 60, "hour": 3600, "day": 86400}[part[2]]
-	}
+	r := &model.CallRecord{Video: at[1] == "Video call", Seconds: secondsIn(at[3])}
 	switch {
 	case at[2] == "ended", r.Seconds > 0:
 		r.Result = model.CallAnswered
@@ -95,7 +104,7 @@ var knownAfter = 15 * time.Second
 // computer was off, gets the line of the connector.
 func (mx *localMX) keepCall(ctx context.Context, n store.NewMessage) error {
 	_, can := mx.m.callers.Load(mx.m.accountForChat(ctx, n.ChatID))
-	if mx.network != "whatsapp" || n.Call.Group || !can {
+	if mx.network != "whatsapp" || !can {
 		return mx.insertMessage(ctx, n)
 	}
 	time.AfterFunc(knownAfter, func() {

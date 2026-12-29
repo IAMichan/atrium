@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,7 @@ func (s *Server) callRoutes(route func(string, handlerFunc), mux *http.ServeMux)
 	route("POST /v1/chats/{id}/call", s.startCall)
 	route("PATCH /v1/calls/{id}", s.setCall)
 	route("POST /v1/calls/{id}/answer", s.answerCall)
+	route("POST /v1/calls/{id}/people", s.addToCall)
 	route("POST /v1/calls/{id}/hangup", s.hangUp)
 	route("POST /v1/calls/{id}/media", s.sendCallMedia)
 	mux.HandleFunc("GET /v1/calls/{id}/media", s.callMedia)
@@ -32,6 +34,8 @@ func callErr(err error) error {
 		return &apiError{http.StatusGone, "call_over", "This call is over"}
 	case errors.Is(err, calls.ErrElsewhere):
 		return &apiError{http.StatusConflict, "call_elsewhere", "This call was already answered somewhere else"}
+	case errors.Is(err, calls.ErrNoAdding):
+		return badRequest("Nobody can be added to this call")
 	}
 	return err
 }
@@ -73,6 +77,8 @@ func (s *Server) startCall(w http.ResponseWriter, r *http.Request) (any, error) 
 	var in struct {
 		callClient
 		Video bool `json:"video"`
+		// People are who to ring in a group, for when that is not everybody.
+		People []string `json:"people"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -87,6 +93,9 @@ func (s *Server) startCall(w http.ResponseWriter, r *http.Request) (any, error) 
 	if caps := chat.Capabilities; !caps.Call || in.Video && !caps.VideoCall {
 		return nil, badRequest("Atrium cannot call in this chat")
 	}
+	if len(in.People) > 0 && chat.Kind != "group" || !okPeople(in.People) {
+		return nil, badRequest("Choose who to call")
+	}
 	for _, c := range s.Backend.Calls().List() {
 		if c.Client == in.Client {
 			return nil, &apiError{http.StatusConflict, "in_call", "Hang up the other call first"}
@@ -94,7 +103,36 @@ func (s *Server) startCall(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	// Somebody's phone may ring from here on, so the call goes on when this request is cut off. The
 	// app that asked for it then does not come for the sound, which ends the call.
-	return s.Backend.StartCall(context.WithoutCancel(r.Context()), chat, in.Video, in.Client)
+	return s.Backend.StartCall(context.WithoutCancel(r.Context()), chat, in.Video, in.Client, in.People)
+}
+
+// maxCallPeople is more than any network lets into one call at a time.
+const maxCallPeople = 200
+
+func okPeople(ids []string) bool {
+	return len(ids) <= maxCallPeople && !slices.ContainsFunc(ids, func(id string) bool { return id == "" || len(id) > 200 })
+}
+
+// addToCall asks more people to join a call that goes on.
+func (s *Server) addToCall(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		callClient
+		People []string `json:"people"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if len(in.People) == 0 || !okPeople(in.People) {
+		return nil, badRequest("Choose who to add")
+	}
+	c, err := s.call(r)
+	if err != nil {
+		return nil, err
+	}
+	if err = c.Add(context.WithoutCancel(r.Context()), in.Client, in.People); err != nil {
+		return nil, callErr(err)
+	}
+	return c.Info(), nil
 }
 
 func (s *Server) call(r *http.Request) (*calls.Call, error) {

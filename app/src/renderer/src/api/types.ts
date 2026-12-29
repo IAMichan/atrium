@@ -184,6 +184,28 @@ export interface Call {
   peer_video: boolean
   /** Degrees to turn the picture clockwise. */
   peer_rotation?: number
+  /** There can be more than one other person; then `people` has them and `peer_` says nothing. */
+  group?: boolean
+  people?: CallPerson[]
+  /** More people can be asked to join. */
+  can_add?: boolean
+  /** They have to be in the group. */
+  add_members_only?: boolean
+  /** An admin turned off the microphone of the user. */
+  silenced?: boolean
+}
+
+/** Somebody else in a group call, or who is asked to join it. */
+export interface CallPerson {
+  id: string
+  name: string
+  avatar_url?: string
+  state: 'ringing' | 'connected'
+  muted?: boolean
+  video?: boolean
+  rotation?: number
+  /** The number that their pictures have. */
+  stream: number
 }
 
 export interface MessagePreview {

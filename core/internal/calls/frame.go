@@ -29,7 +29,9 @@ type Frame struct {
 	Kind Kind
 	// Key is for Video, see keyFlag.
 	Key bool
-	// Stamp is how long a picture stays, in milliseconds; for a Signal it is its number.
+	// Stamp is for a Signal its number. For a picture from the app it is how long that stays, in
+	// milliseconds, and for one to the app whose it is: model.CallPerson.Stream, or 0 in a call with
+	// one person.
 	Stamp uint32
 	Data  []byte
 }

@@ -24,6 +24,12 @@ Changed here:
   is over looks like an offer.
 - The device that answers or declines is read from `participant` (`noteSender`), and when the stream
   tells who answered the other devices stop ringing too. Else the phone goes on ringing.
+- `atrium_group.go` is ours, with its test. It tells for each person in a group call whether their
+  microphone and camera are on, which group a call belongs to, whose phones a group call rings, and that
+  WhatsApp refused somebody who was added: that no longer ends the call for everybody. An offer for a
+  group call that is known here already does not take its place, and `Forget` drops a call that was
+  answered elsewhere without telling anybody. The hooks for it are in `engine.go`, `engine_group_api.go`
+  and `livecall.go`.
 - The examples, the tools for researchers, the tests and their recordings are left out.
 
 To take a newer version: copy the Go files without `mlow`, keep the changes above, replace the import

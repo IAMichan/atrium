@@ -48,7 +48,7 @@ func (e *engine) placeGroupCall(
 	node.Attrs["id"] = e.nextCallNodeID()
 	call := &Call{
 		eng: e, id: callID, peer: selected[0], phase: CallPhaseCalling,
-		groupState: selectedGroupCallState(selected),
+		groupState: selectedGroupCallState(selected), groupJID: groupJID,
 	}
 	e.mu.Lock()
 	m := e.entry(callID)
@@ -113,6 +113,7 @@ func (e *engine) inviteParticipant(ctx context.Context, callID, target string) e
 		return err
 	}
 	node.Attrs["id"] = e.nextCallNodeID()
+	e.noteInvite(callID, node, targetLID)
 	if err = e.transmitCallNode(ctx, node); err != nil {
 		return fmt.Errorf("meowcaller: add participant: %w", err)
 	}
@@ -165,6 +166,7 @@ func (e *engine) ringParticipant(ctx context.Context, callID, target string) err
 		return err
 	}
 	node.Attrs["id"] = e.nextCallNodeID()
+	e.noteInvite(callID, node, targetLID)
 	if err = e.transmitCallNode(ctx, node); err != nil {
 		return fmt.Errorf("meowcaller: ring participant: %w", err)
 	}

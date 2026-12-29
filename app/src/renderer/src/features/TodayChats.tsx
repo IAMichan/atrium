@@ -395,7 +395,7 @@ function MissedLine({ call, count }: { call: Message; count: number }) {
       time={formatMoment(call.timestamp, now)}
       onOpen={() => void useStore.getState().openMessage(call)}
     >
-      {!call.call?.group && canCallBack(chat) && (
+      {canCallBack(chat) && (
         <button
           type="button"
           className="btn"

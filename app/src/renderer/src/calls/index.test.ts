@@ -4,7 +4,12 @@ import { setClient } from '@/api/session'
 import type { Call } from '@/api/types'
 import { chat } from '@/testing/fixtures'
 
-const session = vi.hoisted(() => ({ close: vi.fn(), setMuted: vi.fn(), setCamera: vi.fn() }))
+const session = vi.hoisted(() => ({
+  close: vi.fn(),
+  setMuted: vi.fn(),
+  setCamera: vi.fn(),
+  rest: vi.fn(),
+}))
 vi.mock('./session', () => ({
   Session: vi.fn(function () {
     return session
@@ -51,6 +56,7 @@ const api = {
   calls: vi.fn(() => Promise.resolve([] as Call[])),
   startCall: vi.fn(() => Promise.resolve({ ...base, outgoing: true, client: CLIENT })),
   answerCall: vi.fn(() => Promise.resolve({ ...base, client: CLIENT, state: 'connecting' })),
+  addToCall: vi.fn(() => Promise.resolve()),
   hangUpCall: vi.fn(() => Promise.resolve()),
   setCall: vi.fn(() => Promise.resolve()),
 }
@@ -153,6 +159,42 @@ it('ends its call when the core does not know it any more', async () => {
   await s().start('c1', false)
   await s().load()
   expect(s()).toMatchObject({ mine: null, over: { id: 'k5', reason: 'lost' } })
+})
+
+describe('with more people', () => {
+  const group = (network: string) =>
+    useStore.setState({ chats: { c1: chat('c1', { network, kind: 'group' }) }, dialog: null })
+
+  it('asks whose phones ring before it calls a WhatsApp group', async () => {
+    group('whatsapp')
+    await s().start('c1', true)
+    expect(useStore.getState().dialog).toEqual({ type: 'call-group', chatId: 'c1', video: true })
+    expect(media).not.toHaveBeenCalled()
+    api.startCall.mockResolvedValueOnce({ ...base, id: 'g1', group: true, client: CLIENT })
+    await s().start('c1', false, ['ann'])
+    expect(api.startCall).toHaveBeenCalledWith('c1', CLIENT, false, ['ann'])
+  })
+
+  it('goes straight into the call of a Telegram group', async () => {
+    group('telegram')
+    api.startCall.mockResolvedValueOnce({ ...base, id: 'g2', group: true, client: CLIENT })
+    await s().start('c1', false)
+    expect(useStore.getState().dialog).toBeNull()
+    expect(s().mine?.id).toBe('g2')
+  })
+
+  it('adds somebody, and rests the picture of who turned off their camera', async () => {
+    const call = { ...base, id: 'g3', state: 'active' as const, client: CLIENT }
+    api.startCall.mockResolvedValueOnce(call)
+    await s().start('c1', false)
+    await s().add(['bob'])
+    expect(api.addToCall).toHaveBeenCalledWith('g3', CLIENT, ['bob'])
+    const ann = { id: 'ann', name: 'Ann', state: 'connected' as const, stream: 4 }
+    s().changed({ ...call, group: true, people: [{ ...ann, video: true }] })
+    expect(session.rest).not.toHaveBeenCalled()
+    s().changed({ ...call, group: true, people: [ann] })
+    expect(session.rest).toHaveBeenCalledWith(4)
+  })
 })
 
 describe('sharing a screen', () => {

@@ -55,28 +55,28 @@ export type TgMessage = InitialSetup | NegotiateChannels | Candidates | MediaSta
 // Everything below comes from somebody else's app and ends up in lines of SDP. One part that is not
 // what it should be drops the whole message.
 
-class Refused extends Error {}
+export class Refused extends Error {}
 
-type Raw = Record<string, unknown>
+export type Raw = Record<string, unknown>
 
-function object(value: unknown): Raw {
+export function object(value: unknown): Raw {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Refused()
   return value as Raw
 }
 
-function list(value: unknown, most: number): Raw[] {
+export function list(value: unknown, most: number): Raw[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value) || value.length > most) throw new Refused()
   return value.map(object)
 }
 
-function word(value: unknown, shape: RegExp): string {
+export function word(value: unknown, shape: RegExp): string {
   const text = value ?? ''
   if (typeof text !== 'string' || !shape.test(text)) throw new Refused()
   return text
 }
 
-function whole(value: unknown, least: number, most: number): number {
+export function whole(value: unknown, least: number, most: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < least || value > most)
     throw new Refused()
   return value
@@ -89,15 +89,15 @@ function ssrcOf(value: unknown): string {
   return String(Number(text))
 }
 
-function unique<T>(values: T[]): T[] {
+export function unique<T>(values: T[]): T[] {
   if (new Set(values).size !== values.length) throw new Refused()
   return values
 }
 
-const TOKEN = /^[A-Za-z0-9._-]{1,64}$/
+export const TOKEN = /^[A-Za-z0-9._-]{1,64}$/
 const STATE = /^(inactive|active|suspended)?$/
 
-function payloadType(raw: Raw): PayloadType {
+export function payloadType(raw: Raw): PayloadType {
   const parameters: Record<string, string> = {}
   const given = Object.entries(object(raw.parameters ?? {}))
   if (given.length > 32) throw new Refused()
@@ -329,6 +329,8 @@ export function writeRemote(
   role: 'active' | 'passive',
   sections: Section[],
   version: number,
+  /** A server that everybody can reach, and that waits to be found. */
+  lite = false,
 ): string {
   const lines = [
     'v=0',
@@ -338,6 +340,7 @@ export function writeRemote(
     `a=group:BUNDLE ${sections.map((s) => s.mid).join(' ')}`,
     'a=extmap-allow-mixed',
     'a=msid-semantic: WMS *',
+    ...(lite ? ['a=ice-lite'] : []),
   ]
   for (const { mid, kind, direction, content: c } of sections) {
     lines.push(

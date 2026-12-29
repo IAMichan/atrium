@@ -95,7 +95,7 @@ func (mx *localMX) chatCaps(ctx context.Context, portal *bridgev2.Portal) *model
 	}
 	c.SetAdmins, c.InviteLink = mx.groupTools(ul, portal, f)
 	c.JoinRequests = c.InviteLink
-	if !group && mx.m.canCall(ul, portal) {
+	if mx.m.canCall(ul, portal) {
 		c.Call, c.VideoCall = true, true
 	}
 	if timers && f.DisappearingTimer != nil && state(event.StateBeeperDisappearingTimer) {
