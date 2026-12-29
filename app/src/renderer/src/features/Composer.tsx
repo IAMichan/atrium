@@ -498,9 +498,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     input,
   })
   const { rest } = completion
-  // A text that is higher than the field scrolls, and what stands behind it has to follow.
+  // In a field that is full, shows as much of it as fits under the line that is being typed.
   useLayoutEffect(() => {
-    if (ghost.current && input.current) ghost.current.scrollTop = input.current.scrollTop
+    const typed = ghost.current?.firstElementChild
+    const box = ghost.current?.parentElement
+    if (!typed || !box || box.scrollHeight <= box.clientHeight) return
+    const line = [...typed.getClientRects()].at(-1)
+    if (line) box.scrollTop += line.top - box.getBoundingClientRect().top - 6
   }, [rest])
 
   const change = (value: string, at: number): void => {
@@ -1178,9 +1182,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                     setMarked(el.selectionStart !== el.selectionEnd)
                   }}
                   onKeyDown={onKeyDown}
-                  onScroll={(e) => {
-                    if (ghost.current) ghost.current.scrollTop = e.currentTarget.scrollTop
-                  }}
                   onFocus={() => {
                     setFocused(true)
                     panel.leave()

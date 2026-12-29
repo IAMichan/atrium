@@ -835,8 +835,7 @@
     font-size: var(--fs-xs);
   }
 
-  .composer textarea,
-  .composer .ghost {
+  .composer-text {
     max-height: 132px;
   }
 
@@ -1853,8 +1852,7 @@
   }
 
   /* The messages you answer stay in sight above a long text. */
-  .composer textarea,
-  .composer .ghost {
+  .composer-text {
     max-height: 88px;
   }
 }
