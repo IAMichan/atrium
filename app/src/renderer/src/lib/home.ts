@@ -31,6 +31,8 @@ interface Home {
   cloudCalendars: boolean
   /** The mail comes from the Cloud itself and not through a computer. */
   cloudMail: boolean
+  /** A mailbox can be added to the Cloud from here, and shows here then. */
+  canAddMail: boolean
   /** News about mail on the connection of the chats counts. Otherwise it comes from the computer. */
   mailWithChats: boolean
 }
@@ -42,7 +44,12 @@ export const useHome = create<Home>(() => ({
   helper: null,
   cloudCalendars: false,
   cloudMail: false,
+  canAddMail: false,
   mailWithChats: true,
 }))
+
+/** The app adds mailboxes itself; a browser only to the Cloud. */
+export const canAddMailbox = (): boolean => !isWebVersion || useHome.getState().canAddMail
+export const useCanAddMailbox = (): boolean => useHome((s) => !isWebVersion || s.canAddMail)
 
 export const mailHere = (): boolean => useHome.getState().mail === 'here'

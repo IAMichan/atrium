@@ -59,6 +59,7 @@ import { errorMessage } from '../dialogs/kit'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { takeBack } from './compose'
 import { fasterWay } from './faster'
+import { useCanAddMailbox } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 import { countText, ROLE_ICONS } from './folderIcons'
 import { Folders, PinnedFolders } from './FolderTree'
@@ -474,7 +475,8 @@ export function Places({ full, all = false }: { full: boolean; all?: boolean }) 
   const opened = useFolders((s) => s.places)
   const list = useId()
   // One or two places take no more room than the row that would hide them.
-  const folds = !all && (full || !isWebVersion)
+  const canAdd = useCanAddMailbox()
+  const folds = !all && (full || canAdd)
   const open = opened || !folds
   // The place that is on the screen keeps its row, so the mark is never gone.
   const show = (page: MailPageId): boolean => open || here === page
@@ -530,7 +532,7 @@ export function Places({ full, all = false }: { full: boolean; all?: boolean }) 
             <span className="truncate">New group</span>
           </button>
         )}
-        {open && !isWebVersion && (
+        {open && canAdd && (
           <button
             className="box-row mail-place"
             onClick={() => useStore.getState().openDialog({ type: 'mail-add' })}

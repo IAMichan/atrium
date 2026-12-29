@@ -42,7 +42,7 @@ func TestRemoteKeepsTheComputerClosed(t *testing.T) {
 		"PUT /v1/calendar/accounts/x", "GET /v1/calendar/place", "POST /v1/calendar/move",
 		"POST /v1/calendar/accounts", "PATCH /v1/calendar/accounts/x", "DELETE /v1/calendar/accounts/x", "GET /v1/calendar/accounts/x/mailboxes", "POST /v1/calendar/sign-ins", "GET /v1/calendar/sign-ins/x",
 		"GET /v1/handsfree", "PATCH /v1/handsfree", "POST /v1/handsfree/turn", "GET /v1/handsfree/jobs", "POST /v1/handsfree/key",
-		"POST /v1/mail/there", "DELETE /v1/mail/mailboxes/x", "GET /v1/mail/place", "POST /v1/mail/place", "GET /v1/mail/mailboxes",
+		"POST /v1/mail/there", "DELETE /v1/mail/mailboxes/x", "GET /v1/mail/place", "POST /v1/mail/place", "GET /v1/mail/mailboxes", "POST /v1/mail/mailboxes", "GET /v1/mail/guess",
 		"GET /v1/nothing", "GET /",
 	} {
 		method, path, _ := strings.Cut(c, " ")
@@ -53,15 +53,17 @@ func TestRemoteKeepsTheComputerClosed(t *testing.T) {
 		}
 	}
 
-	// An always-on Atrium takes calendars, but the page of a sign-in cannot come back to it.
+	// An always-on Atrium takes calendars and mailboxes, but the page of a sign-in cannot come back to it.
 	s.AlwaysOn = true
-	for pattern := range calendarAccountRoutes {
-		if !s.openToBrowser(pattern) {
-			t.Errorf("%s is closed on an always-on Atrium", pattern)
+	for _, list := range []map[string]bool{calendarAccountRoutes, mailThereRoutes} {
+		for pattern := range list {
+			if !s.openToBrowser(pattern) {
+				t.Errorf("%s is closed on an always-on Atrium", pattern)
+			}
 		}
 	}
 	for _, pattern := range []string{"POST /v1/calendar/sign-ins", "GET /v1/calendar/sign-ins/{id}", "GET /v1/calendar/place", "POST /v1/calendar/move",
-		"POST /v1/mail/mailboxes", "GET /v1/mail/place", "POST /v1/mail/place"} {
+		"GET /v1/mail/place", "POST /v1/mail/place", "POST /v1/mail/microsoft/sign-ins", "PUT /v1/mail/microsoft"} {
 		if s.openToBrowser(pattern) {
 			t.Errorf("%s is open on an always-on Atrium", pattern)
 		}

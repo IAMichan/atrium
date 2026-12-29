@@ -24,9 +24,13 @@ const (
 )
 
 // mailThereRoutes are open as well on an always-on Atrium: its mailboxes are only there because the
-// person put them there. No answer has a password or a sign-in in it.
+// person put them there. Adding one needs its password, as connecting a calendar does. No answer has a
+// password or a sign-in in it. Signing in at Microsoft stays closed, because its page comes back to a
+// port on the computer of the person.
 var mailThereRoutes = map[string]bool{
 	mailThere:                        true,
+	"GET /v1/mail/guess":             true,
+	"POST /v1/mail/mailboxes":        true, // not every kind, see addMailbox
 	"DELETE /v1/mail/mailboxes/{id}": true,
 }
 

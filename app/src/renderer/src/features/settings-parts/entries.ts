@@ -549,6 +549,18 @@ const ENTRIES: SettingEntry[] = [
           title: 'Notifications on this device',
           words: 'push phone iphone android browser alerts',
         },
+        {
+          id: 'show-both-web',
+          section: 'cloud' as const,
+          title: 'Also show the chats of your computer',
+          words: 'cloud both merge combine together one list side bar snapchat',
+        },
+        {
+          id: 'copy',
+          section: 'cloud' as const,
+          title: 'Show the chat list right away',
+          words: 'copy cache start fast offline browser',
+        },
       ]
     : []),
   {
@@ -593,6 +605,12 @@ const ENTRIES: SettingEntry[] = [
     section: 'extras',
     title: 'Have answers ready',
     words: 'suggest suggested smart reply replies ai open chat antwoorden klaar voorstellen',
+  },
+  {
+    id: 'answers-ahead',
+    section: 'extras',
+    title: 'Prepare answers to new mail',
+    words: 'email reply ai automatic draft ready suggest antwoorden klaar',
   },
   {
     id: 'ai-url',

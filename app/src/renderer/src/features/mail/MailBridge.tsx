@@ -149,7 +149,8 @@ function MainMail(): null {
   useEffect(
     () =>
       useStore.subscribe((s, old) => {
-        if (s.mail.arrived !== old.mail.arrived) void mailArrived(s.mail.arrived)
+        // One page is enough: each would ask the AI service.
+        if (leads(s) && s.mail.arrived !== old.mail.arrived) void mailArrived(s.mail.arrived)
       }),
     [],
   )

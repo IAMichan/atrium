@@ -14,6 +14,7 @@ import { calendarOfMailbox, hasCalendar, type CalendarOffer } from '@/lib/calend
 import { LABEL_COLORS } from '@/lib/labels'
 import { td } from '@/lib/i18n'
 import { boxColor, emailsIn } from '@/lib/mail'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { canSignInHere, useCalendar } from '@/store/calendar'
 import { AddCalendar } from '../calendar/AddCalendar'
@@ -76,6 +77,18 @@ const WAYS: Way[] = [
   },
 ]
 
+/**
+ * In a browser a mailbox goes to the Cloud, which has no page of a provider. The one of Microsoft to
+ * sign in comes back to the computer that asked, which a web page cannot catch.
+ */
+const SHOWN: Way[] = isWebVersion
+  ? WAYS.filter((w) => !w.web && w.provider !== 'microsoft').map((w) =>
+      w.provider === 'gmail'
+        ? { ...w, text: 'With an app password. You read, search and write your mail in Atrium.' }
+        : w,
+    )
+  : WAYS
+
 const APP_PASSWORDS = 'https://myaccount.google.com/apppasswords'
 
 const IMAP: MailServer = { host: '', port: 993, security: 'tls' }
@@ -97,6 +110,7 @@ async function calendarsOf(boxes: Mailbox[], password: string): Promise<Calendar
   if (offers.length === 0) return []
   await useCalendar.getState().load()
   const { overview } = useCalendar.getState()
+  if (isWebVersion && !overview?.server) return [] // those are on the computer
   return overview ? offers.filter((o) => !hasCalendar(overview, o)) : []
 }
 
@@ -140,6 +154,7 @@ export function AddMailbox({
   const { places, sealed } = usePlaces()
   const [wantsCloud, setWantsCloud] = useState(true)
   useEffect(() => {
+    if (isWebVersion) return
     getClient()
       .mail.microsoft()
       .then((a) => {
@@ -180,8 +195,8 @@ export function AddMailbox({
   }, [first])
 
   const ways = several
-    ? WAYS.filter((w) => (w.web || w.provider === 'microsoft') && w.provider !== 'owa')
-    : WAYS
+    ? SHOWN.filter((w) => (w.web || w.provider === 'microsoft') && w.provider !== 'owa')
+    : SHOWN
   const wanted = picked ?? guessed
   const way =
     ways.find((w) => w.provider === wanted) ??
@@ -229,6 +244,7 @@ export function AddMailbox({
 
   const submit = (): void => {
     if (emails.length === 0) return setError('Fill in an email address')
+    if (isWebVersion && several) return setError('In the browser you add one mailbox at a time')
     if (!way) return setError('Choose what kind of mailbox this is')
     void run(async () => {
       if (way.provider === 'microsoft' && clientId.trim() !== (app?.own ? app.client_id : ''))
@@ -353,7 +369,7 @@ export function AddMailbox({
           label={several ? `Add ${emails.length} mailboxes` : 'Add mailbox'}
           busyLabel={waiting ? 'Waiting for your browser…' : 'Checking…'}
           busy={busy}
-          disabled={emails.length === 0 || !way}
+          disabled={emails.length === 0 || (!way && !(isWebVersion && several))}
         />
       }
     >
@@ -377,10 +393,19 @@ export function AddMailbox({
             e.currentTarget.form?.requestSubmit()
           }}
         />
-        <span className="dlg-meta">
-          Several Microsoft or web mailboxes at once? Paste one address per line.
-        </span>
+        {!isWebVersion && (
+          <span className="dlg-meta">
+            Several Microsoft or web mailboxes at once? Paste one address per line.
+          </span>
+        )}
       </label>
+      {isWebVersion && (
+        <p className="dlg-note">
+          It goes to the Cloud, so it works on all your devices while your computers are off. The
+          password is kept there, and the server can read your mail while it runs. Microsoft and
+          mailboxes as a web page you add in the app on your computer.
+        </p>
+      )}
 
       {emails.length > 0 && (
         <div className="mail-ways" role="radiogroup" aria-label="Kind of mailbox">

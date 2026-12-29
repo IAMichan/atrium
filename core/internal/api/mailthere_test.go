@@ -139,6 +139,46 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 	}
 }
 
+// A browser adds a mailbox with a password to an always-on Atrium, and changes that password there.
+func TestBrowserAddsMailboxes(t *testing.T) {
+	keyring.MockInit()
+	_, on := mailOf(t, true, true)
+	there := httptest.NewServer(newDemo(t, nil, on).Remote())
+	t.Cleanup(there.Close)
+	add := func(ts *httptest.Server, provider, email string, more map[string]any) (int, mail.Mailbox) {
+		t.Helper()
+		var box mail.Mailbox
+		var out any = &box
+		if provider != mail.ProviderGmail || ts != there {
+			out = nil // it is refused
+		}
+		body := map[string]any{"provider": provider, "email": email, "password": "abcdefghijklmnop"}
+		for k, v := range more {
+			body[k] = v
+		}
+		return call(t, ts, "POST", "/v1/mail/mailboxes", body, out), box
+	}
+	code, box := add(there, mail.ProviderGmail, "new@gmail.com", nil)
+	if code != 200 || !box.InCloud {
+		t.Fatalf("%d %+v", code, box)
+	}
+	if code = call(t, there, "PATCH", "/v1/mail/mailboxes/"+box.ID, map[string]string{"password": "ponmlkjihgfedcba"}, nil); code != 200 {
+		t.Errorf("a new password: %d", code)
+	}
+	// These need the app: the page of a provider, or a sign-in that comes back to the computer.
+	for _, provider := range []string{mail.ProviderOutlook, mail.ProviderMicrosoft} {
+		if code, _ = add(there, provider, "me@org.example", map[string]any{"session_of": box.ID}); code != http.StatusForbidden {
+			t.Errorf("%s: %d", provider, code)
+		}
+	}
+	_, at := mailOf(t, false, true)
+	computer := httptest.NewServer(newDemo(t, nil, at).Remote())
+	t.Cleanup(computer.Close)
+	if code, _ = add(computer, mail.ProviderGmail, "new@gmail.com", nil); code != http.StatusForbidden {
+		t.Errorf("on a computer: %d", code)
+	}
+}
+
 func streamOf(t *testing.T, ts *httptest.Server) *websocket.Conn {
 	t.Helper()
 	conn, res, err := websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(ts.URL, "http")+"/v1/stream",

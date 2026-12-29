@@ -3,6 +3,7 @@ import type { Mailbox, MailboxPatch, MailPicture } from '@/api/mail'
 import { getClient } from '@/api/session'
 import { colorName, LABEL_COLORS } from '@/lib/labels'
 import { boxColor } from '@/lib/mail'
+import { useHome } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { BoxMark } from './BoxMark'
@@ -46,6 +47,9 @@ function Form({ box }: { box: Mailbox }) {
   const [notify, setNotify] = useState(box.notify)
   const [password, setPassword] = useState('')
   const { busy, error, run } = useAction()
+  // A browser changes the sign-in and removes only when it reaches the Cloud itself.
+  const cloudMail = useHome((s) => s.cloudMail)
+  const mayManage = !isWebVersion || (!!box.in_cloud && cloudMail)
   // The colour it has can be one of someone's own, from the command line.
   const colors = LABEL_COLORS.includes(color) ? LABEL_COLORS : [color, ...LABEL_COLORS]
 
@@ -81,7 +85,7 @@ function Form({ box }: { box: Mailbox }) {
           busyLabel={password ? 'Checking…' : 'Saving…'}
           busy={busy}
           extra={
-            !isWebVersion && (
+            mayManage && (
               <button
                 type="button"
                 className="btn danger"
@@ -168,7 +172,7 @@ function Form({ box }: { box: Mailbox }) {
           <MicrosoftAgain id={box.id} onDone={closeDialog} />
         </div>
       )}
-      {!isWebVersion && box.kind === 'imap' && box.provider !== 'microsoft' && (
+      {mayManage && box.kind === 'imap' && box.provider !== 'microsoft' && (
         <label className="mail-form-field">
           <span className="dlg-label">
             {box.provider === 'gmail' ? 'New app password' : 'New password'}

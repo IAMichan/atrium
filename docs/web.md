@@ -125,6 +125,11 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   has read of the rest. Its page only opens in the app.
 - **[In the cloud](mail.md#in-the-cloud)** or on an always-on Atrium mailboxes work while your computers are off, and
   without the switch above: moving a mailbox there also opens it for your browsers.
+- With your chats there you **add a mailbox** in the browser too: Gmail with an app password, or any other with IMAP and
+  a password. It goes to the cloud, never to your computer. While the page shows only the mail of a computer that does not
+  show the chats of the cloud, add it in the app: the page would show the cloud's mail instead.
+- **Prepare answers to new mail**, in Settings, AI and speech, works here once there is an AI: with a key in the cloud, or
+  the AI of a computer that is on. You turn it on in each browser by itself, and it works while Atrium is open in it.
 - When your chats are there and your mail is still on a computer, the browser connects to both. While no computer with
   mail is on, the Mail page says so and the chats go on.
 - With mailboxes in both places, a computer that is on, allows mail in the browser and shows the chats of the cloud
@@ -238,9 +243,11 @@ These only work in the app on the computer, and the computer refuses them when a
 
 - connecting, signing in to or removing networks, and importing accounts. The PIN for old encrypted
   Messenger messages and the robot check of Signal are such a sign-in too
-- adding and signing in to mailboxes, also all at once with 1Password, moving them to the cloud, and the page of a
-  web mailbox. The sign-in is on the computer, and has to come from there. Removing a mailbox works here only when
-  the page gets it straight from the cloud or an always-on Atrium
+- adding and signing in to mailboxes on a computer, also all at once with 1Password, moving them to the cloud, and
+  the page of a web mailbox. The sign-in is on the computer, and has to come from there. In the cloud or on an
+  always-on Atrium you can [add a mailbox with a password](#mail) here. Changing that password and removing the
+  mailbox work here only when the page gets it straight from there, and not through a computer. Signing in at
+  Microsoft needs the app: its page comes back to an address on the computer that asked
 - connecting, removing and signing in to calendars on a computer, and the list of mailboxes in Calendar by
   Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the cloud only
   signing in to Calendar by Infaris and Microsoft needs the app

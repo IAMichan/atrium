@@ -11,7 +11,7 @@ import type { ComponentType } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { usePhone } from '@/hooks/useNarrow'
 import { later } from '@/lib/later'
-import { useHome, type MailState } from '@/lib/home'
+import { useCanAddMailbox, useHome, type MailState } from '@/lib/home'
 import { inAtrium } from '@/lib/mail'
 import { showMailKey } from '@/lib/mailKeys'
 import { isWebVersion } from '@/lib/web'
@@ -175,6 +175,7 @@ function Start() {
 /** In a browser: why there is no mail yet. */
 function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
   const ask = useHome((s) => s.ask)
+  const canAdd = useCanAddMailbox()
   if (at === 'looking')
     return (
       <main className="mail">
@@ -217,31 +218,41 @@ function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
             </p>
           </>
         )}
+        {canAdd && (
+          <>
+            <p>Or add a mailbox to the Cloud, which works while your computers are off.</p>
+            <AddButton />
+          </>
+        )}
       </div>
     </main>
   )
 }
 
+function AddButton() {
+  return (
+    <button
+      className="btn primary"
+      onClick={() => useStore.getState().openDialog({ type: 'mail-add' })}
+    >
+      Add mailbox
+    </button>
+  )
+}
+
 function Welcome() {
+  const canAdd = useCanAddMailbox()
   return (
     <main className="mail">
       <div className="empty mail-welcome">
         <Mail size={36} strokeWidth={1.5} aria-hidden="true" />
         <h2>Your mail next to your chats</h2>
         <p>
-          Add Outlook, Gmail or any other mailbox. Atrium talks to your mail provider directly:
-          nothing goes through a server of ours.
+          {isWebVersion && canAdd
+            ? 'Add Gmail or any other mailbox with a password. It is in the Cloud then, and works while your computers are off.'
+            : 'Add Outlook, Gmail or any other mailbox. Atrium talks to your mail provider directly: nothing goes through a server of ours.'}
         </p>
-        {isWebVersion ? (
-          <p>You add a mailbox in Atrium on your computer.</p>
-        ) : (
-          <button
-            className="btn primary"
-            onClick={() => useStore.getState().openDialog({ type: 'mail-add' })}
-          >
-            Add mailbox
-          </button>
-        )}
+        {canAdd ? <AddButton /> : <p>You add a mailbox in Atrium on your computer.</p>}
       </div>
     </main>
   )

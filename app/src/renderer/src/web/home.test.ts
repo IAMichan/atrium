@@ -29,7 +29,8 @@ vi.mock('./tunnel', () => ({
     close(): void {}
   },
 }))
-const { best, calendarsInCloud, isForHome, mailInCloud, Home } = await import('./home')
+const { best, calendarsInCloud, canAddToCloud, isForHome, mailInCloud, Home } =
+  await import('./home')
 const { computers } = await import('./account')
 const { Tunnel } = await import('./tunnel')
 const { useHome } = await import('@/lib/home')
@@ -138,6 +139,35 @@ describe('mailboxes in the cloud', () => {
     expect(useHome.getState()).toMatchObject({ mail: 'here', cloudMail: true })
     expect(useHome.getState().mailWithChats).toBe(true)
     vi.useRealTimers()
+  })
+})
+
+describe('adding a mailbox from a browser', () => {
+  it('is possible unless that would hide the mail of the computer', () => {
+    const none = { hasMail: true, mailboxes: false }
+    const own = { mail: 'here', mailboxes: true } as const
+    expect(canAddToCloud(none, null, 'cloud')).toBe(true)
+    expect(canAddToCloud(none, { mail: 'off', mailboxes: true }, 'cloud')).toBe(true)
+    expect(canAddToCloud(none, { mail: 'here', mailboxes: false }, 'cloud')).toBe(true)
+    expect(canAddToCloud(none, { ...own, mailWith: 'cloud' }, 'cloud')).toBe(true)
+    expect(canAddToCloud(none, own, 'cloud')).toBe(false)
+    expect(canAddToCloud({ ...none, mailboxes: true }, own, 'cloud')).toBe(true)
+    // The chats come from a computer, or from an Atrium without mail.
+    expect(canAddToCloud(null, own, 'cloud')).toBe(false)
+    expect(canAddToCloud({}, null, 'cloud')).toBe(false)
+  })
+
+  it('goes to the Cloud, and the mail comes from there at once', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.mocked(computers).mockResolvedValue([])
+    says.cloud = { always_on: true, window: false, mail: true, has_mail: true, mailboxes: false }
+    const home = new Home({} as never, new Tunnel({} as never, 'cloud'))
+    await home.look()
+    expect(useHome.getState()).toMatchObject({ mail: 'away', cloudMail: false, canAddMail: true })
+    await home.transport.fetch('/v1/mail/mailboxes', { method: 'POST', headers: {} })
+    expect(useHome.getState()).toMatchObject({ mail: 'here', cloudMail: true })
+    vi.unstubAllGlobals()
   })
 })
 

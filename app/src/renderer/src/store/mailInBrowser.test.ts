@@ -126,7 +126,7 @@ describe('web mailboxes in a browser', () => {
     done()
     await vi.waitFor(() => expect(useStore.getState().mail.reading).toBeNull())
   })
-  it('does not offer to add a mailbox, which only the computer can', () => {
+  it('offers to add a mailbox only when it can go to the Cloud', () => {
     const start = (): unknown => {
       useStore.setState({ dialog: null, toast: null, view: 'inbox' })
       expect(useStore.getState().startMail({})).toBeNull()
@@ -140,6 +140,9 @@ describe('web mailboxes in a browser', () => {
       mail: { ...s.mail, boxes: [box('g1', { provider: 'gmail-web' })] },
     }))
     expect(start()).not.toHaveProperty('action.label')
+    useHome.setState({ canAddMail: true })
+    expect(start()).toHaveProperty('action.label', 'Add mailbox')
+    useHome.setState({ canAddMail: false })
     // Mail is off: its page says how to turn it on.
     useHome.setState({ mail: 'off' })
     expect(start()).toBeNull()

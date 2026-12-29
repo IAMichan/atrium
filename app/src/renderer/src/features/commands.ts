@@ -47,7 +47,7 @@ import {
   unmute,
 } from './chatActions'
 import { allows, askRow, copyText, filesOf, isSettled, pointedRow } from './messageActions'
-import { mailHere } from '@/lib/home'
+import { canAddMailbox, mailHere } from '@/lib/home'
 import { newEventToday } from './calendar/newEvent'
 import { openNextEvent } from './calendar/nextEvent'
 import { copyPicture, isPicture } from './thread-parts/save'
@@ -1072,13 +1072,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     })
   }
   const own = new Set(commands.map((c) => c.id))
-  // In a browser mail can be off, and a mailbox is added on the computer. So are accounts of another app.
+  // In a browser mail can be off, and a mailbox only goes to the Cloud. Accounts of another app need the computer.
   const shown = isWebVersion
     ? commands.filter(
         (c) =>
           c.id !== 'move-accounts' &&
-          c.id !== 'mail-add' &&
-          (mailHere() || !c.id.startsWith('mail-')),
+          (c.id === 'mail-add' ? canAddMailbox() : mailHere() || !c.id.startsWith('mail-')),
       )
     : commands
   return [...shown, ...appearanceCommands.filter((c) => !own.has(c.id))]

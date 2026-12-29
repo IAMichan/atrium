@@ -4,7 +4,7 @@ The mail part of the core API: mailboxes, reading, sending, and the functions ar
 
 A route that changes something and has nothing to give back answers `204`, or `{"ok": true}` for the routes from [Overview](#overview) on.
 
-[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, `PUT /v1/mail/index`, and what the app reports about web mailboxes answer `403 only_on_computer` there. On an always-on Atrium the mail is always open to it, and so is removing a mailbox.
+[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, `PUT /v1/mail/index`, and what the app reports about web mailboxes answer `403 only_on_computer` there. On an always-on Atrium the mail is always open to it, and so are removing a mailbox, `GET /v1/mail/guess`, adding one of `gmail` or `imap`, and changing its password.
 
 While the app shows the chats of an always-on Atrium that has mailboxes, every route here is about those and the ones of this computer together. A `Mailbox` of there has `in_cloud: true`. When it cannot be reached, what is about its mail answers `503 offline`, and lists have only the mail of this computer.
 

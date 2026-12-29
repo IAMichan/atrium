@@ -289,6 +289,9 @@ func (s *Server) addMailbox(w http.ResponseWriter, r *http.Request) (any, error)
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
+	if isRemote(r) && in.Provider != mail.ProviderGmail && in.Provider != mail.ProviderIMAP {
+		return nil, &apiError{http.StatusForbidden, "only_on_computer", "You can only add this kind of mailbox in the Atrium app on your computer"}
+	}
 	return s.Mail.Add(r.Context(), in)
 }
 
@@ -297,7 +300,7 @@ func (s *Server) patchMailbox(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decodeUpTo(w, r, &in, maxLogoBody); err != nil {
 		return nil, err
 	}
-	if in.Password != nil && isRemote(r) {
+	if in.Password != nil && isRemote(r) && !s.AlwaysOn {
 		return nil, &apiError{http.StatusForbidden, "only_on_computer", "You can only change the password in the Atrium app on your computer"}
 	}
 	return s.Mail.Update(r.Context(), r.PathValue("id"), in)
