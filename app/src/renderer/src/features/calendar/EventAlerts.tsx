@@ -3,6 +3,7 @@ import type { CalendarItem } from '@/api/calendar'
 import { monthsOf, shownItems } from '@/lib/agenda'
 import { calendarLookOf } from '@/lib/calendarLook'
 import { alertKey, dueAlerts } from '@/lib/eventAlerts'
+import { ownAddresses } from '@/lib/eventPeople'
 import { busyPlace, showNotice } from '@/lib/front'
 import { mergeEvents } from '@/lib/mergeEvents'
 import { notify } from '@/lib/notify'
@@ -75,7 +76,12 @@ export function EventAlerts(): null {
         shownItems(months, waiting, overview?.calendars ?? [], now - HOUR, now + 2 * HOUR),
         prefs.calendarMerged,
       )
-      const due = dueAlerts(events, calendarLookOf(prefs).alert, now, new Set(told))
+      const own = ownAddresses(
+        overview?.accounts ?? [],
+        overview?.calendars ?? [],
+        useStore.getState().mail.boxes,
+      )
+      const due = dueAlerts(events, calendarLookOf(prefs).alert, now, new Set(told), own)
       if (due.length === 0) return
       told = [...told, ...due.map(alertKey)].slice(-MOST)
       localStorage.setItem(TOLD_KEY, JSON.stringify(told))
