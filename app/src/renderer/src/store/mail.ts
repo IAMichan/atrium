@@ -21,6 +21,7 @@ import type { StreamEvent } from '@/api/types'
 import { busyPlace, showNotice } from '@/lib/front'
 import { isExtra, leads } from '@/lib/page'
 import { clearReadMail, mayShowMail, toldMail, type MailNotice } from '@/lib/mailNotices'
+import type { Notice } from '@/lib/notices'
 import { notify as notifyComputer } from '@/lib/notify'
 import { wasShown } from '@/lib/shown'
 import { newTxnId } from '@/lib/id'
@@ -697,11 +698,18 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     return leads(get()) && prefs.notifications && !isQuiet(prefs, Date.now())
   }
 
-  function notify(title: string, body: string, link: string, about?: MailNotice): void {
+  function notify(
+    title: string,
+    body: string,
+    link: string,
+    about?: MailNotice,
+    from?: Pick<Notice, 'mail' | 'box'>,
+  ): void {
     const place = busyPlace()
     if (place) {
       // The mail page shows it already.
-      if (!place.open.includes('mail')) showNotice(place, { title, body, chatId: link, tag: link })
+      if (!place.open.includes('mail'))
+        showNotice(place, { title, body, chatId: link, tag: link, ...from })
       return
     }
     playSound(get().prefs.sound)
@@ -738,12 +746,14 @@ export function createMailActions(set: SetState, get: Get): MailActions {
               'Click to copy the code and open the mail',
               `mail:code:${code}:${first.id}`,
               about,
+              { mail: first },
             )
           : notify(
               several ? `${who} · ${box.name}` : who,
               preview ? first.subject || first.snippet || 'No subject' : 'New mail',
               `mail:${first.id}`,
               about,
+              { mail: first },
             )
       if (preview && mayHaveCode(first)) void codeIn(first.id).then(tell)
       else tell('')
@@ -755,6 +765,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       preview ? senders : 'New mail',
       `mailbox:${mailboxId}`,
       about,
+      { box },
     )
   }
 
@@ -1590,7 +1601,13 @@ export function createMailActions(set: SetState, get: Get): MailActions {
             const fresh = (now?.unread ?? 0) - before
             if (!now?.notify || fresh <= 0 || !mayNotify()) return
             const text = fresh === 1 ? '1 new mail' : `${fresh} new mails`
-            notify(now.name, text, `mailbox:${now.id}`, { ids: [], box: now.id, before })
+            notify(
+              now.name,
+              text,
+              `mailbox:${now.id}`,
+              { ids: [], box: now.id, before },
+              { box: now },
+            )
           }, COUNT_MS),
         )
       }
