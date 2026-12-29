@@ -1,14 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Attachment } from '@/api/types'
 import { displayName } from '@/lib/files'
-import { dateLocale } from '@/lib/i18n'
 import { formatBuild, formatFileSize } from '@/lib/time'
+import { useStore } from '@/store'
 import { srcOf } from '../thread-parts/save'
+import { MoreFacts } from './MoreFacts'
+import { Fact, plain, whole } from './Fact'
 import { readHead, readPhoto, shutter, type CameraData, type PhotoFile } from './photoFile'
-
-const whole = new Intl.NumberFormat(dateLocale)
-const oneDigit = new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 1 })
-const plain = (n: number): string => oneDigit.format(n)
 
 type Read = { size: number; file: PhotoFile | null } | 'loading' | 'failed'
 
@@ -17,6 +16,7 @@ export function PhotoDetails({ attachment }: { attachment: Attachment }) {
   const here = !attachment.state
   const url = here ? srcOf(attachment) : null
   const [read, setRead] = useState<Read>('loading')
+  const more = useStore((s) => s.prefs.photoDetailsMore)
 
   useEffect(() => {
     if (!url) return
@@ -33,6 +33,15 @@ export function PhotoDetails({ attachment }: { attachment: Attachment }) {
   return (
     <aside className="photo-details" aria-label="Photo details">
       <PhotoFacts attachment={attachment} size={done?.size} file={done?.file ?? null} />
+      <button
+        type="button"
+        className="photo-more"
+        aria-expanded={more}
+        onClick={() => useStore.getState().setPref('photoDetailsMore', !more)}
+      >
+        More details <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {more && <MoreFacts attachment={attachment} size={done?.size} file={done?.file ?? null} />}
       {here && read === 'failed' && <p>The rest could not be read from the photo.</p>}
       {!here && <p>The rest shows when the photo is here.</p>}
     </aside>
@@ -72,7 +81,7 @@ export function PhotoFacts({
         <Fact label="Color depth">{file?.bits ? `${file.bits} bits per color` : null}</Fact>
       </dl>
       {file?.camera && <CameraFacts camera={file.camera} />}
-      {file?.complete && !file.camera && (
+      {file?.complete && !file.camera && !file.extra && (
         <p>This photo has no camera data. Many networks take it out when a photo is sent.</p>
       )}
     </>
@@ -100,16 +109,5 @@ function CameraFacts({ camera: c }: { camera: CameraData }) {
         </Fact>
       </dl>
     </>
-  )
-}
-
-/** One line, or nothing when it is not known. */
-function Fact({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
-  if (!children) return null
-  return (
-    <div title={title}>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
   )
 }

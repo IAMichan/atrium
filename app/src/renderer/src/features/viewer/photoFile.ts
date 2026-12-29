@@ -8,7 +8,18 @@ export interface PhotoFile {
   /** 1 to 100, worked out from how strongly a JPEG was compressed when it was last saved. */
   quality?: number
   lossless?: boolean
+  colors?: 'gray' | 'full' | 'palette' | 'cmyk'
+  /** How much of the color a JPEG keeps next to the brightness, such as "4:2:0". */
+  chroma?: string
+  encoding?: 'baseline' | 'progressive' | 'interlaced'
+  /** The name of its color profile, such as "Display P3". */
+  profile?: string
+  /** Pixels per inch that the file asks for in print. */
+  density?: number
+  alpha?: boolean
+  animated?: boolean
   camera?: CameraData
+  extra?: ExtraData
   /** Everything before the pixels was read, so what is not here is not in the file. */
   complete?: boolean
 }
@@ -26,6 +37,29 @@ export interface CameraData {
   focal?: number
   software?: string
   place?: { lat: number; lng: number }
+}
+
+/** What few people look for, behind "More details". */
+export interface ExtraData {
+  /** Of the lens itself, in millimeters. */
+  focal?: number
+  /** Steps lighter or darker than the camera chose. */
+  bias?: number
+  program?: number
+  metering?: number
+  manualWhite?: boolean
+  flash?: boolean
+  zoom?: number
+  /** In meters, negative below the sea. */
+  altitude?: number
+  /** Where the camera pointed, in degrees from the north. */
+  direction?: number
+  /** Such as "+01:00". */
+  zone?: string
+  editedAt?: number
+  serial?: string
+  artist?: string
+  copyright?: string
 }
 
 /** Enough for everything before the pixels, also with a color profile and a small preview in it. */
@@ -58,7 +92,14 @@ export function readPhoto(head: Uint8Array): PhotoFile | null {
   if (view.getUint32(0) === 0x89504e47) return png(view, word)
   if (word(0) === 'RIFF' && word(8) === 'WEBP') return webp(view, word)
   if (word(0, 3) === 'GIF')
-    return { format: 'GIF', width: view.getUint16(6, true), height: view.getUint16(8, true) }
+    return {
+      format: 'GIF',
+      width: view.getUint16(6, true),
+      height: view.getUint16(8, true),
+      colors: 'palette',
+      // The note that says how often it repeats, after the table of colors.
+      animated: word(0, Math.min(1024, view.byteLength)).includes('NETSCAPE2.0') || undefined,
+    }
   if (word(4) === 'ftyp') {
     const brand = word(8)
     if (brand === 'avif' || brand === 'avis') return { format: 'AVIF' }
@@ -95,15 +136,63 @@ function jpeg(view: DataView, word: Word): PhotoFile {
       file.bits = view.getUint8(from)
       file.height = view.getUint16(from + 1)
       file.width = view.getUint16(from + 3)
+      file.encoding = (marker & 3) === 2 ? 'progressive' : 'baseline'
+      const parts = end - from > 5 ? view.getUint8(from + 5) : 0
+      file.colors = parts === 1 ? 'gray' : parts === 3 ? 'full' : parts === 4 ? 'cmyk' : undefined
+      if (parts === 3 && end - from >= 15) {
+        const [first, second] = [view.getUint8(from + 7), view.getUint8(from + 10)]
+        file.chroma = CHROMA[`${(first >> 4) / (second >> 4)}x${(first & 15) / (second & 15)}`]
+      }
+    } else if (marker === 0xe0 && word(from, 5) === 'JFIF\0' && end - from >= 12) {
+      const unit = view.getUint8(from + 7)
+      const density = view.getUint16(from + 8)
+      if (unit === 1) file.density = density || undefined
+      else if (unit === 2) file.density = Math.round(density * 2.54) || undefined
+    } else if (marker === 0xe2 && word(from, 12) === 'ICC_PROFILE\0' && end - from > 14) {
+      // A long profile is in pieces, and its name is in the first.
+      if (view.getUint8(from + 12) === 1) file.profile = profileName(view, from + 14, end)
     } else if (marker === 0xe1 && word(from, 6) === 'Exif\0\0') {
       const exif = readExif(view, from + 6, end)
       file.camera ??= exif?.camera
+      file.extra ??= exif?.extra
       turned ||= !!exif?.turned
     }
     at = end
   }
   if (turned) [file.width, file.height] = [file.height, file.width]
   return file
+}
+
+/** By how many pixels share one color, across and down. */
+const CHROMA: Record<string, string | undefined> = {
+  '1x1': '4:4:4',
+  '2x1': '4:2:2',
+  '2x2': '4:2:0',
+  '4x1': '4:1:1',
+  '1x2': '4:4:0',
+}
+
+/** The name in an ICC color profile. */
+function profileName(view: DataView, from: number, end: number): string | undefined {
+  const inside = (at: number, length: number): boolean => at >= from && at + length <= end
+  if (!inside(from + 128, 4)) return undefined
+  const count = Math.min(view.getUint32(from + 128), 100)
+  for (let i = 0; i < count; i++) {
+    const entry = from + 132 + i * 12
+    if (!inside(entry, 12)) return undefined
+    if (view.getUint32(entry) !== 0x64657363) continue // desc
+    const at = from + view.getUint32(entry + 4)
+    if (!inside(at, 28)) return undefined
+    // In version 4 it is there for each language, in two bytes for each letter.
+    const many = view.getUint32(at) === 0x6d6c7563 // mluc
+    const start = many ? at + view.getUint32(at + 24) : at + 12
+    const length = Math.min(view.getUint32(many ? at + 20 : at + 8), 200)
+    if (!inside(start, length)) return undefined
+    const bytes = new Uint8Array(view.buffer, view.byteOffset + start, length)
+    const name = new TextDecoder(many ? 'utf-16be' : 'utf-8').decode(bytes)
+    return name.split('\0')[0]!.trim() || undefined
+  }
+  return undefined
 }
 
 /** The part with the size: C0 to CF, except the three that are tables. */
@@ -167,15 +256,32 @@ function png(view: DataView, word: Word): PhotoFile {
       file.width = view.getUint32(from)
       file.height = view.getUint32(from + 4)
       // With a palette these bits are the number of a color, and the color itself has 8.
-      file.bits = view.getUint8(from + 9) === 3 ? 8 : view.getUint8(from + 8)
-    } else if (kind === 'eXIf') file.camera = readExif(view, from, from + length)?.camera
+      const type = view.getUint8(from + 9)
+      file.bits = type === 3 ? 8 : view.getUint8(from + 8)
+      file.colors = type === 3 ? 'palette' : type === 0 || type === 4 ? 'gray' : 'full'
+      file.alpha = type === 4 || type === 6
+      if (view.getUint8(from + 12) === 1) file.encoding = 'interlaced'
+    } else if (kind === 'tRNS') file.alpha = true
+    else if (kind === 'acTL') file.animated = true
+    else if (kind === 'sRGB') file.profile = 'sRGB'
+    else if (kind === 'iCCP') {
+      // The profile itself is compressed. Many programs only write "ICC profile" as its name.
+      const name = word(from, Math.min(length, 80)).split('\0')[0]!.trim()
+      if (name && !/^icc\b/i.test(name)) file.profile = name
+    } else if (kind === 'pHYs' && length >= 9 && view.getUint8(from + 8) === 1)
+      file.density = Math.round(view.getUint32(from) * 0.0254) || undefined
+    else if (kind === 'eXIf') {
+      const exif = readExif(view, from, from + length)
+      file.camera = exif?.camera
+      file.extra = exif?.extra
+    }
     at = from + length + 4
   }
   return file
 }
 
 function webp(view: DataView, word: Word): PhotoFile {
-  const file: PhotoFile = { format: 'WebP', bits: 8 }
+  const file: PhotoFile = { format: 'WebP', bits: 8, colors: 'full' }
   const three = (at: number): number => view.getUint16(at, true) | (view.getUint8(at + 2) << 16)
   let at = 12
   while (at + 18 <= view.byteLength) {
@@ -185,17 +291,25 @@ function webp(view: DataView, word: Word): PhotoFile {
     if (kind === 'VP8X') {
       file.width = three(from + 4) + 1
       file.height = three(from + 7) + 1
+      file.alpha = (view.getUint8(from) & 0x10) !== 0
+      file.animated = (view.getUint8(from) & 0x02) !== 0 || undefined
+    } else if (kind === 'ICCP' && from + length <= view.byteLength) {
+      file.profile = profileName(view, from, from + length)
     } else if (kind === 'VP8L') {
       const size = view.getUint32(from + 1, true)
       file.lossless = true
+      file.alpha ??= ((size >>> 28) & 1) === 1
       file.width ??= (size & 0x3fff) + 1
       file.height ??= ((size >> 14) & 0x3fff) + 1
     } else if (kind === 'VP8 ') {
+      file.chroma = '4:2:0'
       file.width ??= view.getUint16(from + 6, true) & 0x3fff
       file.height ??= view.getUint16(from + 8, true) & 0x3fff
     } else if (kind === 'EXIF' && from + length <= view.byteLength) {
       const start = word(from, 6) === 'Exif\0\0' ? from + 6 : from
-      file.camera = readExif(view, start, from + length)?.camera
+      const exif = readExif(view, start, from + length)
+      file.camera = exif?.camera
+      file.extra = exif?.extra
     }
     at = from + length + (length % 2)
   }
@@ -212,7 +326,7 @@ function readExif(
   whole: DataView,
   from: number,
   end: number,
-): { camera?: CameraData; turned: boolean } | null {
+): { camera?: CameraData; extra?: ExtraData; turned: boolean } | null {
   const view = new DataView(whole.buffer, whole.byteOffset + from, end - from)
   if (view.byteLength < 8) return null
   const order = view.getUint16(0)
@@ -241,8 +355,12 @@ function readExif(
     const at = it.at + nth * WIDTHS[it.type]!
     if (it.type === 3) return view.getUint16(at, little)
     if (it.type === 4) return view.getUint32(at, little)
-    if (it.type !== 5) return undefined
-    const value = view.getUint32(at, little) / view.getUint32(at + 4, little)
+    if (it.type === 1) return view.getUint8(at)
+    if (it.type !== 5 && it.type !== 10) return undefined
+    const value =
+      it.type === 10
+        ? view.getInt32(at, little) / view.getInt32(at + 4, little)
+        : view.getUint32(at, little) / view.getUint32(at + 4, little)
     return Number.isFinite(value) ? value : undefined
   }
   const positive = (tags: Tags, tag: number): number | undefined => number(tags, tag) || undefined
@@ -279,8 +397,33 @@ function readExif(
     // Zero for both is what a camera writes that did not know where it was.
     place: known && (lat !== 0 || lng !== 0) ? { lat, lng } : undefined,
   }
-  const some = Object.values(all).some((value) => value !== undefined)
-  return { camera: some ? all : undefined, turned: (number(main, 0x0112) ?? 1) >= 5 }
+  const flash = number(shot, 0x9209)
+  const white = number(shot, 0xa403)
+  const altitude = number(gps, 6)
+  const zone = text(shot, 0x9011)
+  const extra: ExtraData = {
+    focal: positive(shot, 0x920a),
+    bias: number(shot, 0x9204),
+    program: positive(shot, 0x8822),
+    metering: positive(shot, 0x9207),
+    manualWhite: white === undefined ? undefined : white === 1,
+    // The other bits say how: by itself, against red eyes.
+    flash: flash === undefined ? undefined : (flash & 1) === 1,
+    zoom: positive(shot, 0xa404),
+    altitude: altitude !== undefined && number(gps, 5) === 1 ? -altitude : altitude,
+    direction: number(gps, 17),
+    zone: zone && /^[+-]\d\d:\d\d$/.test(zone) ? zone : undefined,
+    editedAt: cameraTime(text(main, 0x0132)),
+    serial: text(shot, 0xa431),
+    artist: text(main, 0x013b),
+    copyright: text(main, 0x8298),
+  }
+  const some = (data: object): boolean => Object.values(data).some((value) => value !== undefined)
+  return {
+    camera: some(all) ? all : undefined,
+    extra: some(extra) ? extra : undefined,
+    turned: (number(main, 0x0112) ?? 1) >= 5,
+  }
 }
 
 /** "Canon" and "Canon EOS R6" is one name, "Apple" and "iPhone 15" are two. */

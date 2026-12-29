@@ -54,7 +54,7 @@ var laterPrefKinds = map[string]int{
 	"calendarStyle": kindString, "calendarHour": kindString, "calendarWeekStart": kindString,
 	"calendarWeekends": kindBool, "calendarWeekNumbers": kindBool, "calendarFrom": kindString, "calendarTo": kindString,
 	"calendarLength": kindNumber, "calendarDimPast": kindBool, "calendarColors": kindStringMap,
-	"calendarMerged": kindStringMap, "photoDetails": kindBool,
+	"calendarMerged": kindStringMap, "photoDetails": kindBool, "photoDetailsMore": kindBool,
 }
 
 // laterSetting says whether an older Atrium can remove this key without anybody asking for it.

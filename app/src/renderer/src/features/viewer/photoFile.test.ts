@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Attachment } from '@/api/types'
+import { MoreFacts, ratioOf } from './MoreFacts'
 import { PhotoFacts } from './PhotoDetails'
 import { readHead, readPhoto, shutter } from './photoFile'
 
@@ -65,12 +66,17 @@ const camera = exif(
     ratios(0x829d, [178, 100]),
     short(0x8827, 64),
     short(0xa405, 24),
+    short(0x9209, 16),
+    [0x9204, 10, 1, [...be32(0xffffffff), ...be32(3)]],
+    ascii(0x9011, '+01:00'),
   ],
   [
     ascii(1, 'N'),
     ratios(2, [52, 1], [9, 1], [18, 1]),
     ascii(3, 'W'),
     ratios(4, [5, 1], [30, 1], [0, 1]),
+    [5, 1, 1, [1]],
+    ratios(6, [32, 10]),
   ],
 )
 /** The start of the table of brightness at quality 50 is the standard itself. */
@@ -87,13 +93,13 @@ const jpeg = (table: number[], ...more: number[][]): Uint8Array =>
     0xd8,
     ...more.flat(),
     ...segment(0xdb, [0, ...table]),
-    ...segment(0xc0, [8, ...be16(3024), ...be16(4032), 3]),
+    ...segment(0xc0, [8, ...be16(3024), ...be16(4032), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
     ...segment(0xda, [0]),
   ])
 
 describe('what a photo says about itself', () => {
   it('reads the size and quality of a JPEG', () => {
-    expect(readPhoto(jpeg(HALF))).toEqual({
+    expect(readPhoto(jpeg(HALF))).toMatchObject({
       format: 'JPEG',
       width: 4032,
       height: 3024,
@@ -122,6 +128,36 @@ describe('what a photo says about itself', () => {
     expect(file?.camera?.place?.lng).toBeCloseTo(-5.5)
   })
 
+  it('reads what is behind More details', () => {
+    const name = [...'Display P3'].flatMap((c) => be16(c.charCodeAt(0)))
+    const profile = [
+      ...Array<number>(128).fill(0),
+      ...be32(1),
+      ...chars('desc'),
+      ...be32(144),
+      ...be32(28 + name.length),
+      ...[...chars('mluc'), ...be32(0), ...be32(1), ...be32(12), ...chars('enUS')],
+      ...[...be32(name.length), ...be32(28), ...name],
+    ]
+    const file = readPhoto(
+      jpeg(
+        HALF,
+        segment(0xe0, [...chars('JFIF\0'), 1, 1, 1, ...be16(72), ...be16(72), 0, 0]),
+        segment(0xe1, [...chars('Exif\0\0'), ...camera]),
+        segment(0xe2, [...chars('ICC_PROFILE\0'), 1, 1, ...profile]),
+      ),
+    )
+    expect(file).toMatchObject({
+      profile: 'Display P3',
+      density: 72,
+      chroma: '4:2:0',
+      colors: 'full',
+      encoding: 'baseline',
+      extra: { flash: false, zone: '+01:00', altitude: -3.2 },
+    })
+    expect(file?.extra?.bias).toBeCloseTo(-1 / 3)
+  })
+
   it('survives a file that is damaged anywhere', () => {
     const whole = jpeg(HALF, segment(0xe1, [...chars('Exif\0\0'), ...camera]))
     for (let i = 0; i < whole.length; i++) {
@@ -137,7 +173,14 @@ describe('what a photo says about itself', () => {
     const png = [0x89, ...chars('PNG\r\n'), 0x1a, 10, ...be32(13), ...chars('IHDR')]
     expect(
       readPhoto(new Uint8Array([...png, ...be32(800), ...be32(600), 8, 6, 0, 0, 0, ...be32(0)])),
-    ).toEqual({ format: 'PNG', lossless: true, width: 800, height: 600, bits: 8 })
+    ).toMatchObject({
+      format: 'PNG',
+      lossless: true,
+      width: 800,
+      height: 600,
+      bits: 8,
+      alpha: true,
+    })
     const webp = [...chars('RIFF'), 0, 0, 0, 0, ...chars('WEBPVP8X'), 10, 0, 0, 0]
     expect(readPhoto(new Uint8Array([...webp, 0, 0, 0, 0, 0x1f, 3, 0, 0x57, 2, 0]))).toMatchObject({
       format: 'WebP',
@@ -146,7 +189,7 @@ describe('what a photo says about itself', () => {
     })
     expect(
       readPhoto(new Uint8Array([...chars('GIF89a'), 32, 3, 88, 2, ...Array<number>(8).fill(0)])),
-    ).toEqual({ format: 'GIF', width: 800, height: 600 })
+    ).toMatchObject({ format: 'GIF', width: 800, height: 600, animated: undefined })
     expect(readPhoto(new Uint8Array(chars('just some words of text')))).toBeNull()
   })
 
@@ -198,6 +241,20 @@ describe('the details beside a photo', () => {
       expect(shown).toContain(part)
     for (const part of ['Name', 'Quality', 'Camera', 'camera data'])
       expect(shown).not.toContain(part)
+  })
+  it('has more for who wants it', () => {
+    const shown = renderToStaticMarkup(
+      createElement(MoreFacts, {
+        attachment: { ...photo, id: 'ab'.repeat(32) },
+        file: { format: 'JPEG', profile: 'Display P3', extra: { flash: false, bias: 0 } },
+      }),
+    ).replace(/<[^>]+>/g, ' ')
+    for (const part of ['2,516,582 bytes', '4:3', '1.65 bits', '34.1 × 25.6 cm', 'Display P3'])
+      expect(shown).toContain(part)
+    for (const part of ['ab'.repeat(32), '0 EV', 'Flash']) expect(shown).toContain(part)
+    expect(shown).not.toContain('Altitude')
+    expect(ratioOf(1080, 1920)).toBe('9:16')
+    expect(ratioOf(1000, 563)).toBe('1.78:1')
   })
   it('only says that there is no camera data when all of it was read', () => {
     expect(text({ format: 'JPEG', quality: 82, complete: true })).toContain('no camera data')
