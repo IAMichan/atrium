@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- An AI agent can prepare a mail, such as a test mail, for you to look at in Atrium. You find it in the outbox and on Today, change what you want, and send it yourself or tell the agent to. It never goes out by itself, and the agent cannot write over your changes ([docs/ai-agents.md](docs/ai-agents.md#mail)).
 - On a phone the month in the calendar has an arrow back to the whole year. Scroll to another year and tap a month to open it ([docs/calendar.md](docs/calendar.md#use-it)).
 - The Status page can show the stories of one network: choose **WhatsApp** or **Instagram** above them, with how many people have something new there. The viewer and **Mark all as seen** then keep to that network too.
 - Put your mailboxes in groups, such as Work and Private, that you can close: right-click a mailbox and choose **Group**. They sync with your Atrium account, and AI agents can make and change them ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
@@ -444,8 +445,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Moving a mail of Outlook on the web to a folder works again, also to a folder inside another one such as **Inbox > Board**. Atrium stopped with “could not choose the folder for sure”, because Outlook did not notice the choice while its page was hidden.
 - On Windows and Linux there is no empty bar above your chats any more. The page goes on to the top of the window, with the window buttons in the heading of the chat, the mail or the calendar. You move the window by that heading. In a narrow window, with a split screen and in a window that shows its name, the bar stays.
 - An event that a colleague shared with you through Calendar by Infaris no longer says **Not answered yet** after you accepted it. It shows your answer when Calendar tells it, and otherwise leaves that line out.
+- The number of unread mails goes down as soon as you read, archive or delete a mail. It waited for the mail server, and for a web mailbox sometimes minutes.
 - On Hyprland, Sway and other systems that manage the windows themselves, Atrium no longer has an empty bar at the top, below the title bar of the system.
 - With more than 1000 contacts you can merge people from the contact details again. Everybody in your groups counts as a contact, and those could push out the people you have a chat with: then the accounts and **Merge with another contact** were missing. Suggestions to merge now also start with people you have a chat with.
 - Changing an event only says that you already have something then when you move it to another time, and no longer because of the same event in another calendar.
