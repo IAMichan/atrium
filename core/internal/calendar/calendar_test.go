@@ -188,15 +188,18 @@ func TestPeopleOfInfaris(t *testing.T) {
 	}
 	e := g.event(&Calendar{}, time.Local)
 	want := []Person{{Name: "Mila", Organizer: true}, {Name: "Noor", Email: "noor@example.com"}, {Email: "sam@example.com", Answer: AnswerYes}}
-	if !slices.Equal(e.People, want) || !slices.Equal(e.Alerts, []int{15}) || e.Rule == nil || e.Rule.Count != 3 || e.Task != "#12 Send it" || !e.Tentative || e.CanEdit {
+	if !slices.Equal(e.People, want) || !slices.Equal(e.Alerts, []int{15}) || e.Rule == nil || e.Rule.Count != 3 || e.Task != "#12 Send it" || !e.Tentative || e.CanEdit || !e.AnswersHidden {
 		t.Errorf("%+v", e)
+	}
+	if g.SharedFrom = nil; g.event(&Calendar{}, time.Local).AnswersHidden {
+		t.Error("the event of the organizer does tell the answers")
 	}
 }
 
 func TestReadsAgainAfterAnUpdate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "calendar.db")
 	var mark string
-	for _, was := range []string{"0", "1"} {
+	for _, was := range []string{"0", fmt.Sprint(shape)} {
 		d, err := openDB(t.Context(), path, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -305,6 +308,7 @@ func TestWholeDaysOfCalendar(t *testing.T) {
 
 type fakeInfaris struct {
 	more    []any            // calendars besides the usual ones
+	groups  []any            // accounts besides the usual ones
 	masters []map[string]any // what it gives without "expand"
 	moved   []string
 	*httptest.Server
@@ -384,10 +388,10 @@ func (f *fakeInfaris) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			calendars = append(calendars, map[string]any{"id": "team", "name": "Team", "color": "#445566", "isVisible": false, "accessRole": "reader"})
 		}
 		calendars = append(calendars, f.more...)
-		answer([]any{
+		answer(append([]any{
 			map[string]any{"provider": "google", "email": "alex@example.com", "isActive": true, "calendars": calendars},
 			map[string]any{"provider": "caldav", "email": "old@example.com", "isActive": false, "calendars": []any{map[string]any{"id": "gone", "name": "Gone"}}},
-		})
+		}, f.groups...))
 	case "GET /api/mail/mailboxes":
 		answer(map[string]any{"mailboxes": []any{map[string]string{"address": "alex@example.com", "displayName": "Alex"}}})
 	case "GET /api/events":
