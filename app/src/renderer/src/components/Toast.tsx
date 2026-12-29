@@ -2,6 +2,7 @@ import { Check, CircleAlert, Info, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { glide, setGlide } from '@/lib/glide'
 import { createThrowAway, type TouchSwipe } from '@/lib/touchSwipe'
+import { useStore } from '@/store'
 
 export interface ToastAction {
   label: string
@@ -59,7 +60,7 @@ export function Toasts({ look, children }: { look: Props['look']; children: Reac
   )
 }
 
-/** A finger swipes it away: to a side, or to the edge of the window that it is at. */
+/** A finger swipes it away: to the edge of the window that it is at, or to a side (a setting). */
 function useThrowAway(
   exit: 'up' | 'down',
   onClose: (() => void) | null,
@@ -79,6 +80,7 @@ function useThrowAway(
     }
     const finger = createThrowAway({
       exit,
+      allows: () => useStore.getState().prefs.swipeNotices,
       move(x, y, held, speed) {
         const el = ref.current
         if (!el) return

@@ -413,8 +413,8 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
 - Swipe a message to the right to answer it.
-- Swipe a notification in Atrium itself up or to a side to put it away. The short messages at the bottom,
-  such as the one with **Undo**, go down or to a side.
+- Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
+  with **Undo**, go down. Settings, Notifications, **Swipe notifications away** also has to a side, or both.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
   or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
   a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a

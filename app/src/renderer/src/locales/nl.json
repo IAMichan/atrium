@@ -5836,5 +5836,10 @@
   "This sound could not be saved": "Dit geluid kon niet worden opgeslagen",
   "This sound file is too large": "Dit geluidsbestand is te groot",
   "There is nothing to hear in this file": "In dit bestand is niets te horen",
-  "Remove a sound first to add more": "Verwijder eerst een geluid om er meer toe te voegen"
+  "Remove a sound first to add more": "Verwijder eerst een geluid om er meer toe te voegen",
+  "Swipe notifications away": "Meldingen wegvegen",
+  "With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up.": "Met een vinger, voor meldingen in Atrium zelf. Berichten onderaan het scherm gaan omlaag in plaats van omhoog.",
+  "Up": "Omhoog",
+  "Sideways": "Opzij",
+  "Both": "Beide"
 }

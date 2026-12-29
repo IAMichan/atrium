@@ -383,6 +383,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'otp 2fa verification clipboard sms automatic',
   },
   {
+    id: 'swipe-notices',
+    section: 'notifications',
+    title: 'Swipe notifications away',
+    words: 'finger touch phone dismiss up side gesture toast',
+  },
+  {
     id: 'sound',
     section: 'notifications',
     title: 'Sound for new messages',

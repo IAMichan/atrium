@@ -117,17 +117,22 @@ export function createTouchSwipe(
 /** Up or down, beside sideways: to the side of the window where it came from. */
 export type Way = Direction | 'up' | 'down'
 
+/** Which of those the setting allows. `up` is its own edge, so down for what is at the bottom. */
+export const NOTICE_SWIPES = ['up', 'sides', 'all'] as const
+export type NoticeSwipe = (typeof NOTICE_SWIPES)[number]
+
 /** Pulled the way it cannot go, it gives at most this much. */
 const GIVE = 24
 /** Up or down counts sooner than sideways: at the edge of the screen a finger has little room. */
 const TO_EDGE = 24
 
 /**
- * Over a toast: a finger pushes it off the screen, to either side or to `exit`. It follows the
+ * Over a toast: a finger pushes it off the screen, to `exit` or to either side, as `allows` says. It follows the
  * finger along the one line on which the swipe began. A short flick is enough.
  */
 export function createThrowAway(on: {
   exit: 'up' | 'down'
+  allows: () => NoticeSwipe
   /** `held`: the finger is still on it. Without it the toast goes back, from the speed of the finger. */
   move: (x: number, y: number, held: boolean, speed: number) => void
   done: (way: Way, speed: number) => void
@@ -139,7 +144,9 @@ export function createThrowAway(on: {
 
   const wayOf = (to: number): Way | null => {
     if (to === 0) return null
-    if (axis === 'x') return directionOf(to)
+    const allowed = on.allows()
+    if (axis === 'x') return allowed === 'up' ? null : directionOf(to)
+    if (allowed === 'sides') return null
     return to < 0 === (on.exit === 'up') ? on.exit : null
   }
   const far = (): number => (axis === 'x' ? SWIPE_AT : TO_EDGE)

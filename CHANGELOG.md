@@ -330,7 +330,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Click a profile photo in the details, the member list or a group chat to see it large and save it.
 - Click a member of a group to open the chat with that person, and copy a number or username from the details.
 - Do you like Atrium? Settings, About has a button to give it a star on GitHub.
-- Swipe a notification in Atrium away with your finger, up or to a side, on a phone and on any other touch screen. The short messages at the bottom go down or to a side ([docs/web.md](docs/web.md#on-a-phone)).
+- Swipe a notification in Atrium up and away with your finger, on a phone and on any other touch screen. The short messages at the bottom go down. Settings, Notifications, **Swipe notifications away** also has to a side, or both ([docs/web.md](docs/web.md#on-a-phone)).
 
 ### Changed
 

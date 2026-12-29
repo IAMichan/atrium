@@ -5836,5 +5836,10 @@
   "This sound could not be saved": "No se pudo guardar este sonido",
   "This sound file is too large": "Este archivo de sonido es demasiado grande",
   "There is nothing to hear in this file": "En este archivo no se oye nada",
-  "Remove a sound first to add more": "Elimina primero un sonido para añadir más"
+  "Remove a sound first to add more": "Elimina primero un sonido para añadir más",
+  "Swipe notifications away": "Deslizar para quitar notificaciones",
+  "With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up.": "Con un dedo, para las notificaciones dentro de Atrium. Los mensajes de la parte inferior de la pantalla van hacia abajo en vez de hacia arriba.",
+  "Up": "Arriba",
+  "Sideways": "A un lado",
+  "Both": "Ambos"
 }

@@ -5836,5 +5836,10 @@
   "This sound could not be saved": "Impossible d’enregistrer ce son",
   "This sound file is too large": "Ce fichier audio est trop volumineux",
   "There is nothing to hear in this file": "Il n’y a rien à entendre dans ce fichier",
-  "Remove a sound first to add more": "Supprimez d’abord un son pour en ajouter d’autres"
+  "Remove a sound first to add more": "Supprimez d’abord un son pour en ajouter d’autres",
+  "Swipe notifications away": "Balayer les notifications",
+  "With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up.": "Avec un doigt, pour les notifications dans Atrium même. Les messages en bas de l’écran partent vers le bas au lieu du haut.",
+  "Up": "Vers le haut",
+  "Sideways": "Sur le côté",
+  "Both": "Les deux"
 }

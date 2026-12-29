@@ -7,7 +7,7 @@ import { AlertWords } from './AlertWords'
 import { ChatNotices } from './ChatNotices'
 import { PushSettings } from './PushSettings'
 import { SoundPicker } from './SoundPicker'
-import { Group, Row, Switch } from './kit'
+import { Group, Row, Segmented, Switch } from './kit'
 
 const HOUR = 3_600_000
 
@@ -87,6 +87,22 @@ export function NotificationSettings() {
           checked={prefs.copyCodes}
           onChange={(v) => setPref('copyCodes', v)}
         />
+        <Row
+          id="swipe-notices"
+          title="Swipe notifications away"
+          hint="With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up."
+        >
+          <Segmented
+            label="Swipe notifications away"
+            value={prefs.swipeNotices}
+            options={[
+              { value: 'up', label: 'Up' },
+              { value: 'sides', label: 'Sideways' },
+              { value: 'all', label: 'Both' },
+            ]}
+            onChange={(v) => setPref('swipeNotices', v)}
+          />
+        </Row>
       </Group>
       {isWebVersion && <PushSettings />}
       <Group title="Do not disturb">
