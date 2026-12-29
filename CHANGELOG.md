@@ -42,12 +42,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Search for an address or place when you share a location, instead of looking up its coordinates. **Use my location** now also works in the app on your computer, after you allow it ([docs/privacy.md](docs/privacy.md#what-leaves-your-computer)).
 - An AI agent can prepare a mail, such as a test mail, for you to look at in Atrium. You find it in the outbox and on Today, change what you want, and send it yourself or tell the agent to. It never goes out by itself, and the agent cannot write over your changes ([docs/ai-agents.md](docs/ai-agents.md#mail)).
 - On a phone the month in the calendar has an arrow back to the whole year. Scroll to another year and tap a month to open it ([docs/calendar.md](docs/calendar.md#use-it)).
 - The Status page can show the stories of one network: choose **WhatsApp** or **Instagram** above them, with how many people have something new there. The viewer and **Mark all as seen** then keep to that network too.
 - Put your mailboxes in groups, such as Work and Private, that you can close: right-click a mailbox and choose **Group**. They sync with your Atrium account, and AI agents can make and change them ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Share a screen or a window in a call on WhatsApp and Telegram, in the app and in the browser, and see what the other person shares. Your screen takes the place of your camera, which comes back when you stop. The browser of a phone cannot share a screen. Not yet tested in a real call.
+- Search for an address or place when you share a location, instead of looking up its coordinates. **Use my location** now also works in the app on your computer, after you allow it ([docs/privacy.md](docs/privacy.md#what-leaves-your-computer)).
 - Hands-free works with your chats in the Cloud. In the app it is about all your accounts together, in the Cloud and on this computer: you hear new messages of both, and an answer goes out from the right one. In the browser it works too, also with your computers off, for the chats in the Cloud and with an AI key there ([docs/hands-free.md](docs/hands-free.md#with-your-chats-in-the-cloud)).
 - The calendar looks and works like the one of Apple: 2 days beside each other, events that lie on each other with a bar in their colour, a red line for now, and on a phone a week to swipe, round buttons at the bottom and days that move along with your finger ([docs/calendar.md](docs/calendar.md#use-it)).
 - A notification before an event starts, 10 minutes ahead unless you choose something else, with a button to join the meeting ([docs/calendar.md](docs/calendar.md#use-it)).
@@ -237,6 +237,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings, Actions and shortcuts: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
 - More shortcuts: Alt with the arrow keys opens the next or previous chat, Alt+1 to Alt+4 switch between the filters, Ctrl with the arrow keys picks the message you answer, Ctrl+Z takes back the last action, and Ctrl+\ hides the inbox. Press ? for all of them.
 - Buttons for bold, italic, strikethrough and code when you select text in the message field. In Settings, Writing you can also send with Ctrl+Enter, turn smileys into emoji and switch off the spelling check.
+- Give the icon of Atrium another colour: a preset, the same as your accent colour or one of your own, on its colour or on a light or dark square. It changes in the taskbar, next to the clock and on the shortcuts on Windows and Linux, in the Dock while Atrium is open on a Mac, and on the tab of a browser. Settings, Appearance, **App icon**.
 - Choose whose emoji you see: those of your system, or of Apple, Google, Microsoft or Twemoji when that font is on your device. Settings, Appearance, Shape and type, **Emoji style**.
 - Messages with only emoji are large, and previews of links can be switched off, in Settings, Appearance.
 - Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
@@ -449,6 +450,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Your own Gmail or other mailbox shows its logo for dark themes beside mail that you sent too, without the white circle, as in the list of mailboxes.
+- A mail of Outlook on the web that you found by searching can be moved to a folder. Atrium did not find the button for it, because Outlook hides that while it searches. Archiving and other changes to a mail that you found also start sooner.
+- Folders of Outlook on the web have the right name and number of unread mails again when the page only writes them next to each other.
 - Moving a mail of Outlook on the web to a folder works again, also to a folder inside another one such as **Inbox > Board**. Atrium stopped with “could not choose the folder for sure”, because Outlook did not notice the choice while its page was hidden.
 - On Windows and Linux there is no empty bar above your chats any more. The page goes on to the top of the window, with the window buttons in the heading of the chat, the mail or the calendar. You move the window by that heading. In a narrow window, with a split screen and in a window that shows its name, the bar stays.
 - An event that a colleague shared with you through Calendar by Infaris no longer says **Not answered yet** after you accepted it. It shows your answer when Calendar tells it, and otherwise leaves that line out.
