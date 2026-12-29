@@ -8,15 +8,16 @@ import {
   PhoneOff,
   ScreenShare,
   ScreenShareOff,
+  UserPlus,
   Video,
   VideoOff,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { Call } from '@/api/types'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { Call, CallPerson } from '@/api/types'
 import { useCalls } from '@/calls'
 import { canShare } from '@/calls/share'
-import { callStatus, clock } from '@/calls/text'
+import { callStatus, clock, columns, inOrder } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { viaName } from '@/lib/accounts'
@@ -38,6 +39,8 @@ export function Calls() {
   const starting = useCalls((s) => s.starting)
   const busy = useCalls((s) => !!s.mine || !!s.starting || !!s.over)
   const choice = useCalls((s) => s.choice)
+  // A question about the call goes over the call.
+  const asks = useStore((s) => s.dialog?.type === 'call-add') || !!choice
   const incoming = Object.values(calls).filter(
     (c) => c.state === 'ringing' && !c.outgoing && !c.client,
   )
@@ -46,7 +49,7 @@ export function Calls() {
   if (!busy && (solo || ringing.length === 0)) return null
   return (
     <>
-      <div className="calls">
+      <div className="calls" data-under={asks || undefined}>
         {!solo && ringing.map((c) => <Incoming key={c.id} call={c} />)}
         {busy && <CallPanel />}
       </div>
@@ -77,7 +80,11 @@ function Incoming({ call }: { call: Call }) {
     if (atriumInUse()) wasShown([call.id])
     if (muted || !prefs.notifications || isQuiet(prefs, Date.now())) return
     if (!atriumInUse()) {
-      const body = call.video ? 'Incoming video call' : 'Incoming call'
+      const body = call.group
+        ? 'Incoming group call'
+        : call.video
+          ? 'Incoming video call'
+          : 'Incoming call'
       const via = viaName(useStore.getState().accounts, call.account_id ?? '', network)
       notify({ title: `${name} · ${via}`, body: `📞 ${body}`, chatId: call.chat_id ?? '' }, body, {
         name,
@@ -100,7 +107,11 @@ function Incoming({ call }: { call: Call }) {
         <span className="call-title">
           <strong className="truncate">{name}</strong>
           <span className="truncate">
-            {call.video ? `Video call on ${network}` : `Call on ${network}`}
+            {call.group
+              ? `Group call on ${network}`
+              : call.video
+                ? `Video call on ${network}`
+                : `Call on ${network}`}
           </span>
         </span>
       </div>
@@ -180,9 +191,12 @@ function CallPanel() {
     rotation: mine?.peer?.rotation ?? call?.peer_rotation ?? 0,
   }
   const live = current?.state === 'active'
-  const picture = live && peer.video
+  const group = !!mine && !!current?.group
+  const people = group ? (current.people ?? []) : []
+  const inCall = people.filter((p) => p.state === 'connected').length
+  const picture = live && !group && peer.video
   const own = mine?.screen ?? mine?.camera ?? null
-  const canLarge = !!mine && (picture || !!own)
+  const canLarge = !!mine && (picture || !!own || (group && people.length > 0))
   const isLarge = large && canLarge
 
   const waits = current?.state === 'ringing' && current.outgoing
@@ -191,7 +205,7 @@ function CallPanel() {
   useEffect(() => {
     if (!isLarge) return
     const small = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || useStore.getState().dialog || useCalls.getState().choice) return
       e.stopPropagation()
       setLarge(false)
     }
@@ -199,6 +213,8 @@ function CallPanel() {
     return () => window.removeEventListener('keydown', small, true)
   }, [isLarge])
 
+  /** Only how it ended is left to say. */
+  const ended = !!call && !mine
   const status = call ? callStatus(call) : 'Calling…'
   return (
     <section
@@ -206,7 +222,8 @@ function CallPanel() {
       data-size={isLarge ? 'large' : 'small'}
       aria-label={`Call with ${name}`}
     >
-      {mine && (picture || own) && (
+      {group && (people.length > 0 || own) && <Tiles people={people} large={isLarge} />}
+      {mine && !group && (picture || own) && (
         <div className="call-stage">
           {picture ? (
             mine.video ? (
@@ -221,7 +238,7 @@ function CallPanel() {
         </div>
       )}
       <div className="call-who">
-        {!(mine && (picture || own)) && (
+        {!(mine && !group && (picture || own)) && (
           <Avatar
             name={name}
             seed={seed}
@@ -235,22 +252,42 @@ function CallPanel() {
           <span className="truncate">
             <span role="status">{status}</span>
             {live && <Length since={current.started_at ?? current.created_at} />}
-            {live && peer.muted && (
+            {live && group && (
+              <span className="call-count">
+                {inCall === 0
+                  ? 'Nobody else is here yet'
+                  : inCall === 1
+                    ? 'With 1 other person'
+                    : `With ${inCall} others`}
+              </span>
+            )}
+            {live && !group && peer.muted && (
               <span className="call-muted">
                 <MicOff size={12} aria-hidden="true" /> Muted
               </span>
             )}
           </span>
         </span>
-        {call && (picture || own) && <NetworkBadge id={call.network} size={18} />}
+        {call && !group && (picture || own) && <NetworkBadge id={call.network} size={18} />}
+        {ended && (
+          <button type="button" className="btn" onClick={dismissOver}>
+            Close
+          </button>
+        )}
       </div>
-      {!call || mine ? (
+      {!ended && (
         <div className="call-tools">
           <Tool
-            icon={mine?.muted ? MicOff : Mic}
-            label={mine?.muted ? 'Turn on your microphone' : 'Turn off your microphone'}
-            off={mine?.muted ?? false}
-            disabled={!mine}
+            icon={mine?.muted || current?.silenced ? MicOff : Mic}
+            label={
+              current?.silenced
+                ? 'An admin of the group turned off your microphone'
+                : mine?.muted
+                  ? 'Turn on your microphone'
+                  : 'Turn off your microphone'
+            }
+            off={(mine?.muted || current?.silenced) ?? false}
+            disabled={!mine || current?.silenced}
             onClick={() => setMuted(!mine?.muted)}
           />
           <Tool
@@ -270,6 +307,13 @@ function CallPanel() {
               onClick={() => void setScreen(!mine?.screen)}
             />
           )}
+          {current?.can_add && (
+            <Tool
+              icon={UserPlus}
+              label="Add people to the call"
+              onClick={() => useStore.getState().openDialog({ type: 'call-add' })}
+            />
+          )}
           {canLarge && (
             <Tool
               icon={isLarge ? Minimize2 : Maximize2}
@@ -279,16 +323,70 @@ function CallPanel() {
           )}
           <Tool icon={PhoneOff} label="Hang up" className="end" onClick={hangUp} />
         </div>
-      ) : (
-        <div className="call-tools">
-          <button className="btn" onClick={dismissOver}>
-            Close
-          </button>
-        </div>
       )}
     </section>
   )
 }
+
+/** More than this do not fit in the small card. */
+const FEW_TILES = 9
+
+/** Everybody in a group call: who shows something first, and the user at the end. */
+function Tiles({ people, large }: { people: CallPerson[]; large: boolean }) {
+  const mine = useCalls((s) => s.mine)
+  const own = mine?.screen ?? mine?.camera ?? null
+  const seen = own || people.some((p) => p.video)
+  const all = inOrder(people)
+  const room = FEW_TILES - (own ? 1 : 0)
+  const shown = large || all.length <= room ? all : all.slice(0, room - 1)
+  const more = all.length - shown.length
+  const count = shown.length + (own ? 1 : 0) + (more > 0 ? 1 : 0)
+  return (
+    <ul
+      className="call-tiles"
+      aria-label="People in the call"
+      data-seen={seen ? '' : undefined}
+      style={{ '--columns': columns(count) } as CSSProperties}
+    >
+      {shown.map((p) => (
+        <Tile key={p.id} person={p} large={large} />
+      ))}
+      {more > 0 && <li className="call-tile call-more">{`+${more}`}</li>}
+      {own && (
+        <li className="call-tile">
+          <Stream stream={own} self={mine?.screen ? 'screen' : 'camera'} />
+          <TileName>You</TileName>
+        </li>
+      )}
+    </ul>
+  )
+}
+
+function Tile({ person: p, large }: { person: CallPerson; large: boolean }) {
+  const picture = useCalls((s) => (p.video ? s.mine?.pictures[p.stream] : undefined))
+  return (
+    <li className="call-tile" data-ringing={p.state === 'ringing' || undefined}>
+      {picture instanceof MediaStream ? (
+        <Stream stream={picture} rotation={p.rotation} />
+      ) : picture ? (
+        <Picture canvas={picture} rotation={p.rotation ?? 0} />
+      ) : (
+        <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={large ? 88 : 40} />
+      )}
+      <TileName>
+        {p.muted && p.state === 'connected' && (
+          <MicOff size={12} role="img" aria-label="Microphone off" />
+        )}
+        <bdi className="truncate">{p.name}</bdi>
+        {p.state === 'ringing' && <span className="sr-only">Ringing…</span>}
+      </TileName>
+    </li>
+  )
+}
+
+const TileName = ({ children }: { children: ReactNode }) => (
+  <span className="call-tile-name">{children}</span>
+)
 
 function Length({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now())

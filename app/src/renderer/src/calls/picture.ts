@@ -260,8 +260,8 @@ export interface Screen {
   close(): void
 }
 
-/** Shows the pictures of the other person on a canvas. */
-export function openScreen(canvas: HTMLCanvasElement): Screen {
+/** Shows the pictures of the other person on a canvas. `first` hears that there is something to see. */
+export function openScreen(canvas: HTMLCanvasElement, first?: () => void): Screen {
   const ctx = canvas.getContext('2d')
   let decoder: VideoDecoder | null = null
   let codec = ''
@@ -281,6 +281,8 @@ export function openScreen(canvas: HTMLCanvasElement): Screen {
         }
         ctx?.drawImage(picture, 0, 0)
         picture.close()
+        first?.()
+        first = undefined
       },
       // The next whole picture starts a new one.
       error: () => {

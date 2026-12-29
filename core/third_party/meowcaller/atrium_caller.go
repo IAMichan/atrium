@@ -272,7 +272,7 @@ func (e *engine) endedWhileRinging(ev *events.CallOffer) bool {
 		return false
 	}
 	m := e.lookup(ev.CallID)
-	if m == nil || m.group || m.direction != CallDirectionIncoming || m.call == nil || m.call.State() != CallPhaseRinging {
+	if m == nil || m.direction != CallDirectionIncoming || m.call == nil || m.call.State() != CallPhaseRinging {
 		return false
 	}
 	if reason == "" {

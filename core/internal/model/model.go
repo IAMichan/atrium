@@ -157,7 +157,7 @@ type ChatCapabilities struct {
 	JoinRequests bool `json:"join_requests,omitempty"`
 	// Meeting is true when a link to a new online meeting can be made here.
 	Meeting bool `json:"meeting,omitempty"`
-	// Call and VideoCall say that Atrium itself can call the other person.
+	// Call and VideoCall say that Atrium itself can call here: the other person, or the group.
 	Call      bool `json:"call,omitempty"`
 	VideoCall bool `json:"video_call,omitempty"`
 	// Disappearing lists the timers the network accepts, in seconds.
@@ -1259,7 +1259,7 @@ type YearStats struct {
 	GroupCount  int         `json:"group_count"`
 }
 
-// Call is a voice or video call with one person that rings or is going on.
+// Call is a voice or video call that rings or is going on.
 type Call struct {
 	ID        string `json:"id"`
 	AccountID string `json:"account_id"`
@@ -1286,4 +1286,30 @@ type Call struct {
 	PeerVideo bool  `json:"peer_video"`
 	// PeerRotation is how far the picture has to be turned clockwise, in degrees.
 	PeerRotation int `json:"peer_rotation,omitempty"`
+	// Group says that there can be more than one other person. People then has them, and the Peer
+	// fields say nothing. A call with one person becomes a group call when somebody is added.
+	Group  bool         `json:"group,omitempty"`
+	People []CallPerson `json:"people,omitempty"`
+	// CanAdd says that more people can be asked to join.
+	CanAdd bool `json:"can_add,omitempty"`
+	// AddMembersOnly says that those have to be members of the group.
+	AddMembersOnly bool `json:"add_members_only,omitempty"`
+	// Silenced says that an admin of the group does not let the user speak.
+	Silenced bool `json:"silenced,omitempty"`
+}
+
+// CallPerson is somebody else in a group call, or somebody who is asked to join it.
+type CallPerson struct {
+	// ID is the same as that of a Person.
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+	// State is "ringing" or "connected".
+	State string `json:"state"`
+	Muted bool   `json:"muted,omitempty"`
+	Video bool   `json:"video,omitempty"`
+	// Rotation is like Call.PeerRotation.
+	Rotation int `json:"rotation,omitempty"`
+	// Stream is the number that the pictures of this person have. It is never 0 in a group call.
+	Stream uint32 `json:"stream"`
 }

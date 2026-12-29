@@ -1,4 +1,4 @@
-import type { Call, Chat, Message } from '@/api/types'
+import type { Call, CallPerson, Chat, Message } from '@/api/types'
 import type { Conversation } from '@/lib/merge'
 
 /** How long a call takes, as 4:05 or 1:04:05. */
@@ -36,6 +36,15 @@ export function callStatus(call: Call): string {
   }
   return 'Call ended'
 }
+
+/** People in a group call: who shows something first, and who still has to pick up last. */
+export function inOrder(people: CallPerson[]): CallPerson[] {
+  const rank = (p: CallPerson): number => (p.state === 'ringing' ? 2 : p.video ? 0 : 1)
+  return [...people].sort((a, b) => rank(a) - rank(b))
+}
+
+/** How many of them go next to each other. */
+export const columns = (count: number): number => Math.max(1, Math.ceil(Math.sqrt(count)))
 
 /**
  * The chat to call in. A person can have several: the one that is shown on its own, or else the

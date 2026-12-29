@@ -136,8 +136,9 @@ type Backend interface {
 
 	// Calls has the calls that ring or are going on.
 	Calls() *calls.Book
-	// StartCall calls the person of a direct chat; client is the app that has the sound.
-	StartCall(ctx context.Context, chat *model.Chat, video bool, client string) (*model.Call, error)
+	// StartCall calls the person of a direct chat or the people of a group, all of them when people is
+	// empty. client is the app that has the sound.
+	StartCall(ctx context.Context, chat *model.Chat, video bool, client string, people []string) (*model.Call, error)
 }
 
 // Scheduler sends messages later.

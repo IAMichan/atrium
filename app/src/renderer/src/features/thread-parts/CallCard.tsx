@@ -35,7 +35,7 @@ export function CallCard({ message }: { message: Message }) {
         <b>{recordTitle(message)}</b>
         {detail && <span className="call-length">{detail}</span>}
       </span>
-      {!message.call.group && canCallBack(chat) && (
+      {canCallBack(chat) && (
         <button
           type="button"
           className="icon-btn"

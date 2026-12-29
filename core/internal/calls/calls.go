@@ -9,6 +9,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -47,6 +49,7 @@ const (
 var (
 	ErrGone      = errors.New("this call is over")
 	ErrElsewhere = errors.New("this call was already answered somewhere else")
+	ErrNoAdding  = errors.New("nobody can be added to this call")
 )
 
 // Line is the network side of one call. Its methods are never called while the Call is locked.
@@ -64,6 +67,17 @@ type Line interface {
 	// Receive takes what the app sent.
 	Receive(f Frame)
 }
+
+// Adder is a Line that can ask more people to join. Whether it can right now is in model.Call.CanAdd.
+type Adder interface {
+	Add(ctx context.Context, people []string) error
+}
+
+// The states of a person in a group call.
+const (
+	PersonRinging   = "ringing"
+	PersonConnected = "connected"
+)
 
 // Timing of calls. Variables, so tests can be fast.
 var (
@@ -84,7 +98,7 @@ var (
 // Limits of what waits for the app. Old sound is worth nothing in a call.
 const (
 	maxAudio = 25 // frames of 60 ms or less
-	maxVideo = 90
+	maxVideo = 90 // of each person
 )
 
 // Book has all calls.
@@ -114,14 +128,34 @@ type Call struct {
 	info    model.Call
 	seen    time.Time // when the app last asked for frames
 	audio   []Frame
-	video   []Frame
-	skip    bool // pictures are of no use until the next key frame
+	video   map[uint32]*pictures // by Frame.Stamp: the person they are of
 	signals []Frame
 	nextOut uint32 // number of the last signal to the app
 	lastIn  uint32 // number of the last signal from the app
 	news    chan struct{}
 	done    chan struct{}
 	length  time.Duration // how long it went on, set before done closes
+}
+
+// pictures are those of one person that wait for the app.
+type pictures struct {
+	frames []Frame
+	skip   bool // they are of no use until the next key frame
+}
+
+func (p *pictures) add(f Frame) bool {
+	switch {
+	case f.Key: // whatever waited is older than a whole new picture
+		p.frames, p.skip = append(p.frames[:0], f), false
+	case p.skip:
+		return false
+	case len(p.frames) >= maxVideo:
+		p.frames, p.skip = p.frames[:0], true
+		return false
+	default:
+		p.frames = append(p.frames, f)
+	}
+	return true
 }
 
 // Open adds a call. The caller fills in what is known; the ID and the state are set here. line gets
@@ -133,13 +167,13 @@ func (b *Book) Open(info model.Call, line func(*Call) Line) *Call {
 	if info.Media == "" {
 		info.Media = MediaFrames
 	}
-	c := &Call{book: b, info: info, seen: time.Now(), news: make(chan struct{}), done: make(chan struct{})}
+	c := &Call{book: b, info: info, seen: time.Now(), video: map[uint32]*pictures{}, news: make(chan struct{}), done: make(chan struct{})}
 	c.line = line(c)
 	b.mu.Lock()
 	b.calls[info.ID] = c
 	b.mu.Unlock()
 	c.publish()
-	go c.watch()
+	go c.watch(ringOut, ringIn, connectWithin, silence)
 	if b.OnRing != nil && !info.Outgoing {
 		b.OnRing(c)
 	}
@@ -198,7 +232,7 @@ func (c *Call) publish() {
 	c.book.emit("call.updated", c.Info())
 }
 
-// Update changes the call, unless it is over.
+// Update changes the call, unless it is over. fn gets its own list of people, so it can change that.
 func (c *Call) Update(fn func(*model.Call)) {
 	c.mu.Lock()
 	was := c.info
@@ -206,11 +240,12 @@ func (c *Call) Update(fn func(*model.Call)) {
 		c.mu.Unlock()
 		return
 	}
+	c.info.People = slices.Clone(was.People)
 	fn(&c.info)
 	if c.info.State == Active && c.info.StartedAt == 0 {
 		c.info.StartedAt = time.Now().UnixMilli()
 	}
-	changed := c.info != was
+	changed := !reflect.DeepEqual(c.info, was)
 	c.mu.Unlock()
 	if changed {
 		c.publish()
@@ -260,7 +295,7 @@ func (c *Call) HangUp(reason string) {
 // Record is what stays of a call that is over.
 func (c *Call) Record() model.CallRecord {
 	i := c.Info()
-	r := model.CallRecord{Video: i.Video}
+	r := model.CallRecord{Video: i.Video, Group: i.Group}
 	switch {
 	case i.StartedAt > 0:
 		r.Result, r.Seconds = model.CallAnswered, int(c.length/time.Second)
@@ -342,6 +377,18 @@ func (c *Call) Set(client string, muted, camera, screen *bool) error {
 	return nil
 }
 
+// Add asks more people to join. They are IDs of model.Person.
+func (c *Call) Add(ctx context.Context, client string, people []string) error {
+	if err := c.owned(client); err != nil {
+		return err
+	}
+	line, ok := c.line.(Adder)
+	if info := c.Info(); !ok || !info.CanAdd {
+		return ErrNoAdding
+	}
+	return line.Add(ctx, people)
+}
+
 // Send passes on what the app has: sound, pictures and signals. A signal that comes a second time,
 // because the answer to the first got lost, is left out.
 func (c *Call) Send(client string, frames []Frame) error {
@@ -376,16 +423,13 @@ func (c *Call) Push(f Frame) {
 			c.audio = slices.Delete(c.audio, 0, len(c.audio)-maxAudio)
 		}
 	case Video:
-		switch {
-		case f.Key: // whatever waited is older than a whole new picture
-			c.video, c.skip = append(c.video[:0], f), false
-		case c.skip:
+		of := c.video[f.Stamp]
+		if of == nil {
+			of = &pictures{}
+			c.video[f.Stamp] = of
+		}
+		if !of.add(f) {
 			return
-		case len(c.video) >= maxVideo:
-			c.video, c.skip = c.video[:0], true
-			return
-		default:
-			c.video = append(c.video, f)
 		}
 	case Signal:
 		c.nextOut++
@@ -415,14 +459,19 @@ func (c *Call) Pull(ctx context.Context, client string, acked uint32) ([]byte, e
 		c.mu.Lock()
 		c.seen = time.Now()
 		c.signals = slices.DeleteFunc(c.signals, func(f Frame) bool { return f.Stamp <= acked })
-		if len(c.audio)+len(c.video)+len(c.signals) > 0 {
-			var out []byte
-			for _, list := range [][]Frame{c.signals, c.audio, c.video} {
-				for _, f := range list {
-					out = AppendFrame(out, f)
-				}
+		var out []byte
+		lists := [][]Frame{c.signals, c.audio}
+		for _, person := range slices.Sorted(maps.Keys(c.video)) {
+			lists = append(lists, c.video[person].frames)
+			c.video[person].frames = nil
+		}
+		for _, list := range lists {
+			for _, f := range list {
+				out = AppendFrame(out, f)
 			}
-			c.audio, c.video = nil, nil
+		}
+		c.audio = nil
+		if len(out) > 0 {
 			c.mu.Unlock()
 			return out, nil
 		}
@@ -440,7 +489,7 @@ func (c *Call) Pull(ctx context.Context, client string, acked uint32) ([]byte, e
 }
 
 // watch ends a call that nobody looks after any more.
-func (c *Call) watch() {
+func (c *Call) watch(ringOut, ringIn, connectWithin, silence time.Duration) {
 	tick := time.NewTicker(max(silence/20, time.Millisecond))
 	defer tick.Stop()
 	began := time.Now()

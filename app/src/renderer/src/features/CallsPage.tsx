@@ -160,7 +160,7 @@ function Row({ call }: { call: Message }) {
         <time className="calls-time">{formatClock(call.timestamp)}</time>
         <MessageSquare size={16} className="calls-show" aria-hidden="true" />
       </button>
-      {!call.call?.group && canCallBack(chat) && (
+      {canCallBack(chat) && (
         <>
           <button
             type="button"

@@ -225,3 +225,75 @@ func TestProgressNeverGoesBack(t *testing.T) {
 		t.Fatalf("%+v %v", i, l.reasons())
 	}
 }
+
+type groupLine struct {
+	fakeLine
+	added []string
+}
+
+func (l *groupLine) Add(_ context.Context, people []string) error {
+	l.added = append(l.added, people...)
+	return nil
+}
+
+func TestAdd(t *testing.T) {
+	_, alone, _ := open(model.Call{Outgoing: true, Client: app, CanAdd: true})
+	if err := alone.Add(t.Context(), app, []string{"ann"}); !errors.Is(err, ErrNoAdding) {
+		t.Fatalf("a line that cannot do it: %v", err)
+	}
+	l := &groupLine{}
+	c := NewBook(func(string, any) {}).Open(model.Call{Outgoing: true, Client: app}, func(*Call) Line { return l })
+	if err := c.Add(t.Context(), app, []string{"ann"}); !errors.Is(err, ErrNoAdding) {
+		t.Fatalf("too early: %v", err)
+	}
+	c.Update(func(i *model.Call) { i.CanAdd = true })
+	if err := c.Add(t.Context(), "app-two-2", []string{"ann"}); err == nil {
+		t.Fatal("another app could add somebody")
+	}
+	if err := c.Add(t.Context(), app, []string{"ann"}); err != nil || !slices.Equal(l.added, []string{"ann"}) {
+		t.Fatalf("%v %v", err, l.added)
+	}
+}
+
+// TestPicturesOfPeople checks that a new picture of one person does not throw away those of another.
+func TestPicturesOfPeople(t *testing.T) {
+	_, c, _ := open(model.Call{Outgoing: true, Client: app})
+	video := func(person uint32, key bool, data byte) {
+		c.Push(Frame{Kind: Video, Key: key, Stamp: person, Data: []byte{data}})
+	}
+	video(1, true, 1)
+	video(2, true, 2)
+	video(1, false, 3)
+	video(2, true, 4)
+	raw, err := c.Pull(t.Context(), app, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames, _ := ParseFrames(raw)
+	var got []byte
+	for _, f := range frames {
+		got = append(got, byte(f.Stamp), f.Data[0])
+	}
+	if !slices.Equal(got, []byte{1, 1, 1, 3, 2, 4}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// TestPeopleAreNotShared checks that a list that was given out does not change afterwards.
+func TestPeopleAreNotShared(t *testing.T) {
+	told := 0
+	c := NewBook(func(string, any) { told++ }).Open(model.Call{Group: true, People: []model.CallPerson{{ID: "ann"}}}, func(*Call) Line { return &fakeLine{} })
+	before := c.Info()
+	was := told
+	c.Update(func(i *model.Call) { i.People[0].Muted = true })
+	if before.People[0].Muted || !c.Info().People[0].Muted || told != was+1 {
+		t.Fatalf("%+v %+v %d", before.People, c.Info().People, told-was)
+	}
+	c.Update(func(i *model.Call) { i.People[0].Muted = true })
+	if told != was+1 {
+		t.Error("nothing changed and the app was told")
+	}
+	if !c.Record().Group {
+		t.Error("the line does not say that it was a group")
+	}
+}

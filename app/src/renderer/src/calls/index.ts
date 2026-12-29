@@ -7,11 +7,14 @@ import { newTxnId } from '@/lib/id'
 import { openMic } from '@/lib/micChoice'
 import { useStore } from '@/store'
 import { watchQuestion } from './askedAgain'
-import type { PeerState, Session, SessionHandlers } from './session'
+import type { PeerState, Pictures, Session, SessionHandlers } from './session'
 import { pickScreen, type Choice } from './share'
 
 /** This window, for the core: only it gets the sound of a call that it started or answered. */
 export const CLIENT = newTxnId()
+
+/** How many others fit in a WhatsApp call. */
+export const MOST_OTHERS = 31
 
 /** How long it still says why a call ended. */
 const SHOW_END_MS = 4000
@@ -31,6 +34,8 @@ interface Mine {
   video: MediaStream | null
   peer: PeerState | null
   canvas: HTMLCanvasElement
+  /** The same for the people in a group call, by their stream. */
+  pictures: Pictures
 }
 
 interface CallsState {
@@ -45,7 +50,10 @@ interface CallsState {
   choice: Choice | null
   load(): Promise<void>
   changed(call: Call): void
-  start(chatId: string, video: boolean): Promise<void>
+  /** Of a group it asks first whom to call, unless `people` says that. */
+  start(chatId: string, video: boolean, people?: string[]): Promise<void>
+  /** Asks more people to join. Rejects when that does not work. */
+  add(people: string[]): Promise<void>
   answer(id: string, video: boolean): Promise<void>
   /** Declines a call that rings here. */
   decline(id: string): Promise<void>
@@ -139,6 +147,9 @@ export const useCalls = create<CallsState>()((set, get) => {
   const handlers: SessionHandlers = {
     peer: (peer) => patch({ peer }),
     video: (stream) => patch({ video: stream }),
+    pictures: (pictures) => patch({ pictures }),
+    notAdded: (name) =>
+      toast(name ? `${name} could not be added to the call` : 'Somebody could not be added'),
     cameraFailed: () => {
       if (get().mine?.screen) {
         void get().setScreen(false)
@@ -229,6 +240,7 @@ export const useCalls = create<CallsState>()((set, get) => {
         video: null,
         peer: null,
         canvas: made.canvas,
+        pictures: {},
       },
     }))
     if (call.state === 'ended') return finish(call)
@@ -279,6 +291,10 @@ export const useCalls = create<CallsState>()((set, get) => {
 
     changed(call) {
       if (call.state !== 'ended') {
+        if (get().mine?.id === call.id)
+          for (const was of get().calls[call.id]?.people ?? [])
+            if (was.video && !call.people?.some((p) => p.stream === was.stream && p.video))
+              session?.rest(was.stream)
         if (!ended.has(call.id)) set((s) => ({ calls: { ...s.calls, [call.id]: call } }))
         return
       }
@@ -291,10 +307,13 @@ export const useCalls = create<CallsState>()((set, get) => {
       })
     },
 
-    async start(chatId, video) {
+    async start(chatId, video, people) {
       if (get().mine || get().starting) return toast('Hang up the other call first')
       const chat = useStore.getState().chats[chatId]
       if (!chat) return
+      // Every phone in the group rings. A call on Telegram only waits there until somebody joins.
+      if (!people && chat.kind === 'group' && chat.network === 'whatsapp')
+        return useStore.getState().openDialog({ type: 'call-group', chatId, video })
       clearTimeout(hideOver)
       set({ starting: { chatId, name: chat.title, video }, over: null })
       if (video && chat.network === 'whatsapp' && !(await canEncode())) {
@@ -304,9 +323,14 @@ export const useCalls = create<CallsState>()((set, get) => {
       if (!get().starting) return // given up meanwhile
       await begin(
         video,
-        () => getClient().startCall(chatId, CLIENT, video),
+        () => getClient().startCall(chatId, CLIENT, video, people),
         'The call could not be placed',
       )
+    },
+
+    async add(people) {
+      const { mine } = get()
+      if (mine) await getClient().addToCall(mine.id, CLIENT, people)
     },
 
     async answer(id, video) {

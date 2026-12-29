@@ -3,6 +3,7 @@ package bridges
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -35,14 +36,14 @@ type waCaller struct {
 // the rest works as always.
 func (m *Manager) hearWhatsAppCalls(login *bridgev2.UserLogin, wa *whatsapp.WhatsAppClient) {
 	// Its log has numbers of people in it, so it gets none.
-	out := meowcaller.NewClient(wa.Client, meowcaller.WithOfferGate(func(o meowcaller.IncomingOffer) bool { return !o.Group }))
+	out := meowcaller.NewClient(wa.Client)
 	if err := out.HookError(); err != nil {
 		m.log.Warn().Err(err).Msg("Calls on WhatsApp are not available")
 		return
 	}
 	w := &waCaller{m: m, cli: wa.Client, out: out}
 	out.OnIncomingCall(func(call *meowcaller.Call) {
-		l := newWACall(m, call)
+		l := w.listen(call)
 		go w.ring(login, call, l) // the connection waits for this function
 	})
 	m.callers.Store(AccountID("whatsapp", login.ID), caller(w))
@@ -51,43 +52,136 @@ func (m *Manager) hearWhatsAppCalls(login *bridgev2.UserLogin, wa *whatsapp.What
 func (w *waCaller) ring(login *bridgev2.UserLogin, call *meowcaller.Call, l *waCall) {
 	ctx, stop := context.WithTimeout(w.m.ctx, 10*time.Second)
 	defer stop()
-	// A chat goes by the hidden ID of the person when there is one, and else by the number.
-	jids := []types.JID{call.Peer().ToNonAD()}
-	if jids[0].Server == types.DefaultUserServer {
-		if lid, err := w.cli.Store.LIDs.GetLIDForPN(ctx, jids[0]); err == nil && !lid.IsEmpty() {
-			jids = []types.JID{lid.ToNonAD(), jids[0]}
-		}
-	} else if pn, err := w.cli.Store.LIDs.GetPNForLID(ctx, jids[0]); err == nil && !pn.IsEmpty() {
-		jids = append(jids, pn.ToNonAD())
-	}
-	keys := make([]networkid.PortalID, len(jids))
-	for i, jid := range jids {
+	who := w.known(ctx, call.Peer())
+	keys := make([]networkid.PortalID, len(who))
+	for i, jid := range who {
 		keys[i] = waid.MakePortalID(jid)
 	}
-	info := w.m.whoCalls(ctx, login, "whatsapp", waid.MakeUserID(jids[0]), keys)
-	info.Video, info.PeerVideo = call.IsVideo(), call.IsVideo()
-	line := store.NewMessage{SenderID: string(waid.MakeUserID(jids[0])), SenderName: info.Name}
+	from, chatOf := waid.MakeUserID(who[0]), who[0]
+	if group := call.GroupJID(); !group.IsEmpty() {
+		keys, chatOf = []networkid.PortalID{waid.MakePortalID(group)}, group
+	}
+	info := w.m.whoCalls(ctx, login, "whatsapp", from, keys)
+	info.Video = call.IsVideo()
+	line := store.NewMessage{SenderID: string(from), SenderName: info.Name}
+	if call.IsGroup() {
+		info.Group = true
+		if name := l.roster.describe([]string{line.SenderID})[line.SenderID].Name; name != "" {
+			line.SenderName = name
+		}
+	} else {
+		info.PeerVideo = info.Video
+	}
 	if chat, err := w.m.store.GetChat(ctx, info.ChatID); err == nil {
 		// The connector gives a call this ID too, see handleWACallStart there, so there is one line.
-		fake := waid.MakeFakeMessageID(jids[0], jids[0], "call-"+call.ID())
+		fake := waid.MakeFakeMessageID(chatOf, who[0], "call-"+call.ID())
 		line.ID = MessageIDFromEvent(id.EventID("$" + hashID(chat.RoomID, string(fake), "")))
 		w.m.ownCalls.Store(line.ID, true)
 	}
 	go w.m.keepLine(l.open(info), line)
 }
 
-func (w *waCaller) place(ctx context.Context, portal *bridgev2.Portal, info model.Call) (*calls.Call, error) {
-	to := waid.ParseUserID(portal.OtherUserID)
-	call, err := w.out.CallWithOptions(ctx, to.String(), meowcaller.CallOptions{Video: info.Video})
+// known gives the names that WhatsApp has for somebody. A chat goes by the hidden ID of the person
+// when there is one, and else by the number.
+func (w *waCaller) known(ctx context.Context, jid types.JID) []types.JID {
+	jid = jid.ToNonAD()
+	if jid.Server == types.DefaultUserServer {
+		if lid, err := w.cli.Store.LIDs.GetLIDForPN(ctx, jid); err == nil && !lid.IsEmpty() {
+			return []types.JID{lid.ToNonAD(), jid}
+		}
+	} else if pn, err := w.cli.Store.LIDs.GetPNForLID(ctx, jid); err == nil && !pn.IsEmpty() {
+		return []types.JID{jid, pn.ToNonAD()}
+	}
+	return []types.JID{jid}
+}
+
+// waMost is how many others WhatsApp lets into one call.
+const waMost = 31
+
+func (w *waCaller) groups(portal *bridgev2.Portal) bool {
+	jid, err := waid.ParsePortalID(portal.ID)
+	meta, _ := portal.Metadata.(*waid.PortalMetadata)
+	return err == nil && jid.Server == types.GroupServer && (meta == nil || !meta.CommunityAnnouncementGroup && meta.TopicID == "")
+}
+
+func (w *waCaller) place(ctx context.Context, portal *bridgev2.Portal, info model.Call, people []string) (*calls.Call, error) {
+	var call *meowcaller.Call
+	var err error
+	if portal.OtherUserID != "" {
+		call, err = w.out.CallWithOptions(ctx, waid.ParseUserID(portal.OtherUserID).String(), meowcaller.CallOptions{Video: info.Video})
+	} else {
+		call, err = w.placeGroup(ctx, portal, &info, people)
+	}
+	if errors.Is(err, errTooMany) || errors.Is(err, errNobody) {
+		return nil, err
+	}
 	if err != nil {
 		// What the library says can have the number in it.
 		w.m.log.Warn().Str("kind", fmt.Sprintf("%T", err)).Msg("A WhatsApp call could not be placed")
 		return nil, fmt.Errorf("WhatsApp did not take the call. Try again in a moment")
 	}
-	info.PeerVideo = info.Video // it says so when that changes
-	c := newWACall(w.m, call).open(info)
+	info.PeerVideo = info.Video && !info.Group // it says so when that changes
+	c := w.listen(call).open(info)
 	go w.m.keepLine(c, store.NewMessage{ID: "m" + hashID("call", info.AccountID, call.ID())})
 	return c, nil
+}
+
+var errNobody = errors.New("There is nobody else in this group to call")
+
+func (w *waCaller) placeGroup(ctx context.Context, portal *bridgev2.Portal, info *model.Call, people []string) (*meowcaller.Call, error) {
+	group, err := waid.ParsePortalID(portal.ID)
+	if err != nil {
+		return nil, err
+	}
+	var to []string
+	for _, id := range people {
+		to = append(to, waid.ParseUserID(networkid.UserID(id)).String())
+	}
+	if len(to) == 0 {
+		if to, err = w.out.GroupTargets(ctx, group); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case len(to) > waMost:
+		return nil, errTooMany
+	case len(to) == 0:
+		return nil, errNobody
+	case len(to) == 1: // WhatsApp has no group calls with two people
+		jid, err := types.ParseJID(to[0])
+		if err != nil {
+			return nil, err
+		}
+		id := string(waid.MakeUserID(w.known(ctx, jid)[0]))
+		if who := w.describe([]string{id})[id]; who.Name != "" {
+			info.Name, info.AvatarURL = who.Name, who.AvatarURL
+		}
+		return w.out.CallWithOptions(ctx, to[0], meowcaller.CallOptions{Video: info.Video})
+	}
+	info.Group = true
+	return w.out.GroupCallWithOptions(ctx, to, meowcaller.GroupCallOptions{GroupJID: group.String(), Video: info.Video})
+}
+
+func (w *waCaller) describe(ids []string) map[string]model.Person {
+	ctx, stop := context.WithTimeout(w.m.ctx, 5*time.Second)
+	defer stop()
+	found, err := w.m.describe(ctx, "whatsapp", ids)
+	if err != nil {
+		w.m.log.Warn().Err(err).Msg("Could not look up who is in a call")
+	}
+	return found
+}
+
+// listen follows a call, with what this account knows of people.
+func (w *waCaller) listen(call *meowcaller.Call) *waCall {
+	l := newWACall(w.m, call)
+	l.roster.describe = w.describe
+	l.own = func(jid types.JID) bool {
+		jid = jid.ToNonAD()
+		return jid == w.cli.Store.GetLID().ToNonAD() || jid == w.cli.Store.GetJID().ToNonAD()
+	}
+	call.OnGroupState(func(meowcaller.GroupCallState) { l.group() })
+	return l
 }
 
 // waCall is one WhatsApp call.
@@ -106,14 +200,25 @@ type waCall struct {
 	// told that, which is better than the message about their camera.
 	camera, screen, turnedBy bool
 	turn                     int
+
+	// roster has the people of a group call, see calls_whatsapp_group.go. own says who is the user.
+	roster *roster
+	own    func(jid types.JID) bool
+	turns  sync.Mutex // one change of the list at a time
+	alone  *time.Timer
 }
 
 // newWACall listens at once: a caller can give up before Atrium knows who it was.
 func newWACall(m *Manager, call *meowcaller.Call) *waCall {
-	l := &waCall{m: m, call: call, camera: call.IsVideo()}
+	l := &waCall{m: m, call: call, camera: call.IsVideo(), roster: newRoster(nil), own: func(types.JID) bool { return false }}
 	call.OnEnd(l.closed)
 	call.OnPeerAccept(func() { l.with(func(c *calls.Call) { c.Progress(calls.Connecting) }) })
-	call.OnReady(func() { l.with(func(c *calls.Call) { c.Progress(calls.Active) }) })
+	call.OnReady(func() {
+		l.with(func(c *calls.Call) {
+			c.Progress(calls.Active)
+			c.Update(func(i *model.Call) { i.CanAdd = true })
+		})
+	})
 	call.OnMuteState(func(muted bool) {
 		l.with(func(c *calls.Call) { c.Update(func(i *model.Call) { i.PeerMuted = muted }) })
 	})
@@ -124,6 +229,9 @@ func newWACall(m *Manager, call *meowcaller.Call) *waCall {
 		l.with(func(c *calls.Call) { c.Push(calls.Frame{Kind: calls.Audio, Data: toPCM(frame)}) })
 	}))
 	call.ReceiveVideo(waPicture{l})
+	call.OnParticipantMedia(l.told)
+	call.OnParticipantVideoFrame(l.sees)
+	call.OnInviteFailed(func(jid types.JID) { l.refused(string(waid.MakeUserID(jid))) })
 	call.Play(&l.mic)
 	return l
 }
@@ -136,6 +244,8 @@ func (l *waCall) open(info model.Call) *calls.Call {
 	l.mu.Unlock()
 	if over {
 		c.Close(l.reason(reason))
+	} else if info.Group || l.call.IsGroup() {
+		go l.group() // what came in before somebody could be told
 	}
 	return c
 }
@@ -203,6 +313,10 @@ func (l *waCall) shares(s meowcaller.ScreenShareState) {
 	if s.Own {
 		return
 	}
+	if l.call.IsGroup() {
+		l.about(s.Participant, func(m *member) { m.screen = s.Active })
+		return
+	}
 	l.mu.Lock()
 	l.screen = s.Active
 	l.mu.Unlock()
@@ -222,6 +336,9 @@ func (l *waCall) show() {
 type waPicture struct{ l *waCall }
 
 func (p waPicture) WriteVideo(au []byte) error {
+	if p.l.call.IsGroup() {
+		return nil // see waCall.sees
+	}
 	p.l.with(func(c *calls.Call) {
 		c.Push(calls.Frame{Kind: calls.Video, Key: hasKeyPicture(au), Data: append([]byte(nil), au...)})
 	})
@@ -230,6 +347,9 @@ func (p waPicture) WriteVideo(au []byte) error {
 
 // SetOrientation hears from the pictures themselves how they have to be turned.
 func (p waPicture) SetOrientation(quarters int) {
+	if p.l.call.IsGroup() {
+		return
+	}
 	p.l.mu.Lock()
 	p.l.turn, p.l.turnedBy = quarters&3, true
 	p.l.mu.Unlock()

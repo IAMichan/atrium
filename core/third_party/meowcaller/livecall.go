@@ -51,6 +51,9 @@ type Call struct {
 	handRaises                map[types.JID]bool
 	onScreenShare             func(ScreenShareState)
 	screenShares              map[types.JID]ScreenShareState
+	onParticipant             func(ParticipantMedia) // see atrium_group.go
+	onInviteFailed            func(types.JID)
+	groupJID                  types.JID
 }
 
 // GroupCallState is a sanitized group-call roster. Transaction zero may contain

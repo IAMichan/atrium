@@ -181,15 +181,7 @@ func (m *Manager) Members(ctx context.Context, chat *model.Chat) ([]model.Person
 	for i := range people {
 		p := &people[i]
 		p.Admin = admin[p.ID]
-		if p.Name == "" {
-			if ghost, err := nb.br.GetExistingGhostByID(ctx, networkid.UserID(p.ID)); err == nil && ghost != nil {
-				p.Name, p.Handle = ghost.Name, ghostHandle(ghost)
-				p.AvatarURL = model.MediaURL(nb.mx.realPhoto(mediaIDFromURI(ghost.AvatarMXC)))
-			}
-		}
-		if p.Name == "" {
-			p.Name = firstNonEmpty(p.Handle, "Unknown")
-		}
+		nb.nameGhost(ctx, p)
 		// The store knows every account of the user on the network as "me". In a chat that is only
 		// its own account: another account of theirs is a member like anyone else.
 		if receiver != "" {

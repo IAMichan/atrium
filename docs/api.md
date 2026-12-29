@@ -384,24 +384,27 @@ Search reads filters from `q`: `from:sanne`, `in:whatsapp`, `has:photo` (also `v
 
 ### Calls
 
-Voice and video calls with one person, where `capabilities.call` and `capabilities.video_call` of the chat are `true`: direct chats on WhatsApp and Telegram.
+Voice and video calls where `capabilities.call` and `capabilities.video_call` of the chat are `true`: direct chats and groups on WhatsApp and Telegram.
 
 | Route | Body | Answer |
 | --- | --- | --- |
 | `GET /v1/calls` | | List of `Call`: the calls that ring or are going on. |
 | `GET /v1/calls/history` | query `missed=true`, `q`, `network`, `limit`, `cursor` | `{messages, next_cursor}`: the calls that are over, newest first, as `Message` with `chat_title`. |
-| `POST /v1/chats/{id}/call` | `{client, video?}` | The `Call`. It rings at the other person. `409 in_call` when this client has a call already. |
+| `POST /v1/chats/{id}/call` | `{client, video?, people?}` | The `Call`. It rings at the other person. In a WhatsApp group it rings at everybody, or at `people` (IDs of `Person`), at most 31. In a Telegram group it joins the call that goes on, or starts one, and nobody's phone rings; `people` does nothing there. `409 in_call` when this client has a call already. |
 | `POST /v1/calls/{id}/answer` | `{client}` | The `Call`. `409 call_elsewhere` when another client was first, `410 call_over` when it is over. |
 | `POST /v1/calls/{id}/hangup` | `{client}` | `204`. Hangs up, or declines a call that rings. |
+| `POST /v1/calls/{id}/people` | `{client, people}` | `204`. Asks more people to join, when `can_add` of the call is `true`. Who could not be asked after all comes as a signal `not_added` with a `name`. |
 | `PATCH /v1/calls/{id}` | `{client, muted?, camera?, screen?}` | `204`. Tells the other person that the microphone or the camera is on or off, or that the picture is a shared screen. A screen goes in the place of the camera, so send `camera: true` with `screen: true`. |
 | `GET /v1/calls/{id}/media` | query `client`, `acked` | What came in since the last time, as frames. It waits up to 10 seconds, so ask again right away. A client that stops asking for 20 seconds has hung up. |
 | `POST /v1/calls/{id}/media` | query `client`, frames | `204`. At most 4 MB. |
 
 `client` is a name of 8 to 64 characters that an app makes up when it starts. The app that called or answered has the sound; for the others the call is only something that is going on.
 
-A `Call` is `{id, account_id, network, chat_id?, name, avatar_url?, video, outgoing, state, reason?, media, client?, created_at, started_at?, peer_muted, peer_video, peer_rotation?}`. `state` is `ringing`, `connecting`, `active` or `ended`. With `media: "frames"` (WhatsApp) sound and picture go through the core. With `"webrtc"` (Telegram) the app connects to the other person itself and only the signals for that go through the core; `acked` is the number of the last signal that arrived.
+A `Call` is `{id, account_id, network, chat_id?, name, avatar_url?, video, outgoing, state, reason?, media, client?, created_at, started_at?, peer_muted, peer_video, peer_rotation?, group?, people?, can_add?, add_members_only?, silenced?}`. `state` is `ringing`, `connecting`, `active` or `ended`. With `media: "frames"` (WhatsApp) sound and picture go through the core. With `"webrtc"` (Telegram) the app connects to the other person, or to the server for the call of a group, itself and only the signals for that go through the core; `acked` is the number of the last signal that arrived.
 
-A frame is one byte for its kind, one for flags (`1`: a key frame), the length and a stamp (4 bytes each, big endian) and the content. `core/internal/calls/frame.go` has the kinds.
+With `group` there can be more than one other person: `people` has them as `{id, name, avatar_url?, state, muted?, video?, rotation?, stream}`, with `ringing` or `connected` as `state`, and the `peer_` fields say nothing. A WhatsApp call with one person becomes such a call when somebody is added. With `add_members_only` only members of the group can be added, and `silenced` says that an admin turned off the microphone of the user.
+
+A frame is one byte for its kind, one for flags (`1`: a key frame), the length and a stamp (4 bytes each, big endian) and the content. `core/internal/calls/frame.go` has the kinds. In a group call the stamp of a picture that comes in is the `stream` of the person it is of.
 
 ### Labels, reminders and scheduled messages
 

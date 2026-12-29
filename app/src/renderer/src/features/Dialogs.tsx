@@ -10,6 +10,7 @@ import {
   NewChatDialog,
   RenameDialog,
 } from './dialogs/ChatDialogs'
+import { AddToCallDialog, CallGroupDialog } from './dialogs/CallDialogs'
 import { JoinRequestsDialog, TopicDialog } from './dialogs/GroupDialogs'
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
 import { EditChatDialog } from './dialogs/EditChat'
@@ -60,6 +61,10 @@ export function Dialogs() {
       return <CoderDialog chatId={dialog.chatId} />
     case 'add-member':
       return <AddMemberDialog chatId={dialog.chatId} />
+    case 'call-group':
+      return <CallGroupDialog chatId={dialog.chatId} video={dialog.video} />
+    case 'call-add':
+      return <AddToCallDialog />
     case 'topic':
       return <TopicDialog chatId={dialog.chatId} />
     case 'join-requests':

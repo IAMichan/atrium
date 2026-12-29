@@ -34,7 +34,7 @@ Atrium is local-first. This page says exactly what is stored where and what leav
 
 You see the place before you send it, and Atrium keeps it nowhere else.
 
-**Calls.** The microphone, and the camera in a video call, are only on during a call. Atrium records nothing; it keeps who called, when and how long in the chat. A WhatsApp call goes through the servers of WhatsApp. A Telegram call goes straight to the other person when the privacy settings on both sides allow it, and that person can then see your IP address, as in Telegram's own app. If you do not want that, turn off peer-to-peer calls in the privacy settings of Telegram: the call then goes through its servers.
+**Calls.** The microphone, and the camera in a video call, are only on during a call. Atrium records nothing; it keeps who called, when and how long in the chat. A WhatsApp call goes through the servers of WhatsApp. A Telegram call goes straight to the other person when the privacy settings on both sides allow it, and that person can then see your IP address, as in Telegram's own app. If you do not want that, turn off peer-to-peer calls in the privacy settings of Telegram: the call then goes through its servers. The call of a Telegram group always goes through those servers, and is not end-to-end encrypted, as in Telegram's own app.
 
 Reading your accounts from Beeper stays on this computer: Atrium asks the Beeper app itself, after you approve it there, takes only the list of accounts and gives the access back. See [switching.md](switching.md).
 

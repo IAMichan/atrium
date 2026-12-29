@@ -145,6 +145,9 @@ export type DialogState =
   | { type: 'topic'; chatId: string }
   | { type: 'join-requests'; chatId: string }
   | { type: 'add-member'; chatId: string }
+  | { type: 'call-group'; chatId: string; video: boolean }
+  /** Into the call that goes on in this window. */
+  | { type: 'call-add' }
   | { type: 'bookmarks' }
   | { type: 'reminders' }
   | { type: 'shortcuts' }

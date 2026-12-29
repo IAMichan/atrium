@@ -577,8 +577,11 @@ export function createHttpClient(
         missed: missed ? 'true' : undefined,
       }),
     /** `client` names this window: only it gets the sound of the call. */
-    startCall: (chatId: string, client: string, video: boolean) =>
-      post<Call>(chat(chatId, '/call'), { client, video }),
+    startCall: (chatId: string, client: string, video: boolean, people?: string[]) =>
+      post<Call>(chat(chatId, '/call'), { client, video, ...(people && { people }) }),
+    /** Asks more people to join a call. */
+    addToCall: (id: string, client: string, people: string[]) =>
+      post<void>(call(id, '/people'), { client, people }),
     answerCall: (id: string, client: string) => post<Call>(call(id, '/answer'), { client }),
     /** Also declines a call that rings. */
     hangUpCall: (id: string, client: string) => post<void>(call(id, '/hangup'), { client }),

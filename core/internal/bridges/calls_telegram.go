@@ -60,6 +60,9 @@ func (c *tgConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 	t.hash = func(ctx context.Context, user int64) (int64, error) {
 		return tc.ScopedStore.GetAccessHash(ctx, ids.PeerTypeUser, user)
 	}
+	t.channelHash = func(ctx context.Context, channel int64) (int64, error) {
+		return tc.ScopedStore.GetAccessHash(ctx, ids.PeerTypeChannel, channel)
+	}
 	t.news = news
 	t.who = func(ctx context.Context, user int64) model.Call {
 		return c.m.whoCalls(ctx, login, "telegram", ids.MakeUserID(user), []networkid.PortalID{ids.MakePortalID(ids.PeerTypeUser, user)})
@@ -70,6 +73,14 @@ func (c *tgConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 	})
 	updates.OnPhoneCallSignalingData(func(_ context.Context, _ tg.Entities, u *tg.UpdatePhoneCallSignalingData) error {
 		t.do(func() { t.heard(u.PhoneCallID, u.Data) })
+		return nil
+	})
+	updates.OnGroupCall(func(_ context.Context, _ tg.Entities, u *tg.UpdateGroupCall) error {
+		t.do(func() { t.changedRoom(u.Call) })
+		return nil
+	})
+	updates.OnGroupCallParticipants(func(_ context.Context, _ tg.Entities, u *tg.UpdateGroupCallParticipants) error {
+		t.do(func() { t.inRoom(u) })
 		return nil
 	})
 	old, _ := c.m.callers.Swap(AccountID("telegram", login.ID), caller(t))
@@ -99,6 +110,7 @@ type tgNews func(ctx context.Context, u tg.UpdatesClass) error
 
 // tgAPI is what calls need of Telegram.
 type tgAPI interface {
+	tgRoomAPI
 	MessagesGetDhConfig(ctx context.Context, r *tg.MessagesGetDhConfigRequest) (tg.MessagesDhConfigClass, error)
 	PhoneRequestCall(ctx context.Context, r *tg.PhoneRequestCallRequest) (*tg.PhonePhoneCall, error)
 	PhoneReceivedCall(ctx context.Context, peer tg.InputPhoneCall) (bool, error)
@@ -116,14 +128,17 @@ type tgCaller struct {
 	api  tgAPI
 	self int64
 	hash func(ctx context.Context, user int64) (int64, error)
+	// channelHash is that of a large group.
+	channelHash func(ctx context.Context, channel int64) (int64, error)
 	// who finds the chat of somebody who calls.
 	who  func(ctx context.Context, user int64) model.Call
 	news tgNews
 
-	// jobs are done one after the other, in the order Telegram told about them. open belongs to
-	// them.
-	jobs chan func()
-	open map[int64]*tgCall
+	// jobs are done one after the other, in the order Telegram told about them. open and rooms
+	// belong to them.
+	jobs  chan func()
+	open  map[int64]*tgCall
+	rooms map[int64]*tgRoom
 
 	// ctx ends when the account gets a new client or goes away: this one gets no more news then.
 	ctx  context.Context //nolint:containedctx // it is the life of the caller
@@ -131,7 +146,7 @@ type tgCaller struct {
 }
 
 func newTGCaller(m *Manager, api tgAPI, self int64) *tgCaller {
-	t := &tgCaller{m: m, api: api, self: self, jobs: make(chan func(), 64), open: map[int64]*tgCall{}}
+	t := &tgCaller{m: m, api: api, self: self, jobs: make(chan func(), 64), open: map[int64]*tgCall{}, rooms: map[int64]*tgRoom{}}
 	t.ctx, t.stop = context.WithCancel(m.ctx)
 	go t.work()
 	return t
@@ -193,7 +208,10 @@ func tgProtocol() tg.PhoneCallProtocol {
 	return tg.PhoneCallProtocol{UDPP2P: true, UDPReflector: true, MinLayer: 65, MaxLayer: 92, LibraryVersions: tgcall.Versions}
 }
 
-func (t *tgCaller) place(ctx context.Context, portal *bridgev2.Portal, info model.Call) (*calls.Call, error) {
+func (t *tgCaller) place(ctx context.Context, portal *bridgev2.Portal, info model.Call, _ []string) (*calls.Call, error) {
+	if portal.OtherUserID == "" {
+		return t.placeRoom(ctx, portal, info)
+	}
 	kind, user, err := ids.ParseUserID(portal.OtherUserID)
 	if err != nil || kind != ids.PeerTypeUser {
 		return nil, errors.New("Atrium cannot call in this chat")

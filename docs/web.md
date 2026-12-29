@@ -268,7 +268,7 @@ computer you are at with one click, and locking together
 with the computer. A document opens in the page, not in a window of its own: it stays in the sandbox
 that keeps it away from your chats.
 
-You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
+Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
 that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.
 
 The browser also decides how long it remembers that Atrium may use your microphone and camera. The

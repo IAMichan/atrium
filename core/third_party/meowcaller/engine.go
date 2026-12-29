@@ -151,6 +151,8 @@ type engineCall struct {
 	// carries a relay allocation, so a relay migration is not left for the next
 	// keepalive tick.
 	relayNudge chan struct{}
+	// invites are the people who were asked to join a call that goes on, by the id of the message.
+	invites map[string]types.JID
 }
 
 // newEngine creates the engine for a Client.
@@ -624,7 +626,9 @@ func (e *engine) onOffer(ev *events.CallOffer) {
 		}
 	}
 	if isGroup {
-		e.onGroupOffer(ev, groupCallUpdateFromSignaling(*groupSnapshot))
+		if update := groupCallUpdateFromSignaling(*groupSnapshot); !e.knownGroupOffer(ev, update) {
+			e.onGroupOffer(ev, update)
+		}
 		return
 	}
 
@@ -708,7 +712,7 @@ func (e *engine) onGroupOffer(ev *events.CallOffer, update groupCallUpdate) {
 	if peer.IsEmpty() {
 		peer = ev.From
 	}
-	call := &Call{eng: e, id: ev.CallID, peer: peer, phase: CallPhaseRinging}
+	call := &Call{eng: e, id: ev.CallID, peer: peer, phase: CallPhaseRinging, groupJID: groupOfOffer(ev, update)}
 	isVideo := signaling.OfferHasVideo(ev.Data)
 	e.mu.Lock()
 	m := e.entry(ev.CallID)
@@ -1264,6 +1268,9 @@ func (e *engine) onCallAck(ack *waBinary.Node) {
 				Msg("server error ack on a call stanza; keeping the call")
 			return
 		}
+		if e.inviteRefused(callID, ack) {
+			return
+		}
 		e.c.log.Warn().Str("call_id", callID).Str("error_code", errCode).Msg("call rejected by server")
 		e.finishCall(callID, "server:"+errCode)
 		return
@@ -1332,6 +1339,9 @@ func (e *engine) onCallRaw(callNode *waBinary.Node) bool {
 		}
 		muteState := mv.String("mute-state")
 		muted := muteState == "1"
+		if e.participantMedia(callNode, callID, ParticipantMedia{Muted: &muted}) {
+			return false
+		}
 		// whatsmeow surfaces no mute event, so the peer's mute state is read here.
 		if m := e.lookup(callID); m != nil && m.call != nil {
 			if fn := m.call.onMuteStateFn(); fn != nil {
@@ -1349,7 +1359,9 @@ func (e *engine) onCallRaw(callNode *waBinary.Node) bool {
 		// (state=11) acceptance signal. whatsmeow's generic typeless ack does not satisfy the
 		// sender, which then cancels the upgrade after ~5s before streaming any video.
 		e.ackVideoStanza(callNode)
-		e.onVideoStanza(&kids[0])
+		if !e.participantVideo(callNode, &kids[0]) {
+			e.onVideoStanza(&kids[0])
+		}
 		return true
 	}
 	return false
