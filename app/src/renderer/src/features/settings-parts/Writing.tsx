@@ -4,6 +4,8 @@ import { newTxnId } from '@/lib/id'
 import { UNDO_SECONDS, snippetName, type Snippet } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { showCombo } from '@/lib/hotkeys'
+import { isTouch } from '@/lib/screen'
+import { KeyboardSettings } from './Keyboard'
 import { SecretRow, useCanSaveKeys } from './Extras'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
@@ -82,6 +84,8 @@ export function WritingSettings() {
         </Row>
       </Group>
       <Snippets />
+      {isTouch() && <KeyboardSettings />}
+
       <Group title="GIFs and style">
         <Row
           id="writing-style"

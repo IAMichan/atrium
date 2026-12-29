@@ -5,3 +5,5 @@ release
 dist
 package-lock.json
 electron.vite.config.mts.*
+# Lists of words, made by a program.
+src/renderer/src/features/keyboard/data

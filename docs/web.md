@@ -434,6 +434,37 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   iOS would otherwise sometimes leave its bar with the arrows over the message field. Your text stays;
   tap the field to write on. The desktop app has no on-screen keyboard, so nothing changes there.
 
+### The keyboard of Atrium
+
+You type with the keyboard of your phone. In a web app, iOS puts a bar with arrows and a check mark above
+it that nobody can take away. If you would rather not have that bar, choose the keyboard of Atrium itself under Settings,
+Writing, **Keyboard of Atrium**. The setting is there on a phone or tablet, or another screen that you
+mainly use with your fingers, and it goes along to your other devices.
+
+- It looks and works like the one of an iPhone: hold a letter for accents, hold the space bar to move the
+  cursor, tap Shift twice for capitals, slide from **123** to a character, or slide over the letters of a word.
+- It knows Dutch and English at the same time. Hold the emoji button for one language, for typing with
+  one hand, or to go back to the keyboard of your phone.
+- It corrects words by the words before it and by where your finger was. The button with ↩ gives back what you typed.
+  This happens on your phone: nothing you type goes to a server for it. Words that you use often stay on that phone until you sign
+  out, or until you tap **Forget**.
+- It does more than the one of an iPhone. It knows the names and words of the chat that is open, and expects its
+  language. In an empty field it has short answers to the last message, such as **Yes** and **No** to a question.
+  After a day it suggests the date. Tap in a word to put it right. Slide to the left from delete to erase
+  whole words, and tap the button with ↩ to get back what you erased. Hold a letter on the top row for its number.
+  It reads the chat for this on your phone only, and forgets it when you close the chat.
+- The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
+  cloud. Without one of these it says so.
+- In mail that you write, and in fields for passwords, codes, numbers and addresses, you keep the
+  keyboard of your phone. That can fill in passwords and codes, which a web app cannot.
+- It does not have what Apple keeps for its own keyboard: what your iPhone learned from you, other languages, Genmoji and
+  stickers, and Writing Tools. An iPhone with iOS 26.5 or newer ticks for a tap on a key, but
+  not for a swipe, for holding a key, or for the second of two thumbs.
+- With a real keyboard connected it goes away as soon as you type on that.
+
+The desktop app has the same keyboard for a computer that you use with your fingers. With a mouse or trackpad the
+setting is not there.
+
 Put Atrium on your home screen to open it like an app, without the bars of the browser: **Share, Add
 to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked
 there, because without it closing the app would sign you out.

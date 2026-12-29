@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { isOnKeys } from '@/lib/ownKeys'
 
 /** Closes a popover on an outside press or Escape. */
 export function useDismiss(
@@ -9,7 +10,7 @@ export function useDismiss(
   useEffect(() => {
     if (!open) return
     const onPointer = (event: PointerEvent): void => {
-      if (!ref.current?.contains(event.target as Node)) onClose()
+      if (!ref.current?.contains(event.target as Node) && !isOnKeys(event.target)) onClose()
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return

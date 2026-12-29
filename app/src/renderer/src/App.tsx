@@ -28,6 +28,7 @@ import { EventAlerts } from './features/calendar/EventAlerts'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
 import { SharedIn } from './features/SharedIn'
+import { KeyboardHost } from './features/keyboard/Host'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
 import { WebMailRequest } from './features/sync/WebMailRequest'
@@ -122,6 +123,7 @@ export function App() {
         </OverlayBoundary>
       )}
       <Overlays />
+      <KeyboardHost />
       {/* Not in a boundary of its own: a call that goes on without its window cannot be ended. */}
       {calls && <Calls />}
       <ErrorBoundary>

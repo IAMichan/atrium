@@ -3,7 +3,7 @@ import { exactShortcode } from '@/lib/emoji'
 
 /** Puts text into the field the way typing does, so Undo (Ctrl+Z) keeps working. */
 export function insertText(
-  el: HTMLTextAreaElement,
+  el: HTMLTextAreaElement | HTMLInputElement,
   text: string,
   from?: number,
   to?: number,
@@ -11,8 +11,8 @@ export function insertText(
   el.focus({ preventScroll: true })
   if (from !== undefined) el.setSelectionRange(from, to ?? from)
   if (document.execCommand('insertText', false, text)) return
-  const start = el.selectionStart
-  el.setRangeText(text, start, el.selectionEnd, 'end')
+  const start = el.selectionStart ?? el.value.length
+  el.setRangeText(text, start, el.selectionEnd ?? start, 'end')
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 

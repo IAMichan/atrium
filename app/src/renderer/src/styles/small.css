@@ -548,6 +548,10 @@
     padding-bottom: 0;
   }
 
+  :root[data-own-keys] .composer-wrap {
+    padding-bottom: 6px;
+  }
+
   /* The background goes on under the keyboard, but not below a dialog or the search for GIFs. */
   .thread-body:focus-within:not(:has(.add-panel.full)) {
     margin-bottom: calc(-1 * var(--under-keyboard, 0px));

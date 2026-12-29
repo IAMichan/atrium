@@ -417,6 +417,9 @@ const APP: Record<AppName, Setting<any>> = {
   rowSwipeLeft: oneOf('What swiping a chat to the left does.', ...CHAT_GESTURES),
   rowSwipeRight: oneOf('What swiping a chat to the right does.', ...CHAT_GESTURES),
   haptics: onOff('Let a phone tick when the user swipes, holds or taps a button.'),
+  ownKeyboard: onOff(
+    'Type on a phone with the keyboard of Atrium in place of the one of the phone. Dutch and English.',
+  ),
   enterSends: oneOf('Send with Enter, or with Ctrl or Cmd and Enter.', 'enter', 'mod'),
   formatBar: onOff('Show buttons for bold and the like on selected text.'),
   spellcheck: onOff('Check spelling in the message box.'),

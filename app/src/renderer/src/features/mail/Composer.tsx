@@ -399,6 +399,8 @@ function Form({ draft: d }: { draft: MailDraft }) {
   return (
     <section
       ref={root}
+      // The text of a mail has a layout, which the own keyboard cannot write in.
+      data-phone-keyboard
       className={`mail-reader mail-composer${dragging ? ' dropping' : ''}`}
       aria-label="New mail"
       onKeyDown={(e) => {
