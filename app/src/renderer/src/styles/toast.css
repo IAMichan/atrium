@@ -17,6 +17,13 @@
   font-size: var(--fs-base);
   animation: rise var(--dur) var(--ease);
   pointer-events: auto;
+  /* A finger swipes it away, in any direction (useThrowAway). */
+  touch-action: none;
+  transition: translate var(--glide, 0s) var(--glide-ease, ease);
+}
+
+.toast-held {
+  transition: none;
 }
 
 /* ---- Line: one sentence, with at most one button ---- */
