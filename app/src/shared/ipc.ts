@@ -211,6 +211,13 @@ export interface SignInChoices {
   auto: string | null
 }
 
+/** How signing in to one of several mailboxes went. Without 'done' a person has to go on. */
+export interface MailWebSignedIn {
+  id: string
+  /** 'missing': 1Password has no login with this address, or more than one. */
+  result: 'done' | 'partly' | 'stuck' | 'passkey' | 'missing'
+}
+
 /** Where the page goes in the window, in CSS pixels of the renderer. */
 export interface MailWebBounds {
   x: number
@@ -635,6 +642,11 @@ export interface AtriumBridge {
   mailWebLogins(id: string, address: string): Promise<SignInChoices>
   /** Signs in on the page with one of them, through the 1Password app. */
   mailWebSignIn(id: string, ref: string): Promise<'done' | 'partly' | 'stuck' | 'passkey'>
+  /**
+   * Signs in to every web mailbox that is signed out, at the same time and out of sight, with the
+   * login in 1Password that has its address. Rejects with a readable reason.
+   */
+  mailWebSignInAll(): Promise<MailWebSignedIn[]>
   /** Opens one message in the page of a mailbox, as soon as that is shown, and starts an answer. */
   mailWebOpen(
     id: string,
@@ -747,6 +759,7 @@ export const IPC = {
   mailWebFolder: 'atrium:mail-web-folder',
   mailWebLogins: 'atrium:mail-web-logins',
   mailWebSignIn: 'atrium:mail-web-sign-in',
+  mailWebSignInAll: 'atrium:mail-web-sign-in-all',
   mailWebSignOut: 'atrium:mail-web-sign-out',
   mailWebRun: 'atrium:mail-web-run',
   mailWebStates: 'atrium:mail-web-states',

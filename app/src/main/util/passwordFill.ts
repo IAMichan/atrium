@@ -146,6 +146,23 @@ export function parseSecrets(raw: unknown): Secrets | null {
 }
 
 /**
+ * What `op item get -` says about several logins, by the id of each: one object after another, and
+ * no list. Inside a text JSON has no line ends, so a line that starts with a brace starts the next.
+ */
+export function parseManySecrets(said: string): Map<string, Secrets> {
+  const found = new Map<string, Secrets>()
+  for (const part of said.split(/\r?\n(?=\{)/)) {
+    if (!part.trim()) continue
+    // Another version of the tool may make it a list after all.
+    for (const item of [JSON.parse(part)].flat() as ({ id?: unknown } | null)[]) {
+      const secrets = parseSecrets(item)
+      if (secrets && typeof item?.id === 'string') found.set(item.id, secrets)
+    }
+  }
+  return found
+}
+
+/**
  * Runs in the page: finds the field that is asked for now, puts the cursor in it and says which it
  * is. It reads no values and carries none. Only fields that can be seen count.
  */

@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory,together to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -540,6 +540,136 @@ const asWritten = (body) =>
     /^Hello Jan,\n+Is 5 < 6\?\n+\s*Yes & no\.\n+Kind regards, Me$/.test(body.trim()),
     `odd text: ${JSON.stringify(body)}`,
   )
+
+/** Plays the command line tool of 1Password, with a login for each of `users`. It writes down what it is asked. */
+function fakeOp(bin, users) {
+  const items = users.map(({ who, password, code, site = 'https://login.live.com' }, i) => ({
+    ...{
+      id: String(i).padStart(26, 'a'),
+      title: who,
+      additional_information: `${who}@example.com`,
+    },
+    urls: [{ href: site }],
+    fields: [
+      { purpose: 'USERNAME', value: `${who}@example.com` },
+      { purpose: 'PASSWORD', value: password },
+      ...(code ? [{ type: 'OTP', totp: code }] : []),
+    ],
+  }))
+  const log = join(bin, 'op-asked')
+  writeFileSync(log, '')
+  writeFileSync(
+    join(bin, 'op'),
+    `#!${process.execPath}
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+fs.appendFileSync(${JSON.stringify(log)}, args.slice(0, 3).join(' ') + '\\n')
+const items = ${JSON.stringify(items)}
+const say = (value) => console.log(JSON.stringify(value, null, 2))
+if (args[0] === 'account') say([{ account_uuid: 'A'.repeat(26) }])
+else if (args[1] === 'list') say(items.map(({ fields, ...item }) => item))
+else {
+  const ids = args[2] === '-' ? JSON.parse(fs.readFileSync(0, 'utf8')).map((i) => i.id) : [args[2]]
+  for (const id of ids) say(items.find((item) => item.id === id))
+}
+`,
+  )
+  chmodSync(join(bin, 'op'), 0o755)
+  return () => readFileSync(log, 'utf8').trim().split('\n')
+}
+
+// Signing in to many mailboxes with one press, with a 1Password that is played by a script.
+async function testTogether(display) {
+  const port = 9371
+  const google = 'https://accounts.google.com'
+  const users = Array.from({ length: 8 }, (_, i) => ({
+    who: `user${i}`,
+    password: `Pw "${i}" é`,
+    ...(i % 2 && { code: `12345${i}` }),
+  }))
+  users.push({ who: 'gina', password: 'g', site: google }, { who: 'phone', password: 'p' })
+  const known = Object.fromEntries(
+    users.map(({ who, password, code }) => [who, { password, code }]),
+  )
+  known.phone.phone = true
+  known.nobody = { password: 'x' }
+  known.changed = { password: 'new' }
+  const app = await start('together', port, display, known)
+  const asked = fakeOp(join(temp, 'together-bin'), [...users, { who: 'changed', password: 'old' }])
+  const page = await app.open()
+  const all = Object.keys(known)
+  const boxes = [
+    ...all.map((id) => box(id, id === 'gina' ? 'gmail-web' : 'outlook')),
+    box('shared', 'outlook', {
+      url: `${HOME.outlook}shared@example.com/`,
+      session: 'user0',
+      account: 'user0@example.com',
+    }),
+  ]
+  const signedOut = async () => {
+    for (const { id } of boxes.filter((b) => b.id !== 'shared')) {
+      await page.evaluate(`window.atrium.mailWebSignOut('${id}')`)
+      await page.until(id, 'signed_out')
+    }
+  }
+  try {
+    await page.sync(boxes, { awake: 2, checkMinutes: 0 })
+    await signedOut()
+    // One of them is on the screen, where it asks for the sign-in.
+    await page.show('user1')
+    await app.step('all mailboxes sign in at the same time', async () => {
+      const from = Date.now()
+      let most = 0
+      let busy = true
+      const watch = (async () => {
+        while (busy) {
+          const open = await targets(port)
+          most = Math.max(most, open.filter((t) => /login\.|accounts\.|sign-in/.test(t.url)).length)
+          await sleep(50)
+        }
+      })()
+      const told = await page.evaluate('window.atrium.mailWebSignInAll()')
+      busy = false
+      await watch
+      const result = Object.fromEntries(told.map((t) => [t.id, t.result]))
+      const want = Object.fromEntries(all.map((id) => [id, 'done']))
+      Object.assign(want, { phone: 'partly', nobody: 'missing', changed: 'stuck' })
+      same(Object.entries(result).sort(), Object.entries(want).sort(), 'results')
+      assert(most > 2, `only ${most} pages at once`)
+      return `${most} pages at once, ${((Date.now() - from) / 1000).toFixed(1)} s`
+    })
+    await app.step('1Password is asked for each round, not for each mailbox', async () => {
+      const [accounts, list, ...rounds] = asked()
+      same([accounts, list], ['account list --format', 'item list --account'], 'questions')
+      // At most ten at once, and fewer when this computer is short of memory.
+      assert(rounds.length >= 2 && rounds.length < 6, `${rounds.length} rounds`)
+      same([...new Set(rounds)], ['item get -'], 'rounds')
+      return `${rounds.length} rounds`
+    })
+    await app.step(
+      'the page on the screen and shared mailboxes go on, the others wait',
+      async () => {
+        await page.until('user1', 'ready')
+        assert((await page.state('shared')).status !== 'signed_out', 'the shared one still waits')
+        for (const id of ['phone', 'nobody', 'changed']) await page.until(id, 'signed_out')
+      },
+    )
+    await app.step('no hidden page stays, and the mail of each mailbox is there', async () => {
+      await page.poll(
+        async () => (await targets(port)).every((t) => !/sign-in|login\./.test(t.url)),
+        'the pages to go',
+      )
+      await page.evaluate('window.atrium.mailWebHide()')
+      for (const id of ['user0', 'user7']) {
+        const { messages } = await page.run(id, 'list')
+        assert(messages[0].subject.endsWith(`of ${id}`), `${id} shows ${messages[0].subject}`)
+      }
+    })
+  } finally {
+    await page.close()
+    app.server.stop()
+  }
+}
 
 /** A part that does jobs: signs in as each user, then looks at none of them. */
 const jobPart = (name, port, users, more, test) => async (display) => {
@@ -2333,6 +2463,7 @@ const parts = Object.entries({
     'gmail-archive': testGmailArchive,
     inbox: testInbox,
     other: testOther,
+    together: testTogether,
   },
   ...{ refuse: testUnseen('refuse', 9357, 'refuse', 0), lost: testUnseen('lost', 9358, 'lost', 1) },
 }).filter(([name]) => !only || only.includes(name))

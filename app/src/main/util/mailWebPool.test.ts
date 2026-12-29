@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pagesFor, pagesNow, pagesToEnd } from './mailWebPool'
+import { pagesFor, pagesNow, pagesToEnd, signInsAtOnce } from './mailWebPool'
 
 const page = (id: string, lastUsed: number, more = {}) => ({
   ...{ id, lastUsed, visible: false, busy: false },
@@ -29,6 +29,12 @@ describe('pagesNow', () => {
     expect(now(3, 3500)).toBe(3)
     expect(now(3, 3700)).toBe(4)
   })
+})
+
+it('signs in to ten mailboxes at once, and to fewer when the computer is short of memory', () => {
+  const at = (freeMb: number): number =>
+    signInsAtOnce({ total: 32_000 * 1024 ** 2, free: freeMb * 1024 ** 2 })
+  expect([20_000, 4300, 0].map(at)).toEqual([10, 5, 2])
 })
 
 describe('pagesToEnd', () => {

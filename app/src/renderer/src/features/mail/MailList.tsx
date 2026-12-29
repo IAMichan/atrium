@@ -63,6 +63,7 @@ import { mailboxOf } from './role'
 import { ContextMenu } from '../RowMenu'
 import { MailFace } from './MailFace'
 import { signInAtBox } from './signIn'
+import { SignInAll } from './SignInAll'
 
 const FILTERS: { id: MailFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -441,6 +442,7 @@ function Empty({ searching }: { searching: boolean }) {
             ? 'You do this once for each mailbox.'
             : 'Open it, and its newest mail shows here too.'}
         </p>
+        {signIn && <SignInAll />}
         <div className="mail-waiting">
           {waiting.map((b) => (
             <button

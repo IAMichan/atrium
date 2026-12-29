@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sign in to all your web mailboxes at once with 1Password: when two or more are signed out, **Sign in to all with 1Password** stands above your mailboxes. Atrium asks 1Password once for each 1Password account, signs in to up to ten mailboxes at the same time, and tells which ones still need you, such as for a tap on your phone ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - Your mailboxes can be in the Cloud, or on an always-on Atrium of your own. Your mail then works on all your computers and in the browser, also when your computers are off. Move them all at once in Settings, Accounts, **Move your mailboxes to the Cloud**, or one with a right-click in Mail. A new mailbox can go there at once. Planned and snoozed mail, rules and signatures go along. Outlook and Gmail in their own web page stay on the computer. The Cloud and the app both need this version ([docs/mail.md](docs/mail.md#in-the-cloud)).
 - Use a sound file of your own for new messages, such as an mp3: Settings, Notifications, **Add your own sound**. You can also choose it for one chat. Atrium makes a loud file softer and plays at most 10 seconds. The file stays on the device where you added it; your other devices play Soft instead.
 - The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.

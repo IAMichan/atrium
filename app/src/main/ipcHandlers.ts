@@ -371,6 +371,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleWhole(IPC.mailWebStates, () => mailWeb.allStates())
   handleWhole(IPC.mailWebLogins, (id: unknown, address: unknown) => mailWeb.logins(id, address))
   handleWhole(IPC.mailWebSignIn, (id: unknown, ref: unknown) => mailWeb.signInWith(id, ref))
+  handleWhole(IPC.mailWebSignInAll, () => mailWeb.signInAll())
   handleWhole(IPC.mailWebFolder, (id: unknown, key: unknown, change: unknown) =>
     mailWeb.openFolder(id, key, change),
   )

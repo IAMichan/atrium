@@ -1,5 +1,5 @@
 import { freemem, totalmem } from 'node:os'
-import { BrowserWindow, WebContentsView, net } from 'electron'
+import { BrowserWindow, WebContentsView, net, type Session } from 'electron'
 import type {
   MailWebAnswer,
   MailWebBounds,
@@ -11,6 +11,7 @@ import type {
   MailWebPhotos,
   MailWebRecent,
   MailWebSettings,
+  MailWebSignedIn,
   MailWebState,
   MailWebWhole,
   SignInChoices,
@@ -18,9 +19,9 @@ import type {
 import { openTree, toFolder } from './mailWebFolders'
 import { Final, MailJob, RECENT, SENT_PAGE_MS, type JobPage, type Part } from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
-import { pickAccount, signIn, type SignInResult } from './mailWebSignIn'
+import { asksSignIn, pickAccount, signIn, type SignInResult } from './mailWebSignIn'
 import { OnePassword } from './onePassword'
-import { choicesFor, isRef, sameSite } from './util/passwordFill'
+import { choicesFor, isRef, sameSite, type Secrets } from './util/passwordFill'
 import {
   clearMailSession,
   guardHelper,
@@ -37,7 +38,7 @@ import {
   parseMailBounds,
   parseMailSettings,
 } from './util/mailWebArgs'
-import { pagesFor, pagesNow, pagesToEnd } from './util/mailWebPool'
+import { pagesFor, pagesNow, pagesToEnd, signInsAtOnce } from './util/mailWebPool'
 import {
   inboxTabs,
   inboxTotal,
@@ -62,6 +63,7 @@ import {
   isHttps,
   messageUrl,
   onProvider,
+  signInSite,
   signInUrl,
   viewBounds,
 } from './util/mailWebUrls'
@@ -99,6 +101,9 @@ const FIRST_CHECK_MS = 2000
 /** Between two pages that open by themselves, so the computer stays quick. */
 const WAKE_GAP_MS = 400
 const CHECK_PAGE_MS = 40_000
+/** Signing in to several mailboxes: until their pages ask for it, and until the mail is there after it. */
+const ASKS_MS = 20_000
+const MAIL_THERE_MS = 25_000
 /** How long reading the inbox may take on top of the check. */
 const RECENT_MS = 25_000
 /** The core waits 60 s for a job. Later than that nobody hears the answer, so nothing may start. */
@@ -400,6 +405,159 @@ export class MailWeb {
     } finally {
       this.signingIn = false
     }
+  }
+
+  /** The hidden pages of `signInAll`. */
+  private readonly signInWindows = new Set<BrowserWindow>()
+
+  /**
+   * Signs in to every mailbox that is signed out, at the same time, each in a hidden page of its own.
+   * A login is only used when it is the only one with the address of that mailbox; what needs more
+   * than that, such as a tap on a phone, is for the person.
+   */
+  async signInAll(): Promise<MailWebSignedIn[]> {
+    if (this.signingIn) throw new Error('Atrium is already signing in.')
+    this.signingIn = true
+    const told: MailWebSignedIn[] = []
+    try {
+      const boxes = this.signedOutBoxes()
+      if (boxes.length === 0) return []
+      const refs = await this.passwords.loginsFor(
+        boxes.map((box) => ({ url: signInSite(box), address: box.account ?? '' })),
+      )
+      const ready: { box: MailWebBox; ref: string }[] = []
+      boxes.forEach((box, i) => {
+        const ref = refs[i]
+        if (ref) ready.push({ box, ref })
+        else told.push({ id: box.id, result: 'missing' })
+      })
+      // What macOS calls free leaves out most of what a program can get.
+      const free = process.platform === 'darwin' ? totalmem() : freemem()
+      const atOnce = signInsAtOnce({ total: totalmem(), free })
+      for (let i = 0; i < ready.length; i += atOnce) {
+        const some = ready.slice(i, i + atOnce)
+        try {
+          told.push(...(await this.signInTogether(some)))
+        } catch (error) {
+          // What was done before stays done, and is told.
+          if (!told.some(({ result }) => result === 'done')) throw error
+          told.push(...ready.slice(i).map(({ box }) => ({ id: box.id, result: 'partly' as const })))
+          break
+        }
+      }
+      return told
+    } finally {
+      this.signingIn = false
+      if (told.some(({ result }) => result === 'done')) this.checkNow()
+    }
+  }
+
+  /** Also while its page opens: until that shows mail, nothing says that it is signed in again. */
+  private waitsForSignIn(id: string): boolean {
+    const { status } = this.state(id)
+    return status === 'signed_out' || (status === 'loading' && this.signedOutAt.has(id))
+  }
+
+  /** One for each sign-in: mailboxes that share one come along. */
+  private signedOutBoxes(): MailWebBox[] {
+    const found = new Map<string, MailWebBox>()
+    for (const box of this.boxes.values()) {
+      if (!this.waitsForSignIn(box.id)) continue
+      if (!found.has(box.session) || box.id === box.session) found.set(box.session, box)
+    }
+    return [...found.values()]
+  }
+
+  private async signInTogether(
+    list: { box: MailWebBox; ref: string }[],
+  ): Promise<MailWebSignedIn[]> {
+    const pages: { box: MailWebBox; ref: string; win: BrowserWindow; page: MailPage }[] = []
+    try {
+      for (const { box, ref } of list) {
+        const win = this.hiddenWindow(await mailSession(box.session), box, PAGE_SIZE)
+        this.signInWindows.add(win)
+        pages.push({ box, ref, win, page: new MailPage(win.webContents, box) })
+      }
+      // First every page, so that the codes of 1Password are used right after they were asked for.
+      const asks = await Promise.all(
+        pages.map(async ({ box, page }) => {
+          page.go(signInUrl(box) ?? box.url)
+          const asked = await page.poll(async () => {
+            if (await asksSignIn(page.contents)) return 'yes'
+            return (await this.showsMail(box, page)) ? 'no' : null
+          }, Date.now() + ASKS_MS)
+          return asked === 'yes'
+        }),
+      )
+      const refs = pages.filter((_, i) => asks[i]).map(({ ref }) => ref)
+      const secrets = await this.passwords.manySecrets(refs)
+      return await Promise.all(
+        pages.map(async ({ box, ref, win, page }, i) => {
+          const result = await this.signInHidden(box, page, ref, asks[i] ? secrets.get(ref) : null)
+          this.endSignIn(win)
+          return { id: box.id, result }
+        }),
+      )
+    } finally {
+      for (const { win } of pages) this.endSignIn(win)
+    }
+  }
+
+  /** `secrets` is null when the page did not ask for a login: then it may be signed in already. */
+  private async signInHidden(
+    box: MailWebBox,
+    page: MailPage,
+    ref: string,
+    secrets: Secrets | null | undefined,
+  ): Promise<MailWebSignedIn['result']> {
+    if (secrets === undefined) return 'missing'
+    try {
+      // It can be removed or changed meanwhile.
+      if (!samePage(this.boxes.get(box.id), box)) return 'partly'
+      if (secrets) {
+        const result = await signIn(
+          page.contents,
+          secrets,
+          () => onProvider(box, page.url),
+          async () => (await this.passwords.secrets(ref)).code,
+          true,
+        )
+        if (result !== 'done') return result
+      }
+      // The address of the mail also passes by on the way to one more question.
+      const there = await page.poll(() => this.showsMail(box, page), Date.now() + MAIL_THERE_MS)
+      if (!there || !samePage(this.boxes.get(box.id), box)) return 'partly'
+      await page.contents.session.cookies.flushStore().catch(() => undefined)
+      this.openSignedIn(box)
+      return 'done'
+    } catch {
+      // The page went away. Never what went wrong with a login in it.
+      return 'partly'
+    }
+  }
+
+  private async showsMail(box: MailWebBox, page: MailPage): Promise<boolean> {
+    const facts = await page.facts()
+    return !!facts && readFacts(box, facts).status === 'ready'
+  }
+
+  /** Every mailbox with this sign-in can go on. A page that still asks for it starts again. */
+  private openSignedIn(box: MailWebBox): void {
+    for (const other of this.boxes.values()) {
+      if (other.session !== box.session || !this.waitsForSignIn(other.id)) continue
+      const page = this.awake.get(other.id)
+      this.set(other.id, { status: page ? 'loading' : 'asleep' })
+      if (!page) continue
+      page.awaySince = 0
+      page.openedAt = Date.now()
+      this.restart(page)
+      this.look(page, LOOK_MS.loading)
+    }
+  }
+
+  private endSignIn(win: BrowserWindow): void {
+    this.signInWindows.delete(win)
+    if (!win.isDestroyed()) win.destroy()
   }
 
   private openPage(id: unknown): Awake {
@@ -972,6 +1130,7 @@ export class MailWeb {
     if (this.checkTimer) clearTimeout(this.checkTimer)
     this.checkTimer = null
     this.endHelper()
+    for (const win of [...this.signInWindows]) this.endSignIn(win)
     for (const id of [...this.awake.keys()]) this.sleep(id)
     this.visible = null
   }
@@ -1474,21 +1633,14 @@ export class MailWeb {
     }
   }
 
-  private async openHelper(box: MailWebBox): Promise<Helper> {
-    const old = this.helper
-    if (old && samePage(old.box, box) && old.page.alive) {
-      if (old.timer) clearTimeout(old.timer)
-      old.timer = null
-      old.win.webContents.setBackgroundThrottling(false)
-      return old
-    }
-    this.endHelper()
-    const ses = await mailSession(box.session)
-    // Drawn off the screen: a page that draws nothing at all does not fill its list. No pictures,
-    // which is lighter and tells no sender that a mail was read.
+  /**
+   * Drawn off the screen: a page that draws nothing at all does not fill its list. No pictures,
+   * which is lighter and tells no sender that a mail was read.
+   */
+  private hiddenWindow(ses: Session, box: MailWebBox, size: typeof PAGE_SIZE): BrowserWindow {
     const win = new BrowserWindow({
       show: false,
-      ...HELPER_SIZE,
+      ...size,
       webPreferences: {
         ...pagePreferences(ses, box),
         offscreen: true,
@@ -1500,6 +1652,20 @@ export class MailWeb {
     win.webContents.setFrameRate(HELPER_FPS)
     win.webContents.setAudioMuted(true)
     guardHelper(win.webContents)
+    return win
+  }
+
+  private async openHelper(box: MailWebBox): Promise<Helper> {
+    const old = this.helper
+    if (old && samePage(old.box, box) && old.page.alive) {
+      if (old.timer) clearTimeout(old.timer)
+      old.timer = null
+      old.win.webContents.setBackgroundThrottling(false)
+      return old
+    }
+    this.endHelper()
+    const ses = await mailSession(box.session)
+    const win = this.hiddenWindow(ses, box, HELPER_SIZE)
     const page = new MailPage(win.webContents, box)
     this.helper = {
       helper: true,

@@ -86,6 +86,14 @@ export function signInUrl(box: Box): string | null {
   return null
 }
 
+/** The page where a mailbox signs in, to find the login that belongs to it. */
+export function signInSite(box: Box): string {
+  if (box.provider === 'owa') return box.url
+  return box.provider === 'gmail-web'
+    ? 'https://accounts.google.com/'
+    : 'https://login.microsoftonline.com/'
+}
+
 /**
  * Steps of a Microsoft sign-in only take a form. Asked for in another way they are a page with this
  * error, and nothing on it goes on.

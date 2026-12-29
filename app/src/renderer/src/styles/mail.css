@@ -3513,6 +3513,10 @@ button.mail-file:hover:not(:disabled) {
   color: var(--muted);
 }
 
+.signin-icon {
+  display: inline-flex;
+}
+
 /* Mailboxes that wait for a sign-in, in an empty list */
 .mail-waiting {
   display: flex;
