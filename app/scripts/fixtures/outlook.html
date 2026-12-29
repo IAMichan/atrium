@@ -556,7 +556,7 @@
                   'aria-label': w.move,
                   'aria-haspopup': 'menu',
                   onclick: () => {
-                    if (!selected) return
+                    if (!selected || redrawn()) return
                     const item = (name, onclick) => el('div', { role: 'menuitem', onclick }, name)
                     const menu = el(
                       'div',
@@ -663,6 +663,9 @@
           const edges = [first, last].map((i) => ({ node: { Items: [i] } }))
           setTimeout(() => tell({ conversation: { conversationNodes: { edges } } }), 200)
         }
+        // The first menus are gone at once, as when the real one draws its toolbar and list again.
+        let redraws = settings.redraws ?? 0
+        const redrawn = () => redraws > 0 && redraws-- > 0
         async function change(op, key, to) {
           await act({ op, key, to })
           await load()
@@ -780,6 +783,7 @@
                 draw()
               },
               oncontextmenu: () =>
+                !redrawn() &&
                 document.body.append(
                   el(
                     'div',
