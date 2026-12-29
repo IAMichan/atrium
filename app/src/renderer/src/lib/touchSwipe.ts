@@ -114,6 +114,85 @@ export function createTouchSwipe(
   })
 }
 
+/** Up or down, beside sideways: to the side of the window where it came from. */
+export type Way = Direction | 'up' | 'down'
+
+/** Pulled the way it cannot go, it gives at most this much. */
+const GIVE = 24
+/** Up or down counts sooner than sideways: at the edge of the screen a finger has little room. */
+const TO_EDGE = 24
+
+/**
+ * Over a toast: a finger pushes it off the screen, to either side or to `exit`. It follows the
+ * finger along the one line on which the swipe began. A short flick is enough.
+ */
+export function createThrowAway(on: {
+  exit: 'up' | 'down'
+  /** `held`: the finger is still on it. Without it the toast goes back, from the speed of the finger. */
+  move: (x: number, y: number, held: boolean, speed: number) => void
+  done: (way: Way, speed: number) => void
+}): TouchSwipe {
+  let from: { id: number; x: number; y: number } | null = null
+  let axis: 'x' | 'y' | null = null
+  let offset = 0
+  const speeds = { x: createSpeed(), y: createSpeed() }
+
+  const wayOf = (to: number): Way | null => {
+    if (to === 0) return null
+    if (axis === 'x') return directionOf(to)
+    return to < 0 === (on.exit === 'up') ? on.exit : null
+  }
+  const far = (): number => (axis === 'x' ? SWIPE_AT : TO_EDGE)
+  const show = (held: boolean, speed = 0): void =>
+    on.move(axis === 'x' ? offset : 0, axis === 'y' ? offset : 0, held, speed)
+  const stop = (event: PointerLike | null): void => {
+    const speed = axis && event ? speeds[axis].now(event.timeStamp) : 0
+    const way = wayOf(offset)
+    const flicked = Math.abs(speed) > FLICK
+    const away = flicked ? Math.sign(speed) === Math.sign(offset) : Math.abs(offset) >= far()
+    if (event && way && away) {
+      hapticOnRelease()
+      on.done(way, speed)
+    } else if (axis) {
+      offset = 0
+      show(false, speed)
+    }
+    from = axis = null
+    offset = 0
+  }
+  return {
+    down(event) {
+      stop(null)
+      if (event.pointerType !== 'touch' || !event.isPrimary || atEdge(event)) return
+      from = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      speeds.x.start(event.timeStamp, event.clientX)
+      speeds.y.start(event.timeStamp, event.clientY)
+    },
+    move(event) {
+      if (!from || event.pointerId !== from.id) return
+      speeds.x.add(event.timeStamp, event.clientX)
+      speeds.y.add(event.timeStamp, event.clientY)
+      const dx = event.clientX - from.x
+      const dy = event.clientY - from.y
+      if (!axis) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) <= SLOP) return
+        axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+        from[axis] += Math.sign(axis === 'x' ? dx : dy) * SLOP
+      }
+      const to = axis === 'x' ? event.clientX - from.x : event.clientY - from.y
+      const next = wayOf(to) ? to : Math.sign(to) * stretch(Math.abs(to), GIVE)
+      // Letting go counts from here.
+      if (wayOf(to) && Math.abs(offset) < far() && Math.abs(next) >= far()) haptic()
+      offset = next
+      show(true)
+    },
+    up(event) {
+      if (from && event.pointerId === from.id) stop(event)
+    },
+    cancel: () => stop(null),
+  }
+}
+
 export interface RowSwipe extends TouchSwipe {
   /** Shuts the buttons. */
   close: () => void

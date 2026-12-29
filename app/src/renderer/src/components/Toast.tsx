@@ -1,5 +1,7 @@
 import { Check, CircleAlert, Info, Undo2, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { glide, setGlide } from '@/lib/glide'
+import { createThrowAway, type TouchSwipe } from '@/lib/touchSwipe'
 
 export interface ToastAction {
   label: string
@@ -57,6 +59,67 @@ export function Toasts({ look, children }: { look: Props['look']; children: Reac
   )
 }
 
+/** A finger swipes it away: to a side, or to the edge of the window that it is at. */
+function useThrowAway(
+  exit: 'up' | 'down',
+  onClose: (() => void) | null,
+): { ref: RefObject<HTMLDivElement | null>; swipe: TouchSwipe } {
+  const ref = useRef<HTMLDivElement>(null)
+  const latest = useRef(onClose)
+  useEffect(() => {
+    latest.current = onClose
+  })
+  const [swipe] = useState(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let leaving = false
+    let at = { x: 0, y: 0 }
+    const place = (el: HTMLElement, x: number, y: number): void => {
+      at = { x, y }
+      el.style.translate = `${x}px ${y}px`
+    }
+    const finger = createThrowAway({
+      exit,
+      move(x, y, held, speed) {
+        const el = ref.current
+        if (!el) return
+        if (!held) setGlide(el, glide(-(at.x || at.y), speed))
+        el.classList.toggle('toast-held', held)
+        place(el, x, y)
+      },
+      done(way, speed) {
+        const el = ref.current
+        if (!el) return
+        const box = el.getBoundingClientRect()
+        const { x, y } = at
+        // Just out of the window, with room for its shadow.
+        const to = {
+          left: -box.right - 24,
+          right: window.innerWidth - box.left + 24,
+          up: -box.bottom - 24,
+          down: window.innerHeight - box.top + 24,
+        }[way]
+        const go = glide(to, speed)
+        setGlide(el, go)
+        el.classList.remove('toast-held')
+        const sideways = way === 'left' || way === 'right'
+        place(el, sideways ? x + to : 0, sideways ? 0 : y + to)
+        leaving = true
+        timer = setTimeout(() => latest.current?.(), go.ms)
+      },
+    })
+    return {
+      ...finger,
+      down(event: Parameters<TouchSwipe['down']>[0]) {
+        if (!leaving && latest.current) finger.down(event)
+      },
+      // A newer toast can take the place of this one, which must not take that one along.
+      end: () => clearTimeout(timer),
+    }
+  })
+  useEffect(() => () => swipe.end(), [swipe])
+  return { ref, swipe }
+}
+
 /**
  * Every message that floats over the page and takes no focus. For one sentence use `showToast` of
  * the store; it has one place, so a new one replaces the one before.
@@ -70,11 +133,18 @@ export function Toast(props: Props) {
     const timer = setTimeout(onClose, ms)
     return () => clearTimeout(timer)
   }, [held, ms, onClose])
+  const busy = look === 'card' && props.busy
+  const { ref, swipe } = useThrowAway(look === 'arrival' ? 'up' : 'down', busy ? null : onClose)
   return (
     <div
+      ref={ref}
       className={`toast toast-${look}${look === 'line' ? ` ${props.tone ?? 'info'}` : ''}`}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
+      onPointerDown={swipe.down}
+      onPointerMove={swipe.move}
+      onPointerUp={swipe.up}
+      onPointerCancel={swipe.cancel}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >

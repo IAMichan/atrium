@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createRowSwipe,
+  createThrowAway,
   createTouchSwipe,
   touchGesture,
   type RowSwipe,
@@ -79,6 +80,60 @@ describe('createTouchSwipe', () => {
     swipe.up(at(200))
     expect(done).toEqual([])
     expect(moves.at(-1)).toBe(0)
+  })
+})
+
+describe('createThrowAway', () => {
+  let places: [number, number][]
+  let toast: TouchSwipe
+  const drag = (path: [number, number][], step = 100): void => {
+    path.forEach(([x, y], i) => toast[i ? 'move' : 'down'](at(x, y, { timeStamp: i * step })))
+    const [x, y] = path.at(-1)!
+    toast.up(at(x, y, { timeStamp: path.length * step }))
+  }
+  beforeEach(() => {
+    places = []
+    toast = createThrowAway({
+      exit: 'up',
+      move: (x, y) => places.push([x, y]),
+      done: (way) => done.push(way),
+    })
+  })
+
+  it('goes away to both sides and to its own edge', () => {
+    drag([[200, 100], [150, 104], [110, 108]]) // prettier-ignore
+    drag([[200, 100], [250, 96], [290, 92]]) // prettier-ignore
+    drag([[200, 100], [204, 60], [206, 55]]) // prettier-ignore
+    expect(done).toEqual(['left', 'right', 'up'])
+    // Along one line only.
+    expect(places.every(([x, y]) => x === 0 || y === 0)).toBe(true)
+  })
+
+  it('takes a short flick, but not one back', () => {
+    drag([[200, 100], [200, 85], [200, 70]], 16) // prettier-ignore
+    expect(done).toEqual(['up'])
+    drag([[200, 100], [100, 100], [115, 100], [135, 100]], 40) // prettier-ignore
+    expect(done).toEqual(['up'])
+    expect(places.at(-1)).toEqual([0, 0])
+  })
+
+  it('goes back after a short or cancelled swipe, and hardly gives the wrong way', () => {
+    drag([[200, 100], [170, 100], [165, 100]]) // prettier-ignore
+    expect(places.at(-1)).toEqual([0, 0])
+    drag([[200, 100], [200, 200], [200, 400]]) // prettier-ignore
+    expect(Math.max(...places.map(([, y]) => y))).toBeLessThan(24)
+    toast.down(at(200))
+    toast.move(at(100))
+    toast.cancel()
+    expect([done, places.at(-1)]).toEqual([[], [0, 0]])
+  })
+
+  it('leaves a tap and a mouse alone', () => {
+    drag([[200, 100], [204, 103]]) // prettier-ignore
+    toast.down(at(200, 100, { pointerType: 'mouse' }))
+    toast.move(at(100))
+    toast.up(at(100))
+    expect([done, places]).toEqual([[], []])
   })
 })
 
