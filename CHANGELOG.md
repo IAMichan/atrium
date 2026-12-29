@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- From an invitation in a mail, or the answer of somebody to yours, you go to the event in your calendar with **Open in calendar**. Is it not in there, then **Show this day** shows what else you have.
 - **Show that I read it when I answer** in Settings, Privacy: when you read a chat privately and send a message or react, the others then do see that you read it, and the chat is read on your phone too. Off by default.
 - AI agents can give your calendars another colour, with `set_calendar_color`, by name or as `#0d9488`, and see the colours with `get_calendar_colors`. It is the same choice as the palette next to a calendar and changes nothing at Google, iCloud or Outlook ([docs/ai-agents.md](docs/ai-agents.md#calendar)).
 - AI agents can add a picture as the background of your chats, with `add_chat_background`, and switch between your pictures ([docs/ai-agents.md](docs/ai-agents.md#chat-backgrounds)).
