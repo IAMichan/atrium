@@ -1,3 +1,4 @@
+import { isUnder } from '@shared/noticeTag'
 import { create } from 'zustand'
 import { useLock } from './appLock'
 import type { Face } from './noticeIcon'
@@ -34,9 +35,10 @@ export function addNotice(notice: Notice): void {
   }))
 }
 
+/** Takes one away, or all those of a chat. */
 export function dropNotice(tag: string): void {
-  if (useNotices.getState().list.some((n) => n.tag === tag))
-    useNotices.setState(({ list }) => ({ list: list.filter((n) => n.tag !== tag) }))
+  if (useNotices.getState().list.some((n) => isUnder(n.tag, tag)))
+    useNotices.setState(({ list }) => ({ list: list.filter((n) => !isUnder(n.tag, tag)) }))
 }
 
 // They say who wrote, so they do not wait behind the lock.
