@@ -13,6 +13,7 @@ import { inUse } from '@/lib/appLock'
 import { busyHere, whenBusy } from '@/lib/front'
 import { tellBusy } from '@/lib/busy'
 import { unreadBadgeTotal } from '@/lib/chats'
+import { followReplies } from '@/lib/repliesAhead'
 import { flushDrafts, watchPrefs, type TextSize } from '@/lib/prefs'
 import { isEventLink, openEventLink } from '@/lib/openEventLink'
 import { openNotifiedChat } from '@/lib/openNotified'
@@ -58,6 +59,7 @@ export function App() {
   const loaded = useStore((s) => s.loaded)
   const solo = useStore((s) => s.soloKey !== null)
   const main = useStore(leads)
+  useEffect(() => (main ? followReplies() : undefined), [main])
   const split = useSplit(isSplit)
   // Such as adding an account, which the page of the window does itself.
   const over = useStore((s) => s.coreStatus === 'failed' || isOver(s.view))

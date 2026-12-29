@@ -53,6 +53,7 @@ async function hasKey(name: SecretName): Promise<boolean> {
 function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true, about = ''): T | null {
   const home = useHome((s) => s.window)
   const cloud = useCloudKeys((s) => s.keys)
+  const helper = useHome((s) => s.helper)
   const [answer, setAnswer] = useState<T | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -66,7 +67,7 @@ function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true, about = ''
     }
     // `ask` is the same question on every render, about the same settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [home, cloud, enabled, about])
+  }, [home, cloud, helper, enabled, about])
   return answer
 }
 
@@ -78,6 +79,8 @@ export async function hasAi(): Promise<boolean> {
   const own = ownHelper()
   if (own) return ownReady(own)
   if (window.atrium && isLocalService(useStore.getState().prefs.aiUrl)) return true
+  // Another computer of the person can do it when this one has no AI (web/home.ts).
+  if (isWebVersion && useHome.getState().helper) return true
   return hasKey('ai')
 }
 
@@ -145,7 +148,7 @@ export function useAiUrl(): string {
     async () => {
       if (ownHelper()) return null
       if (await inCloud('ai')) return useCloudKeys.getState().keys?.ai_url ?? null
-      return (await can())?.ai_url ?? null
+      return useHome.getState().helper?.ai_url ?? (await can())?.ai_url ?? null
     },
     null,
     true,

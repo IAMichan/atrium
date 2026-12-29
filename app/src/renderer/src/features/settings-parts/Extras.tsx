@@ -245,6 +245,21 @@ function CompleteMessages({ ready }: { ready: boolean }) {
   )
 }
 
+/** Off until chosen as well, for the same reason. */
+function RepliesAhead({ ready }: { ready: boolean }) {
+  const on = useStore((s) => s.prefs.repliesAhead)
+  return (
+    <Switch
+      id="replies-ahead"
+      title="Have answers ready"
+      hint="When you open a chat, short answers to the last message are there to choose from. One tap puts it in the field, and only you send. For this, the last 30 messages of the chat you open, and of up to 5 unread chats at the top of your list, go to the AI you use, without a click. This counts for this device."
+      checked={on}
+      disabled={!ready && !on}
+      onChange={(v) => useStore.getState().setPref('repliesAhead', v)}
+    />
+  )
+}
+
 export function ExtrasSettings() {
   const prefs = useStore((s) => s.prefs)
   // An agent would be connected to a folder that is gone afterwards.
@@ -381,6 +396,7 @@ export function ExtrasSettings() {
               }
             />
           ))}
+        <RepliesAhead ready={ai === true} />
         <CompleteMessages ready={ai === true} />
         {secrets && !isWebVersion && <AnswersAhead />}
       </Group>

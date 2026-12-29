@@ -248,6 +248,7 @@ const ONLY_USER = [
   'claudeModel',
   'claudeFolder',
   'completeMessages',
+  'repliesAhead',
 ] as const
 type OnlyUser = (typeof ONLY_USER)[number]
 

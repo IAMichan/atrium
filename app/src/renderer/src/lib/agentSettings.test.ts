@@ -44,6 +44,7 @@ describe('settings for an AI agent', () => {
       'proxy',
       'proxyLocked',
       'railHidden',
+      'repliesAhead',
     ])
     expect(JSON.stringify(all)).not.toContain('socks5')
     expect(all.quietUntil?.value).toBe('off')
@@ -98,6 +99,7 @@ describe('settings for an AI agent', () => {
       { aiProvider: 'claude' },
       { aiLocalUrl: 'http://192.168.1.9/v1' },
       { completeMessages: true },
+      { repliesAhead: true },
       { toString: 'x' },
       { snippets: [{ name: '', text: 'x' }] },
       {

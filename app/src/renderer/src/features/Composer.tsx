@@ -924,6 +924,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     text,
     messages,
     editing: !!editing,
+    canAhead: chat.network !== T3CODE,
     onText: (next) => {
       if (input.current) insertText(input.current, next, 0, input.current.value.length)
     },

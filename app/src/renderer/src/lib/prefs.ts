@@ -242,6 +242,8 @@ export interface Prefs {
   claudeFolder: string
   /** The rest of a message shows while you write it. It asks without a click, so it starts off. */
   completeMessages: boolean
+  /** Answers to choose from are there when a chat opens. It asks without a click, so it starts off. */
+  repliesAhead: boolean
   transcribeModel: string
   /** Voice messages get their text by themselves, once the speech model is on this computer. */
   voiceText: boolean
@@ -359,6 +361,7 @@ export const defaultPrefs: Prefs = {
   claudeModel: 'sonnet',
   claudeFolder: '',
   completeMessages: false,
+  repliesAhead: false,
   transcribeModel: 'whisper-1',
   voiceText: true,
   language: 'English',
