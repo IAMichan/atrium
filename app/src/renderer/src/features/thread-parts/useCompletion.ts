@@ -136,6 +136,9 @@ export function useCompletion({
       setQuiet(here + rest)
       setFound(null)
       insertText(el, rest, text.length, text.length)
+      // The browser does not follow the cursor for a text that a script puts in.
+      const box = el.parentElement
+      if (box) box.scrollTop = box.scrollHeight
     },
     dismiss: () => {
       setQuiet(here)
