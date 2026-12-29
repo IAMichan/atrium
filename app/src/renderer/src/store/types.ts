@@ -81,13 +81,18 @@ export interface LoginState {
   /** Set when this does something more for an account that is here already. */
   extra?: { accountId: string; flowId: string }
   busy: boolean
+  /** The window with the site of the network is open. */
+  onSite?: boolean
+  /** The sign-in page closed while this one could still finish: it goes on without the page. */
+  away?: boolean
   error: string | null
 }
 
 export interface Toast {
   id: number
   text: string
-  tone: 'info' | 'error'
+  /** 'done' only for something that worked, not for a hint or for why nothing happened. */
+  tone: 'info' | 'done' | 'error'
   undo?: () => void
   action?: { label: string; run: () => void }
 }
@@ -507,7 +512,13 @@ export interface Actions {
     cookies?: Record<string, string>
   }): Promise<void>
   followLogin(signal: AbortSignal): Promise<void>
+  /** Opens the site of the network in a window, and sends on what comes back. */
+  signInOnSite(): Promise<void>
   cancelLogin(): Promise<void>
+  /** The sign-in page closed: a sign-in that needs nothing more from it goes on, any other stops. */
+  leaveLogin(): Promise<void>
+  /** The sign-in page is there again and shows how it goes. */
+  returnToLogin(): void
   finishLogin(): Promise<void>
 
   loadAgentRequests(): Promise<void>

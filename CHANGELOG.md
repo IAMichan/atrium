@@ -152,7 +152,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clean links: a link you paste in the message field loses the parts that only tell a site who clicked it, such as `utm_source` and `fbclid`. **Keep it** in the note that follows puts the link back as it was. Turn it off in Settings, Writing.
 - Hide Atrium when it is not in front: your chats and mail are blurred while you work in another window, so nobody reads along and a shared screen shows nothing. Off until you turn it on in Settings, Privacy ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
-- Your own pictures as the background of your chats: add several in Settings, Appearance, Messages, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
+- Your own pictures as the background of your chats: add several in Settings, Appearance, Messages, and switch between them. With an Atrium account they are on your other computers, in the Cloud and in the browser too, as a smaller copy ([docs/sync.md](docs/sync.md)). The background now goes on behind the message field too.
 - Write mail with formatting, as in Outlook: fonts, sizes, colors, lists, links and pictures between the text, with the editor that Microsoft made for Outlook. Your signature with its logo and the mail you answer or forward are shown as they are, and no longer as text. Drafts and mail in the outbox keep it too. Not yet tested with a real account ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Voice and video calls on WhatsApp and Telegram, with one person at a time: the phone and the camera above a chat. Calls to you ring in Atrium, also in the browser. Group calls are not there yet. Not yet tested with a real account.
 - Calls in your chats: a card says who called, how long it took or that you missed it, with a button to call back. A missed call counts as unread and gives a notification.
@@ -303,6 +303,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Short messages in Atrium, such as “Archived” or “Could not reconnect”, look like the cards of new messages: in the colours of your theme, with a button to close them and an icon that tells whether it worked, went wrong or can be undone.
 - The settings are shorter and easier to scan. What belongs together is now in one place, what you rarely change is folded under a clear name with what is in it, and a long explanation shows its first sentence with **More** behind it. Labels moved from Writing to **Labels and rules**. Search still finds every setting and opens the part it is in.
 - The menus of chats, messages and mail are shorter and in a fixed order: what you use most on top, the rest under **More**, and leaving or deleting at the bottom. **Rename** and **Merge with another contact** are in **Edit chat**, and **Block** is under **More**. The filter button of the inbox has your accounts under **Show in All chats**.
 - "Edited" now stands under the time in the corner of a message, instead of between the text and the time.
@@ -434,7 +435,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Signing in to Slack on the website works again. It stopped at **Launching** with the name of your workspace, and also did not go on after **use Slack in your browser**.
+- Connecting an account now goes on when you leave the page while the sign-in window is open or Atrium is still connecting. Before, that stopped it without a word and the account never came. Atrium tells you when it is connected, or what went wrong.
 - <kbd>Esc</kbd> now also closes an open mail after you clicked in its text, as it does with a chat.
+- The list of open source notices in Settings, About shows in its place again, not in the corner over the page.
 - <kbd>Ctrl</kbd> <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) now also works on the mail screen: it puts back the mail that you deleted, archived, moved or snoozed last, up to a minute later. In a text that you write it keeps undoing the text.
 - The name that appears next to a button in the side bar is now shown in full: a long name continues on a next line instead of being cut off.
 - A mail that goes out right away through the outbox no longer sometimes says that it was not found, while it was sent.
@@ -444,6 +447,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - People without a profile photo show their initials on every network. Teams and some others give a grey picture of a person instead, which Atrium took for a photo. Those that were saved before go away by themselves.
 - Earlier mails in a conversation show with their formatting, the same as the mail that is open. They were plain text, with loose stars where a list was.
 - Mail with tables, such as the ones from GitHub, shows as its sender made it, for every kind of mailbox. Narrow columns were squeezed to one letter wide, and icons and logos in them were flattened or gone.
+- Pictures in a mail no longer lie over the text next to them, such as the photos in mail from LinkedIn. They keep the room that the sender gave them.
 - Signing in to Outlook on the web on macOS and Linux no longer gets stuck when Microsoft asks for a passkey, which Atrium cannot get there. Microsoft now asks for something else, such as your password or the app on your phone ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - A shared mailbox on a new computer says that it opens with the sign-in of the other mailbox, instead of asking you to sign in for each of them.
 - A mailbox that came along to a new computer no longer says that its password is in a file, and that the computer has no keychain, while there is no password there yet.
