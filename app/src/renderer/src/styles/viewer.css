@@ -50,6 +50,77 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* The photo with what belongs to it, and the details beside it. */
+.lightbox-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lightbox-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lightbox .icon-btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.photo-details {
+  flex-shrink: 0;
+  width: 300px;
+  padding: 8px 20px 20px;
+  overflow-y: auto;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  background: #14161b;
+  font-size: var(--fs-base);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.photo-details h3 {
+  margin: 12px 0 8px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+}
+
+.photo-details dl {
+  margin: 0;
+}
+
+.photo-details dl > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.photo-details dt,
+.photo-details p {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.photo-details dt {
+  flex-shrink: 0;
+}
+
+.photo-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-details p {
+  margin: 12px 0 0;
+  font-size: var(--fs-sm);
+}
+
 .lightbox-stage {
   position: relative;
   display: flex;
@@ -288,11 +359,11 @@
 }
 
 .lightbox-nav.prev {
-  left: calc(16px + var(--safe-left));
+  left: 16px;
 }
 
 .lightbox-nav.next {
-  right: calc(16px + var(--safe-right));
+  right: 16px;
 }
 
 .lightbox-caption {
