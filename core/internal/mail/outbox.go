@@ -252,6 +252,9 @@ func (s *Service) put(ctx context.Context, out Outgoing, state string, at int64)
 	s.hold(id)
 	defer s.letGo(id)
 	if err = s.db.tx(ctx, func(tx *sql.Tx) error {
+		if s.isMoving(out.MailboxID) {
+			return errMoving
+		}
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox`).Scan(&n); err != nil {
 			return err
@@ -364,6 +367,9 @@ func (s *Service) ChangePlanned(ctx context.Context, id string, patch PlannedPat
 		return nil, err
 	}
 	if err = s.db.tx(ctx, func(tx *sql.Tx) error {
+		if s.isMoving(p.MailboxID) || s.isMoving(out.MailboxID) {
+			return errMoving
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE outbox SET mailbox_id = ?, state = ?, send_at = ?, try_at = 0, tries = 0, first_try = 0, error = CASE ? WHEN state THEN error ELSE '' END, rev = rev + 1, mail = ? WHERE id = ? AND rev = ? AND state != ?`,
 			out.MailboxID, p.State, p.SendAt, p.State, out.stored(), id, p.Rev, OutSending)
 		if err != nil {
@@ -545,6 +551,9 @@ func (s *Service) claim(ctx context.Context, p *Planned, messageID string) error
 		return err
 	}
 	defer func() { _ = conn.Close() }()
+	if s.isMoving(p.MailboxID) { // looked at while no move can read the outbox, see release
+		return errMoving
+	}
 	if _, err = conn.ExecContext(ctx, `PRAGMA synchronous = FULL`); err != nil {
 		return err
 	}
@@ -567,6 +576,9 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 	}
 	if p.State != OutWaiting {
 		return nil
+	}
+	if s.isMoving(p.MailboxID) {
+		return errMoving
 	}
 	err = func() error {
 		out := p.Mail
@@ -593,6 +605,9 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 		}
 		return s.deliver(ctx, c)
 	}()
+	if errors.Is(err, errMoving) {
+		return err // it goes out from there, or from here when the move fails
+	}
 	keep := context.WithoutCancel(ctx) // what happened is written down, also while the program stops
 	if err == nil {
 		if err = s.dropPlanned(keep, id); err != nil {

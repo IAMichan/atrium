@@ -45,18 +45,9 @@ func (s *Service) Templates(ctx context.Context) ([]Template, error) {
 
 // SaveTemplate adds a template, or changes the one with this id.
 func (s *Service) SaveTemplate(ctx context.Context, t Template) (*Template, error) {
-	var err error
-	if t.Name, err = cleanName(t.Name); err != nil {
+	t, err := checkTemplate(t)
+	if err != nil {
 		return nil, err
-	}
-	t.Subject, t.Text = clip(oneLine(t.Subject), 500), strings.ReplaceAll(strings.ToValidUTF8(t.Text, "�"), "\r\n", "\n")
-	switch {
-	case t.Name == "":
-		return nil, invalid("Give the template a name")
-	case strings.TrimSpace(t.Subject+t.Text) == "":
-		return nil, invalid("The template is empty")
-	case len(t.Text) > maxTemplate:
-		return nil, invalid("This template is too long")
 	}
 	if t.ID != "" {
 		res, err := s.db.w.ExecContext(ctx, `UPDATE templates SET name = ?, subject = ?, text = ? WHERE id = ?`, t.Name, t.Subject, t.Text, t.ID)
@@ -78,6 +69,23 @@ func (s *Service) SaveTemplate(ctx context.Context, t Template) (*Template, erro
 	t.ID = newID("t")
 	_, err = s.db.w.ExecContext(ctx, `INSERT INTO templates (id, name, subject, text) VALUES (?, ?, ?, ?)`, t.ID, t.Name, t.Subject, t.Text)
 	return &t, err
+}
+
+func checkTemplate(t Template) (Template, error) {
+	var err error
+	if t.Name, err = cleanName(t.Name); err != nil {
+		return t, err
+	}
+	t.Subject, t.Text = clip(oneLine(t.Subject), 500), strings.ReplaceAll(strings.ToValidUTF8(t.Text, "�"), "\r\n", "\n")
+	switch {
+	case t.Name == "":
+		return t, invalid("Give the template a name")
+	case strings.TrimSpace(t.Subject+t.Text) == "":
+		return t, invalid("The template is empty")
+	case len(t.Text) > maxTemplate:
+		return t, invalid("This template is too long")
+	}
+	return t, nil
 }
 
 // RemoveTemplate removes one.
@@ -129,7 +137,7 @@ func (s *Service) FillTemplate(ctx context.Context, id string, in Fill) (*Filled
 		return nil, ErrNotFound
 	}
 	values := map[string]string{}
-	now := time.Now()
+	now := time.Now().In(here())
 	values["date"], values["day"], values["time"] = dateIn(now, in.Lang), dayIn(now, in.Lang), now.Format("15:04")
 	if in.MailboxID != "" {
 		box, err := s.db.mailbox(ctx, in.MailboxID)

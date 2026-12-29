@@ -85,12 +85,15 @@ Your [calendars](calendar.md#in-the-cloud) can be there as well. They are stored
 their passwords in a file that only the user of Atrium can read. It only reaches calendars on the
 internet, not those in the network of the server.
 
+The same goes for your [mailboxes](mail.md#in-the-cloud): their mail is stored there in clear, with their passwords and
+sign-ins in such a file, so whoever manages the server can read them.
+
 Networks that you do not move stay connected on the computer. Sign them out there if you
 do not need them twice: some networks limit the number of devices.
 
 While an app shows the chats of an always-on Atrium, these still belong to the computer
-itself: your mail, backups, the Atrium account and desktop settings. Without a connection to the
-server the app shows no chats, and tells about new mail only once it is back.
+itself: the mailboxes that you did not move, backups, the Atrium account and desktop settings. Without a connection to the
+server the app shows no chats and no mail of there, and tells about new mail only once it is back.
 
 AI agents on the computer work in the chats that the app shows, so in those of the always-on Atrium.
 What they may do, and the questions they ask you, stay on the computer: see

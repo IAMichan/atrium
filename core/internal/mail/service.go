@@ -22,6 +22,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/zalando/go-keyring"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/keychain"
 )
@@ -50,6 +51,11 @@ type Options struct {
 	Rich bool
 	// Logos gets the logos of new mailboxes and of senders from the sites of their organisations.
 	Logos bool
+	// Server is an always-on Atrium: it only connects to the internet and keeps no passwords in a
+	// keychain. Its mailboxes come from the computers of the person, see server.go. Vault seals what
+	// it stores.
+	Server bool
+	Vault  *atrest.Vault
 }
 
 // Service is the mail of this person.
@@ -63,6 +69,7 @@ type Service struct {
 	secrets *keychain.Store
 	demo    bool
 	rich    bool
+	server  bool
 	logos   bool
 	finder  logoFinder
 	// logoTurn holds back how many sites are looked at together.
@@ -82,6 +89,7 @@ type Service struct {
 	busy     map[string]bool   // mail of the outbox and reminders that something happens to
 	looked   map[string]bool   // unsure mail that was looked for in the sent mail
 	logosNow map[string]bool   // sites that are looked at for a logo
+	moving   map[string]bool   // mailboxes on their way to an always-on Atrium
 	stop     context.CancelFunc
 
 	found  foundMail
@@ -96,22 +104,25 @@ type Service struct {
 
 // Open opens the mail database. Nothing connects before Start.
 func Open(ctx context.Context, o Options) (*Service, error) {
-	d, err := openDB(ctx, filepath.Join(o.Dir, "mail.db"))
+	d, err := openDB(ctx, filepath.Join(o.Dir, "mail.db"), o.Vault)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = d.w.ExecContext(ctx, inviteSchema); err != nil {
+	if _, err = d.w.ExecContext(ctx, inviteSchema+movingSchema); err != nil {
 		_ = d.close()
 		return nil, fmt.Errorf("mail tables: %w", err)
 	}
+	if o.Server {
+		onServer.Store(true)
+	}
 	s := &Service{
-		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo, rich: o.Rich,
+		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo, rich: o.Rich, server: o.Server,
 		logos: o.Logos, finder: logoFinder{publicClient(), PublicPage},
 		logoTurn: make(chan struct{}, logosAtOnce), logosNow: map[string]bool{},
-		secrets: &keychain.Store{Service: keyringService, File: filepath.Join(o.Dir, "mail-passwords.json")},
+		secrets: &keychain.Store{Service: keyringService, File: filepath.Join(o.Dir, "mail-passwords.json"), FileOnly: o.Server, Vault: o.Vault},
 		workers: map[string]*worker{}, web: map[string]string{},
 		microsoft: microsoftNow,
-		busy:      map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
+		busy:      map[string]bool{}, moving: map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
 	}
 	s.jobs = newJobs(func(j Job) { o.Hub.Publish("mail.job", s.forPage(j)) })
 	return s, nil
@@ -265,6 +276,7 @@ func sentence(err error) string {
 // --- events -----------------------------------------------------------------
 
 func (s *Service) withState(m *Mailbox) {
+	m.InCloud = s.server
 	if m.Kind == KindWeb {
 		m.State = StateWeb
 		return
@@ -730,19 +742,23 @@ func (s *Service) Drop(ctx context.Context, id string) error {
 	if _, err = s.db.w.ExecContext(ctx, `DELETE FROM mailboxes WHERE id = ?`, id); err != nil {
 		return err
 	}
+	return s.forgotten(ctx, id)
+}
+
+// forgotten cleans up what is left of a mailbox that is gone from the list.
+func (s *Service) forgotten(ctx context.Context, id string) error {
+	s.tokens.forget(id)
 	// They say who wrote to that mailbox. Those of the other mailboxes come back by themselves.
-	if _, err = s.db.w.ExecContext(ctx, `DELETE FROM sender_logos`); err != nil {
-		return err
-	}
-	if _, err = s.db.w.ExecContext(ctx, `DELETE FROM sender_photos WHERE mailbox_id = ?`, id); err != nil {
-		return err
+	_, err := s.db.w.ExecContext(ctx, `DELETE FROM sender_logos`)
+	if err == nil {
+		_, err = s.db.w.ExecContext(ctx, `DELETE FROM sender_photos WHERE mailbox_id = ?`, id)
 	}
 	s.talks.forget(id)
 	s.left.forget(id)
 	s.hub.Publish("mail.removed", map[string]string{"id": id})
 	s.mailChanged()
 	s.scrubSoon()
-	return nil
+	return err
 }
 
 // scrubSoon works in the background: with a lot of mail it takes a while.
@@ -1031,7 +1047,12 @@ func (s *Service) HTML(ctx context.Context, id, dark string, inline func(part st
 	if err != nil {
 		return "", false, err
 	}
-	body, remote = cleanDark(m.html, func(cid string) string {
+	body, remote = m.page(dark, inline)
+	return body, remote, nil
+}
+
+func (m *Message) page(dark string, inline func(part string) string) (body string, remote bool) {
+	return cleanDark(m.html, func(cid string) string {
 		for _, list := range [][]Attachment{m.Attachments, m.inside} {
 			for _, a := range list {
 				if a.CID != "" && strings.EqualFold(a.CID, cid) {
@@ -1041,7 +1062,6 @@ func (s *Service) HTML(ctx context.Context, id, dark string, inline func(part st
 		}
 		return ""
 	}, newDarkPage(dark))
-	return body, remote, nil
 }
 
 // HasRemote says whether the HTML of a message has pictures from the internet.

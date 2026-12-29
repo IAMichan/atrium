@@ -447,7 +447,8 @@ func (a *answer) end() error {
 
 // hidden says which events are about things that are only done on the computer itself. An
 // always-on Atrium connects its networks from elsewhere, so that one shows how it goes. Mail
-// stays on the computer until the person allows it in the browser. Even then a mail.job does not go
+// stays on the computer until the person allows it in the browser, and an always-on Atrium only has the
+// mailboxes that the person put there. Even then a mail.job does not go
 // out: that is work for the window of the app, with a whole mail in it. Hands-free of a computer, with
 // what agents answered, always stays here; the one of an always-on Atrium only knows chats that a
 // browser sees anyway.
@@ -458,7 +459,7 @@ func (h *Host) hidden(typ string) bool {
 	case typ == "login.updated", strings.HasPrefix(typ, "handsfree."):
 		return !h.AlwaysOn
 	case strings.HasPrefix(typ, "mail."):
-		return !h.Engine.WebMail()
+		return !h.AlwaysOn && !h.Engine.WebMail()
 	}
 	return false
 }

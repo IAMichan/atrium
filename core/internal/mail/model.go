@@ -126,6 +126,11 @@ type Mailbox struct {
 	PageUnread int `json:"page_unread"`
 	// SecretIn says where the password is: "keychain" or "file". The app gets it empty when there is none.
 	SecretIn string `json:"secret_in,omitempty"`
+	// InCloud says that it is on an always-on Atrium.
+	InCloud bool `json:"in_cloud,omitempty"`
+	// Stays says why a new mailbox that was meant for the always-on Atrium is on this computer. Only in
+	// the answer to adding it.
+	Stays string `json:"stays,omitempty"`
 }
 
 // New is a mailbox to add.
@@ -140,6 +145,8 @@ type New struct {
 	SMTP      *Server `json:"smtp"`
 	URL       string  `json:"url"`
 	SessionOf string  `json:"session_of"`
+	// Cloud puts it on the always-on Atrium that the app shows, once it works here.
+	Cloud bool `json:"cloud,omitempty"`
 }
 
 // Patch changes a mailbox. Nil fields stay as they are.

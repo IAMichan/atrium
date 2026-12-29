@@ -19,7 +19,9 @@ export function confirmRemoveMailbox(box: Mailbox, replaced = false): void {
       ? 'This mailbox is in Atrium itself now. With its web page you would see the same mail twice.'
       : box.kind === 'web'
         ? 'Atrium forgets this mailbox and its sign-in on this computer. Your mail stays on the server.'
-        : 'Atrium forgets the password and deletes its copy of the mail on this computer. Your mail stays on the server.',
+        : box.in_cloud
+          ? 'The Cloud forgets the sign-in and deletes its copy of the mail, so this mailbox is gone on all your computers and in the browser. Your mail stays on the server.'
+          : 'Atrium forgets the password and deletes its copy of the mail on this computer. Your mail stays on the server.',
     action: 'Remove mailbox',
     danger: true,
     run: async () => {
@@ -180,7 +182,7 @@ function Form({ box }: { box: Mailbox }) {
             placeholder="Leave empty to keep the one there is"
             onChange={(e) => setPassword(e.target.value)}
           />
-          {box.secret_in === 'file' && (
+          {box.secret_in === 'file' && !box.in_cloud && (
             <span className="dlg-meta">
               This computer has no keychain that Atrium can use, so the password is in a file in the
               data folder of Atrium that only your user account can read.

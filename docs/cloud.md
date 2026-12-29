@@ -28,8 +28,10 @@ set it up.
 - Your [calendars](calendar.md#in-the-cloud) can be there too. Their events and sign-ins are then sealed like
   your chats, and readable for the running server in the same way.
 - Snapchat is not available there, but can [show beside it](#the-chats-of-this-computer-beside-it). Signal is in the service of Infaris, but not in an image you
-  [build yourself](#running-it). Mail stays on your computers. The browser can [show it
-  from there](web.md#mail) while one of them is on.
+  [build yourself](#running-it).
+- Your [mailboxes](mail.md#in-the-cloud) can be there too, when you move them. Their mail and sign-ins are sealed
+  in the same way, and the running server can read them. Mail of Outlook and Gmail in their own web page stays on your
+  computer. The browser can [show it from there](web.md#mail) while that one is on.
 
 If you do not want this, let your devices [show the chats of a computer that is
 on](web.md#on-your-other-computers), which nobody else can read, or run an [always-on Atrium](always-on.md) on a
@@ -53,7 +55,8 @@ app can open: connect those from the app, or move them there.
 or goes out until you press **Unlock** on one of your devices. No device unlocks it by itself then.
 
 **Turning it off** signs out of the networks and of Calendar by Infaris there and removes everything from the
-server. It also forgets the sign-ins of your other calendars. Take back an app password or the access at
+server. It also forgets the sign-ins of your other calendars and of your mailboxes there, with their rules and planned
+mail. The mail itself stays at your provider. Take back an app password or the access at
 Microsoft yourself if you no longer need it. When you
 sign it out under **Your computers**, or replace the key of your account, it stops and keeps the
 chats for 30 days, so you can turn it on again. After that they are removed. Your computers follow by
@@ -114,9 +117,10 @@ chats, messages and planned messages go along, so you connect nothing again.
 - Photos and other files follow afterwards while Atrium is open, the small ones first. Files over
   256 MB stay behind.
 - Your rules for chats and the words that always notify do not go along. Set them again there.
-- A network goes as a whole, and only when it is not connected there yet. Signal, Snapchat and mail
+- A network goes as a whole, and only when it is not connected there yet. Signal and Snapchat
   stay on the computer. You can connect Signal there as well: it counts as one more linked device.
-- Calendars move apart from the networks, in Settings, Accounts: see [calendar.md](calendar.md#in-the-cloud).
+- Mailboxes and calendars move apart from the networks, in Settings, Accounts: see [mail.md](mail.md#in-the-cloud)
+  and [calendar.md](calendar.md#in-the-cloud).
 - There is no button to move them back. Turning the cloud off signs the networks out; connect them on
   the computer again after that.
 - Both sides need this version of Atrium or newer.

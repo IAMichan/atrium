@@ -61,7 +61,7 @@ type TroublePart struct {
 
 // Overview puts it together from what is on this computer.
 func (s *Service) Overview(ctx context.Context) (*Overview, error) {
-	now := time.Now()
+	now := time.Now().In(here())
 	y, mo, d := now.Date()
 	midnight := time.Date(y, mo, d, 0, 0, 0, 0, now.Location())
 	tomorrow := midnight.AddDate(0, 0, 1).UnixMilli()

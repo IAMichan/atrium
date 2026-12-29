@@ -220,7 +220,7 @@ func (inv *Invite) line() string {
 	case inv.Day != "":
 		when = inv.Day
 	case inv.Start != 0:
-		start, end := time.UnixMilli(inv.Start), time.UnixMilli(inv.End)
+		start, end := time.UnixMilli(inv.Start).In(here()), time.UnixMilli(inv.End).In(here())
 		when = start.Format(day + " " + clock)
 		if inv.End == 0 {
 			break

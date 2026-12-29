@@ -426,17 +426,19 @@ export async function savePlanned(id: string, when?: number | 'now'): Promise<vo
   if (!d?.planned) return
   const { planned } = d
   const saved = await storePlanned(d, typeof when === 'number' ? when : undefined)
-  // From here on a second try has to be about the mail as it is now.
+  // From here on a second try has to be about the mail as it is now. Its id is another one when it went to
+  // a mailbox in the Cloud, or back.
   s.patchDraft(id, {
     files: [],
     planned: {
       ...planned,
+      id: saved.id,
       rev: saved.rev,
       files: saved.files,
       keep: saved.files.map((_, i) => i),
     },
   })
-  if (when === 'now') await getClient().mail.sendPlanned(planned.id, saved.rev)
+  if (when === 'now') await getClient().mail.sendPlanned(saved.id, saved.rev)
   s.dropDraft(id)
   s.showToast(
     when === 'now'

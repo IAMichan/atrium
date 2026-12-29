@@ -23,8 +23,8 @@ export function CloudTerms() {
         network can see it as a new device.
       </li>
       <li>
-        Your calendars can be there too: move them under Accounts, or connect them there. Mail stays
-        on your computers.
+        Your mailboxes and calendars can be there too: move them under Accounts. Outlook and Gmail
+        in their own web page stay on your computer.
       </li>
       <li>
         <b>What is stored there is encrypted, and only your devices can open it.</b> Whoever gets
@@ -32,8 +32,8 @@ export function CloudTerms() {
       </li>
       <li>
         While it runs, the server has the key in its memory, because it needs that to talk to your
-        networks and calendars. Whoever takes over the running server could read along, and could
-        also read what your account syncs.
+        networks, mailboxes and calendars. Whoever takes over the running server could read along,
+        and could also read what your account syncs.
       </li>
       <li>
         After the server starts again, no messages come in until Atrium is open on one of your
@@ -164,7 +164,7 @@ const QUESTIONS: Record<Question, { title: string; sub?: string; yes: string }> 
   on: { title: 'Turn on Atrium in the cloud?', yes: 'Turn on' },
   off: {
     title: 'Turn off Atrium in the cloud?',
-    sub: 'It signs out of the networks that are connected there and removes those chats and the calendars you connected there from the server, for all your computers and browsers. What is on the networks and in your calendars themselves and on this computer stays.',
+    sub: 'It signs out of the networks that are connected there and removes those chats, and the mailboxes and calendars you have there, from the server, for all your computers and browsers. What is on the networks, at your mail provider and in your calendars themselves and on this computer stays.',
     yes: 'Turn off and remove',
   },
   lock: {

@@ -51,7 +51,7 @@ const ENTRIES: SettingEntry[] = [
     id: 'add-mailbox',
     section: 'accounts',
     title: 'Mailboxes',
-    words: 'mail email outlook gmail imap add password',
+    words: 'mail email outlook gmail imap add password move cloud',
   },
   {
     id: 'add-calendar',

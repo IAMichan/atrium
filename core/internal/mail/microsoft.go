@@ -299,6 +299,10 @@ type SignIn struct {
 	back    string
 	stop    context.CancelFunc
 	started time.Time
+	// renew takes a new sign-in for a mailbox that is on another Atrium.
+	renew func(ctx context.Context, who string, g grant, access string, expires int) (*Mailbox, error)
+	// added goes on with a mailbox that is new.
+	added func(ctx context.Context, m *Mailbox) *Mailbox
 }
 
 // SignInAsk says for which mailbox. With MailboxID it is a new sign-in for one that is there.
@@ -307,6 +311,10 @@ type SignInAsk struct {
 	Name      string `json:"name"`
 	Sender    string `json:"sender"`
 	MailboxID string `json:"mailbox_id"`
+	// Cloud is as in New.
+	Cloud bool `json:"cloud"`
+
+	added func(ctx context.Context, m *Mailbox) *Mailbox
 }
 
 type signIns struct {
@@ -354,6 +362,12 @@ func (s *Service) SetMicrosoftApp(ctx context.Context, id string) (MicrosoftApp,
 
 // StartSignIn waits for the browser on a port of this computer and gives the address to open.
 func (s *Service) StartSignIn(ctx context.Context, ask SignInAsk) (*SignIn, error) {
+	return s.startSignIn(ctx, ask, nil, false)
+}
+
+// startSignIn is StartSignIn. With renew the mailbox is on another Atrium: ask then has its username,
+// and shared says that others use its sign-in.
+func (s *Service) startSignIn(ctx context.Context, ask SignInAsk, renew func(context.Context, string, grant, string, int) (*Mailbox, error), shared bool) (*SignIn, error) {
 	if s.demo {
 		return nil, invalid("The demo does not sign in anywhere")
 	}
@@ -365,7 +379,11 @@ func (s *Service) StartSignIn(ctx context.Context, ask SignInAsk) (*SignIn, erro
 		return nil, invalid("This build of Atrium has no registration at Microsoft yet. Fill in a client ID of your own")
 	}
 	scopes := []string{scopeIMAP, scopeSMTP, scopeSend, "offline_access", "openid", "profile", "email"}
-	if ask.MailboxID != "" {
+	if renew != nil {
+		if shared {
+			scopes = append(scopes, scopeSendShared)
+		}
+	} else if ask.MailboxID != "" {
 		m, err := s.db.mailbox(ctx, ask.MailboxID)
 		if err != nil {
 			return nil, err
@@ -395,7 +413,7 @@ func (s *Service) StartSignIn(ctx context.Context, ask SignInAsk) (*SignIn, erro
 	six, _ := net.Listen("tcp6", fmt.Sprintf("[::1]:%d", port))
 
 	in := &SignIn{
-		ID: newID("s"), State: SignInWaiting, ask: ask, client: app.ClientID, state: secretText(), proof: secretText(),
+		ID: newID("s"), State: SignInWaiting, ask: ask, client: app.ClientID, state: secretText(), proof: secretText(), renew: renew, added: ask.added,
 		back: fmt.Sprintf("http://localhost:%d", port), started: time.Now(),
 	}
 	sum := sha256.Sum256([]byte(in.proof))
@@ -532,6 +550,9 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 	}
 	g := grant{in.client, a.Refresh}
 	token := accessToken{a.Access, time.Now().Add(time.Duration(a.Expires) * time.Second)}
+	if in.renew != nil {
+		return in.renew(ctx, who, g, a.Access, a.Expires)
+	}
 	if in.ask.MailboxID != "" {
 		return s.signedInAgain(ctx, in.ask.MailboxID, who, g, token)
 	}
@@ -561,6 +582,9 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 	s.withState(&m)
 	s.publishMailbox(m.ID)
 	s.findLogo(m)
+	if in.added != nil {
+		return in.added(ctx, &m), nil
+	}
 	return &m, nil
 }
 
