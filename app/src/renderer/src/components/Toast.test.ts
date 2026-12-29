@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { Toast, Toasts } from './Toast'
 
+// Only a swipe asks it something.
+vi.mock('@/store', () => ({ useStore: {} }))
+
 const html = (props: ComponentProps<typeof Toast>): string =>
   renderToStaticMarkup(createElement(Toast, props))
 const onClose = vi.fn()

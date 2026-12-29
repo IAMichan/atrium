@@ -15,6 +15,7 @@ import {
   type MessageGesture,
 } from './quick'
 import type { SoundId } from './sound'
+import type { NoticeSwipe } from './touchSwipe'
 
 export interface Snippet {
   id: string
@@ -122,6 +123,8 @@ export interface Prefs {
   notifyReactions: boolean
   /** A sign-in code in a new message goes to the clipboard by itself. */
   copyCodes: boolean
+  /** Where a finger can swipe a notification in Atrium itself to. */
+  swipeNotices: NoticeSwipe
   sound: SoundId
   /** Do not disturb until this time; -1 is until turned off. */
   quietUntil: number
@@ -291,6 +294,7 @@ export const defaultPrefs: Prefs = {
   notificationPreview: true,
   notifyReactions: true,
   copyCodes: false,
+  swipeNotices: 'up',
   sound: 'soft',
   quietUntil: 0,
   quietHours: false,

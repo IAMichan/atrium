@@ -32,6 +32,7 @@ import {
 } from './quick'
 import { ownSounds } from './ownSounds'
 import { SOUNDS } from './sound'
+import { NOTICE_SWIPES } from './touchSwipe'
 
 /**
  * The settings an AI agent can read and change. What is missing here is on purpose: the proxy and
@@ -366,6 +367,10 @@ const APP: Record<AppName, Setting<any>> = {
   notificationPreview: onOff('Show the text of a message in its notification.'),
   notifyReactions: onOff('Notify when somebody reacts to a message of the user.'),
   copyCodes: onOff('Copy the sign-in code in a new message to the clipboard by itself.'),
+  swipeNotices: oneOf(
+    'Where a finger swipes a notification in Atrium to: only up, only to a side, or both.',
+    ...NOTICE_SWIPES,
+  ),
   sound: {
     about: 'The sound of a new message: one of Atrium, or a sound file of the user by its id.',
     get values() {

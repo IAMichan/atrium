@@ -4,6 +4,7 @@ import {
   createThrowAway,
   createTouchSwipe,
   touchGesture,
+  type NoticeSwipe,
   type RowSwipe,
   type TouchSwipe,
 } from './touchSwipe'
@@ -86,6 +87,7 @@ describe('createTouchSwipe', () => {
 describe('createThrowAway', () => {
   let places: [number, number][]
   let toast: TouchSwipe
+  let allowed: NoticeSwipe
   const drag = (path: [number, number][], step = 100): void => {
     path.forEach(([x, y], i) => toast[i ? 'move' : 'down'](at(x, y, { timeStamp: i * step })))
     const [x, y] = path.at(-1)!
@@ -93,8 +95,10 @@ describe('createThrowAway', () => {
   }
   beforeEach(() => {
     places = []
+    allowed = 'all'
     toast = createThrowAway({
       exit: 'up',
+      allows: () => allowed,
       move: (x, y) => places.push([x, y]),
       done: (way) => done.push(way),
     })
@@ -107,6 +111,20 @@ describe('createThrowAway', () => {
     expect(done).toEqual(['left', 'right', 'up'])
     // Along one line only.
     expect(places.every(([x, y]) => x === 0 || y === 0)).toBe(true)
+  })
+
+  it('only goes where the setting allows', () => {
+    const everyWay = (): void => {
+      drag([[200, 100], [100, 100], [50, 100]]) // prettier-ignore
+      drag([[200, 100], [200, 60], [200, 40]]) // prettier-ignore
+    }
+    allowed = 'up'
+    everyWay()
+    expect(done).toEqual(['up'])
+    expect(Math.min(...places.map(([x]) => x))).toBeGreaterThan(-24)
+    allowed = 'sides'
+    everyWay()
+    expect(done).toEqual(['up', 'left'])
   })
 
   it('takes a short flick, but not one back', () => {
