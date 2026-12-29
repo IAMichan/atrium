@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Notifications in Atrium itself: while you are busy in Atrium a new message or mail shows in the corner of its window, and no longer gives a notification of your computer, browser or phone there. With more screens you only get it there while your mouse is on Atrium or you type in it; otherwise you get the normal notification, also when Atrium is still the window in front. This works in the app, in the browser and with Atrium in the cloud ([docs/web.md](docs/web.md#notifications)).
 - AI agents can add a picture as the background of your chats, with `add_chat_background`, and switch between your pictures ([docs/ai-agents.md](docs/ai-agents.md#chat-backgrounds)).
 - Add a passkey for Atrium in the browser from the settings there, shortly after you signed in, and not only when the page asks for it. The app has a button that opens the browser for it.
 - Change a whole group of calendars at once: the palette next to the name of an account gives all its calendars one colour, puts the original colours back, or shows or hides them all ([docs/calendar.md](docs/calendar.md#make-it-yours)).
