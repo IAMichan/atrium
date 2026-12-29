@@ -12,10 +12,12 @@ import {
   BellOff,
   Bot,
   Camera,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Check,
   CheckCheck,
+  Eye,
   CircleAlert,
   File as FileIcon,
   ListFilter,
@@ -91,7 +93,8 @@ import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { groupCount } from './CommunitiesPage'
 import { InboxEdge } from './InboxEdge'
-import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
+import { InboxMailRow } from './mail/InboxMailRow'
+import { MailMenu } from './mail/MailMenu'
 import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
@@ -568,7 +571,7 @@ export function Inbox() {
           onClose={() => setMenu(null)}
         >
           {'mail' in menu.about ? (
-            <InboxMailMenu id={menu.about.mail} close={() => setMenu(null)} />
+            <MailMenu inInbox ids={[menu.about.mail]} close={() => setMenu(null)} />
           ) : (
             <ChatMenu inList conversation={menu.about} close={() => setMenu(null)} />
           )}
@@ -650,6 +653,11 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
       name: viaName(accounts, a.id, networkInfo(networks, a.network).name),
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
+  /** The menu shows which accounts are in All chats, instead of the filters. */
+  const [choosing, setChoosing] = useState(false)
+  const total = inboxes.length + (hasMail ? 1 : 0)
+  const showing =
+    inboxes.filter((a) => !hiddenAccounts.includes(a.id)).length + (hasMail && mailInInbox ? 1 : 0)
   const active = MORE.find((m) => m.id === tab)
   const hints: Partial<Record<InboxTab, number>> = {
     requests: counts.requests,
@@ -670,6 +678,10 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
           aria-label={active ? `Filter: ${active.label}` : 'More filters'}
           title="More filters"
           {...p}
+          onClick={() => {
+            setChoosing(false)
+            p.onClick()
+          }}
         >
           {active ? (
             <>
@@ -681,88 +693,102 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
         </button>
       )}
     >
-      {(close) => (
-        <>
-          {MORE.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className="menu-item"
-              aria-pressed={tab === id}
-              onClick={() => {
-                close()
-                setTab(tab === id ? 'all' : id)
-              }}
-            >
-              <Icon size={15} aria-hidden="true" />
-              <span>{label}</span>
-              {tab === id ? (
-                <Check size={14} className="menu-check" aria-hidden="true" />
-              ) : (
-                !!hints[id] && <span className="hint">{hints[id]}</span>
-              )}
-              <Tick />
+      {(close) =>
+        choosing ? (
+          <>
+            <button className="menu-item menu-back" autoFocus onClick={() => setChoosing(false)}>
+              <ChevronLeft size={15} aria-hidden="true" />
+              <span>Show in All chats</span>
             </button>
-          ))}
-          <div className="menu-sep" role="separator" />
-          <button
-            className="menu-item"
-            disabled={!canTidy}
-            onClick={() => {
-              close()
-              archiveRead()
-            }}
-          >
-            <Archive size={15} aria-hidden="true" />
-            <span>Archive all read</span>
-          </button>
-          <button
-            className="menu-item"
-            onClick={() => {
-              close()
-              readAll()
-            }}
-          >
-            <CheckCheck size={15} aria-hidden="true" />
-            <span>Mark all as read</span>
-          </button>
-          {(inboxes.length > 0 || hasMail) && (
-            <>
-              <div className="menu-sep" role="separator" />
-              <div className="section-label menu-title">Show in All chats</div>
-              <div className="menu-inboxes scroll" role="group" aria-label="Show in All chats">
-                {hasMail && (
+            <div className="menu-inboxes scroll" role="group" aria-label="Show in All chats">
+              {hasMail && (
+                <button
+                  className="menu-item"
+                  aria-pressed={mailInInbox}
+                  onClick={() => setPref('mailInInbox', !mailInInbox)}
+                >
+                  <Mail size={16} aria-hidden="true" />
+                  <span className="truncate">Mail</span>
+                  {mailInInbox && <Check size={14} className="menu-check" aria-hidden="true" />}
+                  <Tick />
+                </button>
+              )}
+              {inboxes.map(({ id, name }) => {
+                const shown = !hiddenAccounts.includes(id)
+                return (
                   <button
+                    key={id}
                     className="menu-item"
-                    aria-pressed={mailInInbox}
-                    onClick={() => setPref('mailInInbox', !mailInInbox)}
+                    aria-pressed={shown}
+                    onClick={() => toggleAccountHidden(id)}
                   >
-                    <Mail size={16} aria-hidden="true" />
-                    <span className="truncate">Mail</span>
-                    {mailInInbox && <Check size={14} className="menu-check" aria-hidden="true" />}
+                    <AccountAvatar accountId={id} size={22} />
+                    <span className="truncate">{name}</span>
+                    {shown && <Check size={14} className="menu-check" aria-hidden="true" />}
                     <Tick />
                   </button>
+                )
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            {MORE.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                className="menu-item"
+                aria-pressed={tab === id}
+                onClick={() => {
+                  close()
+                  setTab(tab === id ? 'all' : id)
+                }}
+              >
+                <Icon size={15} aria-hidden="true" />
+                <span>{label}</span>
+                {tab === id ? (
+                  <Check size={14} className="menu-check" aria-hidden="true" />
+                ) : (
+                  !!hints[id] && <span className="hint">{hints[id]}</span>
                 )}
-                {inboxes.map(({ id, name }) => {
-                  const shown = !hiddenAccounts.includes(id)
-                  return (
-                    <button
-                      key={id}
-                      className="menu-item"
-                      aria-pressed={shown}
-                      onClick={() => toggleAccountHidden(id)}
-                    >
-                      <AccountAvatar accountId={id} size={22} />
-                      <span className="truncate">{name}</span>
-                      {shown && <Check size={14} className="menu-check" aria-hidden="true" />}
-                      <Tick />
-                    </button>
-                  )
-                })}
-              </div>
-            </>
-          )}
-        </>
-      )}
+                <Tick />
+              </button>
+            ))}
+            <div className="menu-sep" role="separator" />
+            <button
+              className="menu-item"
+              disabled={!canTidy}
+              onClick={() => {
+                close()
+                archiveRead()
+              }}
+            >
+              <Archive size={15} aria-hidden="true" />
+              <span>Archive all read</span>
+            </button>
+            <button
+              className="menu-item"
+              onClick={() => {
+                close()
+                readAll()
+              }}
+            >
+              <CheckCheck size={15} aria-hidden="true" />
+              <span>Mark all as read</span>
+            </button>
+            {total > 0 && (
+              <>
+                <div className="menu-sep" role="separator" />
+                <button className="menu-item" onClick={() => setChoosing(true)}>
+                  <Eye size={15} aria-hidden="true" />
+                  <span>Show in All chats</span>
+                  <span className="hint">{`${showing} of ${total}`}</span>
+                  <ChevronRight size={14} className="menu-next" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </>
+        )
+      }
     </Popover>
   )
 }
