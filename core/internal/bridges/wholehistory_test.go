@@ -107,6 +107,9 @@ type diskNet struct {
 	offline atomic.Bool
 	broken  networkid.PortalID // a chat of which it cannot read what is here
 	asked   atomic.Int32       // how often it had to go to the phone
+	silent  networkid.PortalID // a chat that the phone says nothing about
+
+	unanswered atomic.Int32
 }
 
 func (c *diskNet) IsLoggedIn() bool { return !c.offline.Load() }
@@ -118,6 +121,10 @@ func (c *diskNet) FetchMessages(ctx context.Context, p bridgev2.FetchMessagesPar
 	}
 	if p.Portal.ID == c.broken {
 		return nil, errors.New("cannot read this")
+	}
+	if p.Portal.ID == c.silent {
+		c.unanswered.Add(1)
+		return nil, errHistoryLate
 	}
 	chat, err := types.ParseJID(string(p.Portal.ID))
 	if err != nil {
