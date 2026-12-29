@@ -66,6 +66,20 @@
         -webkit-app-region: drag;
       }
 
+      /* Hangs below the heading, also while you do not see it. */
+      & .tip::after {
+        -webkit-app-region: no-drag;
+      }
+
+      /* As wide as the name: the rest of the heading is there to move the window. */
+      & .chat-who {
+        flex: 0 1 auto;
+
+        & + * {
+          margin-left: auto;
+        }
+      }
+
       &
         :is(
           .rail,
@@ -79,7 +93,7 @@
           .cal-head,
           .settings > nav
         )
-        :is(button, a, input, select, textarea, label, [role='button']) {
+        :is(button, a, input, select, textarea, label, summary, [role='button']) {
         -webkit-app-region: no-drag;
       }
     }
@@ -126,6 +140,20 @@
         -webkit-app-region: drag;
       }
 
+      /* Hangs below the heading, also while you do not see it. */
+      & .tip::after {
+        -webkit-app-region: no-drag;
+      }
+
+      /* As wide as the name: the rest of the heading is there to move the window. */
+      & .chat-who {
+        flex: 0 1 auto;
+
+        & + * {
+          margin-left: auto;
+        }
+      }
+
       /* Not all of the page: a message that scrolled away under a heading would count too. */
       &
         :is(
@@ -146,7 +174,7 @@
           .side-panel,
           main:not(.thread, .mail, .settings, .cal-page)
         )
-        :is(button, a, input, select, textarea, label, [role='button']) {
+        :is(button, a, input, select, textarea, label, summary, [role='button']) {
         -webkit-app-region: no-drag;
       }
     }
