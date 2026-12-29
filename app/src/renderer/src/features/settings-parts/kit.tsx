@@ -20,7 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsSection } from '@/store/types'
 
 /** What the search finds. Every `id` is also the id of a row on its page. */
@@ -226,13 +226,16 @@ export function Switch({
   disabled?: boolean
   onChange: (value: boolean) => void
 }) {
+  // A label belongs to the first control in it, which can be the More of the hint.
+  const input = useId()
   return (
-    <label className="srow toggle" id={id ? `s-${id}` : undefined}>
+    <label className="srow toggle" id={id ? `s-${id}` : undefined} htmlFor={input}>
       <span className="srow-text">
         <b>{title}</b>
         {hint && <Hint text={hint} brief={brief} />}
       </span>
       <input
+        id={input}
         type="checkbox"
         role="switch"
         checked={checked}
