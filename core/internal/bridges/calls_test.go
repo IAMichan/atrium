@@ -303,6 +303,8 @@ func TestWhatsAppPicture(t *testing.T) {
 	b := calls.NewBook(func(string, any) {})
 	l := &waCall{camera: true}
 	l.c = b.Open(model.Call{Outgoing: true, PeerVideo: true}, func(*calls.Call) calls.Line { return l })
+	// Nobody answers it, and hanging up after a while needs a real call.
+	defer l.c.Close(calls.HungUp)
 	is := func(video bool, rotation int) {
 		t.Helper()
 		if i := l.c.Info(); i.PeerVideo != video || i.PeerRotation != rotation {
