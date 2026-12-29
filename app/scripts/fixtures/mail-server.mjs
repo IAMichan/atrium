@@ -11,10 +11,32 @@ import { URL, URLSearchParams, fileURLToPath } from 'node:url'
 
 const page = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8')
 
-const signIn = (host, next) => `<!doctype html><title>Sign in</title>
-<form method="post" action="https://${host}/fixture/sign-in">
-<input type="email" name="loginfmt"><input type="password" name="passwd">
+const signIn = (next) => `<!doctype html><title>Sign in</title>
+<form method="post" action="/fixture/sign-in">
+<input type="email" name="loginfmt"><input type="password" name="passwd" style="display:none">
 <input type="hidden" name="next" value="${next.replace(/"/g, '&quot;')}"><button>Next</button></form>`
+
+/** The steps after the address, one page each: the password, then a code or a tap on a phone. */
+const stepPage = (kept, body) => `<!doctype html><title>Sign in</title>
+<form method="post" action="/fixture/sign-in">${Object.entries(kept)
+  .map(
+    ([name, value]) =>
+      `<input type="hidden" name="${name}" value="${value.replace(/"/g, '&quot;')}">`,
+  )
+  .join('')}${body}</form>`
+const askNext = ({ password, code, phone }, form) => {
+  const kept = { loginfmt: form.get('loginfmt') ?? '', next: form.get('next') ?? '/' }
+  const typed = form.get('passwd') || ''
+  if (password && typed !== password)
+    return stepPage(
+      kept,
+      `<input type="password" name="passwd"><button>Sign in</button>${typed ? '<div id="passwordError">Wrong password</div>' : ''}`,
+    )
+  if (phone) return stepPage(kept, '<p>Approve the request on your phone</p>')
+  if (code && form.get('otc') !== code)
+    return stepPage({ ...kept, passwd: typed }, '<input name="otc"><button>Verify</button>')
+  return null
+}
 
 /** Microsoft asks which account, also when the only one is still signed in. */
 const choose = (host, next, name) => `<!doctype html><title>Pick an account</title>
@@ -156,10 +178,20 @@ export async function startMailServer(options = {}) {
     let text = ''
     for await (const part of request) text += part
 
-    if (url.pathname === '/fixture/sign-in') {
-      const form = new URLSearchParams(text)
+    if (url.pathname === '/fixture/sign-in' || url.pathname === '/fixture/signed-in') {
+      const done = url.pathname === '/fixture/signed-in'
+      const form = done ? url.searchParams : new URLSearchParams(text)
       const who = (form.get('loginfmt') ?? '').split('@')[0]
+      const more = done ? null : askNext(options[who] ?? {}, form)
+      if (more) return reply(200, 'text/html', more)
       const next = new URL(form.get('next') ?? '/', `https://${host}`)
+      // The steps are on the host of the sign-in. The mail is on another one, which gets the cookie.
+      if (next.host !== host) {
+        const hop = new URLSearchParams({ loginfmt: `${who}@example.com`, next: next.href })
+        return reply(302, 'text/plain', '', {
+          Location: `https://${next.host}/fixture/signed-in?${hop}`,
+        })
+      }
       expired.delete(who)
       return reply(302, 'text/plain', '', {
         // No end date on the first: like "stay signed in" that is off.
@@ -179,7 +211,7 @@ export async function startMailServer(options = {}) {
     if (host === 'login.microsoftonline.com' || host === 'accounts.google.com') {
       const next = url.searchParams.get('continue') ?? 'https://outlook.office.com/mail/'
       const who = url.searchParams.get('who')
-      const html = who ? choose(new URL(next).host, next, who) : signIn(new URL(next).host, next)
+      const html = who ? choose(new URL(next).host, next, who) : signIn(next)
       return reply(200, 'text/html', html)
     }
     if (host.startsWith('outlook.') || host === 'mail.google.com') {

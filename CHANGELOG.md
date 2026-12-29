@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sign in to all your web mailboxes at once with 1Password: when two or more are signed out, **Sign in to all with 1Password** stands above your mailboxes. Atrium asks 1Password once for each 1Password account, signs in to up to ten mailboxes at the same time, and tells which ones still need you, such as for a tap on your phone ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - Use a sound file of your own for new messages, such as an mp3: Settings, Notifications, **Add your own sound**. You can also choose it for one chat. Atrium makes a loud file softer and plays at most 10 seconds. The file stays on the device where you added it; your other devices play Soft instead.
 - The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.
 - Hands-free in the browser of your phone works without an AI key in the Cloud. While your computer is on, its speech model turns what you say into text, and the AI that you chose there, such as Claude Code, works out what Atrium does not know ([docs/hands-free.md](docs/hands-free.md#without-an-ai-key)).

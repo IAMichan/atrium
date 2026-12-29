@@ -37,6 +37,10 @@ async function probe(contents: WebContents): Promise<Kind | null> {
   return KINDS.includes(kind) ? (kind as Kind) : null
 }
 
+/** Whether the page asks something that a login can answer. */
+export const asksSignIn = async (contents: WebContents): Promise<boolean> =>
+  (await probe(contents)) !== null
+
 /**
  * Chooses the account of a mailbox where Microsoft asks which one. It asks that also when the only one
  * is still signed in, and then this is all there is to do.
@@ -73,6 +77,8 @@ export async function signIn(
   finished: () => boolean,
   /** The code that is valid now. */
   freshCode: () => Promise<string>,
+  /** Nobody sees the page: then it does not take the keyboard. */
+  hidden = false,
 ): Promise<SignInResult> {
   let kind = await probe(contents)
   let steps = 0
@@ -94,7 +100,7 @@ export async function signIn(
       }
       const value = { name: secrets.username, password: secrets.password, code }[kind]
       if (!value) return 'partly'
-      contents.focus()
+      if (!hidden) contents.focus()
       contents.insertText(value)
       await wait(150)
     }

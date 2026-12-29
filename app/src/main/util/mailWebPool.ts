@@ -39,6 +39,13 @@ export function pagesNow(most: number, awake: number, { total, free }: Memory): 
   return spare >= 2 * PAGE_BYTES ? most : Math.max(LEAST, Math.min(most, awake))
 }
 
+/** More than this at once looks like an attack to who signs them in. */
+const MOST_SIGN_INS = 10
+
+/** How many mailboxes sign in at the same time: all of them, unless the computer is short of memory. */
+export const signInsAtOnce = ({ total, free }: Memory): number =>
+  Math.max(LEAST, Math.min(MOST_SIGN_INS, Math.floor((free - total / 10) / PAGE_BYTES)))
+
 /** The pages to end so that `room` more fit in the limit, least recently used first. */
 export function pagesToEnd(pages: PooledPage[], limit: number, room = 0): string[] {
   const excess = pages.length + room - limit

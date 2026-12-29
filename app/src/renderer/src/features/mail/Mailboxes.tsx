@@ -63,6 +63,7 @@ import { countText, ROLE_ICONS } from './folderIcons'
 import { Folders, PinnedFolders } from './FolderTree'
 import { groupFold, putInGroup } from './GroupDialog'
 import { useAnswers } from './ready'
+import { SignInAll } from './SignInAll'
 
 export function Count({ n }: { n: number }) {
   if (n <= 0) return null
@@ -239,6 +240,7 @@ export function Mailboxes() {
         )}
         {boxes.length > 0 && allOpen && <Together current={role} />}
         <ReadyRow />
+        <SignInAll row />
         {!compact && <PinnedFolders />}
         <div onDrop={drop} onDragEnd={() => setDrag(null)}>
           {boxBlocks(boxes).map((block) => {

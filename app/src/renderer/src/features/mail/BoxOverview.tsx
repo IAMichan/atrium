@@ -17,6 +17,7 @@ import {
   Unfinished,
   type BoxMenuFor,
 } from './Mailboxes'
+import { SignInAll } from './SignInAll'
 
 /** Where the overview was scrolled to, for who comes back from a folder. */
 let scrolled = 0
@@ -60,6 +61,7 @@ export function BoxOverview() {
             <span className="truncate">All inboxes</span>
             <Count n={total} />
           </button>
+          <SignInAll row />
           {boxBlocks(boxes).map((block) => {
             const rows = (shown: typeof boxes): ReactNode =>
               shown.map((box) => (

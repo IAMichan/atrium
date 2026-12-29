@@ -235,7 +235,7 @@ These only work in the app on the computer, and the computer refuses them when a
 
 - connecting, signing in to or removing networks, and importing accounts. The PIN for old encrypted
   Messenger messages and the robot check of Signal are such a sign-in too
-- adding, removing and signing in to mailboxes, and the page of a web mailbox
+- adding, removing and signing in to mailboxes, also all at once with 1Password, and the page of a web mailbox
 - connecting, removing and signing in to calendars on a computer, and the list of mailboxes in Calendar by
   Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the cloud only
   signing in to Calendar by Infaris and Microsoft needs the app

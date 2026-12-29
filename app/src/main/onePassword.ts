@@ -1,7 +1,15 @@
 import { execFile } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
-import { isRef, parseLogins, parseSecrets, type Login, type Secrets } from './util/passwordFill'
+import {
+  choicesFor,
+  isRef,
+  parseLogins,
+  parseManySecrets,
+  parseSecrets,
+  type Login,
+  type Secrets,
+} from './util/passwordFill'
 
 /**
  * The command line program of 1Password (`op`), which asks the 1Password app for permission each
@@ -66,14 +74,15 @@ export function friendly(stderr: string, killed: boolean): string {
   return line ? line.slice(0, 200) : 'The 1Password tool did not answer.'
 }
 
-export type Runner = (args: string[]) => Promise<string>
+/** `input` is what the program reads. */
+export type Runner = (args: string[], input?: string) => Promise<string>
 
-async function runOp(args: string[]): Promise<string> {
+async function runOp(args: string[], input?: string): Promise<string> {
   const op = await findOp()
   if (!op) throw new Error(MISSING)
   return new Promise((resolve, reject) => {
     // An argument list, never a command line: nothing in it is read by a shell.
-    execFile(
+    const child = execFile(
       op,
       args,
       { timeout: 90_000, windowsHide: true, maxBuffer: 32 << 20, env: process.env },
@@ -82,6 +91,10 @@ async function runOp(args: string[]): Promise<string> {
         else resolve(stdout)
       },
     )
+    if (input === undefined) return
+    // It can stop before it has read this, and says why itself.
+    child.stdin?.on('error', () => undefined)
+    child.stdin?.end(input)
   })
 }
 
@@ -117,6 +130,50 @@ export class OnePassword {
       if (enough(found)) break
     }
     if (!worked) throw problem
+    return found
+  }
+
+  /**
+   * The login of each address on its page, or null when there is none or more than one. An account
+   * that has the login is enough, as for one mailbox: the next account is not asked for it.
+   */
+  async loginsFor(wanted: { url: string; address: string }[]): Promise<(string | null)[]> {
+    const refs: (string | null)[] = wanted.map(() => null)
+    await this.logins((logins) => {
+      wanted.forEach(({ url, address }, i) => (refs[i] ??= choicesFor(logins, url, address).auto))
+      return refs.every(Boolean)
+    })
+    return refs
+  }
+
+  /**
+   * Several logins with their passwords, by reference. One question for each account, because the
+   * 1Password app may ask for permission each time. An account that does not answer does not stop
+   * the others. Hold them as short as possible.
+   */
+  async manySecrets(refs: string[]): Promise<Map<string, Secrets>> {
+    if (!refs.every(isRef)) throw new Error('That is not a login of 1Password.')
+    const accounts = new Map<string, Set<string>>()
+    for (const ref of refs) {
+      const [account, item] = ref.split(':') as [string, string]
+      accounts.set(account, (accounts.get(account) ?? new Set()).add(item))
+    }
+    const found = new Map<string, Secrets>()
+    let worked = false
+    let problem: unknown
+    for (const [account, items] of accounts) {
+      const args = ['item', 'get', '-', '--account', account, '--format', 'json', '--reveal']
+      try {
+        const said = await this.run(args, JSON.stringify([...items].map((id) => ({ id }))))
+        for (const [id, secrets] of parseManySecrets(said)) found.set(`${account}:${id}`, secrets)
+        worked = true
+      } catch (error) {
+        // What JSON.parse says can have a piece of the answer in it.
+        problem ??=
+          error instanceof SyntaxError ? new Error('The 1Password tool did not answer.') : error
+      }
+    }
+    if (!worked && accounts.size > 0) throw problem
     return found
   }
 

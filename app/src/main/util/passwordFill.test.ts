@@ -4,6 +4,7 @@ import {
   choicesFor,
   isRef,
   parseLogins,
+  parseManySecrets,
   parseSecrets,
   sameSite,
   siteOf,
@@ -147,6 +148,62 @@ describe('what 1Password says', () => {
       '--reveal',
     ])
     await expect(op.secrets('--help:x')).rejects.toThrow(/not a login/)
+  })
+})
+
+describe('several logins at once', () => {
+  const OTHER = 'Z'.repeat(26)
+  const page = 'https://login.microsoftonline.com/'
+  const live = 'https://login.live.com'
+  const secret = (id: string) =>
+    JSON.stringify(
+      { id, fields: [{ purpose: 'PASSWORD', value: `pw {\n{ ${id}` }], urls: [{ href: live }] },
+      null,
+      2,
+    )
+  const make = async (lists: Record<string, unknown[]>) => {
+    const { OnePassword } = await import('../onePassword')
+    const calls: { args: string[]; input?: string }[] = []
+    const op = new OnePassword(async (args, input) => {
+      calls.push({ args, input })
+      if (args[0] === 'account')
+        return JSON.stringify(Object.keys(lists).map((account_uuid) => ({ account_uuid })))
+      const account = args[args.indexOf('--account') + 1] ?? ''
+      if (args[1] === 'list') return JSON.stringify(lists[account])
+      if (account === OTHER) throw new Error('not allowed')
+      return (JSON.parse(input ?? '[]') as { id: string }[]).map(({ id }) => secret(id)).join('\n')
+    })
+    return { op, calls }
+  }
+
+  it('finds the login of each address, and asks no more accounts than needed', async () => {
+    const { op, calls } = await make({
+      [ACCOUNT]: [item(A, 'a@b.nl', live), item(B, 'b@b.nl', live), item(C, 'b@b.nl', live)],
+      [OTHER]: [item(A, 'a@b.nl', live), item(C, 'c@b.nl', live)],
+    })
+    const want = (...names: string[]) => names.map((n) => ({ url: page, address: `${n}@b.nl` }))
+    // Twice the same address in one account is a choice for a person.
+    expect(await op.loginsFor(want('a', 'b', 'c'))).toEqual([
+      `${ACCOUNT}:${A}`,
+      null,
+      `${OTHER}:${C}`,
+    ])
+    calls.length = 0
+    await op.loginsFor(want('a'))
+    expect(calls).toHaveLength(2)
+  })
+
+  it('gets all passwords of an account with one question', async () => {
+    const { op, calls } = await make({ [ACCOUNT]: [] })
+    const got = await op.manySecrets([`${ACCOUNT}:${A}`, `${ACCOUNT}:${B}`, `${OTHER}:${C}`])
+    expect([...got.keys()]).toEqual([`${ACCOUNT}:${A}`, `${ACCOUNT}:${B}`])
+    expect(got.get(`${ACCOUNT}:${B}`)?.password).toBe(`pw {\n{ ${B}`)
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.input).toBe(JSON.stringify([{ id: A }, { id: B }]))
+    await expect(op.manySecrets([`${OTHER}:${C}`])).rejects.toThrow('not allowed')
+    await expect(op.manySecrets(['--help:x'])).rejects.toThrow(/not a login/)
+    expect(await op.manySecrets([])).toEqual(new Map())
+    expect([...parseManySecrets(`[${secret(A)}, ${secret(B)}]`).keys()]).toEqual([A, B])
   })
 })
 
