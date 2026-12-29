@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Mail shows the photo that somebody has in Microsoft 365, when the page of your web mailbox loads it.
 - Many more keyboard shortcuts. <kbd>G</kbd> and then a letter goes to a page: <kbd>A</kbd> for the calendar, <kbd>M</kbd> for mail, <kbd>D</kbd> for Today and <kbd>C</kbd> for the chats. On the message you point at, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the photo, <kbd>O</kbd> opens it and <kbd>D</kbd> saves it. There are keys for a new mail, a new event and the next event as well. Press <kbd>?</kbd> for all of them, now with those of mail, the calendar and photos; most can be changed in Settings, Actions and shortcuts.
 - **Edit chat**: <kbd>Ctrl</kbd> <kbd>T</kbd> (<kbd>Alt</kbd> <kbd>T</kbd> in a browser tab) puts everything you can change about a chat on one screen, such as its name, labels, notifications, sound and whether you read privately.
 - **Show that I read it when I answer** in Settings, Privacy: when you read a chat privately and send a message or react, the others then do see that you read it, and the chat is read on your phone too. Off by default.
