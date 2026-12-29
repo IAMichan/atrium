@@ -24,6 +24,12 @@ Settings lists every account on a line of its own, as with mailboxes. Those that
 Infaris say so: you add and remove them in Calendar, and **Remove** next to Calendar by Infaris takes them all
 out of Atrium.
 
+**With another account.** After you connect Microsoft Teams, or add a mailbox of Microsoft, Gmail, iCloud, Fastmail,
+GMX, WEB.DE, Yahoo or AOL, Atrium offers to connect the calendar of that account as well. The meetings of Teams are in
+your Microsoft calendar. The address is filled in, and so is an app password that you just gave for the mail.
+Microsoft asks you to sign in once more, because the calendar has a permission of its own. Nothing is connected
+until you say so, and Atrium does not ask when it has that calendar already, also in Calendar by Infaris.
+
 **Mailboxes from Calendar**, next to that account in Settings, lists the mailboxes you have there. Atrium
 fills in the address. You still sign in once or type the password, because Calendar does not give
 passwords to other programs.
@@ -42,6 +48,7 @@ passwords to other programs.
 - **Calendars.** The button with the calendar above the page shows or hides the side. In a narrow window it
   opens the list of calendars, and on a phone the round button at the bottom does. Click the name of an
   account to fold its calendars in; it then says how many of them you see. Atrium remembers both on this device.
+  Above the list, the plus connects a calendar and the button beside it goes to the settings of your accounts.
 - **Requests.** The button with the tray has the invitations in your mail of the last three months that still want
   an answer, and says how many. Press **Yes**, **Maybe** or **No** twice to send the [answer](mail.md) to the
   organiser: after the first press the button asks whether you are sure. The list stays open for the next one.
@@ -92,8 +99,8 @@ passwords to other programs.
   there. **Always merge** counts for everything that is the same in those calendars. **Keep apart** leaves them.
   A merged event has a mark, and names all its calendars when you open it. **Unmerge** is there too. Every
   calendar keeps its own event: a change or deletion goes to each one that you can change.
-- **Search.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) and type words from the title,
-  place, notes or calendar. What comes next is on top, and an event that repeats is there once. Calendars that
+- **Search.** Click the magnifier above the calendar or press <kbd>/</kbd>, and type words from the title,
+  place, notes or calendar. <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) finds events too, on every page. What comes next is on top, and an event that repeats is there once. Calendars that
   you hid count too. `in:calendar` finds only events, and `before:` and `after:` work here as well.
 - **What comes next** is at the side, with a button to join the meeting. <kbd>O</kbd> opens it, and from any other
   page <kbd>G</kbd> and then <kbd>J</kbd>. In an open event <kbd>J</kbd> joins, <kbd>E</kbd> edits and
@@ -133,11 +140,11 @@ The button with the sliders above the calendar, or Settings, Appearance, **Calen
 - the day the week starts on, weekends, week numbers, and whether what is over fades
 - how long before an event Atrium tells you about it, or never
 
-The palette next to a calendar at the side gives it another colour. The palette next to the name of a group
-does that for all its calendars at once, and shows or hides them all. The colours are only in Atrium. All
-events of a calendar with a colour of yours get it, also those that came with one of their own. These choices,
-and which events you merged, go along with your [account](sync.md). Of a merged event that is a code made from its
-title and calendar, not the title itself.
+The palette next to a calendar at the side gives it another colour: one of the twelve, or any other with
+**Your own colour**. The palette next to the name of a group does that for all its calendars at once, and
+shows or hides them all. The colours are only in Atrium. All events of a calendar with a colour of yours get
+it, also those that came with one of their own. These choices, and which events you merged, go along with your
+[account](sync.md). Of a merged event that is a code made from its title and calendar, not the title itself.
 
 ## Fast, also without internet
 

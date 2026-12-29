@@ -1,4 +1,13 @@
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Plus, RotateCcw } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Palette,
+  Plus,
+  RotateCcw,
+  Settings2,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Calendar, CalendarAccount, CalendarOverview } from '@/api/calendar'
 import { dayKey, daysOf, isOn, monthKey, movedBy } from '@/lib/agenda'
@@ -96,19 +105,26 @@ function ColorPicker(props: {
   const ids = calendars.map((c) => c.id)
   const colors = new Set(calendars.map((c) => colorOfCalendar(c, own)?.toLowerCase()))
   const chosen = Object.entries(own).filter(([id]) => ids.includes(id))
-  const choose = (next: string | null): void => {
+  // Undo goes back to here: your own colour changes many times while you look for the right one.
+  const [before] = useState(chosen)
+  const shared = colors.size === 1 ? [...colors][0] : undefined
+  const custom = chosen.length > 0 && !CALENDAR_COLORS.some((o) => o.color === shared)
+  const apply = (next: string | null): void => {
     updatePrefs({ calendarColors: withColor(own, ids, next) })
-    onDone()
     // One click on a group can replace what somebody chose calendar by calendar.
-    if (ids.length > 1 && chosen.length > 0)
+    if (ids.length > 1 && before.length > 0)
       useStore.getState().showToast('The colours you chose here are replaced.', {
         undo: () => {
           const now = useStore.getState().prefs.calendarColors
           updatePrefs({
-            calendarColors: { ...withColor(now, ids, null), ...Object.fromEntries(chosen) },
+            calendarColors: { ...withColor(now, ids, null), ...Object.fromEntries(before) },
           })
         },
       })
+  }
+  const choose = (next: string | null): void => {
+    apply(next)
+    onDone()
   }
   return (
     <div className="cal-colors" role="group" aria-label={label}>
@@ -119,10 +135,19 @@ function ColorPicker(props: {
           style={{ background: o.color }}
           aria-label={o.name}
           title={o.name}
-          aria-pressed={colors.size === 1 && colors.has(o.color)}
+          aria-pressed={shared === o.color}
           onClick={() => choose(o.color)}
         />
       ))}
+      <label className="cal-colors-own">
+        <input
+          type="color"
+          value={shared && /^#[0-9a-f]{6}$/.test(shared) ? shared : CALENDAR_COLORS[0].color}
+          data-chosen={!!shared && custom}
+          onChange={(e) => apply(e.target.value)}
+        />
+        Your own colour
+      </label>
       {chosen.length > 0 && (
         <button type="button" className="link-btn" onClick={() => choose(null)}>
           <RotateCcw size={12} aria-hidden="true" /> Back to the original
@@ -272,6 +297,34 @@ export function Calendars(props: {
   const signIn = overview.accounts.filter((a) => a.state === 'needs_sign_in')
   return (
     <div className="cal-list">
+      <header className="cal-list-head">
+        <h2>Calendars</h2>
+        {canConnect && (
+          <>
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label="Connect a calendar"
+              title="Connect a calendar"
+              onClick={() => connect()}
+            >
+              <Plus size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label="Manage calendars"
+              title="Manage calendars"
+              onClick={() => {
+                close?.()
+                openSettings('accounts', 'add-calendar')
+              }}
+            >
+              <Settings2 size={15} aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </header>
       {signIn.map((account) => (
         <div key={account.id} className="cal-problem" role="alert">
           <span>{`${account.name} wants you to sign in again.`}</span>
@@ -285,16 +338,6 @@ export function Calendars(props: {
       {groups.map((g) => (
         <CalendarGroup key={g.key} name={g.name} calendars={g.calendars} />
       ))}
-      {canConnect && (
-        <div className="cal-list-foot">
-          <button className="link-btn" onClick={() => connect()}>
-            <Plus size={14} aria-hidden="true" /> Connect a calendar
-          </button>
-          <button className="link-btn" onClick={() => openSettings('accounts', 'add-calendar')}>
-            Manage
-          </button>
-        </div>
-      )}
     </div>
   )
 }
