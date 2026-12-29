@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Hands-free in the browser of your phone works without an AI key in the Cloud. While your computer is on, its speech model turns what you say into text, and the AI that you chose there, such as Claude Code, works out what Atrium does not know ([docs/hands-free.md](docs/hands-free.md#without-an-ai-key)).
 - The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.
 - Choose the microphone for voice messages, calls and hands-free in Settings, System. When a voice message records nothing at all, Atrium says so and lets you choose another microphone right there.
 - Choose which photo you see for a person you merged from several networks, such as the one of WhatsApp. Choose one network for everybody in Settings, Appearance, **Photo of merged people**, or choose for one person under **Photo** in the details of the chat and in **Edit chat**. It is the same on all your devices.
