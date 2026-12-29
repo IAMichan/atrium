@@ -629,8 +629,8 @@ const SETTINGS: [SettingsSection, string][] = [
   ['appearance', 'Appearance'],
   ['privacy', 'Privacy'],
   ['notifications', 'Notifications'],
-  ['writing', 'Writing and labels'],
-  ['rules', 'Rules'],
+  ['writing', 'Writing'],
+  ['rules', 'Labels and rules'],
   ['shortcuts', 'Actions and shortcuts'],
   ['extras', 'AI and speech'],
   ['system', 'System'],
@@ -953,6 +953,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'calendar agenda appointment meeting join now',
       shortcut: hk('nextEvent'),
       run: () => void openNextEvent(),
+    },
+    {
+      id: 'free-time',
+      label: 'Find free time',
+      keywords: 'calendar agenda available availability slots plan appointment',
+      run: () => s.openDialog({ type: 'calendar-free' }),
     },
     {
       id: 'calls',

@@ -494,6 +494,11 @@
   text-align: left;
 }
 
+.notice-card > .btn {
+  align-self: center;
+  text-decoration: none;
+}
+
 .notice-icon {
   display: grid;
   flex: none;
@@ -1044,6 +1049,12 @@
 .menu-more {
   flex-shrink: 0;
   margin-left: auto;
+  color: var(--muted);
+}
+
+.menu-next {
+  flex-shrink: 0;
+  margin-left: -4px;
   color: var(--muted);
 }
 

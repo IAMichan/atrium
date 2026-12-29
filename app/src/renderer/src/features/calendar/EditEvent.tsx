@@ -1,15 +1,29 @@
-import { CalendarDays, ChevronsUpDown, MapPin, Text, Video } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import {
+  CalendarDays,
+  ChevronsUpDown,
+  MapPin,
+  Sparkles,
+  Text,
+  TriangleAlert,
+  Video,
+} from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Calendar, CalendarDraft, CalendarItem, CalendarRepeat } from '@/api/calendar'
-import { dayKey } from '@/lib/agenda'
+import { dayKey, shownItems } from '@/lib/agenda'
 import { colorOfCalendar, colorOfEvent } from '@/lib/eventColor'
 import { keepSource, sourceOf, type EventSource } from '@/lib/eventSource'
+import { clashes } from '@/lib/freeTime'
 import { dayOf } from '@/lib/invite'
-import { addDays } from '@/lib/time'
+import { copiesOf, mergeEvents } from '@/lib/mergeEvents'
+import { addDays, startOfDay } from '@/lib/time'
+import { readTyped } from '@/lib/typedEvent'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
+import { placesFor } from '@/lib/calendarPlaces'
 import { Buttons, closeDialog, Modal } from '../dialogs/kit'
 import { colorStyle } from './colors'
+import { eventWhen, titleOf } from './text'
+import { useCalendarLook } from './useLook'
 
 const HOUR = 3_600_000
 const LAST_KEY = 'atrium.calendarLast'
@@ -68,7 +82,13 @@ export function EditEvent({
   const [lastDay, setLastDay] = useState(dayKey(from.last))
   const [endTime, setEndTime] = useState(clock(from.last))
   const [calendarId, setCalendarId] = useState(
-    () => event?.calendar_id ?? firstCalendar(calendars, start?.calendar_id),
+    () =>
+      (event && (start?.calendar_id ?? event.calendar_id)) ??
+      firstCalendar(calendars, start?.calendar_id),
+  )
+  const places = useMemo(
+    () => (event ? placesFor(event, calendars, overview?.accounts ?? []) : calendars),
+    [event, calendars, overview],
   )
   const calendar = overview?.calendars.find((c) => c.id === calendarId)
   const ownColors = useStore((s) => s.prefs.calendarColors)
@@ -79,6 +99,11 @@ export function EditEvent({
   const [error, setError] = useState<string | null>(null)
   /** The last start that was a real moment. */
   const [began, setBegan] = useState(() => moment(day, time))
+  const look = useCalendarLook()
+  /** What the name says about when it is. `off` is for who wants those words in the name. */
+  const [typed, setTyped] = useState<ReturnType<typeof readTyped>>(null)
+  const [off, setOff] = useState(false)
+  const reads = !event && !source && !start?.title && !off
   // An event that has no name can be changed without giving it one.
   const nameless = !!event && !event.title
 
@@ -95,6 +120,31 @@ export function EditEvent({
     setEndTime(clock(end))
   }
 
+  const type = (text: string): void => {
+    setTitle(text)
+    setError(null)
+    const found = reads ? readTyped(text, Date.now()) : null
+    setTyped(found)
+    if (!found) return
+    const { when } = found
+    if (
+      when.at === typed?.when.at &&
+      when.until === typed.when.until &&
+      when.day === typed.when.day
+    )
+      return
+    setAllDay(!!when.day)
+    const end = when.day
+      ? addDays(when.until ?? addDays(when.at, 1), -1)
+      : (when.until ?? when.at + look.length * 60_000)
+    setDay(dayKey(when.at))
+    setLastDay(dayKey(end))
+    if (when.day) return setBegan(moment(dayKey(when.at), time))
+    setTime(clock(when.at))
+    setEndTime(clock(end))
+    setBegan(when.at)
+  }
+
   const submit = (): void => {
     if (!title.trim() && !nameless) return setError('Give the event a name')
     if (!calendarId) return setError('Choose a calendar')
@@ -106,15 +156,16 @@ export function EditEvent({
     if (link.trim() && !/^https:\/\/[^\s/]+\.\S+$/i.test(link.trim()))
       return setError('The link has to start with https://')
     localStorage.setItem(LAST_KEY, calendarId)
-    keepSource(source ?? (event && sourceOf(event)), { title, start: begins })
+    const name = (typed?.title ?? title).trim()
+    keepSource(source ?? (event && sourceOf(event)), { title: name, start: begins })
     void useCalendar.getState().save(
       {
         calendar_id: calendarId,
-        title: title.trim(),
+        title: name,
         start: begins,
         end: ends,
         ...(allDay && { day, last_day: lastDay }),
-        place: place.trim(),
+        place: place.trim() || (typed?.place ?? ''),
         notes,
         link: link.trim(),
         ...(!event && { repeat }),
@@ -127,13 +178,13 @@ export function EditEvent({
 
   const groups = useMemo(() => {
     const out = new Map<string, Calendar[]>()
-    for (const c of calendars) {
+    for (const c of places) {
       const account = overview?.accounts.find((a) => a.id === c.account_id)
       const name = c.group || account?.email || account?.name || ''
       out.set(name, [...(out.get(name) ?? []), c])
     }
     return [...out]
-  }, [calendars, overview])
+  }, [places, overview])
 
   return (
     <Modal
@@ -152,19 +203,39 @@ export function EditEvent({
       error={error}
       foot={<Buttons onClose={closeDialog} label="Save" disabled={!title.trim() && !nameless} />}
     >
-      <div className="cal-lead" style={colorStyle(colorOfEvent(event, calendar, ownColors))}>
+      <div
+        className="cal-lead"
+        style={colorStyle(
+          colorOfEvent(event?.calendar_id === calendarId ? event : undefined, calendar, ownColors),
+        )}
+      >
         <input
           className="cal-name"
           data-autofocus
           aria-label="Name"
-          placeholder="Name"
+          placeholder={reads ? 'Name, such as Lunch Friday 12:30' : 'Name'}
           value={title}
           maxLength={300}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            setError(null)
-          }}
+          onChange={(e) => type(e.target.value)}
         />
+        {typed && (
+          <p className="cal-typed" role="status">
+            <Sparkles size={14} aria-hidden="true" />
+            <span>
+              <bdi>{[typed.title, typed.place].filter(Boolean).join(' · ')}</bdi>
+            </span>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setOff(true)
+                setTyped(null)
+              }}
+            >
+              Keep the name as typed
+            </button>
+          </p>
+        )}
         <div className="cal-group">
           <div className="cal-prop">
             <span className="cal-prop-name">Starts</span>
@@ -214,6 +285,9 @@ export function EditEvent({
               onChange={(e) => setAllDay(e.target.checked)}
             />
           </label>
+          {!allDay && (
+            <Clashes start={moment(day, time)} end={moment(lastDay, endTime)} event={event} />
+          )}
           {!event && (
             <label className="cal-prop">
               <span className="cal-prop-name">Repeats</span>
@@ -255,7 +329,8 @@ export function EditEvent({
           />
         </label>
       </div>
-      {!event && (
+      {/* A merged event is in more than one, and each copy stays where it is. */}
+      {!event?.merged && (
         <div className="cal-group">
           <label className="cal-prop">
             <CalendarDays size={17} aria-hidden="true" />
@@ -265,7 +340,14 @@ export function EditEvent({
               style={colorStyle(colorOfCalendar(calendar, ownColors))}
               aria-hidden="true"
             />
-            <Pick value={calendarId} onChange={setCalendarId}>
+            <Pick
+              value={calendarId}
+              onChange={(id) => {
+                setCalendarId(id)
+                setError(null)
+              }}
+              disabled={places.length < 2}
+            >
               {groups.map(([name, list]) => (
                 <optgroup key={name} label={name}>
                   {list.map((c) => (
@@ -277,6 +359,9 @@ export function EditEvent({
               ))}
             </Pick>
           </label>
+          {!!event?.guests && places.length < 2 && calendars.length > 1 && (
+            <p className="cal-more">An event with guests stays in its calendar.</p>
+          )}
         </div>
       )}
       <div className="cal-group">
@@ -296,22 +381,61 @@ export function EditEvent({
   )
 }
 
+/** What else you have at that time, before it is too late to choose another one. */
+function Clashes({ start, end, event }: { start: number; end: number; event?: CalendarItem }) {
+  const months = useCalendar((s) => s.months)
+  const waiting = useCalendar((s) => s.waiting)
+  const calendars = useCalendar((s) => s.overview?.calendars)
+  const choices = useStore((s) => s.prefs.calendarMerged)
+  const day = Number.isNaN(start) ? null : startOfDay(start)
+  useEffect(() => {
+    if (day !== null) useCalendar.getState().peek(day)
+  }, [day])
+  const found = useMemo(() => {
+    if (!(end > start)) return []
+    const own = new Set(event ? copiesOf(event).map((e) => e.id) : [])
+    return clashes(
+      mergeEvents(shownItems(months, waiting, calendars ?? [], start, end), choices),
+      { start, end },
+      own,
+    )
+  }, [months, waiting, calendars, choices, start, end, event])
+  if (found.length === 0) return null
+  const more = found.length - 2
+  return (
+    <div className="cal-prop top cal-clash" role="status">
+      <TriangleAlert size={16} aria-hidden="true" />
+      <div>
+        <span>You already have something then</span>
+        {found.slice(0, 2).map((e) => (
+          <small key={e.id}>
+            <bdi>{titleOf(e)}</bdi> · {eventWhen(e)}
+          </small>
+        ))}
+        {more > 0 && <small>{`And ${more} more`}</small>}
+      </div>
+    </div>
+  )
+}
+
 /** A choice at the end of a row, without a box around it. */
 function Pick({
   value,
   onChange,
+  disabled,
   children,
 }: {
   value: string
   onChange: (value: string) => void
+  disabled?: boolean
   children: ReactNode
 }) {
   return (
     <span className="cal-choice">
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {children}
       </select>
-      <ChevronsUpDown size={14} aria-hidden="true" />
+      {!disabled && <ChevronsUpDown size={14} aria-hidden="true" />}
     </span>
   )
 }

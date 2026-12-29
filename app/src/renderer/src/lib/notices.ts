@@ -14,6 +14,8 @@ export interface Notice {
   /** A newer one with the same tag takes its place. */
   tag: string
   face?: Face
+  /** The address of a meeting that begins. */
+  join?: string
   /** The mail it is about, for the photo or logo of who sent it. */
   mail?: MailMessage
   /** The mailbox it is about when that is not one mail, for its logo. */

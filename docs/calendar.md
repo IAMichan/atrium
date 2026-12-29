@@ -26,12 +26,17 @@ passwords to other programs.
 
 ## Use it
 
-- **Day, week, month and list.** The button with the name of what you see now, such as **Week**, has the others.
-  Or press <kbd>D</kbd>, <kbd>W</kbd>, <kbd>M</kbd> or <kbd>L</kbd>. On a phone they are behind the button with
-  the sliders, and it starts with the list. The small month and the list of calendars at the side choose what
-  you see. Hiding a calendar only counts in Atrium.
+- **Day, 2 days, week, month and list.** The button with the name of what you see now, such as **Week**, has the
+  others. Or press <kbd>D</kbd>, <kbd>2</kbd>, <kbd>W</kbd>, <kbd>M</kbd> or <kbd>L</kbd>. The small month and the
+  list of calendars at the side choose what you see. Hiding a calendar only counts in Atrium.
+- **On a phone** it starts with 2 days beside each other. Swipe the hours to go a day on or back, and the week above
+  them to go a week. The arrow at the top opens the month, and a day in the month opens that day. The round buttons
+  at the bottom are for today, your calendars, requests, search and a new event. The other views are behind the
+  button with the sliders.
+- **Events at the same time** lie on each other: one that starts later is a step to the right, on top of the one
+  that was already going. Two that start at about the same time are beside each other.
 - **Calendars.** The button with the calendar above the page shows or hides the side. In a narrow window it
-  opens the list of calendars, and on a phone they are behind the button with the sliders. Click the name of an
+  opens the list of calendars, and on a phone the round button at the bottom does. Click the name of an
   account to fold its calendars in; it then says how many of them you see. Atrium remembers both on this device.
 - **Requests.** The button with the tray has the invitations in your mail of the last three months that still want
   an answer, and says how many. Press **Yes**, **Maybe** or **No** twice to send the [answer](mail.md) to the
@@ -44,6 +49,21 @@ passwords to other programs.
   A month begins under its own name. **Today** brings you back.
 - **New event.** Click a free time, or press <kbd>N</kbd>. An event can last whole days, have a place, notes
   and a link to a meeting, and repeat every day, week, month or year.
+- **Type when it is.** Put the day, the time and the place in the name, such as “Lunch with Noor tomorrow
+  12:30-13:30 @ Utrecht”, and Atrium fills them in. It reads English, Dutch and German dates. **Keep the name as
+  typed** undoes that.
+- **Already something then?** A new event or another time says which events you have at that moment, in the
+  calendars that you see. You can still save it.
+- **Make a copy.** Open an event and choose **Make a copy…** for a new one with the same name, place, notes and length.
+- **Find free time.** Press <kbd>F</kbd> for the times that you have nothing, in your working hours of the next 7, 14 or
+  30 days. Choose some, or take them all, and **Copy** them, put them in the message field of a chat, or make an
+  event at one of them.
+- **A notification before it starts.** Atrium tells you 10 minutes before an event, with a button to join the
+  meeting when it has one. Change when, or turn it off, with **Tell me about an event** behind the button with the
+  sliders. Hidden calendars, quiet hours and what you said no to stay quiet. On a phone or in a browser it can
+  also come while Atrium is closed: turn on **Also before an event** there ([docs/web.md](web.md#notifications)).
+- **The place on a map.** Click the place of an event to look it up: in Apple Maps on a Mac, iPhone or iPad, and in
+  OpenStreetMap elsewhere. Nothing goes there before you click.
 - **Look at an event.** Click it. Below the name and the time are the hours around it, with what else you have
   then in the calendars that you see. Click one of those to open it. A whole day has no hours. Under that is
   what the calendar knows: the place, the meeting, the calendar and its account, other calendars that it is in,
@@ -68,6 +88,10 @@ passwords to other programs.
   <kbd>Del</kbd> deletes, after a question.
 - **Change or delete.** Click an event. The change goes to the calendar where the event belongs, so you see it
   on your phone too.
+- **Another calendar.** Click an event, then **Edit**, and choose it at **Calendar**. The event goes there with its
+  alerts and labels, as far as that calendar has them, and out of the old one. Of an event that repeats only this
+  time goes. An event with guests stays where it is, unless both calendars are in Calendar by Infaris. Unmerge a
+  merged event first.
 - **Today** shows the events of today and the coming week with your reminders and mail. An invitation in your
   mail that is in your calendar too is there once.
 
@@ -90,11 +114,12 @@ remembers that on the device where you made it, and not in the calendar.
 
 ## Make it yours
 
-The button with the sliders above the calendar, or Settings, Appearance, More options, **Calendar**:
+The button with the sliders above the calendar, or Settings, Appearance, **Calendar**:
 
 - events in a light tint, a solid colour or with an outline
 - the height of an hour, your working hours, and how long a new event takes
 - the day the week starts on, weekends, week numbers, and whether what is over fades
+- how long before an event Atrium tells you about it, or never
 
 The palette next to a calendar at the side gives it another colour. The palette next to the name of a group
 does that for all its calendars at once, and shows or hides them all. The colours are only in Atrium. All

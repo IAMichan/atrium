@@ -170,6 +170,7 @@ export function calendarClient({
     overview: () => get<CalendarOverview>('/v1/calendar'),
     /** From what Atrium keeps, so at once. */
     events: (from: number, to: number) => get<CalendarItem[]>('/v1/calendar/events', { from, to }),
+    event: (id: string) => get<CalendarItem>(event(id)),
     /** Every event with these words, what comes next first. Also from this computer. */
     search: (
       query: { q?: string; from?: number; to?: number; limit?: number },
@@ -185,7 +186,7 @@ export function calendarClient({
     /** The same key makes the event once, also when it is sent again. */
     create: (draft: CalendarDraft, key: string) =>
       post<void>('/v1/calendar/events', { ...draft, key }),
-    /** Of an event that repeats only this time. */
+    /** Of an event that repeats only this time. With another calendar it goes there. */
     change: (id: string, draft: CalendarDraft) => put<void>(event(id), draft),
     remove: (id: string, series: boolean) => del(`${event(id)}${series ? '?series=1' : ''}`),
 
