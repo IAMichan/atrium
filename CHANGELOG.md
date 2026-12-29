@@ -439,6 +439,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Changing an event only says that you already have something then when you move it to another time, and no longer because of the same event in another calendar.
 - With more than 1000 contacts you can merge people from the contact details again. Everybody in your groups counts as a contact, and those could push out the people you have a chat with: then the accounts and **Merge with another contact** were missing. Suggestions to merge now also start with people you have a chat with.
 - Messages of bots look better, such as those of GitHub in Slack: tables show as tables, lists as lists, and the fields and the line at the bottom stand by themselves instead of in one long sentence. The list of chats shows bold text in bold, leaves out signs such as `**` and the addresses of links, and says who wrote the last message instead of showing a code.
 - Signing in to Slack on the website works again. It stopped at **Launching** with the name of your workspace, and also did not go on after **use Slack in your browser**.
