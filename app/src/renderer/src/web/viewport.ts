@@ -63,6 +63,9 @@ function showField(): void {
  * There iOS 26 also sometimes leaves its bar with the arrows and the check mark out of what it
  * tells, and that bar then lies over the message field. So the app remembers how high the keyboard
  * is with the bar, and takes that when exactly the bar is missing.
+ *
+ * And when you go to another app while you write and come back at once, iOS can put back only that
+ * bar, without the keyboard, over the message field. So the field lets go when you leave.
  */
 export function followKeyboard(): () => void {
   const view = window.visualViewport
@@ -153,11 +156,16 @@ export function followKeyboard(): () => void {
     }
     window.scrollTo(0, 0)
   }
+  const leave = (): void => {
+    if (iPhone && document.visibilityState === 'hidden' && isWriting())
+      (document.activeElement as HTMLElement).blur()
+    fit()
+  }
   view.addEventListener('resize', fit)
   view.addEventListener('scroll', fit)
   window.addEventListener('resize', fit)
   window.addEventListener('pageshow', fit)
-  document.addEventListener('visibilitychange', fit)
+  document.addEventListener('visibilitychange', leave)
   fit()
   return () => {
     clearTimeout(again)
@@ -165,7 +173,7 @@ export function followKeyboard(): () => void {
     view.removeEventListener('scroll', fit)
     window.removeEventListener('resize', fit)
     window.removeEventListener('pageshow', fit)
-    document.removeEventListener('visibilitychange', fit)
+    document.removeEventListener('visibilitychange', leave)
     reset()
   }
 }

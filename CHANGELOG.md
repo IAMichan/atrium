@@ -644,6 +644,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - No empty strip between the message field and the keyboard when you open Atrium from the home screen of an iPhone.
 - The background of a chat goes on under the keyboard of an iPhone, instead of stopping at the message field.
 - The bar of iOS with the arrows and the check mark sometimes lay over the message field, when you open Atrium from the home screen of an iPhone. Not yet tested on a real iPhone.
+- The bar of iOS with the arrows and the check mark no longer stays behind over the message field, without the keyboard, when you go to another app while you write and come back quickly. Tap the field to write on. For Atrium on the home screen of an iPhone; not yet tested on a real one.
 - After you moved your accounts to Atrium in the cloud, a browser that still showed your computer said that every network was signed out. It now opens the cloud by itself. Where you do see the old chats, Atrium says where the accounts work now, with a button to go there instead of Sign in.
 - Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
 - Mail from a mailbox without a name of its own went out with only the address. With the update it gets the name that you used before in that mailbox, when Atrium has your sent mail; you can change it in Edit mailbox.
