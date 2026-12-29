@@ -119,9 +119,10 @@ switch keeps working as well, and a computer with an older Atrium only has the s
     together, can go along, and a mail that you forward keeps its files. Nothing is sent when the page does
     not show every file, or addresses an answer to other people than you see.
   - A folder shows what Atrium has read of it, and its newest 100 conversations are read again when you open
-    it. Trash and junk are only read when you open them, which takes a few seconds the first time. A search
-    leaves them out.
-- Of a Gmail web mailbox you only see the newest mail of its inbox. Its page only opens in the app.
+    it. Junk is only read when you open it, which takes a few seconds the first time, and a search
+    leaves it out.
+- Of a Gmail web mailbox you see the newest mail of its inbox and its trash, and a search finds what the app
+  has read of the rest. Its page only opens in the app.
 - When your chats are in the [cloud](cloud.md) or on an [always-on Atrium](always-on.md), your mail is
   still on your computer. The browser then connects to both. While no computer with mail is on, the
   Mail page says so and the chats go on.

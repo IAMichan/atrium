@@ -42,6 +42,7 @@ import {
   viewKey,
   type MailFilter,
 } from '@/lib/mail'
+import { typingDelay } from '@/lib/laterSearch'
 import { folderLabel } from '@/lib/mailFolders'
 import { showMailKey } from '@/lib/mailKeys'
 import { formatRelative } from '@/lib/time'
@@ -475,7 +476,8 @@ function Empty({ searching }: { searching: boolean }) {
   )
 }
 
-const SEARCH_DELAY_MS = 80
+/** Only while somebody types fast; the first letter searches at once. */
+const SEARCH_DELAY_MS = 32
 
 function SearchField() {
   const search = useStore((s) => s.mail.view.search)
@@ -483,12 +485,15 @@ function SearchField() {
   const { setMailSearch, searchMailServers } = useStore.getState()
   const [text, setText] = useState(search)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [delay] = useState(() => typingDelay(SEARCH_DELAY_MS))
   useEffect(() => setText(search), [search])
   useEffect(() => () => clearTimeout(timer.current), [])
   const find = (value: string): void => {
     setText(value)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setMailSearch(value), value.trim() ? SEARCH_DELAY_MS : 0)
+    const wait = value.trim() ? delay() : 0
+    if (wait) timer.current = setTimeout(() => setMailSearch(value), wait)
+    else setMailSearch(value)
   }
   return (
     <div className="inbox-search mail-search">

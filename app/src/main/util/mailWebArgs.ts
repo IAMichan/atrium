@@ -308,7 +308,12 @@ export function parseJob(value: unknown): MailWebJob | null {
       job.path = value.path.trim()
       if (action === 'list' && job.path && !job.quiet && value.check === true) job.check = true
     }
-    if (action === 'list') return job
+    if (action === 'list') {
+      if (value.page === undefined) return job
+      if (!Number.isInteger(value.page) || !job.quiet || !job.path) return null
+      const page = value.page as number
+      return page >= 1 && page <= 10_000 ? { ...job, page } : null
+    }
     if (!isText(value.text, 500) || !value.text.trim()) return null
     return { ...job, text: value.text.trim() }
   }

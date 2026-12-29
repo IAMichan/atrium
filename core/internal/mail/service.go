@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/x509"
@@ -842,16 +843,20 @@ func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
 			return nil, err
 		}
 	}
+	// The two do not need each other, so nobody waits for one after the other.
+	var web []Message
+	var webErr error
+	var wg sync.WaitGroup
+	if !q.NoWeb {
+		wg.Go(func() { web, webErr = s.db.webList(ctx, q) })
+	}
 	page, err := s.db.list(ctx, q)
-	if err != nil {
+	wg.Wait()
+	if err = cmp.Or(err, webErr); err != nil {
 		return nil, err
 	}
 	if q.NoWeb {
 		return page, nil
-	}
-	web, err := s.db.webList(ctx, q)
-	if err != nil {
-		return nil, err
 	}
 	withWeb(page, web, q.Limit)
 	if q.Text == "" {

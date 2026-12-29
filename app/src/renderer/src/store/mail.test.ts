@@ -67,7 +67,7 @@ const list = async (q: MailQuery) => {
 const api = {
   mailboxes: vi.fn(async () => [box('b1')]),
   folders: vi.fn(async () => folders),
-  list: vi.fn(list),
+  list: vi.fn((query: MailQuery, _signal?: AbortSignal) => list(query)),
   refresh: vi.fn(async () => undefined),
   older: vi.fn(async () => ({ added: 0 })),
   get: vi.fn(async (id: string) => ({
@@ -151,6 +151,28 @@ describe('mail list', () => {
     get().setMailSearch('Mail 2')
     expect(shown()).toHaveLength(3)
     await vi.waitFor(() => expect(shown()).toEqual(['m2']))
+  })
+
+  it('ends a search when the next letter comes, and asks again when that text is back', async () => {
+    const list = api.list.getMockImplementation()!
+    const signals: AbortSignal[] = []
+    api.list.mockImplementation((query, signal) => {
+      if (!signal) return list(query)
+      signals.push(signal)
+      if (signals.length > 1) return list(query)
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    })
+    get().setMailSearch('Mail')
+    get().setMailSearch('Mail 2')
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false])
+    await vi.waitFor(() => expect(shown()).toEqual(['m2']))
+    expect(Object.values(get().mail.lists).every((l) => l.status !== 'error')).toBe(true)
+    get().setMailSearch('Mail')
+    expect(shown()).toEqual(['m2'])
+    await vi.waitFor(() => expect(shown()).toHaveLength(3))
+    api.list.mockImplementation(list)
   })
 
   it('goes on to the next page and then to the server', async () => {
@@ -349,7 +371,10 @@ describe('one folder of all mailboxes', () => {
   it('lists it, and goes back to all inboxes', async () => {
     get().openMail({ mailbox: null, folder: null, role: 'trash' })
     await vi.waitFor(() =>
-      expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'trash' })),
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ role: 'trash' }),
+        undefined,
+      ),
     )
     expect(api.refresh).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'trash' }))
     const trash = get().mail.showing
@@ -602,13 +627,19 @@ describe('web mailboxes', () => {
       page(provider)
       const inbox = { mailbox: 'w1', folder: null }
       get().openMail(inbox)
-      expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ mailbox: 'w1' }))
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mailbox: 'w1' }),
+        undefined,
+      )
       expect(api.refresh).toHaveBeenCalledWith(expect.objectContaining({ mailbox: 'w1', check: 1 }))
       expect(api.folders).toHaveBeenCalledWith('w1')
       const place = { mailbox: 'w1', folder: 'Inbox > Ann' }
       get().openMail(place)
       get().setMailFilter('files')
-      expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ ...place, files: 1 }))
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ...place, files: 1 }),
+        undefined,
+      )
       get().setMailSearch('report')
       const { showing, view } = get().mail
       get().openMailboxPage('w1')
@@ -618,6 +649,7 @@ describe('web mailboxes', () => {
       expect(get().mail.view).toMatchObject({ ...view, inPage: false })
       expect(api.list).toHaveBeenLastCalledWith(
         expect.objectContaining({ mailbox: 'w1', folder: undefined, files: 1, q: 'report' }),
+        undefined,
       )
       await vi.waitFor(() => expect(get().mail.reading).toBeNull())
     },

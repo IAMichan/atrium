@@ -270,7 +270,12 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 	if err := s.webMailbox(ctx, mailboxID); err != nil {
 		return nil, err
 	}
-	if !anew {
+	box, err := s.db.mailbox(ctx, mailboxID)
+	if err != nil {
+		return nil, err
+	}
+	gmail := box.Provider == ProviderGmailWeb // what is known here are not its folders
+	if !anew && !gmail {
 		rows, err := s.db.r.QueryContext(ctx, `SELECT path, name, max(total, 0), (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path AND l.unread = 1), role FROM web_folders f WHERE mailbox_id = ? ORDER BY path COLLATE NOCASE`, mailboxID)
 		if err != nil {
 			return nil, err
@@ -306,7 +311,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 		}
 		out = append(out, folder)
 	}
-	if len(out) > 0 {
+	if len(out) > 0 && !gmail {
 		err = s.PutWebFolders(ctx, mailboxID, in.Folders)
 	}
 	return out, err

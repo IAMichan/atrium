@@ -276,11 +276,21 @@ func (s *Service) WebDone(ctx context.Context, mailboxID, key string, change Job
 	if counted {
 		defer s.publishMailbox(mailboxID)
 	}
+	gmail := false
 	query, args := `UPDATE web_messages SET unread = ? WHERE mailbox_id = ? AND key = ?`, []any{action == JobUnread, mailboxID, key}
 	switch {
 	case leaves(action):
 		if err := s.leaving(ctx, mailboxID, key, change); err != nil {
 			return err
+		}
+		box, err := s.db.mailbox(ctx, mailboxID)
+		if err != nil {
+			return err
+		}
+		if gmail = box.Provider == ProviderGmailWeb && action != JobMove; gmail {
+			if err = s.movedInGmail(ctx, mailboxID, key, action); err != nil {
+				return err
+			}
 		}
 		query, args = `DELETE FROM web_messages WHERE mailbox_id = ? AND key = ?`, args[1:]
 	case action == JobStar || action == JobUnstar:
@@ -294,11 +304,11 @@ func (s *Service) WebDone(ctx context.Context, mailboxID, key string, change Job
 	if err == nil && (action == JobSeen || action == JobUnread) {
 		_, err = s.db.w.ExecContext(ctx, `UPDATE web_lines SET unread = ? WHERE mailbox_id = ? AND key = ?`, args...)
 	}
-	if err == nil && leaves(action) {
+	if err == nil && leaves(action) && !gmail {
 		// Where it went is read again with that folder.
 		_, err = s.db.w.ExecContext(ctx, `DELETE FROM web_lines WHERE mailbox_id = ? AND key = ?`, mailboxID, key)
 	}
-	if err == nil && action == JobTrash {
+	if err == nil && action == JobTrash && !gmail {
 		// One more in the trash, so that its top is read again soon and a search finds it there.
 		_, err = s.db.w.ExecContext(ctx, `UPDATE web_folders SET total = total + 1 WHERE mailbox_id = ? AND role = ? AND total >= 0`, mailboxID, RoleTrash)
 	}

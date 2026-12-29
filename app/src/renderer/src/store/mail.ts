@@ -513,7 +513,10 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     return code
   }
 
-  async function read(view: MailView): Promise<void> {
+  /** Of the last search while typing. Its request ends when the next one starts, also in the core. */
+  let finding: AbortController | undefined
+
+  async function read(view: MailView, signal?: AbortSignal): Promise<void> {
     const key = viewKey(view)
     const turn = (asked.get(key) ?? 0) + 1
     asked.set(key, turn)
@@ -521,10 +524,15 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     const limit = Math.min(MAX_PAGE, Math.max(PAGE, have?.ids.length ?? 0))
     if (!have) patch((m) => ({ lists: { ...m.lists, [key]: listOf(m, key) } }))
     try {
-      const page = await getClient().mail.list({ ...queryOf(view), limit })
+      const page = await getClient().mail.list({ ...queryOf(view), limit }, signal)
       if (asked.get(key) === turn) putPage(key, page, limit)
     } catch {
       if (asked.get(key) !== turn) return
+      if (signal?.aborted) {
+        // Nobody waits for it any more, and the next time it has to be asked again.
+        if (!have || have.status === 'loading') patch((m) => ({ lists: omit(m.lists, key) }))
+        return
+      }
       patch((m) => {
         const list = listOf(m, key)
         // What is on screen is still right; only an empty list has to say that it failed.
@@ -1295,7 +1303,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         cursorId: null,
         selected: NONE,
       })
-      void read(next)
+      finding?.abort()
+      finding = new AbortController()
+      void read(next, finding.signal)
     },
 
     async loadMailList() {

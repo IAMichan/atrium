@@ -221,7 +221,7 @@ func (s *Service) readTop(ctx context.Context, mailboxID, path string, wait bool
 	if got.Complete {
 		total = len(got.Messages) // newer than what the last look at the folders said
 	}
-	if err = s.putWebLines(ctx, mailboxID, path, total, got.Messages, got.Complete, len(got.Messages) >= webTop); err != nil {
+	if err = s.putWebLines(ctx, mailboxID, path, total, got.Messages, got.Complete, len(got.Messages) >= webTop, true); err != nil {
 		return err
 	}
 	s.webChanged(mailboxID)

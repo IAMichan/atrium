@@ -76,8 +76,9 @@ const (
 	awayTrash = 2
 )
 
-// placeColumns came later. away is for junk and trash with all folders in them.
-var placeColumns = [][2]string{{"role", "TEXT NOT NULL DEFAULT ''"}, {"away", "INTEGER NOT NULL DEFAULT 0"}}
+// placeColumns came later. away is for junk and trash with all folders in them. page and whole_at are
+// for Gmail: the page to go on with, and when the last one was read.
+var placeColumns = [][2]string{{"role", "TEXT NOT NULL DEFAULT ''"}, {"away", "INTEGER NOT NULL DEFAULT 0"}, {"page", "INTEGER NOT NULL DEFAULT 0"}, {"whole_at", "INTEGER NOT NULL DEFAULT 0"}}
 
 // notAway leaves out the lines of a table that are in junk or trash.
 func notAway(line string) string {
@@ -132,8 +133,7 @@ func (s *Service) runArchive(ctx context.Context) {
 			continue
 		}
 		for _, b := range boxes {
-			// Gmail on the web searches everything by its address, and has labels instead of folders.
-			if b.Kind != KindWeb || b.Provider == ProviderGmailWeb {
+			if b.Kind != KindWeb {
 				continue
 			}
 			at := states[b.ID]
@@ -144,7 +144,11 @@ func (s *Service) runArchive(ctx context.Context) {
 			if time.Now().Before(at.rest) {
 				continue
 			}
-			did, err := s.archiveStep(ctx, b.ID, at)
+			step := s.archiveStep
+			if b.Provider == ProviderGmailWeb {
+				step = s.gmailStep
+			}
+			did, err := step(ctx, b.ID, at)
 			if ctx.Err() != nil {
 				return
 			}
@@ -269,79 +273,90 @@ func (s *Service) readFolder(ctx context.Context, mailboxID string) (bool, error
 		_, _ = s.db.w.ExecContext(ctx, `UPDATE web_folders SET tries = tries + 1 WHERE mailbox_id = ? AND path = ?`, mailboxID, path)
 		return false, err
 	}
-	return true, s.putWebLines(ctx, mailboxID, path, total, got.Messages, got.Complete, len(got.Messages) >= limit)
+	return true, s.putWebLines(ctx, mailboxID, path, total, got.Messages, got.Complete, len(got.Messages) >= limit, false)
+}
+
+// putLines adds the lines of a folder or takes over what changed in them. It gives the keys that make
+// sense, and the oldest time.
+func putLines(ctx context.Context, tx *sql.Tx, mailboxID, path string, rows []WebRow) (keys []string, oldest int64, err error) {
+	var name string
+	var existing bool
+	if err := tx.QueryRowContext(ctx, `SELECT name, EXISTS (SELECT 1 FROM web_lines WHERE mailbox_id = ?1 AND path = ?2)
+		FROM web_folders WHERE mailbox_id = ?1 AND path = ?2`, mailboxID, path).Scan(&name, &existing); err != nil {
+		return nil, 0, missing(err)
+	}
+	// In a new folder only a repeated key can have a previous line to check.
+	seen := make(map[string]bool)
+	keys = make([]string, 0, len(rows))
+	for _, m := range rows {
+		if m.Key == "" || len(m.Key) > 2048 || strings.ContainsFunc(m.Key, unicode.IsControl) {
+			continue
+		}
+		keys = append(keys, m.Key)
+		if m.Date > 0 && (oldest == 0 || m.Date < oldest) {
+			oldest = m.Date
+		}
+		from := splitSender(m.From)
+		subject, start := clip(oneLine(m.Subject), 500), clip(oneLine(m.Snippet), 500)
+		var n int64
+		var files, starred bool
+		if existing || seen[m.Key] {
+			var same bool
+			err := tx.QueryRowContext(ctx, `SELECT n, from_name = ? AND from_email = ? AND subject = ? AND snippet = ? AND date = ? AND unread = ? AND files = COALESCE(?, files) AND starred = COALESCE(?, starred), files, starred FROM web_lines WHERE mailbox_id = ? AND path = ? AND key = ?`,
+				from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, m.Files, m.Starred, mailboxID, path, m.Key).Scan(&n, &same, &files, &starred)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, 0, err
+			}
+			if same {
+				continue
+			}
+			if err == nil {
+				if _, err = tx.ExecContext(ctx, `DELETE FROM web_lines WHERE n = ?`, n); err != nil {
+					return nil, 0, err
+				}
+			}
+		} else {
+			seen[m.Key] = true
+		}
+		if m.Files != nil {
+			files = *m.Files
+		}
+		if m.Starred != nil {
+			starred = *m.Starred
+		}
+		added, err := tx.ExecContext(ctx, `INSERT INTO web_lines (mailbox_id, path, key, from_name, from_email, subject, snippet, date, unread, files, starred) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			mailboxID, path, m.Key, from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, files, starred)
+		if err != nil {
+			return nil, 0, err
+		}
+		if n, err = added.LastInsertId(); err != nil {
+			return nil, 0, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO web_fts (rowid, subject, sender, body, folder) VALUES (?, ?, ?, ?, ?)`,
+			n, subject, strings.TrimSpace(from.Name+" "+from.Email), start, name); err != nil {
+			return nil, 0, err
+		}
+	}
+	return keys, oldest, nil
 }
 
 // putWebLines takes over the list of a folder, newest first. With all it is everything in it, and
-// with enough it is as much as was asked for.
-func (s *Service) putWebLines(ctx context.Context, mailboxID, path string, total int, rows []WebRow, all, enough bool) error {
+// with enough it is as much as was asked for. With top that was only the start: a folder that was
+// never read still has to be read then.
+func (s *Service) putWebLines(ctx context.Context, mailboxID, path string, total int, rows []WebRow, all, enough, top bool) error {
 	return s.db.tx(ctx, func(tx *sql.Tx) error {
-		var name string
-		var existing bool
-		if err := tx.QueryRowContext(ctx, `SELECT name, EXISTS (SELECT 1 FROM web_lines WHERE mailbox_id = ?1 AND path = ?2)
-			FROM web_folders WHERE mailbox_id = ?1 AND path = ?2`, mailboxID, path).Scan(&name, &existing); err != nil {
-			return missing(err)
-		}
-		// In a new folder only a repeated key can have a previous line to check.
-		seen := make(map[string]bool)
-		keys := make([]string, 0, len(rows))
-		var oldest int64
-		for _, m := range rows {
-			if m.Key == "" || len(m.Key) > 2048 || strings.ContainsFunc(m.Key, unicode.IsControl) {
-				continue
-			}
-			keys = append(keys, m.Key)
-			if m.Date > 0 && (oldest == 0 || m.Date < oldest) {
-				oldest = m.Date
-			}
-			from := splitSender(m.From)
-			subject, start := clip(oneLine(m.Subject), 500), clip(oneLine(m.Snippet), 500)
-			var n int64
-			var files, starred bool
-			if existing || seen[m.Key] {
-				var same bool
-				err := tx.QueryRowContext(ctx, `SELECT n, from_name = ? AND from_email = ? AND subject = ? AND snippet = ? AND date = ? AND unread = ? AND files = COALESCE(?, files) AND starred = COALESCE(?, starred), files, starred FROM web_lines WHERE mailbox_id = ? AND path = ? AND key = ?`,
-					from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, m.Files, m.Starred, mailboxID, path, m.Key).Scan(&n, &same, &files, &starred)
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
-					return err
-				}
-				if same {
-					continue
-				}
-				if err == nil {
-					if _, err = tx.ExecContext(ctx, `DELETE FROM web_lines WHERE n = ?`, n); err != nil {
-						return err
-					}
-				}
-			} else {
-				seen[m.Key] = true
-			}
-			if m.Files != nil {
-				files = *m.Files
-			}
-			if m.Starred != nil {
-				starred = *m.Starred
-			}
-			added, err := tx.ExecContext(ctx, `INSERT INTO web_lines (mailbox_id, path, key, from_name, from_email, subject, snippet, date, unread, files, starred) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				mailboxID, path, m.Key, from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, files, starred)
-			if err != nil {
-				return err
-			}
-			if n, err = added.LastInsertId(); err != nil {
-				return err
-			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO web_fts (rowid, subject, sender, body, folder) VALUES (?, ?, ?, ?, ?)`,
-				n, subject, strings.TrimSpace(from.Name+" "+from.Email), start, name); err != nil {
-				return err
-			}
-		}
-		// Much less than there was, while the folder did not shrink like that: the page was not done.
-		var known, before int
-		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path), f.read_total FROM web_folders f WHERE f.mailbox_id = ? AND f.path = ?`,
-			mailboxID, path).Scan(&known, &before); err != nil {
+		keys, oldest, err := putLines(ctx, tx, mailboxID, path, rows)
+		if err != nil {
 			return err
 		}
-		if all && len(keys)*2 < known && total*2 > before {
+		// Much less than there was, while the folder did not shrink like that: the page was not done.
+		var known, before, away int
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path), f.read_total, f.away FROM web_folders f WHERE f.mailbox_id = ? AND f.path = ?`,
+			mailboxID, path).Scan(&known, &before, &away); err != nil {
+			return err
+		}
+		emptied := before < 0 && away == awayTrash // of Gmail, which has no counts
+		if all && len(keys)*2 < known && total*2 > before && !emptied {
 			all = false
 		}
 		if !all && !enough {
@@ -356,7 +371,8 @@ func (s *Service) putWebLines(ctx context.Context, mailboxID, path string, total
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE web_folders SET read_total = ?, read_at = ?, tries = 0 WHERE mailbox_id = ? AND path = ?`, total, time.Now().UnixMilli(), mailboxID, path)
+		_, err = tx.ExecContext(ctx, `UPDATE web_folders SET read_total = CASE WHEN read_total = -2 AND ? THEN -2 ELSE ? END, read_at = ?, tries = 0 WHERE mailbox_id = ? AND path = ?`,
+			top && !all, total, time.Now().UnixMilli(), mailboxID, path)
 		return err
 	})
 }
@@ -371,10 +387,11 @@ func (s *Service) WebArchived(ctx context.Context, mailboxID string) (bool, erro
 	return folders > 0 && never == 0, err
 }
 
-// webIndex says how far the archives of web mailboxes are, counted in mail of the folders.
+// webIndex says how far the archives of web mailboxes are, counted in mail of the folders. Without a
+// count of the page, as in Gmail, it is what is here.
 func (s *Service) webIndex(ctx context.Context) ([]Indexed, error) {
-	rows, err := s.db.r.QueryContext(ctx, `SELECT m.id, m.name, SUM(MAX(f.total, 0)), SUM(CASE WHEN f.read_total = -2 THEN 0 ELSE MAX(f.total, 0) END), SUM(f.read_total = -2 AND f.tries < ?)
-		FROM web_folders f JOIN mailboxes m ON m.id = f.mailbox_id WHERE f.away != 1 GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
+	rows, err := s.db.r.QueryContext(ctx, `SELECT m.id, m.name, SUM(MAX(f.total, f.here)), SUM(CASE WHEN f.read_total = -2 AND f.total >= 0 THEN 0 ELSE MAX(f.total, f.here) END), SUM(f.read_total = -2 AND f.tries < ?)
+		FROM (SELECT g.*, CASE WHEN g.total < 0 THEN (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = g.mailbox_id AND l.path = g.path) ELSE 0 END AS here FROM web_folders g) f JOIN mailboxes m ON m.id = f.mailbox_id WHERE f.away != 1 GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
 	if err != nil {
 		return nil, err
 	}

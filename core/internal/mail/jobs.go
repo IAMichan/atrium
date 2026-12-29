@@ -62,6 +62,7 @@ type Job struct {
 	// Whole asks for all messages of the conversation, with who wrote them and their HTML.
 	Whole    bool   `json:"whole,omitempty"`
 	Limit    int    `json:"limit,omitempty"`  // how many messages
+	Page     int    `json:"page,omitempty"`   // of a list in Gmail, to go on with
 	Folder   string `json:"folder,omitempty"` // the role of the folder to look in; a search without it goes through all
 	Near     *Near  `json:"near,omitempty"`   // where the message of Key was seen
 	Path     string `json:"path,omitempty"`   // a folder by its key or its name, instead of Folder

@@ -9,7 +9,7 @@ import (
 )
 
 // One list of the same folder in all mailboxes, such as everything that was thrown away. The folders of
-// web mailboxes come from the archive, see webarchive.go. Gmail on the web has none there.
+// web mailboxes come from the archive, see webarchive.go. Gmail on the web only has its trash there.
 
 const (
 	// roleFresh is how long folders need no other look when they are opened together: each costs seconds.

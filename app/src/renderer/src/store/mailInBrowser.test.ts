@@ -54,7 +54,7 @@ describe('web mailboxes in a browser', () => {
   it('lists a mailbox and its folders, and asks for what is new', () => {
     useStore.getState().openMail({ mailbox: 'w1', folder: 'Inbox > Ann' })
     const place = { mailbox: 'w1', folder: 'Inbox > Ann' }
-    expect(list).toHaveBeenCalledWith(expect.objectContaining(place))
+    expect(list).toHaveBeenCalledWith(expect.objectContaining(place), undefined)
     expect(refresh).toHaveBeenCalledWith(expect.objectContaining(place))
     // A search goes through the whole mailbox.
     useStore.getState().setMailSearch('plan')

@@ -269,6 +269,8 @@ export interface MailWebJob {
   /** Reads the whole conversation of `key`, with the text as the sender made it. */
   whole?: boolean
   limit?: number
+  /** Of a list in Gmail, to go on where the last one ended. */
+  page?: number
   /** Where to list or search. Without it: the inbox, and a search goes through all folders. */
   folder?: MailWebPlace
   /** Any other folder, by the key of it or only its name. */

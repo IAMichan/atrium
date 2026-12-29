@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,archive,data,pictures,gmail,inbox,other,send,sure,files,signs,silent,refuse,lost,memory to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -1351,6 +1351,42 @@ const testGmail = jobPart(
   },
 )
 
+// A long mailbox goes to the archive a few pages at a time.
+const testGmailArchive = jobPart(
+  'gmail archive',
+  9367,
+  { gmail: { lang: 'nl', count: 130 } },
+  [],
+  async ({ page, server, step }) => {
+    const { inbox, sent, trash } = server.user('gmail')
+    const part = (path, more = {}) =>
+      page.run('gmail', 'list', { path, limit: 5000, quiet: true, ...more })
+    const keys = (list) => list.map((m) => m.key)
+    trash.push({ ...inbox[0], key: '18ftrash000000000', subject: 'Thrown away' })
+    await step('Gmail: all mail in pages, from any page on', async () => {
+      const want = keys([...inbox, ...sent])
+      const all = await part('All mail')
+      same([all.complete, keys(all.messages).sort()], [true, want.sort()], 'all mail')
+      const first = await part('All mail', { limit: 60 })
+      same([first.complete, first.next, first.messages.length], [false, 3, 100], 'the first part')
+      const rest = await part('All mail', { limit: 60, page: 3 })
+      same([rest.complete, rest.messages.length], [true, 31], 'the rest')
+    })
+    await step(
+      'Gmail: the trash, also for somebody who waits, and opening what is in it',
+      async () => {
+        same(keys((await part('Trash')).messages), keys(trash), 'the trash')
+        const now = await page.run('gmail', 'list', { path: 'Trash', limit: 100, check: true })
+        same([now.complete, keys(now.messages)], [true, keys(trash)], 'the trash now')
+        const found = await page.run('gmail', 'search', { text: 'Thrown' })
+        same(keys(found.messages), keys(trash), 'a search')
+        const read = await page.run('gmail', 'read', { key: trash[0].key, near: { path: 'Trash' } })
+        same(read.subject, 'Thrown away', 'the mail')
+      },
+    )
+  },
+)
+
 // What the one inbox of Atrium gets from the pages, and how it opens a message in them.
 const testInbox = jobPart(
   'inbox',
@@ -2284,6 +2320,7 @@ const parts = Object.entries({
     archive: testArchive,
     data: testData,
     gmail: testGmail,
+    'gmail-archive': testGmailArchive,
     inbox: testInbox,
     other: testOther,
   },
