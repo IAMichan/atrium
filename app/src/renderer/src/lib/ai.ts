@@ -22,7 +22,8 @@ export function bridgeError(error: unknown, fallback: string): string {
  * cloud. `soon` is for a suggestion while somebody writes: better fast than thorough.
  */
 export async function askAi(instruction: string, text: string, soon = false): Promise<string> {
-  const { aiUrl, aiModel, aiLocalUrl, aiLocalModel, claudeModel } = useStore.getState().prefs
+  const { aiUrl, aiModel, aiLocalUrl, aiLocalModel, claudeModel, claudeFolder } =
+    useStore.getState().prefs
   const messages: AiChatParams['messages'] = [
     { role: 'system', content: instruction },
     { role: 'user', content: text },
@@ -37,7 +38,13 @@ export async function askAi(instruction: string, text: string, soon = false): Pr
   if (!bridge) throw new Error('This only works in the desktop app')
   const answer =
     own === 'claude'
-      ? bridge.aiClaude({ model: soon ? 'haiku' : claudeModel, instruction, text, soon })
+      ? bridge.aiClaude({
+          model: soon ? 'haiku' : claudeModel,
+          instruction,
+          text,
+          soon,
+          folder: claudeFolder,
+        })
       : own === 'local'
         ? bridge.aiChat({ baseUrl: aiLocalUrl, model: aiLocalModel, messages, own: true, soon })
         : bridge.aiChat({ baseUrl: aiUrl, model: aiModel, messages })

@@ -8,6 +8,7 @@ const prefs = vi.hoisted(() => ({
   aiLocalUrl: 'http://localhost:11434/v1',
   aiLocalModel: 'llama',
   claudeModel: 'sonnet',
+  claudeFolder: '',
 }))
 vi.mock('@/store', () => ({ useStore: { getState: () => ({ prefs }) } }))
 vi.mock('@/api/session', () => ({ getClient: () => ({ aiChat: cloud.aiChat }) }))
@@ -33,7 +34,7 @@ describe('who gives the AI help', () => {
     vi.stubGlobal('window', { atrium: bridge })
     cloud.has = false
     cloud.aiChat.mockResolvedValue({ text: 'cloud' })
-    Object.assign(prefs, { aiProvider: 'service', aiLocalModel: 'llama' })
+    Object.assign(prefs, { aiProvider: 'service', aiLocalModel: 'llama', claudeFolder: '' })
   })
 
   it('keeps a question for a model on this computer away from the cloud and the key', async () => {
@@ -55,6 +56,20 @@ describe('who gives the AI help', () => {
       bridge.aiClaude.mock.calls.map(([p]: unknown[]) => (p as { model: string }).model),
     ).toEqual(['sonnet', 'haiku'])
     expect(ownAddress()).toBe('https://api.anthropic.com')
+  })
+
+  it('uses the sign-in that was chosen, also when that changes while it looks', async () => {
+    Object.assign(prefs, { aiProvider: 'claude', claudeFolder: '.claude-work' })
+    await askAi('Do', 'text')
+    expect(bridge.aiClaude).toHaveBeenLastCalledWith(
+      expect.objectContaining({ folder: '.claude-work' }),
+    )
+    bridge.claudeState.mockImplementationOnce(() => {
+      prefs.claudeFolder = '.claude'
+      return Promise.resolve({ installed: true, signedIn: true, plan: '' })
+    })
+    expect(await hasAi()).toBe(false)
+    expect(bridge.claudeState).toHaveBeenLastCalledWith(false, '.claude')
   })
 
   it('uses the service for anything else, also for a value it does not know', async () => {

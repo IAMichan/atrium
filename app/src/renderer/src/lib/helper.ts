@@ -82,7 +82,7 @@ export async function hasAi(): Promise<boolean> {
 /** What the answers above and below depend on. */
 function useAiChoice(): string {
   const chosen = useStore(({ prefs: p }) =>
-    [p.aiProvider, p.aiUrl, p.aiLocalUrl, p.aiLocalModel].join('\n'),
+    [p.aiProvider, p.aiUrl, p.aiLocalUrl, p.aiLocalModel, p.claudeFolder].join('\n'),
   )
   const signedIn = useClaude((s) => s.state?.signedIn)
   return `${chosen}\n${signedIn}`

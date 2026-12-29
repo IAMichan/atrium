@@ -563,7 +563,7 @@ const ENTRIES: SettingEntry[] = [
     section: 'extras',
     title: 'What to use for AI help',
     words:
-      'local model ollama lm studio offline claude code subscription plan pro max abonnement lokaal',
+      'local model ollama lm studio offline claude code subscription plan pro max sign-in login folder abonnement lokaal',
   },
   {
     id: 'complete-messages',

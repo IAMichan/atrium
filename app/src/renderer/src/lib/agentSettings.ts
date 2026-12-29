@@ -231,6 +231,7 @@ const ONLY_USER = [
   'aiLocalUrl',
   'aiLocalModel',
   'claudeModel',
+  'claudeFolder',
   'completeMessages',
 ] as const
 type OnlyUser = (typeof ONLY_USER)[number]

@@ -152,6 +152,7 @@ const MODEL_NAMES = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
 export function ClaudeCode({ children }: { children: ReactNode }) {
   const state = useClaude((s) => s.state)
   const model = useStore((s) => s.prefs.claudeModel)
+  const chosen = useStore((s) => s.prefs.claudeFolder)
   const [busy, setBusy] = useState(true)
   const [round, setRound] = useState(0)
   useEffect(() => {
@@ -163,7 +164,10 @@ export function ClaudeCode({ children }: { children: ReactNode }) {
     return () => {
       live = false
     }
-  }, [round])
+  }, [round, chosen])
+
+  const folder = chosen || (state?.folder ?? '')
+  const folders = state?.folders ?? []
 
   return (
     <>
@@ -199,6 +203,27 @@ export function ClaudeCode({ children }: { children: ReactNode }) {
           </div>
         )}
       </Row>
+      {(folders.length > 1 || (chosen !== '' && state !== null)) && (
+        <Row
+          id="ai-claude-folder"
+          title="Sign-in of Claude Code"
+          hint="You have more than one on this computer, each in its own folder. Choose which one Atrium uses."
+        >
+          <select
+            className="select"
+            aria-label="Sign-in of Claude Code"
+            value={folder}
+            onChange={(e) => useStore.getState().setPref('claudeFolder', e.target.value)}
+          >
+            {!folders.includes(folder) && (
+              <option value={folder}>{folder || 'Another folder'}</option>
+            )}
+            {folders.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </Row>
+      )}
       <Row
         id="ai-claude-model"
         title="Model"

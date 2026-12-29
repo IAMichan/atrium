@@ -37,7 +37,11 @@ export const useClaude = create<{ state: ClaudeState | null }>(() => ({ state: n
 
 /** Looks whether Claude Code is here and signed in. `fresh` does not take an earlier answer. */
 export async function lookForClaude(fresh = false): Promise<ClaudeState> {
-  const state = await (window.atrium?.claudeState(fresh) ?? Promise.reject(new Error('no app')))
+  const { claudeFolder } = useStore.getState().prefs
+  const state = await (window.atrium?.claudeState(fresh, claudeFolder) ??
+    Promise.reject(new Error('no app')))
+  // Another sign-in was chosen meanwhile.
+  if (useStore.getState().prefs.claudeFolder !== claudeFolder) return lookForClaude()
   const now = useClaude.getState().state
   // The same answer stays the same object, so nothing asks again because of it.
   if (JSON.stringify(now) !== JSON.stringify(state)) useClaude.setState({ state })

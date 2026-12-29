@@ -7,6 +7,9 @@ import {
   isClaudeModel,
   readClaude,
   readClaudeStatus,
+  claudeEnv,
+  isClaudeFolder,
+  usedClaudeFolder,
 } from './claudeCode'
 
 describe('finding Claude Code', () => {
@@ -54,6 +57,36 @@ describe('talking with Claude Code', () => {
   it('only knows its own models', () => {
     expect(isClaudeModel('sonnet')).toBe(true)
     expect(isClaudeModel('--help')).toBe(false)
+  })
+
+  it('takes only the name of a folder as a sign-in', () => {
+    for (const name of ['.claude', '.claude-work', '.claude_2', '.claude.home'])
+      expect(isClaudeFolder(name)).toBe(true)
+    for (const name of ['', '.claudette', '.claude/..', '.claude-/../x', '..', '/etc', null])
+      expect(isClaudeFolder(name)).toBe(false)
+  })
+
+  it('knows which sign-in Claude Code uses by itself', () => {
+    const used = (dir?: string) =>
+      usedClaudeFolder('darwin', { CLAUDE_CONFIG_DIR: dir }, '/Users/a')
+    expect(used()).toBe('.claude')
+    expect(used('/Users/a/.claude-work/')).toBe('.claude-work')
+    expect(used('/Volumes/x/.claude-work')).toBe('')
+    expect(
+      usedClaudeFolder(
+        'win32',
+        { CLAUDE_CONFIG_DIR: 'C:\\Users\\a\\.claude-work' },
+        'C:\\Users\\a',
+      ),
+    ).toBe('.claude-work')
+  })
+
+  it('starts it with the chosen sign-in, and leaves the standard one unnamed', () => {
+    const work = { PATH: '/bin', CLAUDE_CONFIG_DIR: '/Users/a/.claude-work' }
+    expect(claudeEnv('darwin', work, '/Users/a', '')).toEqual(work)
+    expect(claudeEnv('darwin', work, '/Users/a', '.claude-work')).toEqual(work)
+    expect(claudeEnv('darwin', work, '/Users/a', '.claude')).toEqual({ PATH: '/bin' })
+    expect(claudeEnv('darwin', { PATH: '/bin' }, '/Users/a', '.claude-work')).toEqual(work)
   })
 
   it('reads the answer between the other lines', () => {

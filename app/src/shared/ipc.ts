@@ -112,6 +112,8 @@ export interface AiClaudeParams {
   text: string
   /** A suggestion while somebody writes: the next question gets a program that already runs. */
   soon?: boolean
+  /** Which sign-in to use, by the name of its folder; empty for the one it uses by itself. */
+  folder?: string
 }
 
 export interface ClaudeState {
@@ -119,6 +121,10 @@ export interface ClaudeState {
   signedIn: boolean
   /** Such as "pro" or "max"; empty when it is not known or not a plan. */
   plan: string
+  /** The name of the folder with the sign-in that this is about; empty for one somewhere else. */
+  folder: string
+  /** All of those in the home folder, for a person with more than one sign-in. */
+  folders: string[]
 }
 
 export interface AiTranscribeParams {
@@ -528,7 +534,7 @@ export interface AtriumBridge {
   aiModels(baseUrl: string): Promise<string[]>
   aiClaude(params: AiClaudeParams): Promise<string>
   /** Whether Claude Code is here and signed in. `fresh` looks again. */
-  claudeState(fresh?: boolean): Promise<ClaudeState>
+  claudeState(fresh?: boolean, folder?: string): Promise<ClaudeState>
   aiTranscribe(params: AiTranscribeParams): Promise<string>
   getSpeechState(): Promise<SpeechState>
   onSpeechState(listener: (state: SpeechState) => void): () => void

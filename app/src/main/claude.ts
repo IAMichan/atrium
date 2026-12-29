@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { access, constants, mkdir } from 'node:fs/promises'
+import { access, constants, mkdir, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app } from 'electron'
@@ -7,12 +7,15 @@ import type { AiClaudeParams, ClaudeState } from '../shared/ipc'
 import { proxyForPrograms } from './proxy'
 import {
   claudeArgs,
+  claudeEnv,
   claudePlaces,
   claudeProblem,
   claudeQuestion,
+  isClaudeFolder,
   isClaudeModel,
   readClaude,
   readClaudeStatus,
+  usedClaudeFolder,
 } from './util/claudeCode'
 
 /**
@@ -48,13 +51,33 @@ async function folder(): Promise<string> {
   return path
 }
 
+/** The names of the folders with a sign-in. Nothing in them is read. */
+async function signIns(): Promise<string[]> {
+  const home = homedir()
+  const names = (await readdir(home).catch(() => [])).filter(isClaudeFolder)
+  const found = await Promise.all(
+    names.map((name) =>
+      // Other programs have folders with such a name too.
+      access(name === '.claude' ? join(home, name) : join(home, name, '.claude.json')).then(
+        () => [name],
+        () => [],
+      ),
+    ),
+  )
+  return found.flat().sort()
+}
+
 const running = new Set<ChildProcessWithoutNullStreams>()
 
-function start(program: string, args: string[], cwd: string): ChildProcessWithoutNullStreams {
+function start(
+  program: string,
+  args: string[],
+  cwd: string,
+  signIn: string,
+): ChildProcessWithoutNullStreams {
   const proxy = proxyForPrograms()
-  const env = proxy
-    ? { ...process.env, HTTPS_PROXY: proxy, HTTP_PROXY: proxy, https_proxy: proxy }
-    : process.env
+  const own = claudeEnv(process.platform, process.env, homedir(), signIn)
+  const env = proxy ? { ...own, HTTPS_PROXY: proxy, HTTP_PROXY: proxy, https_proxy: proxy } : own
   const child = spawn(program, args, { cwd, env, windowsHide: true })
   running.add(child)
   child.once('close', () => running.delete(child))
@@ -111,26 +134,32 @@ async function within(
   }
 }
 
-let known: { at: number; ready: boolean; state: Promise<ClaudeState> } | null = null
+let known: { at: number; ready: boolean; signIn: string; state: Promise<ClaudeState> } | null = null
 
-async function look(): Promise<ClaudeState> {
-  const program = await find()
-  if (!program) return { installed: false, signedIn: false, plan: '' }
+async function look(signIn: string): Promise<ClaudeState> {
+  const [program, folders] = await Promise.all([find(), signIns()])
+  const used = signIn || usedClaudeFolder(process.platform, process.env, homedir())
+  const state = { installed: program !== null, signedIn: false, plan: '', folder: used, folders }
+  // Claude Code would make a folder that is gone again.
+  if (!program || (signIn && !folders.includes(signIn))) return state
   try {
-    const child = start(program, ['auth', 'status'], await folder())
+    const child = start(program, ['auth', 'status'], await folder(), signIn)
     child.stdin.end()
     const { out } = await within(child, collect(child), STATUS_MS)
-    return { installed: true, ...readClaudeStatus(out) }
+    return { ...state, ...readClaudeStatus(out) }
   } catch {
-    return { installed: true, signedIn: false, plan: '' }
+    return state
   }
 }
 
+const folderOf = (value: unknown): string => (isClaudeFolder(value) ? value : '')
+
 /** Whether Claude Code is here and signed in. Asked often, so an answer lasts a while. */
-export function claudeState(fresh = false): Promise<ClaudeState> {
-  const age = known ? Date.now() - known.at : Infinity
+export function claudeState(fresh = false, chosen?: unknown): Promise<ClaudeState> {
+  const signIn = folderOf(chosen)
+  const age = known?.signIn === signIn ? Date.now() - known.at : Infinity
   if (!known || fresh || age > (known.ready ? KEEP_READY_MS : KEEP_MISSING_MS)) {
-    const mine = { at: Date.now(), ready: false, state: look() }
+    const mine = { at: Date.now(), ready: false, signIn, state: look(signIn) }
     known = mine
     void mine.state.then((s) => (mine.ready = s.signedIn))
   }
@@ -160,9 +189,9 @@ function takeSpare(key: string): Spare | null {
   return taken.child.exitCode === null && !taken.child.killed ? taken : null
 }
 
-function keepSpare(key: string, program: string, args: string[], cwd: string): void {
+function keepSpare(key: string, begin: () => ChildProcessWithoutNullStreams): void {
   dropSpare()
-  const child = start(program, args, cwd)
+  const child = begin()
   const ended = collect(child)
   ended.catch(() => undefined)
   spare = { key, child, ended, timer: setTimeout(dropSpare, SPARE_MS) }
@@ -176,15 +205,21 @@ export async function askClaude(params: AiClaudeParams): Promise<string> {
     throw new Error('That is too much text for the AI service. Try a shorter selection.')
   const program = await find()
   if (!program) throw new Error('Claude Code is not on this computer. Install it first.')
+  const signIn = folderOf(params.folder)
+  if (signIn && !(await signIns()).includes(signIn))
+    throw new Error(
+      'The sign-in that you chose for Claude Code is gone. Choose another in Settings.',
+    )
   const cwd = await folder()
   const args = claudeArgs(model, instruction)
-  // Another proxy or program needs another process.
-  const key = JSON.stringify([program, proxyForPrograms(), args])
+  const begin = () => start(program, args, cwd, signIn)
+  // Another proxy, program or sign-in needs another process.
+  const key = JSON.stringify([program, proxyForPrograms(), signIn, args])
   const ready = soon ? takeSpare(key) : null
-  const child = ready?.child ?? start(program, args, cwd)
+  const child = ready?.child ?? begin()
   const ended = ready?.ended ?? collect(child)
   child.stdin.end(claudeQuestion(text))
-  if (soon) keepSpare(key, program, args, cwd)
+  if (soon) keepSpare(key, begin)
 
   let said: Ended
   try {

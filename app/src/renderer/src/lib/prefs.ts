@@ -232,6 +232,8 @@ export interface Prefs {
   aiLocalUrl: string
   aiLocalModel: string
   claudeModel: ClaudeChoice
+  /** The folder with the sign-in of Claude Code to use; empty for the one it uses by itself. */
+  claudeFolder: string
   /** The rest of a message shows while you write it. It asks without a click, so it starts off. */
   completeMessages: boolean
   transcribeModel: string
@@ -346,6 +348,7 @@ export const defaultPrefs: Prefs = {
   aiLocalUrl: 'http://localhost:11434/v1',
   aiLocalModel: '',
   claudeModel: 'sonnet',
+  claudeFolder: '',
   completeMessages: false,
   transcribeModel: 'whisper-1',
   voiceText: true,

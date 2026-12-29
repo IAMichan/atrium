@@ -36,6 +36,7 @@ describe('settings for an AI agent', () => {
       'calendarColors',
       'calendarMerged',
       'chats',
+      'claudeFolder',
       'claudeModel',
       'completeMessages',
       'hiddenAccounts',

@@ -35,6 +35,35 @@ export function claudePlaces(platform: string, env: Env, home: string): string[]
   return [...new Set(places)]
 }
 
+/** The folder in the home folder where Claude Code keeps a sign-in when nothing else is set. */
+const STANDARD_FOLDER = '.claude'
+
+/**
+ * Whether this can be a folder with a sign-in. People with more than one, such as for home and work,
+ * keep them beside each other and choose with CLAUDE_CONFIG_DIR, often in a shell that Atrium was
+ * not started from. It is only ever the name of a folder in the home folder, never a path.
+ */
+export const isClaudeFolder = (name: unknown): name is string =>
+  typeof name === 'string' && /^\.claude([-_.][\w.-]{1,60})?$/.test(name)
+
+/** The folder that Claude Code uses without a choice; empty when it is not one of those above. */
+export function usedClaudeFolder(platform: string, env: Env, home: string): string {
+  const { dirname, basename, resolve } = platform === 'win32' ? win32 : posix
+  if (!env.CLAUDE_CONFIG_DIR) return STANDARD_FOLDER
+  const path = resolve(env.CLAUDE_CONFIG_DIR)
+  const name = basename(path)
+  return dirname(path) === resolve(home) && isClaudeFolder(name) ? name : ''
+}
+
+/** The variables for a program that has to use the sign-in in that folder; empty changes nothing. */
+export function claudeEnv(platform: string, env: Env, home: string, folder: string): Env {
+  if (!folder || folder === usedClaudeFolder(platform, env, home)) return env
+  const { CLAUDE_CONFIG_DIR: _, ...rest } = env
+  // The standard folder has to stay unnamed: with a name Claude Code looks for another sign-in.
+  if (folder === STANDARD_FOLDER) return rest
+  return { ...rest, CLAUDE_CONFIG_DIR: (platform === 'win32' ? win32 : posix).join(home, folder) }
+}
+
 export const CLAUDE_MODELS = ['haiku', 'sonnet', 'opus'] as const
 export type ClaudeModel = (typeof CLAUDE_MODELS)[number]
 

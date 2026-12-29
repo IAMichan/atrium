@@ -262,7 +262,9 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.aiClaude, (_event, params: unknown) =>
     askClaude(params as Parameters<typeof askClaude>[0]),
   )
-  handle(IPC.claudeState, (_event, fresh: unknown) => claudeState(fresh === true))
+  handle(IPC.claudeState, (_event, fresh: unknown, folder: unknown) =>
+    claudeState(fresh === true, folder),
+  )
   handle(IPC.aiTranscribe, (_event, params: unknown) =>
     aiTranscribe(secrets, params as Parameters<typeof aiTranscribe>[1], readyConnection(core)),
   )

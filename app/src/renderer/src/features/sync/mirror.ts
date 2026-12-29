@@ -55,6 +55,7 @@ export const NEVER_SYNCED: ReadonlySet<string> = new Set([
   'aiLocalUrl',
   'aiLocalModel',
   'claudeModel',
+  'claudeFolder',
   'completeMessages',
 ])
 
