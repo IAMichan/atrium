@@ -1,5 +1,5 @@
 name: Build the Mac app
-description: Compile the native core, the share extension and the desktop app on the packaging Mac
+description: Compile the native core and share extension while preparing the desktop app
 inputs:
   core:
     description: darwin-arm64 or darwin-amd64
@@ -13,17 +13,11 @@ inputs:
 runs:
   using: composite
   steps:
-    # Compilation also uses the CPU, so overlap it with downloading the Go
-    # caches. The pipe carries the exit status to the last step, even on failure.
-    - name: Start the desktop app and the share extension
+    - name: Compile the share extension while restoring the Go caches
       shell: bash
       env:
         ARCH: ${{ inputs.arch }}
-        VERSION: ${{ inputs.version }}
-      run: |
-        bash scripts/background.sh start desktop node scripts/together.mjs \
-          "desktop=cd app && npm ci --prefer-offline && bash scripts/build-desktop.sh" \
-          "share=node app/scripts/mac-share.cjs \"$ARCH\" \"$RUNNER_TEMP/AtriumShare\""
+      run: bash scripts/background.sh start share node app/scripts/mac-share.cjs "$ARCH" "$RUNNER_TEMP/AtriumShare"
     # Read the exact library that app-core builds on main. The paths, as well
     # as the key, identify a cache. A miss takes the normal full build path.
     - id: signal
@@ -52,7 +46,40 @@ runs:
       env:
         CORE: ${{ inputs.core }}
         VERSION: ${{ inputs.version }}
-      run: GOARCH="${CORE#*-}" WORK="$RUNNER_TEMP/signal" sh core/scripts/build-signal.sh
-    - name: Check the desktop app and the share extension
+      run: GOARCH="${CORE#*-}" WORK="$RUNNER_TEMP/signal" bash scripts/background.sh start core sh core/scripts/build-signal.sh
+
+    # Start on both Macs immediately. The Linux desktop job normally finishes
+    # during Go setup. If it is still queued, build from the same commit here.
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: ${{ inputs.version }}-desktop
+        merge-multiple: true
+    - name: Prepare the desktop and download Electron once for both versions
       shell: bash
-      run: bash scripts/background.sh finish desktop
+      env:
+        VERSION: ${{ inputs.version }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        if [ -f desktop.tar.gz ]; then
+          tar -xzf desktop.tar.gz
+        else
+          (cd app && npm ci --prefer-offline && bash scripts/build-desktop.sh)
+        fi
+        cd app
+        node - <<'JS'
+        const { downloadArtifact } = require('@electron/get')
+        downloadArtifact({
+          version: require('electron/package.json').version,
+          checksums: require('electron/checksums.json'),
+          artifactName: 'electron',
+          platform: 'darwin',
+          arch: process.env.ARCH,
+        }).then(console.log)
+        JS
+    - name: Check the share extension
+      shell: bash
+      run: bash scripts/background.sh finish share
+    - name: Check the core and its native tests
+      if: steps.library.outputs.cache-hit == 'true'
+      shell: bash
+      run: bash scripts/background.sh finish core

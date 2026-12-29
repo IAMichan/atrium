@@ -40,8 +40,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      # A Mac builds the native core, the share extension and the desktop app
-      # together. No second Mac or intermediate binary upload is needed.
+      # Build and package on the same Mac, without an intermediate binary upload.
       - if: inputs.os == 'mac'
         uses: ./.github/actions/mac
         with:
@@ -100,16 +99,10 @@ jobs:
                   bash ../scripts/background.sh start dmg "${builder[@]}" --mac dmg "${args[@]}" \
                     -c.dmg.format=ULFO --prepackaged "${app[0]}"
                 fi
-                ditto -c -k --zlibCompressionLevel 5 --keepParent "${app[0]}" "$dir/Atrium-mac-$ARCH.zip"
-                if [ "$dir" = release ] && [ "$ARCH" = arm64 ]; then
-                  # This runner is itself an ARM Mac. Use its display while the
-                  # disk image is being made and leave a runner for the Intel zip.
-                  ATRIUM_VERSION="$VERSION" bash ../scripts/background.sh start zip-test \
-                    bash scripts/try-mac.sh release "$ARCH" zip
-                fi
+                ditto -c -k --zlibCompressionLevel 4 --keepParent "${app[0]}" "$dir/Atrium-mac-$ARCH.zip"
               }
               (
-                export ELECTRON_CACHE="$RUNNER_TEMP/next-electron" ELECTRON_BUILDER_CACHE="$RUNNER_TEMP/next-tools"
+                export ELECTRON_BUILDER_CACHE="$RUNNER_TEMP/next-tools"
                 mac_zip release-next "-c.extraMetadata.version=$next_version"
               ) &
               update=$!
@@ -117,7 +110,10 @@ jobs:
               wait "$update"
               ;;
             win)
-              ELECTRON_BUILDER_COMPRESSION_LEVEL=5 "${builder[@]}" --win "$TARGET" "${args[@]}"
+              # Use faster compression for the throwaway update only.
+              level=5
+              if [ "$NEXT" = true ]; then level=3; fi
+              ELECTRON_BUILDER_COMPRESSION_LEVEL="$level" "${builder[@]}" --win "$TARGET" "${args[@]}"
               ;;
             linux)
               "${builder[@]}" --linux "$TARGET" "${args[@]}"
@@ -187,9 +183,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Check the installed ARM zip
-        if: inputs.os == 'mac' && inputs.arch == 'arm64'
-        run: bash scripts/background.sh finish zip-test
 
   try:
     name: ${{ matrix.check }}
@@ -204,8 +197,7 @@ jobs:
       fail-fast: false
       matrix:
         check: >-
-          ${{ fromJSON(inputs.os == 'mac' && inputs.arch == 'arm64' && '["update","dmg"]'
-          || inputs.os == 'mac' && '["update","zip","dmg"]'
+          ${{ fromJSON(inputs.os == 'mac' && '["update","dmg","zip"]'
           || contains(fromJSON('["AppImage","nsis"]'), inputs.target) && '["update","install"]'
           || '["install"]') }}
     env:
