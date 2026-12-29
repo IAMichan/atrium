@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.
 - Choose the microphone for voice messages, calls and hands-free in Settings, System. When a voice message records nothing at all, Atrium says so and lets you choose another microphone right there.
 - Choose which photo you see for a person you merged from several networks, such as the one of WhatsApp. Choose one network for everybody in Settings, Appearance, **Photo of merged people**, or choose for one person under **Photo** in the details of the chat and in **Edit chat**. It is the same on all your devices.
 - An AI agent can prepare a mail, such as a test mail, for you to look at in Atrium. You find it in the outbox and on Today, change what you want, and send it yourself or tell the agent to. It never goes out by itself, and the agent cannot write over your changes ([docs/ai-agents.md](docs/ai-agents.md#mail)).
