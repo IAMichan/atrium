@@ -96,6 +96,7 @@ jobs:
           - { name: A-H, filter: '-run=^Test[A-H]' }
           - { name: I-S, filter: '-run=^Test[I-S]' }
           - { name: rest, filter: '-skip=^Test[A-S]' }
+          - { name: packages, filter: '' }
     env:
       CGO_ENABLED: "0"
     defaults:
@@ -119,13 +120,20 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      # Start the slow packages first. Eight slots let other packages run while the
-      # end-to-end tests wait for events. Go lists each package once, even with ./...
+      # Only split suites that would otherwise hold up the whole run. Link and
+      # run every other package once, including packages added later.
       - name: Test
         shell: bash
         env:
           FILTER: ${{ matrix.tests.filter }}
-        run: go test -p 8 "$FILTER" ./internal/sync ./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail ./...
+        run: |
+          slow=(./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail)
+          if [ -n "$FILTER" ]; then
+            go test "$FILTER" "${slow[@]}"
+          else
+            go list "${slow[@]}" > "$RUNNER_TEMP/slow"
+            go list ./... | grep -Fxv -f "$RUNNER_TEMP/slow" | xargs go test -p 8 ./internal/sync ./internal/store
+          fi
 
   # Every system the release is built for; a pull request does one of each kind. Vet runs here too:
   # Linux checks the code of the other systems much faster than they do. On main this also fills
@@ -277,32 +285,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/go
+      # Only Docker needs Go here. Bind the compiled packages just for the build
+      # instead of copying a large cache into an image layer before any build can start.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          cache: linux-amd64
-      # The Dockerfiles compile everything from scratch. Here their Go image is replaced by one that
-      # already has the compiled packages of the cache, which saves minutes. It is a step in the same
-      # build and never becomes an image of its own: packing it took half a minute. The Dockerfiles
-      # stay as they are.
+          path: ${{ runner.temp }}/go-build
+          key: go-build-linux-amd64-${{ runner.os }}-${{ hashFiles('core/go.mod', 'core/go.sum') }}
+          restore-keys: go-build-linux-amd64-${{ runner.os }}-
       - name: Build the server, the server with Atrium in the browser, the always-on Atrium and the cloud
         run: |
-          GO_IMAGE="$(sed -n 's/^FROM \(golang:[^ ]*\) AS build$/\1/p' core/Dockerfile)"
-          test -n "$GO_IMAGE"
-          export GO_IMAGE
+          export GOCACHE="$RUNNER_TEMP/go-build"
           mkdir -p "$GOCACHE"
           docker buildx bake --progress plain --allow "fs.read=$GOCACHE" -f - << 'EOF'
-          variable "GO_IMAGE" {}
           variable "GOCACHE" {}
           group "default" {
             targets = ["sync", "web", "always-on", "cloud"]
           }
-          target "go" {
-            context           = GOCACHE
-            dockerfile-inline = "FROM ${GO_IMAGE}\nCOPY . /root/.cache/go-build\n"
-          }
           target "image" {
             context  = "."
-            contexts = { "${GO_IMAGE}" = "target:go" }
+            contexts = { go-cache = GOCACHE }
           }
           target "sync" {
             inherits = ["image"]

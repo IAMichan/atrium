@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         version: >-
-          ${{ fromJSON(contains(fromJSON('["AppImage","nsis","zip"]'), inputs.target)
+          ${{ fromJSON(contains(fromJSON('["AppImage","nsis"]'), inputs.target)
           && '["release","next"]' || '["release"]') }}
     defaults:
       run:
@@ -34,14 +34,15 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      # The two archives have disjoint paths. Download them in parallel.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ inputs.version }}-desktop
-      - run: tar -xzf desktop.tar.gz
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ inputs.version }}-bin-${{ inputs.core }}
+          pattern: ${{ inputs.version }}-@(desktop|bin-${{ inputs.core }})
+          merge-multiple: true
           path: core/bin
+      - run: |
+          tar -xzf core/bin/desktop.tar.gz
+          rm core/bin/desktop.tar.gz
       - name: Make the core executable
         if: inputs.os != 'win'
         run: chmod +x core/bin/atriumd core/bin/atrium-agent
@@ -59,23 +60,38 @@ jobs:
         run: |
           builder=(node node_modules/electron-builder/cli.js)
           args=("--$ARCH" --publish never)
+          out=release
+          if [ "$NEXT" = true ] || [ "$OS" = mac ]; then
+            next_version="$(node -e 'const [base, beta] = process.env.VERSION.split("-"); const [a, b, c] = base.split("."); console.log(beta ? base + "-beta.999" : [a, b, Number(c) + 1000].join("."))')"
+          fi
           if [ "$NEXT" = true ]; then
-            next="$(node -e 'const [base, beta] = process.env.VERSION.split("-"); const [a, b, c] = base.split("."); console.log(beta ? base + "-beta.999" : [a, b, Number(c) + 1000].join("."))')"
-            args+=("-c.extraMetadata.version=$next")
+            out=release-next
+            args+=("-c.extraMetadata.version=$next_version" "-c.directories.output=$out")
           fi
           case "$OS" in
             mac)
-              # The Mac updater reads the zip and its signed checksum directly.
-              # Make both files from one signed app, without unused block maps.
-              "${builder[@]}" --mac dir "${args[@]}"
-              app=(release/mac*/Atrium.app)
-              test -d "${app[0]}"
-              ditto -c -k --keepParent "${app[0]}" "release/Atrium-mac-$ARCH.zip" &
-              zip=$!
-              if [ "$NEXT" != true ]; then
-                "${builder[@]}" --mac dmg "${args[@]}" --prepackaged "${app[0]}"
-              fi
-              wait "$zip"
+              # Queue one Mac per architecture. The two versions have separate
+              # outputs and tool caches. The updater uses only the signed zip.
+              mac_zip() {
+                local dir="$1"
+                shift
+                "${builder[@]}" --mac dir "${args[@]}" "-c.directories.output=$dir" "$@"
+                local app=("$dir"/mac*/Atrium.app)
+                test -d "${app[0]}"
+                ditto -c -k --zlibCompressionLevel 3 --keepParent "${app[0]}" "$dir/Atrium-mac-$ARCH.zip" &
+                local zip=$!
+                if [ "$dir" = release ]; then
+                  "${builder[@]}" --mac dmg "${args[@]}" -c.dmg.format=ULFO --prepackaged "${app[0]}"
+                fi
+                wait "$zip"
+              }
+              (
+                export ELECTRON_CACHE="$RUNNER_TEMP/next-electron" ELECTRON_BUILDER_CACHE="$RUNNER_TEMP/next-tools"
+                mac_zip release-next "-c.extraMetadata.version=$next_version"
+              ) &
+              update=$!
+              mac_zip release
+              wait "$update"
               ;;
             win)
               ELECTRON_BUILDER_COMPRESSION_LEVEL=3 "${builder[@]}" --win "$TARGET" "${args[@]}"
@@ -87,12 +103,12 @@ jobs:
           # A partial upload would only be noticed after publishing.
           case "$TARGET" in
             nsis)
-              test -s release/latest.yml
-              test -s release/Atrium-win-x64.exe.blockmap
+              test -s "$out/latest.yml"
+              test -s "$out/Atrium-win-x64.exe.blockmap"
               ;;
-            AppImage) test -s release/latest-linux.yml ;;
+            AppImage) test -s "$out/latest-linux.yml" ;;
           esac
-          if [ "$NEXT" = true ]; then echo "$next" > release/next-version.txt; fi
+          if [ -n "${next_version:-}" ]; then echo "$next_version" > release-next/next-version.txt; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.version == 'release'
         with:
@@ -119,13 +135,13 @@ jobs:
           retention-days: 7
       # Never published: this name does not match what publish.yml collects.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.version == 'next'
+        if: matrix.version == 'next' || inputs.os == 'mac'
         with:
           name: ${{ inputs.version }}-next-${{ inputs.os }}-${{ inputs.arch }}
           path: |
-            app/release/Atrium-*
-            app/release/latest*.yml
-            app/release/next-version.txt
+            app/release-next/Atrium-*
+            app/release-next/latest*.yml
+            app/release-next/next-version.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -142,11 +158,13 @@ jobs:
       fail-fast: false
       matrix:
         check: >-
-          ${{ fromJSON(inputs.os == 'mac' && '["zip","dmg","update"]'
-          || (inputs.target == 'AppImage' || inputs.target == 'nsis') && '["install","update"]'
+          ${{ fromJSON(inputs.os == 'mac' && '["update","zip","dmg"]'
+          || (inputs.target == 'AppImage' || inputs.target == 'nsis') && '["update","install"]'
           || '["install"]') }}
     env:
       ATRIUM_VERSION: ${{ inputs.version }}
+      RELEASE: ${{ inputs.version }}-files-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.check == 'dmg' && 'dmg' || inputs.target }}
+      NEXT: ${{ inputs.version }}-next-${{ inputs.os }}-${{ inputs.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,14 +179,20 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.check != 'update'
         with:
-          name: ${{ inputs.version }}-files-${{ inputs.os }}-${{ inputs.arch }}-${{ matrix.check == 'dmg' && 'dmg' || inputs.target }}
+          name: ${{ env.RELEASE }}
           path: files
+      # Keep the two versions apart, even though their filenames match.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: matrix.check == 'update'
         with:
-          name: ${{ inputs.version }}-next-${{ inputs.os }}-${{ inputs.arch }}
-          path: next
+          pattern: "@(${{ env.RELEASE }}|${{ env.NEXT }})"
+      - if: matrix.check == 'update'
+        shell: bash
+        run: |
+          mv "$RELEASE" files
+          mv "$NEXT" next
 
       - name: Windows installer, .msi or portable
         if: inputs.os == 'win' && matrix.check == 'install'

@@ -109,7 +109,7 @@ Atrium starts in English; people choose another language in Settings, System.
 - Keep pull requests small and focused. Fill in the template. The title of a `feat`, `fix` or `perf` pull request ends up in "What's new" of the next beta, on GitHub and in the app, so write it for people who use Atrium. The release on GitHub and "What's new" in the app name you next to your change and thank everyone who helped, from the authors and `Co-authored-by` lines of the commits. Update docs and `CHANGELOG.md` (Unreleased) when behavior changes.
 - CI must be green (`ci-ok`) before a maintainer merges. It only runs the jobs your change can affect ([scripts/ci-changes.mjs](scripts/ci-changes.mjs)); skipped jobs are fine.
 
-CI splits the Go tests on each system by the first letter after `Test`. The last group runs everything outside the first two, including examples and fuzz seeds. To reproduce a failure, run `go test ./...` in `core/` or copy the filter from the job. The app checks run on separate machines. The desktop build also runs the smoke test when needed. Only pushes to `main` save the clean app installation and the tested demo core for reuse.
+On each system CI splits the longest Go test suites by the first letter after `Test`. The `rest` group includes examples, fuzz seeds and any name outside the first two groups. The `packages` group runs every other package once. To reproduce a failure, run `go test ./...` in `core/` or copy the filter from the job. The app checks run on separate machines. The desktop build also runs the smoke test when needed. Only pushes to `main` save the clean app installation and the tested demo core for reuse.
 
 ## Adding a network
 
