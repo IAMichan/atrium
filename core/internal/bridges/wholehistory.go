@@ -65,6 +65,9 @@ type historyImport struct {
 	next           time.Time // when a network may get its next question; only for importOneByOne
 	// left has the chats that this run is done with, also when what there is of them does not come in.
 	left map[string]bool
+	// silent has the chats that the phone does not answer about, see silentchat.go.
+	silent map[string]chatSilence
+	heard  time.Time // when the phone last answered in this run
 }
 
 // historySource says where the older messages of a network are, and is empty when it gives none.
@@ -276,6 +279,7 @@ func (m *Manager) startHistoryImport(ctx context.Context, h *historyImport, askP
 	h.stop, h.misses, h.status = cancel, 0, now
 	h.status.State, h.status.AskPhone = model.HistoryRunning, askPhone
 	h.pace, h.restTo, h.left = newPhonePace(), time.Time{}, map[string]bool{}
+	h.silent, h.heard = map[string]chatSilence{}, time.Time{}
 	go func() {
 		defer cancel()
 		done := m.runHistory(ctx, h)
@@ -486,6 +490,9 @@ func (m *Manager) importChat(ctx context.Context, h *historyImport, nb *netBridg
 		case err == nil:
 			silent = 0
 			h.answer(true)
+			if !here {
+				h.answeredAbout(chat.ID)
+			}
 			if !more {
 				return false
 			}
@@ -493,6 +500,9 @@ func (m *Manager) importChat(ctx context.Context, h *historyImport, nb *netBridg
 				return false
 			}
 		case errors.Is(err, errHistoryLate):
+			if m.givesUpOn(ctx, h, chat) {
+				return false
+			}
 			// The answer may still come and is imported then; go on with another chat.
 			if silent++; h.answer(false) >= historyMisses {
 				m.restHistory(ctx, h, model.HistoryPhone, historyRest)
