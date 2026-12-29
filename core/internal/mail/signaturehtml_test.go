@@ -119,7 +119,7 @@ func TestTheNameOfAMailboxWithoutOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = s.Close()
-	d, err := openDB(t.Context(), filepath.Join(dir, "mail.db"))
+	d, err := openDB(t.Context(), filepath.Join(dir, "mail.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  CloudUpload,
   ExternalLink,
   Files,
   Filter,
@@ -64,6 +65,7 @@ import { Folders, PinnedFolders } from './FolderTree'
 import { groupFold, putInGroup } from './GroupDialog'
 import { useAnswers } from './ready'
 import { SignInAll } from './SignInAll'
+import { canGoToCloud, useFollows } from './toCloud'
 
 export function Count({ n }: { n: number }) {
   if (n <= 0) return null
@@ -871,6 +873,7 @@ function GroupMenu({ group, close }: { group: string; close: () => void }) {
 function BoxMenu({ box, close }: { box: Mailbox; close: () => void }) {
   const [grouping, setGrouping] = useState(false)
   const boxes = useStore((s) => s.mail.boxes)
+  const follows = useFollows()
   const { openDialog, showToast } = useStore.getState()
   const item = (icon: LucideIcon, label: string, run: () => void) => (
     <MenuRow icon={icon} label={label} run={run} close={close} />
@@ -917,6 +920,11 @@ function BoxMenu({ box, close }: { box: Mailbox; close: () => void }) {
         fasterWay(box, boxes) &&
         item(Zap, 'Faster, in Atrium itself…', () =>
           openDialog({ type: 'mail-add', instead: box.id }),
+        )}
+      {follows &&
+        canGoToCloud(box) &&
+        item(CloudUpload, 'Move to the Cloud…', () =>
+          openDialog({ type: 'mail-cloud', id: box.id }),
         )}
       {item(Signature, 'Signature…', () => useStore.getState().openMailPage('texts'))}
       <MenuRow icon={Layers} label="Group" run={() => setGrouping(true)}>

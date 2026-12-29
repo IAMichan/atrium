@@ -117,6 +117,16 @@ it('changes a planned mail for the version that was on screen, with the files th
   expect(get().toast?.text).toBe('Sent')
 })
 
+it('goes on with the mail under its new id after it went to a mailbox in the Cloud', async () => {
+  await changePlanned(planned())
+  const id = get().mail.drafts[0]?.id ?? ''
+  api.changePlanned.mockResolvedValueOnce(planned({ id: 'o9', rev: 1 }))
+  api.sendPlanned.mockRejectedValueOnce(new Error('Not connected'))
+  await expect(savePlanned(id, 'now')).rejects.toThrow('Not connected')
+  expect(api.sendPlanned).toHaveBeenCalledWith('o9', 1)
+  expect(get().mail.drafts[0]?.planned).toMatchObject({ id: 'o9', rev: 1 })
+})
+
 describe('a mail that an agent prepared', () => {
   const review = (patch: Partial<PlannedMail> = {}): PlannedMail =>
     planned({ state: 'review', send_at: 0, files: [], ...patch })

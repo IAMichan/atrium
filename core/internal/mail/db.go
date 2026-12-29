@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/sqlitedb"
 )
@@ -92,8 +93,11 @@ type db struct {
 // checkpointPages is how much mail is written between two checkpoints, see sqlitedb.Checkpoint.
 const checkpointPages = 2000
 
-func openDB(ctx context.Context, path string) (*db, error) {
-	dsn := func(readOnly bool) string {
+// vaultDB is the name under which an always-on Atrium seals the database.
+const vaultDB = "mail"
+
+func openDB(ctx context.Context, path string, v *atrest.Vault) (*db, error) {
+	dsn := func(readOnly bool) (string, error) {
 		q := url.Values{}
 		for _, p := range []string{"foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "busy_timeout(5000)", "temp_store(MEMORY)", "cache_size(-8192)"} {
 			q.Add("_pragma", p)
@@ -105,9 +109,17 @@ func openDB(ctx context.Context, path string) (*db, error) {
 			// What is removed is overwritten, so mail that is gone is not left in the free pages.
 			q.Add("_pragma", "secure_delete(1)")
 		}
-		return "file:" + path + "?" + q.Encode()
+		return v.DSN(vaultDB, path, q)
 	}
-	w, err := sql.Open(sqlitedb.Name, dsn(false))
+	writing, err := dsn(false)
+	if err != nil {
+		return nil, err
+	}
+	reading, err := dsn(true)
+	if err != nil {
+		return nil, err
+	}
+	w, err := sql.Open(sqlitedb.Name, writing)
 	if err != nil {
 		return nil, err
 	}
@@ -121,12 +133,12 @@ func openDB(ctx context.Context, path string) (*db, error) {
 		return nil, fmt.Errorf("mail tables: %w", err)
 	}
 	sqlitedb.Private(path)
-	journal, err := sqlitedb.Checkpoint(ctx, w, dsn(false), checkpointPages)
+	journal, err := sqlitedb.Checkpoint(ctx, w, writing, checkpointPages)
 	if err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("mail journal: %w", err)
 	}
-	r, err := sql.Open(sqlitedb.Name, dsn(true))
+	r, err := sql.Open(sqlitedb.Name, reading)
 	if err != nil {
 		journal.Stop()
 		_ = w.Close()

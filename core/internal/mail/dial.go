@@ -5,6 +5,9 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"net/netip"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -20,7 +23,41 @@ const dialTimeout = 20 * time.Second
 func dial(ctx context.Context, s *Server) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
+	if onServer.Load() {
+		return dialOutside(ctx, s)
+	}
 	return proxy.Dial(ctx, "tcp", s.addr())
+}
+
+// onServer is set on an always-on Atrium. The address of a mail server is something that a person
+// filled in, and there it may not lead into the network of the server.
+var onServer atomic.Bool
+
+var errInside = invalid("An always-on Atrium only reaches mail servers on the internet, over an encrypted connection. This mailbox can only be on your computer")
+
+func (s *Server) outside() bool {
+	if s == nil || s.Security != SecurityTLS && s.Security != SecuritySTARTTLS {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(s.Host), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return allowedPeer(ip)
+	}
+	return allowedPeer(netip.IPv6Loopback()) || !insideName(host) && !oddNumber.MatchString(host) // the first is a test
+}
+
+func dialOutside(ctx context.Context, s *Server) (net.Conn, error) {
+	if !s.outside() {
+		return nil, errInside
+	}
+	if viaProxy() {
+		return proxy.Dial(ctx, "tcp", s.addr())
+	}
+	conn, err := outsideDialer().DialContext(ctx, "tcp", s.addr())
+	if IsPrivate(err) {
+		return nil, errInside
+	}
+	return conn, err
 }
 
 func tlsConfig(s *Server, protocol string) *tls.Config {

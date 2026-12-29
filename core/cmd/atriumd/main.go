@@ -231,21 +231,22 @@ func run(o options) error {
 	kept.Start(ctx, log, st, md, keys)
 
 	// Mail is an extra: when its database cannot open, the chats still work. An Atrium on a server
-	// has none: mailboxes and their passwords stay on the computers of the person.
-	var mails, syncedMail *mail.Service
-	if !o.alwaysOn {
-		if mails, err = mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo, Rich: o.demo, Logos: true}); err != nil {
-			mails = nil
-			log.Error().Err(err).Msg("Mail is not available")
-		} else {
-			defer func() { _ = mails.Close() }()
-			if err = mails.Start(ctx); err != nil {
-				log.Error().Err(err).Msg("Mail could not start")
-			}
+	// only has the mailboxes that the person moved there.
+	var syncedMail *mail.Service
+	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo, Rich: o.demo, Logos: true, Server: o.alwaysOn, Vault: o.vault})
+	if err != nil {
+		mails = nil
+		log.Error().Err(err).Msg("Mail is not available")
+	} else {
+		defer func() { _ = mails.Close() }()
+		if err = mails.Start(ctx); err != nil {
+			log.Error().Err(err).Msg("Mail could not start")
 		}
 	}
-	if !o.demo {
-		syncedMail = mails // made-up mailboxes never go into an account
+	// Made-up mailboxes never go into an account. Those on a server do not either: they would come back
+	// on every computer.
+	if !o.demo && !o.alwaysOn {
+		syncedMail = mails
 	}
 
 	// Calendars are an extra as well. Those on a server are only the ones that the person put there.
@@ -283,7 +284,7 @@ func run(o options) error {
 	// Notifications for browsers that asked for them. It sends nothing until one did.
 	pusher := &push.Service{Log: log.With().Str("component", "push").Logger(), Store: st,
 		On:     func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
-		MailOn: syncer.WebMail,
+		MailOn: func() bool { return o.alwaysOn || syncer.WebMail() },
 		Photo:  md.Read,
 		Leave:  syncer.LeavePicture,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
@@ -387,7 +388,7 @@ func run(o options) error {
 		if err != nil {
 			return fmt.Errorf("open the hands-free settings: %w", err)
 		}
-		srv, err := api.New(api.Options{Log: log, Handsfree: voice, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Push: pusher, Calendar: calendars, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
+		srv, err := api.New(api.Options{Log: log, Handsfree: voice, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Push: pusher, Mail: mails, Calendar: calendars, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
 		if err != nil {
 			return err
 		}
@@ -440,6 +441,9 @@ func run(o options) error {
 	}
 	if !o.demo {
 		go srv.KeepSource(ctx, webaccess.NewLine(source))
+		if srv.Mail != nil {
+			go srv.Mail.Tend(ctx)
+		}
 	}
 	// Optional: reading along in a browser. It connects to nothing until the person turns it on.
 	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote()}

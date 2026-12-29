@@ -65,7 +65,9 @@ Not synced, on purpose:
   Accounts can move to an Atrium that is always on, but only when you ask for it, and then
   they stop on this computer ([cloud.md](cloud.md#moving-the-accounts-of-a-computer)).
 - **The sign-in of a web mailbox**, such as Outlook on the web (see [Mailboxes](#mailboxes)).
-- **Mail.** Every computer gets it from the mail server.
+- **Mail.** Every computer gets it from the mail server. Mailboxes that you [moved to the
+  cloud](mail.md#in-the-cloud) are there and not in this list: a computer that shows the chats of the cloud
+  has them without signing in.
 - **Message history.** It comes from the networks, per computer, and what is
   available differs per network (some send history to a new device, some do not).
 - **Attachments and media** of your chats.

@@ -66,15 +66,20 @@ func (s *Service) Validate(ctx context.Context, out Outgoing, draft bool) (Outgo
 			out.MailboxID = m.MailboxID
 		}
 	}
-	if out.RemindDays < 0 || out.RemindDays > maxRemindDays {
-		return out, invalid("Choose a reminder after 1 to %d days", maxRemindDays)
-	}
 	m, err := s.db.mailbox(ctx, out.MailboxID)
 	if errors.Is(err, ErrNotFound) {
 		return out, invalid("Choose the mailbox to send from")
 	}
 	if err != nil {
 		return out, err
+	}
+	return validate(m, out, draft)
+}
+
+// validate is Validate for a mailbox that is known.
+func validate(m Mailbox, out Outgoing, draft bool) (Outgoing, error) {
+	if out.RemindDays < 0 || out.RemindDays > maxRemindDays {
+		return out, invalid("Choose a reminder after 1 to %d days", maxRemindDays)
 	}
 	total := 0
 	for _, list := range []*[]Address{&out.To, &out.Cc, &out.Bcc} {
@@ -456,13 +461,23 @@ func (s *Service) ReplaceDraft(ctx context.Context, id string, out Outgoing) (sa
 // Finish gives the text of a mail as a person would send it from here: with the signature of the
 // mailbox, and below that the mail that it answers or forwards. What is there already is not added again.
 func (s *Service) Finish(ctx context.Context, out Outgoing, quote bool) (string, error) {
+	return finish(ctx, s, out, quote)
+}
+
+// reader is what the text of a mail is made from: this Atrium, or Both.
+type reader interface {
+	Signature(ctx context.Context, mailboxID string) (Signature, error)
+	Get(ctx context.Context, id string) (*Message, error)
+}
+
+func finish(ctx context.Context, s reader, out Outgoing, quote bool) (string, error) {
 	signature, err := s.Signature(ctx, out.MailboxID)
 	if err != nil {
 		return "", err
 	}
 	text := signature.Under(out.Text)
 	if out.Forward != "" && out.ReplyTo == "" {
-		return s.Forwarded(ctx, out.Forward, text)
+		return forwardText(ctx, s, out.Forward, text)
 	}
 	if out.ReplyTo == "" || !quote {
 		return text, nil
@@ -474,7 +489,7 @@ func (s *Service) Finish(ctx context.Context, out Outgoing, quote bool) (string,
 	if strings.TrimSpace(m.Text) == "" || strings.Contains(text, "\n>") {
 		return text, nil
 	}
-	at := time.UnixMilli(m.Date)
+	at := time.UnixMilli(m.Date).In(here())
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\nOn %s at %s, %s wrote:\n", text, at.Format("2 January 2006"), at.Format("15:04"), cmp.Or(m.From.Name, m.From.Email))
 	for line := range strings.SplitSeq(strings.TrimSpace(clip(m.Text, maxQuote)), "\n") {
@@ -492,6 +507,10 @@ func (s *Service) Finish(ctx context.Context, out Outgoing, quote bool) (string,
 
 // Forwarded puts the text of a mail that is passed on below what somebody wrote.
 func (s *Service) Forwarded(ctx context.Context, id, text string) (string, error) {
+	return forwardText(ctx, s, id, text)
+}
+
+func forwardText(ctx context.Context, s reader, id, text string) (string, error) {
 	m, err := s.Get(ctx, id)
 	if err != nil {
 		return "", err
@@ -510,7 +529,7 @@ func (s *Service) Forwarded(ctx context.Context, id, text string) (string, error
 		b.WriteString(text + "\n\n")
 	}
 	fmt.Fprintf(&b, "---------- Forwarded message ----------\nFrom: %s\nDate: %s\nSubject: %s\nTo: %s\n\n%s\n",
-		list([]Address{m.From}), time.UnixMilli(m.Date).Format("2 January 2006 15:04"), oneLine(m.Subject), list(m.To), strings.TrimSpace(clip(m.Text, maxQuote)))
+		list([]Address{m.From}), time.UnixMilli(m.Date).In(here()).Format("2 January 2006 15:04"), oneLine(m.Subject), list(m.To), strings.TrimSpace(clip(m.Text, maxQuote)))
 	return b.String(), nil
 }
 

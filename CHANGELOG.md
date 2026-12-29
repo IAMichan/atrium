@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Sign in to all your web mailboxes at once with 1Password: when two or more are signed out, **Sign in to all with 1Password** stands above your mailboxes. Atrium asks 1Password once for each 1Password account, signs in to up to ten mailboxes at the same time, and tells which ones still need you, such as for a tap on your phone ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
+- Your mailboxes can be in the Cloud, or on an always-on Atrium of your own. Your mail then works on all your computers and in the browser, also when your computers are off. Move them all at once in Settings, Accounts, **Move your mailboxes to the Cloud**, or one with a right-click in Mail. A new mailbox can go there at once. Planned and snoozed mail, rules and signatures go along. Outlook and Gmail in their own web page stay on the computer. The Cloud and the app both need this version ([docs/mail.md](docs/mail.md#in-the-cloud)).
 - Use a sound file of your own for new messages, such as an mp3: Settings, Notifications, **Add your own sound**. You can also choose it for one chat. Atrium makes a loud file softer and plays at most 10 seconds. The file stays on the device where you added it; your other devices play Soft instead.
 - The label with the name of a mailbox beside a mail also shows the logo of that mailbox, so you see faster where a mail came in.
 - Hands-free in the browser of your phone works without an AI key in the Cloud. While your computer is on, its speech model turns what you say into text, and the AI that you chose there, such as Claude Code, works out what Atrium does not know ([docs/hands-free.md](docs/hands-free.md#without-an-ai-key)).
@@ -473,6 +474,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Moving a mail of Outlook on the web to a folder tries again when its page closes the menu for it, as it can do right after you sent an answer. It used to say that Atrium did not find how to move a mail.
 - A click beside a question of your AI agent, or Escape, no longer counts as a no. The question waits in a bar at the top of the window, where you open it again to answer it, up to 24 hours later instead of 15 minutes ([docs/ai-agents.md](docs/ai-agents.md)).
 - Opening a folder of Outlook on the web that Atrium had not read yet no longer keeps its older mail out of the search for a week.
 - Sharing a screen or window in a call: the list opens at once instead of after seconds, and Atrium tries again when Windows gives no picture, where it used to say that you were sharing while the other person saw nothing. A shared screen is sharper on Telegram. On a slow line a WhatsApp call lowers the quality of the picture instead of falling behind, and no longer shows green noise after a hiccup.

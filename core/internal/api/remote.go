@@ -234,7 +234,7 @@ var calendarAccountRoutes = map[string]bool{
 }
 
 // mailRoutes are open as well once the person allowed mail in the browser on this computer. Closed
-// stay adding, removing and signing in to mailboxes, and what the window reports about web mailboxes.
+// stay adding, removing, moving and signing in to mailboxes, and what the window reports about web mailboxes.
 var mailRoutes = map[string]bool{
 	"GET /v1/mail/mailboxes":                      true,
 	"PATCH /v1/mail/mailboxes/{id}":               true, // not the password, see patchMailbox
@@ -318,14 +318,31 @@ type remoteKey struct{}
 // isRemote says that a browser elsewhere asks this.
 func isRemote(r *http.Request) bool { return r.Context().Value(remoteKey{}) != nil }
 
-func (s *Server) webMail() bool { return s.Mail != nil && s.Sync != nil && s.Sync.WebMail() }
+// webMail says whether a browser may see the mail here. On an always-on Atrium it always may: there are
+// only the mailboxes that the person put there.
+func (s *Server) webMail() bool {
+	return s.Mail != nil && (s.AlwaysOn || s.Sync != nil && s.Sync.WebMail())
+}
+
+// mailboxesHere says whether this Atrium has mailboxes of its own.
+func (s *Server) mailboxesHere(ctx context.Context) bool {
+	if s.Mail == nil {
+		return false
+	}
+	list, err := s.Options.Mail.Mailboxes(ctx)
+	return err == nil && len(list) > 0
+}
 
 // canAskForMail: there is mail here, and an app where the person can answer.
 func (s *Server) canAskForMail() bool { return s.Mail != nil && s.Sync != nil && !s.AlwaysOn }
 
 func (s *Server) webRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/web", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out := map[string]any{"window": !s.AlwaysOn, "has_mail": s.Mail != nil, "has_calendar": s.Calendar != nil, "calendars": s.calendarsHere(r.Context()), "mail": s.webMail()}
+		out := map[string]any{"window": !s.AlwaysOn, "has_mail": s.Mail != nil, "has_calendar": s.Calendar != nil, "calendars": s.calendarsHere(r.Context()), "mail": s.webMail(),
+			"mailboxes": s.webMail() && s.mailboxesHere(r.Context())}
+		if s.webMail() && s.shown() != "" {
+			out["mail_with"] = s.shown() // the mail here has that of this Atrium in it
+		}
 		if s.canAskForMail() {
 			out["mail_ask"] = s.Sync.WebMailAsk()
 		}
@@ -380,7 +397,7 @@ func saidInBrowser(w http.ResponseWriter, r *http.Request) (json.RawMessage, []b
 
 func (s *Server) openToBrowser(pattern string) bool {
 	return remoteRoutes[pattern] || webRoutes[pattern] || calendarRoutes[pattern] || mailRoutes[pattern] && s.webMail() ||
-		s.AlwaysOn && (connectRoutes[pattern] || calendarAccountRoutes[pattern] || moveInRoutes[pattern] || keyRoutes[pattern] || voiceRoutes[pattern])
+		s.AlwaysOn && (connectRoutes[pattern] || calendarAccountRoutes[pattern] || mailThereRoutes[pattern] || moveInRoutes[pattern] || keyRoutes[pattern] || voiceRoutes[pattern])
 }
 
 // Remote is the API for a browser elsewhere. It has no check of its own: only the browser

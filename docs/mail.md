@@ -19,7 +19,7 @@ Choose **Microsoft 365 or Outlook.com** when you add the mailbox. Your own brows
 - **Shared mailboxes** open with the account that has access. No second sign-in. An AI agent can ask for one too: `atriumd mail add microsoft info@example.com --session-of me@example.com`. To send from it your account needs the permission Send as or Send on behalf. When Atrium says that Microsoft does not let it send yet, open the settings of the shared mailbox and sign in again: Microsoft then asks for sending from shared mailboxes (`Mail.Send.Shared`).
 - **Your organisation can say no.** Some want an administrator to approve every app, or have IMAP off. Atrium then says so; add the mailbox as a web page instead, see below.
 - **Large files.** A mail of more than about 2 MB goes over SMTP, which many organisations have switched off. Atrium says so when that happens.
-- **Every computer signs in by itself.** With sync your mailboxes come along, not their sign-in. Open the mailbox and press **Sign in**: your browser opens the page of Microsoft.
+- **Every computer signs in by itself.** With sync your mailboxes come along, not their sign-in. Open the mailbox and press **Sign in**: your browser opens the page of Microsoft. A mailbox [in the cloud](#in-the-cloud) needs no sign-in on each computer.
 
 Atrium has a registration at Microsoft for this, made by Infaris, with client ID `7a473160-1f4b-44a6-b0ad-3fb33ea4f6db`. An administrator can approve it for a whole organisation. To use your own instead, set it with `PUT /v1/mail/microsoft` ([api-mail.md](api-mail.md)): an administrator makes it in Microsoft Entra, App registrations, with any organisation and personal accounts, the platform "Mobile and desktop applications" and `http://localhost` as redirect address. There is no secret. The permissions are the delegated `IMAP.AccessAsUser.All` and `SMTP.Send` of Office 365 Exchange Online, and `Mail.Send`, `Mail.Send.Shared` (only for sending from a shared mailbox), `offline_access`, `openid`, `profile` and `email` of Microsoft Graph.
 
@@ -121,6 +121,32 @@ All of this is for Microsoft, Gmail and IMAP mailboxes. A web mailbox has the fu
 The pages for snoozed mail, the outbox, mail without an answer, files, newsletters, rules and templates are behind **More** at the bottom of the side bar, and so is **Add mailbox** (not in the browser, where you cannot add one). It stays open or closed as you leave it, on that computer or in that browser. While it is closed it shows how many mails still have no answer, and a mark when a mail in the outbox needs you. With only web mailboxes there are one or two pages, which in the browser show without **More**.
 
 G and then a letter goes to a page: T today, I inbox, S snoozed, O outbox, W waiting for an answer, F files, N newsletters, R rules.
+
+## In the cloud
+
+With [Atrium in the cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, Microsoft, Gmail and IMAP
+mailboxes can be there. They then work on all your computers and in the browser, also when those computers are off.
+Planned mail goes out and rules work at any time.
+
+- **Move them all**: let the app show the chats of the cloud, then Settings, Accounts, **Move your mailboxes to the
+  Cloud**. **Move one**: right-click it in Mail, **Move to the Cloud…**. Atrium first shows what goes and what stays.
+- **It is a move, not a copy.** The password or sign-in, planned and snoozed mail, reminders for an answer, rules,
+  signatures and templates go along, and the mailbox leaves this computer. When something goes wrong halfway, the
+  mailbox stays here or Atrium finishes the move later: it never works in two places.
+- **Shared mailboxes** that use the sign-in of another one move together with it.
+- Mailboxes of the cloud and of this computer show together: one inbox, search, Today and rules. A computer that
+  does not show the chats of the cloud does not show its mailboxes.
+- **You need a connection.** Without the internet, or while the cloud is off or locked, that mail does not show.
+- **What stays:** web mailboxes, because they need the page in the app, and servers on your computer, in your own
+  network or without encryption, because the cloud only reaches mail servers on the internet.
+- **A new mailbox** goes to the cloud at once while the app shows the chats of there. Turn off **Put it in the Cloud**
+  in the window to keep it on the computer. You sign in or type the password in the app. When the cloud does not take
+  it, the mailbox works on the computer and Atrium says why.
+- There is no button to move one back. Remove it in the cloud and add it on the computer; its rules and planned
+  mail are then gone.
+- Both sides need this version of Atrium or newer.
+- Who can read it is in [cloud.md](cloud.md#read-this-first) and, for a server of your own, in
+  [always-on.md](always-on.md).
 
 ## Good to know
 

@@ -169,7 +169,7 @@ type Options struct {
 	Push *push.Service
 	// Triggers start agents on this computer for messages of other agents; nil when not available.
 	Triggers *triggers.Service
-	// Mail is the part for mailboxes; nil when not available.
+	// Mail is the part for the mailboxes here; nil when not available.
 	Mail *mail.Service
 	// Calendar is the part for calendars; nil when not available.
 	Calendar       *calendar.Service
@@ -194,6 +194,9 @@ type Options struct {
 // Server is the local API.
 type Server struct {
 	Options
+	// Mail has the mailboxes of this computer (Options.Mail) and those of the followed Atrium.
+	Mail *mail.Both
+
 	started time.Time
 	tickets ticketBox
 
@@ -205,6 +208,7 @@ type Server struct {
 	webPlaces     webPlaces
 	outside       outside
 	calendarPlace calendarPlace
+	heardMail     heardMail
 	sourceGone    atomic.Bool // the followed Atrium did not answer since KeepCloud looked
 }
 
@@ -216,6 +220,9 @@ func New(o Options) (*Server, error) {
 	}
 	o.AllowedOrigins = append([]string{AppOrigin}, o.AllowedOrigins...)
 	s := &Server{Options: o, started: time.Now(), beeper: beeper.New(), outside: theInternet()}
+	if o.Mail != nil {
+		s.Mail = mail.NewBoth(o.Mail, mailLine{s})
+	}
 	s.agentRequests = agent.NewRequests(func(r agent.Request) { o.Hub.Publish("agent.request", r) })
 	return s, nil
 }

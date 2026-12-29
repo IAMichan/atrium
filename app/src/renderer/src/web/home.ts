@@ -16,7 +16,8 @@ import { Tunnel } from './tunnel'
 /**
  * Mail and the window of the app (with the keys for AI and GIFs) are only on a computer. When the chats
  * come from an always-on Atrium, this page keeps a second connection to a computer for those. Calendars
- * are in one of the two. AI help comes from that computer too, or from another one when only that has it.
+ * are in one of the two. Mailboxes can be in both: a computer that shows this Atrium has them together,
+ * and otherwise those of the Atrium itself show. AI help comes from that computer too, or from another one when only that has it.
  */
 
 /** What GET /v1/web says. */
@@ -29,6 +30,10 @@ interface Info {
   has_calendar?: boolean
   /** Calendars are connected there. An older Atrium does not say it. */
   calendars?: boolean
+  /** Mailboxes are there, and may be here. An older Atrium does not say it. */
+  mailboxes?: boolean
+  /** The always-on Atrium whose mail that computer shows with its own. */
+  mail_with?: string
 }
 
 interface Candidate {
@@ -38,6 +43,8 @@ interface Candidate {
   ask?: MailAsk
   hasCalendar?: boolean
   calendars?: boolean
+  mailboxes?: boolean
+  mailWith?: string
 }
 
 const LOOK_MS = 20_000
@@ -63,6 +70,8 @@ const isForHelper = (path: string): boolean => /^\/v1\/web\/window\/ai(\?|$)/.te
 
 const isCalendar = (path: string): boolean => /^\/v1\/calendar(\/|\?|$)/.test(path)
 
+const isMail = (path: string): boolean => /^\/v1\/mail(\/|\?|$)/.test(path)
+
 type Calendars = Pick<Candidate, 'hasCalendar' | 'calendars'>
 
 /**
@@ -78,6 +87,13 @@ export const calendarsInCloud = (
   const none = !computer || computer.mail === 'away' || computer.mail === 'old'
   return !!cloud.calendars || none || computer.calendars === false
 }
+
+/** Whether the mail comes from the always-on Atrium itself: it has some, and no computer that has it too. */
+export const mailInCloud = (
+  cloud: Pick<Candidate, 'mailboxes'> | null,
+  computer: Pick<Candidate, 'mail' | 'mailWith'> | null,
+  host: string,
+): boolean => !!cloud?.mailboxes && !(computer?.mail === 'here' && computer.mailWith === host)
 
 export class Home {
   private at: Tunnel | null = null
@@ -107,6 +123,7 @@ export class Home {
 
   tunnelFor = (path: string): Tunnel => {
     if (this.helper && isForHelper(path)) return this.helper
+    if (isMail(path) && useHome.getState().cloudMail) return this.main
     const home = isForHome(path) || (isCalendar(path) && !useHome.getState().cloudCalendars)
     return (home && this.at) || this.main
   }
@@ -249,6 +266,8 @@ export class Home {
         ask: info.mail_ask,
         hasCalendar: info.has_calendar,
         calendars: info.calendars,
+        mailboxes: info.mailboxes,
+        mailWith: info.mail_with,
       }
     } catch {
       return { tunnel, mail: 'away', window: false }
@@ -257,8 +276,9 @@ export class Home {
 
   private use(found: Candidate | null): void {
     const before = useHome.getState()
-    const mail = found?.mail ?? 'away'
-    const next = found && mail !== 'away' ? found.tunnel : null
+    const cloudMail = mailInCloud(this.cloud, found, this.main.host)
+    const mail = cloudMail ? 'here' : (found?.mail ?? 'away')
+    const next = found && found.mail !== 'away' ? found.tunnel : null
     const moved = next !== this.at
     const cloudCalendars = calendarsInCloud(this.cloud, found)
     this.at = next
@@ -279,8 +299,11 @@ export class Home {
       ask: (next && found?.ask) ?? null,
       window: next && found?.window ? next.host : null,
       cloudCalendars,
+      cloudMail,
+      mailWithChats: cloudMail || next === this.main,
     })
-    if (mail === 'here' && (moved || before.mail !== 'here')) void useStore.getState().loadMail()
+    const newMail = cloudMail !== before.cloudMail || (moved && !cloudMail)
+    if (mail === 'here' && (newMail || before.mail !== 'here')) void useStore.getState().loadMail()
     // Calendars do not wait for the switch of mail.
     const newPlace = cloudCalendars !== before.cloudCalendars
     if (newPlace || (!cloudCalendars && moved && next && next !== this.main))
@@ -295,10 +318,10 @@ export class Home {
           if (!useHome.getState().cloudCalendars) useCalendar.getState().changed()
           void this.look() // they may have moved
         } else if (event.type.startsWith('mail.')) {
-          if (mailHere()) store().mailEvent(event)
+          if (mailHere() && !useHome.getState().cloudMail) store().mailEvent(event)
         } else if (event.type === 'hello' && (event.data as { resync?: boolean }).resync) {
           useCalendar.getState().changed()
-          if (mailHere()) void store().loadMail()
+          if (mailHere() && !useHome.getState().cloudMail) void store().loadMail()
         }
       },
       onStatus: () => undefined,

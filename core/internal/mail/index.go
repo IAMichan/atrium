@@ -55,6 +55,9 @@ func (s *Service) Indexing(ctx context.Context) (bool, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
+	if v == "" && s.server {
+		return false, err // a server does not collect all mail; the mail servers search there
+	}
 	return v != "off", err
 }
 

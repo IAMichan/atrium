@@ -4,7 +4,9 @@ The mail part of the core API: mailboxes, reading, sending, and the functions ar
 
 A route that changes something and has nothing to give back answers `204`, or `{"ok": true}` for the routes from [Overview](#overview) on.
 
-[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, `PUT /v1/mail/index`, and what the app reports about web mailboxes answer `403 only_on_computer` there.
+[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, `PUT /v1/mail/index`, and what the app reports about web mailboxes answer `403 only_on_computer` there. On an always-on Atrium the mail is always open to it, and so is removing a mailbox.
+
+While the app shows the chats of an always-on Atrium that has mailboxes, every route here is about those and the ones of this computer together. A `Mailbox` of there has `in_cloud: true`. When it cannot be reached, what is about its mail answers `503 offline`, and lists have only the mail of this computer.
 
 | Error | When |
 | --- | --- |
@@ -20,15 +22,18 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | Route | Body or query | Answer |
 | --- | --- | --- |
 | `GET /v1/mail/mailboxes` | | A list of `Mailbox`, in the order of the person |
-| `POST /v1/mail/mailboxes` | `{provider, email, name?, sender?, username?, password?, imap?, smtp?, url?, session_of?}` | `Mailbox`. For `gmail` and `imap` it signs in first. |
+| `POST /v1/mail/mailboxes` | `{provider, email, name?, sender?, username?, password?, imap?, smtp?, url?, session_of?, cloud?}` | `Mailbox`. For `gmail` and `imap` it signs in first. With `cloud` it then moves to the always-on Atrium that the app shows; when that did not work, `stays` says why and it is on this computer. |
 | `GET /v1/mail/microsoft` | | `{client_id, own}`: the registration people sign in with. Empty when there is none. |
 | `PUT /v1/mail/microsoft` | `{client_id}` | The same. Uses a registration of your own; empty is the one of Atrium again. |
-| `POST /v1/mail/microsoft/sign-ins` | `{email, name?, sender?}` or `{mailbox_id}` | `{id, url, state}`. Open `url` in the browser of the person; the core waits ten minutes on a port of this computer. With `mailbox_id` it is a new sign-in for that mailbox. |
+| `POST /v1/mail/microsoft/sign-ins` | `{email, name?, sender?, cloud?}` or `{mailbox_id}` | `{id, url, state}`. Open `url` in the browser of the person; the core waits ten minutes on a port of this computer. With `mailbox_id` it is a new sign-in for that mailbox. |
 | `GET /v1/mail/microsoft/sign-ins/{id}` | | The same, with `state` `waiting`, `done` (and `mailbox`) or `failed` (and `error`) |
 | `DELETE /v1/mail/microsoft/sign-ins/{id}` | | Stops waiting |
 | `PATCH /v1/mail/mailboxes/{id}` | `{name?, sender?, color?, logo?, position?, group?, notify?, password?}` | `Mailbox` |
 | `DELETE /v1/mail/mailboxes/{id}` | | Forgets the mailbox here, with its planned mail, rules and snoozes. On the server nothing changes. |
 | `POST /v1/mail/mailboxes/{id}/reconnect` | | `Mailbox` |
+| `GET /v1/mail/place` | | `{can, name?, here: [{id, name, email, with?, error?}]}`: the mailboxes on this computer. `can` says that the always-on Atrium that the app shows can have mailboxes, and `name` is its name. `with` are the ids that go along because of a shared sign-in, `error` is why it has to stay. |
+| `POST /v1/mail/place` | `{ids?}` | `{moved, left: [{id, name, error}]}`. Moves these mailboxes to that Atrium, or all of them without `ids`. What could not move stays here, with the reason. Mailboxes keep their id. |
+| `POST /v1/mail/there` | `{method, args, within?, offset}` | `{results?, code?, message?}`. Only on an always-on Atrium: how the core of a computer asks about the mailboxes there. It is not meant for other programs and changes with the version. `method` is one of a fixed list, `within` are the only mailboxes that an agent may reach, and `offset` is the time zone in seconds east of UTC. |
 | `PUT /v1/mail/mailboxes/{id}/unread` | `{unread}` | Only for a web mailbox: the count that its page shows |
 | `PUT /v1/mail/mailboxes/{id}/recent` | `{tab, complete, messages: [{key, from, subject, snippet, date, unread, files?, starred?}]}` | Only for a web mailbox: the start of the inbox as its page shows it, newest first, at most 200. `tab` is `focused` or `other` when Outlook splits the inbox. `complete` says that there is no more, so what is missing is gone. |
 | `PUT /v1/mail/mailboxes/{id}/photos` | `{photos: [{email, data}]}`, at most 100 | Only for a web mailbox: photos of people that its page loaded, in base64. Empty `data` says that this person has none. The core makes a small square of each. |

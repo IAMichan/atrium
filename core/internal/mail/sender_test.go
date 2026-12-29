@@ -60,7 +60,7 @@ func TestAMailboxOfAnOlderVersionKeepsItsSender(t *testing.T) {
 	path := filepath.Join(dir, "mail.db")
 	again := func(change string) *db {
 		t.Helper()
-		d, err := openDB(t.Context(), path)
+		d, err := openDB(t.Context(), path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestAMailboxOfAnOlderVersionKeepsItsSender(t *testing.T) {
 		if err = d.close(); err != nil {
 			t.Fatal(err)
 		}
-		if d, err = openDB(t.Context(), path); err != nil {
+		if d, err = openDB(t.Context(), path, nil); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = d.close() })
