@@ -1,4 +1,8 @@
 {
+  "A question of your AI agent waits for your answer.": "Een vraag van je AI-agent wacht op je antwoord.",
+  "{0} questions of your AI agent wait for your answer.": "{0} vragen van je AI-agent wachten op je antwoord.",
+  "Show question": "Vraag tonen",
+  "Show questions": "Vragen tonen",
   "It then writes names as you do, instead of a word that sounds like them. With everything you say, the names of your 50 latest chats go along. No messages or numbers.": "Dan schrijft die namen zoals jij, in plaats van een woord dat erop lijkt. Bij alles wat je zegt gaan de namen van je 50 laatste gesprekken mee. Geen berichten of nummers.",
   "Make one contact of {0}?": "Eén contact maken van {0}?",
   "Mark all as read": "Alles als gelezen markeren",

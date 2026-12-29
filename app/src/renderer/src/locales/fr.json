@@ -1,4 +1,8 @@
 {
+  "A question of your AI agent waits for your answer.": "Une question de votre agent IA attend votre réponse.",
+  "{0} questions of your AI agent wait for your answer.": "{0} questions de votre agent IA attendent votre réponse.",
+  "Show question": "Afficher la question",
+  "Show questions": "Afficher les questions",
   "It then writes names as you do, instead of a word that sounds like them. With everything you say, the names of your 50 latest chats go along. No messages or numbers.": "Il écrit alors les noms comme vous, au lieu d’un mot qui leur ressemble. Avec tout ce que vous dites, les noms de vos 50 dernières discussions sont envoyés. Aucun message ni numéro.",
   "Make one contact of {0}?": "Faire un seul contact de {0} ?",
   "Mark all as read": "Tout marquer comme lu",

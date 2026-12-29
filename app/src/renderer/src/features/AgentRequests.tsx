@@ -25,9 +25,39 @@ const CALENDARS: Record<CalendarProvider, string> = {
 const calendarTitle = (r: AgentRequest | undefined): string | null =>
   r?.calendar ? `Connect a calendar from ${CALENDARS[r.calendar.provider]}?` : null
 
-/** Asks the person about what an AI agent wants, one question at a time. */
+/** Brings back the questions that were closed without an answer. */
+export function AgentWaiting() {
+  const count = useStore(
+    (s) =>
+      s.agentRequests.filter((r) => r.status === 'waiting' && s.agentLater.includes(r.id)).length,
+  )
+  if (count === 0) return null
+  return (
+    <div className="banner agent-waiting" role="status">
+      <span>
+        {count === 1
+          ? 'A question of your AI agent waits for your answer.'
+          : `${count} questions of your AI agent wait for your answer.`}
+      </span>
+      <button
+        className="btn primary"
+        type="button"
+        onClick={() => useStore.getState().resumeAgent()}
+      >
+        {count === 1 ? 'Show question' : 'Show questions'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Asks the person about what an AI agent wants, one question at a time. Only a button answers:
+ * closing a question puts it off (see AgentWaiting).
+ */
 export function AgentRequests() {
-  const request = useStore((s) => s.agentRequests.find((r) => r.status === 'waiting'))
+  const request = useStore((s) =>
+    s.agentRequests.find((r) => r.status === 'waiting' && !s.agentLater.includes(r.id)),
+  )
   // Never on top of something the person is doing.
   const busy = useStore(
     (s) => !s.loaded || s.dialog !== null || s.login.network !== null || s.agentLogin !== null,
@@ -67,7 +97,8 @@ export function AgentRequests() {
 }
 
 function Question({ request, name }: { request: AgentRequest; name: string }) {
-  const { acceptAgentLogin, answerAgent, removeAccount, showToast } = useStore.getState()
+  const { acceptAgentLogin, answerAgent, putOffAgent, removeAccount, showToast } =
+    useStore.getState()
   const account = useStore((s) => (request.account_id ? s.accounts[request.account_id] : undefined))
   const { busy, error, run } = useAction()
   const remove = request.action === 'remove'
@@ -110,7 +141,7 @@ function Question({ request, name }: { request: AgentRequest; name: string }) {
       title={title}
       sub={text}
       width={420}
-      onClose={no}
+      onClose={() => !busy && putOffAgent()}
       onSubmit={yes}
       busy={busy}
       error={error}

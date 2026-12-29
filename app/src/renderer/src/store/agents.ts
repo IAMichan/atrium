@@ -5,7 +5,13 @@ import type { Actions } from './types'
 
 type AgentActions = Pick<
   Actions,
-  'loadAgentRequests' | 'agentRequestChanged' | 'acceptAgentLogin' | 'answerAgent' | 'endAgentLogin'
+  | 'loadAgentRequests'
+  | 'agentRequestChanged'
+  | 'putOffAgent'
+  | 'resumeAgent'
+  | 'acceptAgentLogin'
+  | 'answerAgent'
+  | 'endAgentLogin'
 >
 
 const isOpen = (r: AgentRequest): boolean => r.status === 'waiting' || r.status === 'accepted'
@@ -34,6 +40,20 @@ export function createAgentActions(set: Set, get: Get): AgentActions {
             : others,
         }
       })
+    },
+
+    /**
+     * The question was closed without an answer, such as with a click beside it. That is not a "no":
+     * everything that waits now stays open in the core, and AgentWaiting brings it back.
+     */
+    putOffAgent() {
+      set((s) => ({
+        agentLater: s.agentRequests.filter((r) => r.status === 'waiting').map((r) => r.id),
+      }))
+    },
+
+    resumeAgent() {
+      set({ agentLater: [] })
     },
 
     /** The person says yes to adding an account: the page or form to sign in opens. */

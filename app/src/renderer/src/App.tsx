@@ -23,7 +23,7 @@ import { useCalls } from '@/calls'
 import { later } from '@/lib/later'
 import { isExtra, isPane, leads } from '@/lib/page'
 import { isOver, isSplit, useSplit } from '@/lib/split'
-import { AgentRequests } from './features/AgentRequests'
+import { AgentRequests, AgentWaiting } from './features/AgentRequests'
 import { EventAlerts } from './features/calendar/EventAlerts'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
@@ -71,6 +71,11 @@ export function App() {
   return (
     <div className="app">
       <TitleBar />
+      {main && (
+        <ErrorBoundary>
+          <AgentWaiting />
+        </ErrorBoundary>
+      )}
       {status === 'failed' ? (
         <CoreFailed />
       ) : status === 'connecting' && !loaded && !split ? (

@@ -470,6 +470,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A click beside a question of your AI agent, or Escape, no longer counts as a no. The question waits in a bar at the top of the window, where you open it again to answer it, up to 24 hours later instead of 15 minutes ([docs/ai-agents.md](docs/ai-agents.md)).
 - Sharing a screen or window in a call: the list opens at once instead of after seconds, and Atrium tries again when Windows gives no picture, where it used to say that you were sharing while the other person saw nothing. A shared screen is sharper on Telegram. On a slow line a WhatsApp call lowers the quality of the picture instead of falling behind, and no longer shows green noise after a hiccup.
 - The page with your numbers tries again by itself when your messages could not be counted, such as after a short break in the connection to the Cloud. It used to show an error at once and wait until you pressed "Try again".
 - While Atrium gets your older messages, the chat it is busy with now has "Now:" in front of it, and a chat with someone without a name or number says "Unnamed chat". It only said "Unknown", which looked like an error.
