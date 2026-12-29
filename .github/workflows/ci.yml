@@ -81,7 +81,7 @@ jobs:
         run: node --test scripts/*.test.mjs
 
   core:
-    name: core (${{ matrix.os }})
+    name: core (${{ matrix.os }}, ${{ matrix.tests.name }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: ${{ matrix.os }}
@@ -90,6 +90,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        # Split the long, serial suites too. The complement includes examples, fuzz seeds
+        # and any new test whose name does not start with one of these letters.
+        tests:
+          - { name: A-H, filter: '-run=^Test[A-H]' }
+          - { name: I-S, filter: '-run=^Test[I-S]' }
+          - { name: rest, filter: '-skip=^Test[A-S]' }
     env:
       CGO_ENABLED: "0"
     defaults:
@@ -102,9 +108,9 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: test
-          save: ${{ github.event_name == 'push' }}
+          save: ${{ github.event_name == 'push' && matrix.tests.name == 'A-H' }}
       - name: Format check
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.tests.name == 'A-H'
         shell: bash
         run: |
           unformatted="$(gofmt -l .)"
@@ -113,8 +119,13 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
+      # Start the slow packages first. Eight slots let other packages run while the
+      # end-to-end tests wait for events. Go lists each package once, even with ./...
       - name: Test
-        run: go test ./...
+        shell: bash
+        env:
+          FILTER: ${{ matrix.tests.filter }}
+        run: go test -p 8 "$FILTER" ./internal/sync ./internal/bridges ./cmd/atriumd ./internal/api ./internal/mail ./...
 
   # Every system the release is built for; a pull request does one of each kind. Vet runs here too:
   # Linux checks the code of the other systems much faster than they do. On main this also fills
@@ -185,11 +196,15 @@ jobs:
           fill: "true"
 
   app:
-    name: app
+    name: app (${{ matrix.task }})
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, 'format:check', typecheck, test, 'build:web']
     defaults:
       run:
         working-directory: app
@@ -197,47 +212,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/app
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - name: Lint, format, types, tests and builds
-        run: >-
-          node ../scripts/together.mjs "lint=npm run lint" "format=npm run format:check"
-          "types=npm run typecheck" "tests=npm test" "build=npm run build && npm run build:web"
+          save: ${{ github.event_name == 'push' && matrix.task == 'lint' }}
+      - run: npm run "${{ matrix.task }}"
 
+  # This is also the desktop build for an app-only test or tooling change.
   smoke:
-    name: smoke (Linux, xvfb)
+    name: desktop and smoke (Linux, xvfb)
     needs: changes
-    if: needs.changes.outputs.smoke == 'true'
+    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/app
+      # For an app change the exact same demo core was already built and tried on main.
+      - id: demo
+        if: needs.changes.outputs.smoke == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: core/bin/atriumd
+          key: demo-linux-amd64-${{ hashFiles('core/**', '.github/actions/go/action.yml') }}
       - uses: ./.github/actions/go
+        if: needs.changes.outputs.smoke == 'true' && steps.demo.outputs.cache-hit != 'true'
         with:
           cache: linux-amd64
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - name: Build the core and the app
+      - name: Build the desktop app and any missing core
         env:
           CGO_ENABLED: "0"
-        run: >-
-          node scripts/together.mjs
-          "core=cd core && go build -trimpath -ldflags '-s -w' -o bin/atriumd ./cmd/atriumd"
-          "app=cd app && npm ci && npx install-electron --no && npm run build"
+          SMOKE: ${{ needs.changes.outputs.smoke }}
+          HIT: ${{ steps.demo.outputs.cache-hit }}
+        run: |
+          tasks=("desktop=cd app && npm run build")
+          if [ "$SMOKE" = true ]; then
+            tasks+=("electron=cd app && npx install-electron --no")
+            if [ "$HIT" != true ]; then
+              tasks+=("core=cd core && go build -trimpath -ldflags '-s -w' -o bin/atriumd ./cmd/atriumd")
+            fi
+          fi
+          node scripts/together.mjs "${tasks[@]}"
       # Runners forbid the user namespaces that the Chromium sandbox needs.
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - if: needs.changes.outputs.smoke == 'true'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Start the app against the demo core and check it
+        if: needs.changes.outputs.smoke == 'true'
         working-directory: app
         run: xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" npm run smoke
+      - if: github.event_name == 'push' && needs.changes.outputs.smoke == 'true' && steps.demo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: core/bin/atriumd
+          key: ${{ steps.demo.outputs.cache-primary-key }}
 
   image:
     name: sync server image

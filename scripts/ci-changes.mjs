@@ -17,7 +17,8 @@ const APP_READS =
 const CORE_READS = /^docs\/(hands-free|api|api-mail)\.md$/
 /** What licenses.test.mjs reads, besides the workflows and the config of the installers. */
 const LICENCES = /^(THIRD-PARTY-LICENSES\.txt|app\/package-lock\.json|core\/go\.mod)$/
-const GO_SETUP = /^\.github\/actions\//
+const APP_SETUP = /^\.github\/actions\/app\//
+const GO_SETUP = /^\.github\/actions\/(?!app\/)/
 /**
  * What the sync server is built from, and the always-on image. The test compares this with the
  * imports of the server, so it also runs when that code changes.
@@ -26,7 +27,7 @@ const IMAGE =
   /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(atrest|confine|egress|fitframe|infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
-  /^(\.github\/(workflows\/build\.yml$|actions\/)|scripts\/sign-release\.mjs$|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|semver|macSwap|installType|installing))\.ts$))/
+  /^(\.github\/(workflows\/(build|installer)\.yml$|actions\/)|scripts\/sign-release\.mjs$|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|msi\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|semver|macSwap|installType|installing))\.ts$))/
 const PACKERS =
   /(^|\/)(electron[\w-]*|@electron\/[\w-]+|app-builder[\w-]*|builder-util[\w-]*|dmg-[\w-]+)$/
 
@@ -60,10 +61,11 @@ export function jobsFor(files, packers = false) {
         (IMAGE.test(f) && f.endsWith('.go') && !TESTS.test(f)),
     ),
     core: some((f) => core(f) || CORE_READS.test(f) || GO_SETUP.test(f)),
-    app: some((f) => app(f) || APP_READS.test(f)),
+    app: some((f) => app(f) || APP_READS.test(f) || APP_SETUP.test(f)),
     smoke: some(
       (f) =>
         GO_SETUP.test(f) ||
+        APP_SETUP.test(f) ||
         ((core(f) || app(f)) && !DOCS.test(f) && !TESTS.test(f) && !TOOLS.test(f)),
     ),
     image: some((f) => GO_SETUP.test(f) || (IMAGE.test(f) && !DOCS.test(f) && !TESTS.test(f))),
