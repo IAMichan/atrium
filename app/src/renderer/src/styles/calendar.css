@@ -237,6 +237,33 @@
   padding: var(--space-3);
 }
 
+/* What it is about, with the buttons to add and manage: in reach however long the list is. */
+.cal-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: calc(var(--space-2) * -1);
+  padding-inline-start: 9px;
+}
+
+.cal-list-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+/* They have a face of their own, so they keep apart and end where the groups end. */
+.cal-list-head .icon-btn {
+  margin: 0;
+  background: var(--field);
+}
+
+.cal-list-head .icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--link);
+}
+
 .cal-group {
   min-width: 0;
 }
@@ -312,7 +339,7 @@
   cursor: pointer;
 }
 
-.cal-row input {
+.cal-row > label > input {
   display: grid;
   flex-shrink: 0;
   place-content: center;
@@ -326,7 +353,7 @@
   transition: background var(--dur-fast) var(--ease);
 }
 
-.cal-row input::before {
+.cal-row > label > input::before {
   width: 9px;
   height: 5px;
   margin-top: -2px;
@@ -337,11 +364,11 @@
   rotate: -45deg;
 }
 
-.cal-row input:checked {
+.cal-row > label > input:checked {
   background: var(--event, var(--accent));
 }
 
-.cal-row input:checked::before {
+.cal-row > label > input:checked::before {
   opacity: 1;
 }
 
@@ -382,6 +409,64 @@
   outline-offset: 2px;
 }
 
+.cal-colors .cal-colors-own {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 0;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.cal-colors .cal-colors-own input {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    #dc2626,
+    #d97706,
+    #16a34a,
+    #0d9488,
+    #2563eb,
+    #9333ea,
+    #db2777,
+    #dc2626
+  );
+  cursor: pointer;
+  appearance: none;
+}
+
+.cal-colors-own input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.cal-colors-own input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.cal-colors-own input::-moz-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.cal-colors-own input[data-chosen='false']::-webkit-color-swatch {
+  opacity: 0;
+}
+
+.cal-colors-own input[data-chosen='false']::-moz-color-swatch {
+  opacity: 0;
+}
+
+.cal-colors-own input[data-chosen='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 .cal-colors .link-btn {
   grid-column: 1 / -1;
   justify-self: start;
@@ -396,19 +481,6 @@
 }
 
 .cal-colors-all button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.cal-list-foot {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 9px;
-  font-size: var(--fs-sm);
-}
-
-.cal-list-foot button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -441,7 +513,7 @@
 }
 
 .cal-head h1 {
-  flex: 1 1 220px;
+  flex: 1 1 180px;
   min-width: 0;
   font-size: var(--fs-2xl);
   font-weight: var(--fw-semibold);
@@ -2120,6 +2192,62 @@ textarea.cal-field {
   right: 0;
   color: var(--muted);
   pointer-events: none;
+}
+
+.cal-which .segmented {
+  width: 100%;
+}
+
+.cal-which .segmented button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-amount {
+  width: 76px;
+  text-align: end;
+}
+
+.cal-unit {
+  color: var(--soft);
+}
+
+.cal-stops {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cal-weekdays {
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cal-weekdays button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font-weight: var(--fw-semibold);
+}
+
+.cal-weekdays button:hover {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.cal-weekdays button[aria-pressed='true'] {
+  background: var(--event, var(--accent));
+  color: var(--on-event, #fff);
+  opacity: 1;
+}
+
+.cal-rule {
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--fs-sm);
 }
 
 /* The hours around an event, with what else is there. */

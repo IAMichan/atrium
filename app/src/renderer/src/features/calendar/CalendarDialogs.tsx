@@ -16,7 +16,14 @@ export function CalendarDialogs() {
     case 'calendar-event':
       return <EventDialog key={dialog.event.id} event={dialog.event} />
     case 'calendar-edit':
-      return <EditEvent event={dialog.event} start={dialog.start} source={dialog.source} />
+      return (
+        <EditEvent
+          event={dialog.event}
+          start={dialog.start}
+          source={dialog.source}
+          series={dialog.series}
+        />
+      )
     case 'calendar-free':
       return <FreeTimeDialog />
     case 'calendar-add':
@@ -26,7 +33,7 @@ export function CalendarDialogs() {
             <SampleOnly />
           </Dialog>
         )
-      return <AddCalendar account={dialog.account} ask={dialog.ask} />
+      return <AddCalendar account={dialog.account} ask={dialog.ask} offer={dialog.offer} />
     case 'calendar-mail':
       return <MailboxesDialog accountId={dialog.accountId} />
     default:

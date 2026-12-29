@@ -1,4 +1,5 @@
 import type { EventSource } from '@/lib/eventSource'
+import type { Chip } from '@/lib/searchScope'
 import type { ThemeMode } from '@shared/ipc'
 import type { AtriumClient } from '@/api/client'
 import type {
@@ -26,6 +27,7 @@ import type {
 } from '@/api/types'
 import type { MailRule, MailTemplate, NewMailRule } from '@/api/mail'
 import type { CalendarAccount, CalendarDraft, CalendarItem } from '@/api/calendar'
+import type { CalendarOffer } from '@/lib/calendarOffer'
 import type { InboxTab } from '@/lib/merge'
 import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
 import type { ShownDeleted } from '@/lib/shownDeleted'
@@ -79,6 +81,10 @@ export interface LoginState {
   /** Set when this does something more for an account that is here already. */
   extra?: { accountId: string; flowId: string }
   busy: boolean
+  /** The window with the site of the network is open. */
+  onSite?: boolean
+  /** The sign-in page closed while this one could still finish: it goes on without the page. */
+  away?: boolean
   error: string | null
 }
 
@@ -171,9 +177,16 @@ export type DialogState =
       event?: CalendarItem
       start?: Partial<CalendarDraft>
       source?: EventSource
+      /** It is about every time of the event. */
+      series?: boolean
     }
-  /** With an account a new sign-in or password for it. */
-  | { type: 'calendar-add'; account?: CalendarAccount; ask?: AgentRequest }
+  /** With an account a new sign-in for it. `offer` is what fits an account that was just connected. */
+  | {
+      type: 'calendar-add'
+      account?: CalendarAccount
+      ask?: AgentRequest
+      offer?: CalendarOffer
+    }
   /** The mailboxes that somebody has in Calendar by Infaris, to add them here. */
   | { type: 'calendar-mail'; accountId: string }
   /** Atrium in the browser on an iPhone, see web/shared.ts. */
@@ -274,6 +287,8 @@ export interface UiState {
   /** The open chat has the room of the inbox too, until the inbox is shown again. */
   inboxHidden: boolean
   paletteOpen: boolean
+  /** The filters that the command bar opens with, such as only the calendar. */
+  paletteChips: Chip[]
   /** Closes the menu that lies over the bottom of a phone; null when there is none. */
   sheet: (() => void) | null
   dialog: DialogState | null
@@ -349,7 +364,7 @@ export interface Actions {
   leaveCommunity(): boolean
   loadArchived(): Promise<void>
   setPanelOpen(open: boolean): void
-  setPaletteOpen(open: boolean): void
+  setPaletteOpen(open: boolean, chips?: Chip[]): void
   openDialog(dialog: DialogState): void
   closeDialog(): void
   setSide(side: SidePanel | null): void
@@ -496,7 +511,13 @@ export interface Actions {
     cookies?: Record<string, string>
   }): Promise<void>
   followLogin(signal: AbortSignal): Promise<void>
+  /** Opens the site of the network in a window, and sends on what comes back. */
+  signInOnSite(): Promise<void>
   cancelLogin(): Promise<void>
+  /** The sign-in page closed: a sign-in that needs nothing more from it goes on, any other stops. */
+  leaveLogin(): Promise<void>
+  /** The sign-in page is there again and shows how it goes. */
+  returnToLogin(): void
   finishLogin(): Promise<void>
 
   loadAgentRequests(): Promise<void>

@@ -137,12 +137,15 @@ delete events, and choose what to show.
   Microsoft needs the app: their page comes back to an address on the computer that asked, which a web page
   cannot receive. The calendar shows in the browser right after.
 
+After you connect Microsoft Teams in the browser, Atrium says that you can connect its calendar in the app, and
+does not offer it there, for the same reason.
+
 The browser shows the calendars of the cloud when there are any, or when no computer with calendars can be
 reached.
 
-The [notification before an event](calendar.md#use-it) comes from the page itself, so only while Atrium is open in
-the browser: in Atrium while you are busy in it, and otherwise as a notification of the browser when you allowed
-those. The app on a computer gives them as long as it runs, also in the tray.
+The [notification before an event](calendar.md#use-it) shows in Atrium while you are busy in it. For one while
+Atrium is closed, turn on **Also before an event**, see [below](#notifications). Without that it only comes while
+Atrium is open in the browser. The app on a computer gives them as long as it runs, also in the tray.
 
 The requests come from your mail, so the browser has them once you allow mail there.
 
@@ -246,14 +249,14 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. What you read elsewhere within a few seconds does not come.
 - While you are busy in Atrium you see new messages and mail in Atrium itself, in the corner at the top, and not as a
-  notification of the browser or phone as well. A chat that is open shows nothing extra. The app on a computer does the same.
+  notification of the browser or phone as well. A mail has the photo or logo of its sender there, as in the list of mail. A chat that is open shows nothing extra. The app on a computer does the same.
   You are busy in it while the mouse is on its window, or while you type in it. With the mouse on another screen, or after two minutes
   without touching anything, you get the normal notification. The page tells your Atrium what it showed, so that one sends nothing to
   this browser; that also works for Atrium in the cloud, once it has this version. A browser cannot see the mouse on its own tabs and
   address bar: there it counts as elsewhere, while the app knows its whole window.
-- Each chat has one notification, with its last four unread messages and how many there are. The newest
-  is at the bottom, and somebody who sends more in a row in a group is named once. The title also names the network, and the account when you have more on that network, such
-  as “Sanne (3) · WhatsApp · Work”. A sticker, photo or voice message is called what it is.
+- Each message has its own notification, also when more come in one chat. In a group it starts with who wrote. The title also names
+  the network, and the account when you have more on that network, such as “Sanne · WhatsApp · Work”. A phone or computer
+  can still put those of Atrium in one group by itself. A sticker, photo or voice message is called what it is.
 - The picture is the profile photo with the logo of the network. An iPhone or iPad always shows the icon
   of Atrium there: Safari does not let a web app choose another one.
 - A photo or sticker that somebody sends is in the notification: hold it, or pull it open, to see it large. This
@@ -263,8 +266,8 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   key and leaves it on the sync server; the key is only in the sealed push message. The server keeps it
   in memory for at most 12 hours, never on its disk, and cannot open it. View-once photos never go there,
   and without **Show message text** none do. An older sync server does not have this: then there is no photo.
-- When you read a chat, here, in the app or on your phone, its notification goes away within a few seconds, also
-  when Atrium is closed there. Safari and Firefox do not allow that while Atrium is closed: there it goes away when
+- When you read a chat, here, in the app or on your phone, all its notifications go away within a few seconds, also
+  when Atrium is closed there. Safari and Firefox do not allow that while Atrium is closed: there they go away when
   you open Atrium.
 - Notifications of mail go away in the same way, once you read, move or delete that mail here, in the app or in another
   mail program. One about more mails goes when none of them is unread any more. Your Atrium has to know that the mail was read:
@@ -272,6 +275,12 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
   the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.
+- **Also before an event** tells of what begins in the calendars that you see, as long before as you chose in the
+  calendar. A change of that time counts here once Atrium was open in this browser. It is there when the Atrium
+  that you are connected to has the calendars: the cloud, an always-on Atrium, or your computer while it is on. With
+  your chats in the cloud and your calendars still on a computer, [move them](calendar.md#in-the-cloud) first.
+  Android and computers have a button to join the meeting; Safari has no buttons. Leave it off when the calendar
+  of your phone tells you already, or you hear everything twice.
 - **Do not disturb** in the app is about that computer. Use the one of your phone here.
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,

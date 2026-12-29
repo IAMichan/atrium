@@ -1,4 +1,6 @@
+import { isUnder } from '@shared/noticeTag'
 import { create } from 'zustand'
+import type { Mailbox, MailMessage } from '@/api/mail'
 import { useLock } from './appLock'
 import type { Face } from './noticeIcon'
 
@@ -15,6 +17,10 @@ export interface Notice {
   face?: Face
   /** The address of a meeting that begins. */
   join?: string
+  /** The mail it is about, for the photo or logo of who sent it. */
+  mail?: MailMessage
+  /** The mailbox it is about when that is not one mail, for its logo. */
+  box?: Mailbox
 }
 
 /** More would cover too much of the page. */
@@ -36,9 +42,10 @@ export function addNotice(notice: Notice): void {
   }))
 }
 
+/** Takes one away, or all those of a chat. */
 export function dropNotice(tag: string): void {
-  if (useNotices.getState().list.some((n) => n.tag === tag))
-    useNotices.setState(({ list }) => ({ list: list.filter((n) => n.tag !== tag) }))
+  if (useNotices.getState().list.some((n) => isUnder(n.tag, tag)))
+    useNotices.setState(({ list }) => ({ list: list.filter((n) => !isUnder(n.tag, tag)) }))
 }
 
 // They say who wrote, so they do not wait behind the lock.

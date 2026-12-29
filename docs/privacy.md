@@ -30,7 +30,7 @@ Atrium is local-first. This page says exactly what is stored where and what leav
 
 Reading your accounts from Beeper stays on this computer: Atrium asks the Beeper app itself, after you approve it there, takes only the list of accounts and gives the access back. See [switching.md](switching.md).
 
-With an Instagram account connected, Atrium also asks Instagram for the stories of the people you follow: about once an hour, and when you open the Status page (at most every ten minutes). It gets small previews as you scroll and the photo or video itself when you open a story or the one before it. They are stored on your computer and removed after 24 hours. Whether Instagram hears which ones you looked at is [your choice](#read-privately-and-typing).
+With an Instagram account connected, Atrium also asks Instagram for the stories of the people you follow about once an hour and when you open the Status page (at most every ten minutes). It gets small previews as you scroll. If you rest the pointer or keyboard focus on a tile, Atrium can load the first photo you would see. When you open a story, it loads that story and the next one. These files are stored on your computer and removed after 24 hours. Loading ahead does not mark a story as seen. Whether Instagram hears which ones you looked at is [your choice](#read-privately-and-typing).
 
 When you choose a network under **All your messages** (Numbers), Atrium asks that network, or for WhatsApp your phone, for the older messages of your chats until it has them all. They are stored like the others.
 
@@ -141,7 +141,7 @@ These settings are about who can look along, and about the links you paste.
   - **What it does not do:** it keeps out who sits down at your computer or picks up your phone. It does not encrypt your messages, so somebody who can read the files of your account on this computer can get around it. Lock your computer and use full disk encryption against that.
 - **Keep Atrium out of screenshots and shared screens** (Settings, Privacy, off by default, Windows and macOS) asks the system to leave the window out of every screenshot, recording and shared screen. You see it yourself. A photo of your screen still works, and so may a program that does not follow what the system says.
 - **Hide Atrium when it is not in front** (Settings, Privacy, off by default) blurs the whole window while another window has the keys: for somebody behind you, or a meeting where you share your screen. It is back when you click Atrium. A screenshot or a recording of the screen made in that time shows the blur too. After you worked in the page of a web mailbox it can take two seconds.
-- **Clean links** (Settings, Writing and labels, on by default) takes the parts out of a link you paste that only tell a site who clicked it and where they came from, such as `utm_source`, `fbclid` and the `si` of a YouTube or Spotify link. Atrium knows a fixed list of such names and asks nothing on the internet for it. What makes the link work stays as it was.
+- **Clean links** (Settings, Writing, on by default) takes the parts out of a link you paste that only tell a site who clicked it and where they came from, such as `utm_source`, `fbclid` and the `si` of a YouTube or Spotify link. Atrium knows a fixed list of such names and asks nothing on the internet for it. What makes the link work stays as it was.
 
 ## Removing your data
 

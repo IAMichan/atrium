@@ -38,6 +38,7 @@ import { colorStyle, useEventColor } from './colors'
 import { DayGlance } from './DayGlance'
 import { keepApart, mergeThese, useCalendarNames } from './merge'
 import { People } from './People'
+import { PlaceLink } from './PlaceLink'
 import { eventLines, eventWhen, titleOf, untilText } from './text'
 
 /** Everything about one event, and what you can do with it. */
@@ -176,7 +177,7 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
         <div className="cal-group">
           {e.place && (
             <Row icon={<MapPin size={17} />} label="Place">
-              <bdi>{e.place}</bdi>
+              <PlaceLink place={e.place} />
             </Row>
           )}
           {source && <From source={source} />}
@@ -387,6 +388,7 @@ const shareText = (e: CalendarItem): string =>
 
 /** What the calendar knows more about it. */
 function More({ e }: { e: CalendarItem }) {
+  const series = useCalendar((s) => !!s.overview?.series)
   const alerts = e.alerts ?? []
   const tags = e.tags ?? []
   const status = [
@@ -400,7 +402,9 @@ function More({ e }: { e: CalendarItem }) {
       {e.repeats && (
         <Line icon={<Repeat size={17} />}>
           {e.rule ? `${repeatText(e.rule)}.` : 'This event repeats.'}{' '}
-          {e.can_edit && <span className="cal-soft">A change is only for this time.</span>}
+          {e.can_edit && !series && (
+            <span className="cal-soft">A change is only for this time.</span>
+          )}
         </Line>
       )}
       {alerts.length > 0 && (
