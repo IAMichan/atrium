@@ -172,6 +172,8 @@ export type DialogState =
       event?: CalendarItem
       start?: Partial<CalendarDraft>
       source?: EventSource
+      /** It is about every time of the event. */
+      series?: boolean
     }
   /** With an account a new sign-in for it. `offer` is what fits an account that was just connected. */
   | {
