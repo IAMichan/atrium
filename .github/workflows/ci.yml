@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         # Split the long, serial suites too. The complement includes examples, fuzz seeds
         # and any new test whose name does not start with one of these letters.
         tests:
@@ -97,6 +97,14 @@ jobs:
           - { name: I-S, filter: '-run=^Test[I-S]' }
           - { name: rest, filter: '-skip=^Test[A-S]' }
           - { name: packages, filter: '' }
+        # Leave room for both Mac builds on installer PRs.
+        include:
+          - os: macos-latest
+            tests: { name: A-M, filter: '-run=^Test[A-M]' }
+          - os: macos-latest
+            tests: { name: rest, filter: '-skip=^Test[A-M]' }
+          - os: macos-latest
+            tests: { name: packages, filter: '' }
     env:
       CGO_ENABLED: "0"
     defaults:
@@ -109,7 +117,7 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: test
-          save: ${{ github.event_name == 'push' && matrix.tests.name == 'A-H' }}
+          save: ${{ github.event_name == 'push' && startsWith(matrix.tests.name, 'A-') }}
       - name: Format check
         if: runner.os == 'Linux' && matrix.tests.name == 'A-H'
         shell: bash

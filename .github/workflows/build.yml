@@ -80,8 +80,6 @@ jobs:
         include:
           - { core: linux-amd64, runner: ubuntu-latest }
           - { core: windows-amd64, runner: windows-latest }
-          - { core: darwin-amd64, runner: macos-latest }
-          - { core: darwin-arm64, runner: macos-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,8 +102,8 @@ jobs:
           compression-level: 1
           retention-days: 7
 
-  # Vite bundles all the JavaScript. Only electron-builder adds the native speech
-  # runtime, the core and the Mac share extension, on the target system.
+  # The Windows and Linux installers use the same JavaScript and packaging tools.
+  # Each Mac builds these alongside its native core to avoid a second runner queue.
   desktop:
     name: desktop
     runs-on: ubuntu-latest
@@ -120,13 +118,10 @@ jobs:
           fetch-depth: 0 # The changelog needs the history and its tags.
           persist-credentials: false
       - uses: ./.github/actions/app
-      - name: Set the version and write "What's new"
+      - name: Build the versioned desktop app
         env:
           VERSION: ${{ inputs.version }}
-        run: |
-          npm version --no-git-tag-version --allow-same-version "$VERSION"
-          node ../scripts/changelog.mjs json "$VERSION" > src/renderer/src/changelog.json
-      - run: npm run build
+        run: bash scripts/build-desktop.sh
       - name: Collect the desktop app and its packaging tools
         shell: bash
         run: |
@@ -137,10 +132,10 @@ jobs:
             jq -r '.[] | select(.location | contains("/node_modules/") | not) | "app/" + .location' > "$RUNNER_TEMP/tools"
           cd ..
           tar --exclude='*/.bin' --exclude=app/node_modules/electron/dist --exclude=app/node_modules/electron/path.txt \
-            --exclude=DirectML.dll --exclude=dxcompiler.dll --exclude='libonnxruntime.*.*.*.dylib' \
+            --exclude=DirectML.dll --exclude=dxcompiler.dll \
             -cf - -T "$RUNNER_TEMP/tools" LICENSE NOTICE THIRD-PARTY-LICENSES.txt \
             app/{build,resources,scripts,out,package.json,package-lock.json,electron-builder.yml} \
-            app/node_modules/onnxruntime-node/bin/napi-v6/{linux/x64,win32/x64,darwin/arm64} |
+            app/node_modules/onnxruntime-node/bin/napi-v6/{linux/x64,win32/x64} |
             gzip -1 > desktop.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -164,9 +159,6 @@ jobs:
           - { os: win, arch: x64, core: windows-amd64, target: nsis }
           - { os: win, arch: x64, core: windows-amd64, target: msi }
           - { os: win, arch: x64, core: windows-amd64, target: portable }
-          # The disk image and zip are made from the same signed Mac app.
-          - { os: mac, arch: x64, core: darwin-amd64, target: zip }
-          - { os: mac, arch: arm64, core: darwin-arm64, target: zip }
     uses: ./.github/workflows/installer.yml
     with:
       version: ${{ inputs.version }}
@@ -175,3 +167,20 @@ jobs:
       arch: ${{ matrix.arch }}
       core: ${{ matrix.core }}
       target: ${{ matrix.target }}
+
+  mac:
+    name: mac ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, core: darwin-amd64 }
+          - { arch: arm64, core: darwin-arm64 }
+    uses: ./.github/workflows/installer.yml
+    with:
+      version: ${{ inputs.version }}
+      sha: ${{ inputs.sha }}
+      os: mac
+      arch: ${{ matrix.arch }}
+      core: ${{ matrix.core }}
+      target: zip

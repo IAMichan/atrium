@@ -1,0 +1,54 @@
+name: Build the Mac app
+description: Compile the native core, the share extension and the desktop app on the packaging Mac
+inputs:
+  core:
+    description: darwin-arm64 or darwin-amd64
+    required: true
+  arch:
+    description: arm64 or x64
+    required: true
+  version:
+    description: Version without the v
+    required: true
+runs:
+  using: composite
+  steps:
+    # Read the exact library that app-core builds on main. The paths, as well
+    # as the key, identify a cache. A miss takes the normal full build path.
+    - id: signal
+      shell: bash
+      run: echo "version=$(awk '$1 == "go.mau.fi/mautrix-signal" { print $2 }' core/go.mod)" >> "$GITHUB_OUTPUT"
+    - id: library
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ runner.temp }}/signal/libsignal-*/target/release/signal_ffi.dll
+          ${{ runner.temp }}/signal/libsignal-*/target/release/libsignal_ffi.a
+          ${{ runner.temp }}/signal/libsignal-*/target/*/release/libsignal_ffi.a
+        key: libsignal-${{ inputs.core }}-${{ steps.signal.outputs.version }}-${{ hashFiles('core/scripts/build-signal.*', '.github/actions/app-core/action.yml') }}
+    - if: steps.library.outputs.cache-hit != 'true'
+      uses: ./.github/actions/app-core
+      with:
+        core: ${{ inputs.core }}
+        version: ${{ inputs.version }}
+    - if: steps.library.outputs.cache-hit == 'true'
+      uses: ./.github/actions/go
+      with:
+        cache: signal-${{ inputs.core }}
+    - name: Build the Mac app and its native parts
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+        CORE: ${{ inputs.core }}
+        VERSION: ${{ inputs.version }}
+        CACHED: ${{ steps.library.outputs.cache-hit }}
+      run: |
+        tasks=(
+          "desktop=cd app && npm ci --prefer-offline && bash scripts/build-desktop.sh"
+          "share=node app/scripts/mac-share.cjs \"$ARCH\" \"$RUNNER_TEMP/AtriumShare\""
+        )
+        if [ "$CACHED" = true ]; then
+          export WORK="$RUNNER_TEMP/signal"
+          tasks+=("core=GOARCH=${CORE#*-} sh core/scripts/build-signal.sh")
+        fi
+        node scripts/together.mjs "${tasks[@]}"

@@ -42,6 +42,7 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('scripts/sign-release.mjs'), 'workflows installers')
   assert.equal(jobs('.github/workflows/build.yml'), 'workflows installers')
   assert.equal(jobs('.github/workflows/installer.yml'), 'workflows installers')
+  assert.equal(jobs('app/scripts/build-desktop.sh'), 'app smoke installers')
   assert.equal(jobs('app/scripts/msi.cjs'), 'app smoke installers')
   assert.equal(jobs('.github/actions/app/action.yml'), 'workflows app smoke installers')
   assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke image installers')
