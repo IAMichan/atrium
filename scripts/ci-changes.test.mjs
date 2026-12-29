@@ -63,6 +63,9 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('.github/workflows/installer.yml'), 'workflows installers')
   assert.equal(jobs('core/scripts/build-core.sh'), 'core smoke installers')
   assert.equal(jobs('app/scripts/build-desktop.sh'), 'app smoke installers')
+  assert.equal(jobs('app/scripts/try-win.ps1'), 'app smoke installers')
+  assert.equal(jobs('app/scripts/try-mac.sh'), 'app smoke installers')
+  assert.equal(jobs('scripts/background.sh'), 'workflows installers')
   assert.equal(jobs('app/scripts/msi.cjs'), 'app smoke installers')
   assert.equal(jobs('.github/actions/app/action.yml'), 'workflows app smoke installers')
   assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke image installers')
@@ -72,7 +75,7 @@ test('everything runs when CI itself changes or the changes are unknown', () => 
   const all = 'workflows core app smoke image'
   assert.equal(jobs('.github/workflows/ci.yml', 'README.md'), all)
   assert.equal(jobs('scripts/ci-changes.mjs'), all)
-  assert.equal(jobs('scripts/together.mjs'), all)
+  assert.equal(jobs('scripts/together.mjs'), all + ' installers')
   assert.deepEqual(jobsFor(null), jobsFor(['.github/workflows/ci.yml']))
 })
 test('a change to CI does not hide a change to the installers', () => {
