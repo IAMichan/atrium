@@ -1,4 +1,5 @@
 import { EVENT_STYLES, LENGTHS } from './calendarLook'
+import { ALERTS } from './eventAlerts'
 import type { DesktopSettings } from '@shared/ipc'
 import { languages } from '@shared/languages'
 import { INBOX_WIDTH } from './appearance'
@@ -84,12 +85,12 @@ const words = (about: string, max: number): Setting<string> => ({
 const accents = ACCENTS.map((a) => a.id).join(', ')
 
 const COMBO =
-  /^((mod|ctrl|alt|shift)\+)*([^\s+A-Z]|plus|space|arrow(left|right|up|down)|f\d{1,2}|home|end|page(up|down)|insert|enter|delete)$/
+  /^(g (shift\+)?|((mod|ctrl|alt|shift)\+)*)([^\s+A-Z]|plus|space|arrow(left|right|up|down)|f\d{1,2}|home|end|page(up|down)|insert|enter|delete)$/
 
 const hotkeys: Setting<Prefs['hotkeys']> = {
   about: `Keyboard shortcuts that differ from the normal ones. Give only what changes. Shortcuts: ${HOTKEYS.map((h) => `${h.id} (${h.label}, normally ${h.keys || 'none'})`).join('; ')}.`,
   values:
-    'an object such as {"archive": "mod+e"}. mod is Ctrl, or Cmd on a Mac. "" turns a shortcut off, null makes it normal again',
+    'an object such as {"archive": "mod+e"}. mod is Ctrl, or Cmd on a Mac. "" turns a shortcut off, null makes it normal again. "g a" is first G and then A',
   parse(value, now) {
     const next = { ...now }
     for (const [id, keys] of Object.entries(asObject(value))) {
@@ -300,6 +301,10 @@ const APP: Record<AppName, Setting<any>> = {
   calendarTo: clock('When the working day ends in the calendar.'),
   calendarLength: oneOf('Minutes that a new event takes.', ...LENGTHS),
   calendarDimPast: onOff('Fade events that are over.'),
+  calendarAlert: oneOf(
+    'Minutes before an event that Atrium tells about it. -1 is never.',
+    ...ALERTS,
+  ),
   phoneTabs: someOf(
     'Pages in the bar at the bottom of a phone, in their order; the others are under More. Empty: Atrium chooses.',
     MAX_PHONE_TABS,
@@ -365,6 +370,8 @@ const APP: Record<AppName, Setting<any>> = {
   linkPreviews: onOff(
     'Show a preview of links in messages. For a link that is sent, its page is opened to make one.',
   ),
+  viewerDetails: onOff('Show the technical details beside a photo, video or file that is open.'),
+  viewerDetailsMore: onOff('Show all technical details there, not only the usual ones.'),
   playNextVoice: onOff('After a voice message, play the one right after it too.'),
   readOnArchive: onOff('Mark a chat as read when it is archived.'),
   aiModel: words('The model for summaries and translations.', 100),

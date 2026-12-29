@@ -18,11 +18,12 @@ import type { Person, SearchResult } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { Dialog } from '@/components/Dialog'
 import { NetworkBadge } from '@/components/NetworkBadge'
+import { showEvent } from '@/lib/calendar'
 import { useActiveConversation, useAllConversations } from '@/hooks/useConversations'
 import { isComposing } from '@/lib/keys'
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
-import { ALL_INBOXES, personName } from '@/lib/mail'
+import { personName } from '@/lib/mail'
 import { copiesOf, mergeEvents } from '@/lib/mergeEvents'
 import { joinNames, networkInfo } from '@/lib/networks'
 import {
@@ -36,7 +37,6 @@ import {
   type Chip,
   type FilterKey,
 } from '@/lib/searchScope'
-import { spanOf } from '@/lib/agenda'
 import { isStatusChat } from '@/lib/status'
 import { addDays, formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
@@ -57,6 +57,7 @@ import {
   writeNext,
 } from './commands'
 import { MailFace } from './mail/MailFace'
+import { searchAllMail } from './mail/searchAll'
 import { COMMAND_BAR_SETTINGS } from './settings-parts/entries'
 import { SECTION_ICONS, SECTION_TITLES, type SettingEntry } from './settings-parts/kit'
 import { searchSettings } from './settings-parts/search'
@@ -197,27 +198,10 @@ function settingRow(entry: SettingEntry): Row {
   }
 }
 
-function openEvent(event: CalendarItem): void {
-  useCalendar.getState().go(spanOf(event)[0])
-  const s = useStore.getState()
-  s.setView('calendar')
-  s.openDialog({ type: 'calendar-event', event })
-}
-
 function openMailHit(mail: MailMessage): void {
   const s = useStore.getState()
   s.adoptMail([mail])
   s.openMailLink(`mail:${mail.id}`)
-}
-
-/** The whole list in the mail page, with what the servers find too. */
-function searchAllMail(q: string): void {
-  const s = useStore.getState()
-  s.openMail(ALL_INBOXES)
-  s.closeMessageMail()
-  s.setMailFilter('all')
-  s.setMailSearch(q)
-  void s.searchMailServers()
 }
 
 function chipLabel(chip: Chip): string {
@@ -597,7 +581,7 @@ export function CommandPalette() {
       .slice(0, only ? MAX_ONLY : MAX_EVENTS)
       .map<Row>((e) => ({
         id: `event:${e.id}`,
-        run: () => openEvent(e),
+        run: () => showEvent(e),
         content: (
           <>
             <CalendarDays

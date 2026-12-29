@@ -134,6 +134,7 @@ export type DialogState =
   | { type: 'labels'; key: string }
   | { type: 'label'; label?: Label; chat?: { key: string; labels: string[] } }
   | { type: 'rename'; key: string }
+  | { type: 'edit-chat'; key: string }
   | { type: 'topic'; chatId: string }
   | { type: 'join-requests'; chatId: string }
   | { type: 'add-member'; chatId: string }
@@ -162,6 +163,8 @@ export type DialogState =
   | { type: 'mail-folder'; mailbox: string; parent?: string; ids?: readonly string[] }
   | { type: 'mail-share'; share: MailShare }
   | { type: 'calendar-event'; event: CalendarItem }
+  /** The times in which there is nothing yet. */
+  | { type: 'calendar-free' }
   /** Without an event a new one; `start` is what is filled in already. */
   | {
       type: 'calendar-edit'
@@ -175,7 +178,14 @@ export type DialogState =
   | { type: 'calendar-mail'; accountId: string }
   /** Atrium in the browser on an iPhone, see web/shared.ts. */
   | { type: 'mail-paste' }
-  | { type: 'mail-document'; load: () => Promise<Blob>; name: string; save: () => void }
+  | {
+      type: 'mail-document'
+      url: string
+      load: () => Promise<Blob>
+      name: string
+      size?: number
+      save: () => void
+    }
   | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {
       type: 'confirm'

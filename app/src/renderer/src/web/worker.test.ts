@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // sw.js runs in the browser by itself, so it is read here as it is.
 const code = readFileSync(new URL('../../web-public/sw.js', import.meta.url), 'utf8')
 const showNotification = vi.fn(async () => undefined)
+const openWindow = vi.fn(async () => undefined)
 const CHROME = 'Mozilla/5.0 Chrome/140.0 Safari/537.36'
 const SAFARI = 'Mozilla/5.0 (iPhone) Version/26.0 Safari/605.1.15'
 
@@ -27,12 +28,12 @@ async function push(
   userAgent = CHROME,
   note: object = { title: 'Sanne', body: 'Hi', chat: 'c1' },
   there: Shown[] = [],
-): Promise<void> {
+): Promise<(type: string, event: object) => void> {
   const on = new Map<string, (event: unknown) => void>()
   const self = {
     addEventListener: (type: string, fn: (event: unknown) => void) => on.set(type, fn),
     navigator: { userAgent },
-    clients: { matchAll: async () => clients },
+    clients: { matchAll: async () => clients, openWindow },
     registration: { showNotification, getNotifications: async () => there },
   }
   const caches = { match: async () => undefined }
@@ -43,6 +44,7 @@ async function push(
     waitUntil: (p: Promise<void>) => (done = p),
   })
   await done
+  return (type, event) => on.get(type)?.(event)
 }
 
 describe('a push message while Atrium is open', () => {
@@ -90,4 +92,44 @@ describe('the messages of a chat', () => {
     expect(there.map((n) => n.close.mock.calls.length)).toEqual([1, 1, 1, 0, 0])
     expect(showNotification).not.toHaveBeenCalled()
   })
+})
+
+it('tells of an event, with a button for the meeting', async () => {
+  showNotification.mockClear()
+  const join = 'https://meet.example.com/x'
+  const note = {
+    title: 'Stand-up',
+    body: '09:00',
+    event: 'event:a b',
+    join,
+    join_word: 'Deelnemen',
+  }
+  const send = await push([], CHROME, note)
+  const [title, shown] = showNotification.mock.calls[0] as unknown as [string, { data: object }]
+  expect(title).toBe('Stand-up')
+  expect(shown).toMatchObject({
+    tag: 'event:a b',
+    actions: [{ action: 'join', title: 'Deelnemen' }],
+    data: { event: 'event:a b', join },
+  })
+  const click = async (action: string): Promise<unknown> => {
+    openWindow.mockClear()
+    let done: Promise<unknown> | undefined
+    const waitUntil = (p: Promise<unknown>) => (done = p)
+    send('notificationclick', {
+      action,
+      notification: { close: () => undefined, data: shown.data },
+      waitUntil,
+    })
+    await done
+    return openWindow.mock.calls[0]
+  }
+  expect(await click('')).toEqual(['/#open=event%3Aa%20b'])
+  expect(await click('join')).toEqual([join])
+})
+
+it('takes only https for a meeting', async () => {
+  showNotification.mockClear()
+  await push([], CHROME, { title: 'Stand-up', event: 'event:a', join: 'javascript:alert(1)' })
+  expect(showNotification.mock.calls[0]?.at(1)).not.toHaveProperty('actions')
 })

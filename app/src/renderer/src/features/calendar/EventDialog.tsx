@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarDays,
   CircleDashed,
+  CopyPlus,
   ExternalLink,
   Lock,
   Mail,
@@ -16,8 +17,8 @@ import {
   Users,
   Video,
 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
-import type { CalendarItem } from '@/api/calendar'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { CalendarDraft, CalendarItem } from '@/api/calendar'
 import { copiesOf, twinsOf } from '@/lib/mergeEvents'
 import { alertText, answersText, isOwn, ownAddresses, ownAnswer } from '@/lib/eventPeople'
 import { sourceOf, type EventSource } from '@/lib/eventSource'
@@ -25,8 +26,12 @@ import { displayName } from '@/lib/files'
 import { answerLabel, repeatText } from '@/lib/invite'
 import { realHost } from '@/lib/linkHost'
 import { linkify } from '@/lib/links'
+import { comboOf } from '@/lib/hotkeys'
+import { isMac, isTypingTarget } from '@/lib/keys'
+import { placeUrl } from '@/lib/location'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
+import { isAppleTouch } from '@/web/installed'
 import { closeDialog, Modal } from '../dialogs/kit'
 import { isLong, shownItems, spanOf } from '@/lib/agenda'
 import { useNow } from '@/hooks/useNow'
@@ -50,6 +55,7 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
   )
   const [source] = useState(() => sourceOf(e))
   const names = useCalendarNames()
+  const writable = calendars?.filter((c) => !c.read_only).map((c) => c.id)
   const copies = copiesOf(e)
   const twins = useTwins(e)
   const colorOf = useEventColor()
@@ -62,6 +68,7 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
   const people = e.people ?? []
   const unnamed = guests - people.filter((p) => !p.organizer || p.answer).length
   const answer = ownAnswer(e, me)
+  const map = placeUrl(e.place ?? '', isMac || isAppleTouch())
   const others = people.filter((p) => p.email && !p.room && !isOwn(me, p.email))
   const elsewhere = (e.also_in ?? []).filter((id) => !copies.some((c) => c.calendar_id === id))
   const dates = [
@@ -72,6 +79,22 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
     useCalendar.getState().remove(e, series)
     closeDialog()
   }
+  const edit = (): void => useStore.getState().openDialog({ type: 'calendar-edit', event: e })
+  const join = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.repeat || isTypingTarget(event.target) || asking) return
+      const key = comboOf(event)
+      if (key === 'e' && e.can_edit)
+        useStore.getState().openDialog({ type: 'calendar-edit', event: e })
+      else if (key === 'delete' && e.can_edit) setAsking(true)
+      else if (key === 'j' && join.current) join.current.click()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [e, asking])
   const foot = asking ? (
     <>
       <button type="button" className="btn" onClick={() => setAsking(false)}>
@@ -90,7 +113,12 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
     <>
       {e.can_edit && (
         <span className="dlg-extra">
-          <button type="button" className="btn danger" onClick={() => setAsking(true)}>
+          <button
+            type="button"
+            className="btn danger"
+            title="Delete  Del"
+            onClick={() => setAsking(true)}
+          >
             Delete
           </button>
         </span>
@@ -102,13 +130,21 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
         <button
           type="button"
           className={`btn${e.link ? '' : ' primary'}`}
-          onClick={() => useStore.getState().openDialog({ type: 'calendar-edit', event: e })}
+          title="Edit  E"
+          onClick={edit}
         >
           Edit
         </button>
       )}
       {e.link && (
-        <a className="btn primary" href={e.link} target="_blank" rel="noreferrer noopener">
+        <a
+          ref={join}
+          className="btn primary"
+          href={e.link}
+          target="_blank"
+          rel="noreferrer noopener"
+          title="Join now  J"
+        >
           <Video size={15} aria-hidden="true" /> Join now
         </a>
       )}
@@ -143,7 +179,13 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
         <div className="cal-group">
           {e.place && (
             <Row icon={<MapPin size={17} />} label="Place">
-              <bdi>{e.place}</bdi>
+              {map ? (
+                <a href={map} target="_blank" rel="noreferrer noopener" title="Show on the map">
+                  <bdi>{e.place}</bdi>
+                </a>
+              ) : (
+                <bdi>{e.place}</bdi>
+              )}
             </Row>
           )}
           {source && <From source={source} />}
@@ -268,6 +310,18 @@ export function EventDialog({ event: e }: { event: CalendarItem }) {
           <MessageCircle size={17} aria-hidden="true" />
           <span className="cal-prop-name">Send to a chat…</span>
         </button>
+        {writable && writable.length > 0 && !e.saving && (
+          <button
+            type="button"
+            className="cal-prop"
+            onClick={() =>
+              useStore.getState().openDialog({ type: 'calendar-edit', start: copyOf(e, writable) })
+            }
+          >
+            <CopyPlus size={17} aria-hidden="true" />
+            <span className="cal-prop-name">Make a copy…</span>
+          </button>
+        )}
         {boxes.length > 0 && others.length > 0 && (
           <button
             type="button"
@@ -322,6 +376,19 @@ function useTwins(e: CalendarItem): CalendarItem[] {
 }
 
 const made = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** The same event once more, to put at another time or in another calendar. Nobody is invited to it. */
+const copyOf = (e: CalendarItem, writable: string[]): Partial<CalendarDraft> => ({
+  title: e.title,
+  start: e.start,
+  end: e.end,
+  day: e.day,
+  last_day: e.last_day,
+  place: e.place,
+  notes: e.notes,
+  link: e.link,
+  ...(writable.includes(e.calendar_id) && { calendar_id: e.calendar_id }),
+})
 
 /** What a chat gets: the event in a few lines, to change before it is sent. */
 const shareText = (e: CalendarItem): string =>

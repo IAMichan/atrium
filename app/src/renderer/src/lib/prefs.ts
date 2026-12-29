@@ -159,6 +159,8 @@ export interface Prefs {
   /** Minutes of a new event. */
   calendarLength: number
   calendarDimPast: boolean
+  /** Minutes before an event that Atrium tells about it; -1 is never. */
+  calendarAlert: number
   /** Your own colour for a calendar, "#rrggbb" by its id. Only in Atrium. */
   calendarColors: Record<string, string>
   /** Which events that are the same show as one, see lib/mergeEvents.ts. */
@@ -212,6 +214,10 @@ export interface Prefs {
   cleanLinks: boolean
   bigEmoji: boolean
   linkPreviews: boolean
+  /** The technical details show beside a photo, video or file that is open. */
+  viewerDetails: boolean
+  /** And all of them, with what few people look for. */
+  viewerDetailsMore: boolean
 
   /** The voice message right after the one that ended plays too. */
   playNextVoice: boolean
@@ -290,6 +296,7 @@ export const defaultPrefs: Prefs = {
   calendarTo: '17:00',
   calendarLength: 60,
   calendarDimPast: true,
+  calendarAlert: 10,
   calendarColors: {},
   calendarMerged: {},
   phoneTabs: [],
@@ -320,6 +327,8 @@ export const defaultPrefs: Prefs = {
   cleanLinks: true,
   bigEmoji: true,
   linkPreviews: true,
+  viewerDetails: false,
+  viewerDetailsMore: false,
   playNextVoice: true,
   readOnArchive: false,
   aiUrl: 'https://api.openai.com/v1',
