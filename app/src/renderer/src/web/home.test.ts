@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/store', () => ({ useStore: { getState: () => ({ loadMail: () => undefined }) } }))
 const load = vi.fn()
@@ -126,6 +126,53 @@ describe('the chats of the computer beside those of the Cloud', () => {
       expect(home.beside() !== null).toBe(stored === '1')
     }
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the computer that does the AI help', () => {
+  const AI = '/v1/web/window/ai'
+  const computer = (host: string, ai: boolean) => ({
+    host,
+    fetch: async (path: string) =>
+      Response.json(
+        path === '/v1/health'
+          ? { always_on: false }
+          : path === '/v1/web'
+            ? { window: true, mail: true }
+            : { ai, ai_url: `https://${host}` },
+      ),
+  })
+  beforeEach(() => {
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.mocked(computers).mockClear()
+    vi.mocked(computers).mockResolvedValue([{ id: 'desk', alwaysOn: false }] as never)
+    desk.fetch = computer('desk', true).fetch
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is another one when the one in use has no AI, only for that', async () => {
+    const home = new Home({} as never, computer('laptop', false) as never)
+    await home.look()
+    expect(useHome.getState().helper).toEqual({ host: 'desk', ai_url: 'https://desk' })
+    expect(home.tunnelFor(AI).host).toBe('desk')
+    for (const path of ['/v1/web/window/can', '/v1/web/window/transcribe', '/v1/mail/mailboxes'])
+      expect(home.tunnelFor(path).host, path).toBe('laptop')
+  })
+
+  it('is the one in use when that has an AI', async () => {
+    const home = new Home({} as never, computer('laptop', true) as never)
+    await home.look()
+    expect(home.tunnelFor(AI).host).toBe('laptop')
+    expect(computers).not.toHaveBeenCalled()
+  })
+
+  it('is nobody when no computer has one', async () => {
+    desk.fetch = computer('desk', false).fetch
+    const home = new Home({} as never, computer('laptop', false) as never)
+    await home.look()
+    expect(useHome.getState().helper).toBeNull()
+    expect(home.tunnelFor(AI).host).toBe('laptop')
   })
 })
 

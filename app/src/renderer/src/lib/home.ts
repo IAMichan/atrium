@@ -25,6 +25,8 @@ interface Home {
   ask: MailAsk | null
   /** The computer whose window can do things for this page. */
   window: string | null
+  /** The computer that does the AI help, which can be another one, and where its AI is. */
+  helper: { host: string; ai_url: string } | null
   /** The calendars come from the Cloud and not from a computer. */
   cloudCalendars: boolean
 }
@@ -33,6 +35,7 @@ export const useHome = create<Home>(() => ({
   mail: isWebVersion ? 'looking' : 'here',
   ask: null,
   window: null,
+  helper: null,
   cloudCalendars: false,
 }))
 

@@ -5,7 +5,7 @@ import { withoutTags } from './mailAnswers'
 
 /**
  * Help with writing in a chat, from the person's own AI service and only after a click (what comes
- * without one is in complete.ts). It gives text for the message field and never sends. A chat is written by others, so every prompt says
+ * without one is in complete.ts and repliesAhead.ts). It gives text for the message field and never sends. A chat is written by others, so every prompt says
  * that it is data.
  */
 
@@ -58,11 +58,16 @@ export function readReplies(answer: string): string[] {
   return [...new Set(lines)].slice(0, REPLIES)
 }
 
-export const suggestReplies = async (messages: readonly Message[]): Promise<string[]> =>
+/** `soon` is for answers that are made before somebody asks: better fast than thorough. */
+export const suggestReplies = async (
+  messages: readonly Message[],
+  soon = false,
+): Promise<string[]> =>
   readReplies(
     await askAi(
       `Suggest ${REPLIES} short answers that "Me" could send now in this chat, that differ in what they say, such as yes, no and a question. Write them in the language of the chat and in the way "Me" writes there. Invent no facts, times or promises. One answer per line, without numbers, quotes or comments. ${DATA}`,
       inTags('chat', chatAsText(messages)),
+      soon,
     ),
   )
 

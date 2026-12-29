@@ -57,6 +57,7 @@ export const NEVER_SYNCED: ReadonlySet<string> = new Set([
   'claudeModel',
   'claudeFolder',
   'completeMessages',
+  'repliesAhead',
 ])
 
 /** What a value may look like after it came from another computer. */

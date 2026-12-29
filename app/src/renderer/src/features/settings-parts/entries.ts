@@ -589,6 +589,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'autocomplete auto completion tab ghost text reply answer ai aanvullen',
   },
   {
+    id: 'replies-ahead',
+    section: 'extras',
+    title: 'Have answers ready',
+    words: 'suggest suggested smart reply replies ai open chat antwoorden klaar voorstellen',
+  },
+  {
     id: 'ai-url',
     section: 'extras',
     title: 'AI service address',

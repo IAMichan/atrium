@@ -169,6 +169,14 @@ the app there does it with your settings. That needs the window of Atrium to be 
 when it is hidden. With your chats in the cloud, voice messages as text need a computer that shows
 the same chats, or an AI key in the cloud.
 
+For AI help the browser takes the computer it already uses. When that one has no AI, it looks for another
+computer of your account that is on, with **Open this computer elsewhere** on and an AI chosen in it, such as
+Claude Code or a model of its own. The text then goes to that computer, over the same sealed connection. The app
+does not look for another computer: you choose its AI in the app itself.
+
+With **Have answers ready** on, in Settings, AI and speech or under the stars beside the message field, short
+answers are there when you open a chat, on a phone too. You turn it on in each browser by itself.
+
 A key that you [saved in the cloud](cloud.md#keys-and-settings) needs no computer: the cloud does it then.
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
