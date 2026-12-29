@@ -29,10 +29,15 @@ describe('settings for an AI agent', () => {
     )
     // A new setting has to be added to the table, or to this list with a reason.
     expect(missing.sort()).toEqual([
+      'aiLocalModel',
+      'aiLocalUrl',
+      'aiProvider',
       'aiUrl',
       'calendarColors',
       'calendarMerged',
       'chats',
+      'claudeModel',
+      'completeMessages',
       'hiddenAccounts',
       'panelOpen',
       'proxy',
@@ -89,6 +94,9 @@ describe('settings for an AI agent', () => {
       { quietUntil: '2020-01-01' },
       { proxy: '' },
       { aiUrl: 'https://evil.example' },
+      { aiProvider: 'claude' },
+      { aiLocalUrl: 'http://192.168.1.9/v1' },
+      { completeMessages: true },
       { toString: 'x' },
       { snippets: [{ name: '', text: 'x' }] },
       {

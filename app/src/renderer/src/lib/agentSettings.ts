@@ -33,7 +33,7 @@ import { SOUNDS } from './sound'
 
 /**
  * The settings an AI agent can read and change. What is missing here is on purpose: the proxy and
- * the address of the AI service decide where messages go, and keys never leave this computer.
+ * who gives the AI help decide where messages go, and keys never leave this computer.
  */
 
 interface Setting<T> {
@@ -224,10 +224,21 @@ const colors = (theme: string): Setting<Prefs['lightColors']> => ({
   },
 })
 
+/** What decides where messages go, and whether they go there without a click. */
+const ONLY_USER = [
+  'aiUrl',
+  'aiProvider',
+  'aiLocalUrl',
+  'aiLocalModel',
+  'claudeModel',
+  'completeMessages',
+] as const
+type OnlyUser = (typeof ONLY_USER)[number]
+
 type AppName = Exclude<
   keyof Prefs,
   | 'chats'
-  | 'aiUrl'
+  | OnlyUser
   | 'panelOpen'
   | 'hiddenAccounts'
   | 'railHidden'
@@ -431,7 +442,7 @@ export function parseSettings(
     const inApp = Object.hasOwn(APP, name)
     if (!inApp && !(desktop && Object.hasOwn(DESKTOP, name)))
       throw new Error(
-        name === 'proxy' || name === 'aiUrl'
+        name === 'proxy' || ONLY_USER.some((own) => own === name)
           ? `Only the user can change ${name}, in the settings of Atrium`
           : `There is no setting ${name}. See get_settings`,
       )
