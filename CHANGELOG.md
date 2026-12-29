@@ -461,6 +461,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A web address without `https://`, such as `atrium.infaris.app`, is now a link that you can click, in chats, mails in plain text and the notes of events. Addresses in messages with formatting are links too.
 - The Cloud is back sooner after an update or a bad connection. After a restart your app or browser gives the key back within seconds, also when the first try fails, and a connection that died during a sleep or a change of network is noticed within about 25 seconds instead of more than a minute.
 - Your own Gmail or other mailbox shows its logo for dark themes beside mail that you sent too, without the white circle, as in the list of mailboxes.
 - A mail of Outlook on the web that you found by searching can be moved to a folder. Atrium did not find the button for it, because Outlook hides that while it searches. Archiving and other changes to a mail that you found also start sooner.
