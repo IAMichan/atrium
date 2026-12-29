@@ -4712,6 +4712,7 @@
   "Something went wrong with {0}. ({1}). Open {2} itself, then press Reconnect here.": "Er ging iets mis met {0}. ({1}). Open {2} zelf en druk daarna hier op Opnieuw verbinden.",
   "In a web mailbox that only works in its own page. From here you can archive, trash, move to a folder, star, or mark as read or unread": "In een webmailbox kan dat alleen op de eigen pagina. Hier kun je archiveren, weggooien, naar een map verplaatsen, een ster geven of markeren als gelezen of ongelezen",
   "Upper or lower case, with or without dashes.": "Hoofdletters of kleine letters, met of zonder streepjes.",
+  "Atrium could not choose the folder “{0}” for sure in the page of {1}. Nothing was moved.": "Atrium kon de map “{0}” niet met zekerheid kiezen op de pagina van {1}. Er is niets verplaatst.",
   "There is no folder “{0}” in {1}. Nothing was moved.": "Er is geen map “{0}” in {1}. Er is niets verplaatst.",
   "{0} did not show that mail. List or search again.": "{0} toonde die mail niet. Haal de lijst opnieuw op of zoek nog eens.",
   "Atrium did not find that folder in {0}.": "Atrium vond die map niet in {0}.",
@@ -5671,5 +5672,17 @@
   "Search the calendar  /": "Zoeken in je agenda  /",
   "Manage calendars": "Agenda's beheren",
   "Calendar tools": "Knoppen van de agenda",
-  "Could not connect {0}. {1}": "{0} is niet gekoppeld. {1}"
+  "Could not connect {0}. {1}": "{0} is niet gekoppeld. {1}",
+  "Your AI agent prepared a mail": "Je AI-agent heeft een mail klaargezet",
+  "This mail was sent or thrown away in the meantime. What you see here is your own version, which was not sent.": "Deze mail is intussen verstuurd of weggegooid. Wat je hier ziet is je eigen versie, en die is niet verstuurd.",
+  "Your AI agent changed this mail in the meantime. Save or send it to use your version, or throw yours away to see the other one.": "Je AI-agent heeft deze mail intussen gewijzigd. Sla op of verstuur om jouw versie te gebruiken, of gooi die van jou weg om de andere te zien.",
+  "This mail is not in the outbox": "Deze mail staat niet in het Postvak UIT",
+  "Your changes were not saved. Try again.": "Je wijzigingen zijn niet opgeslagen. Probeer het opnieuw.",
+  "Your changes to the mail were not saved": "Je wijzigingen in de mail zijn niet opgeslagen",
+  "Your AI agent prepared this mail. It goes out when you press Send, or when you tell your agent to send it.": "Je AI-agent heeft deze mail klaargezet. Hij gaat weg als je op Versturen drukt, of als je je agent zegt hem te versturen.",
+  "Your agent goes on with your version": "Je agent gaat verder met jouw versie",
+  "Prepared by your AI agent. Read it before it goes out.": "Klaargezet door je AI-agent. Lees hem voordat hij weggaat.",
+  "Nobody filled in yet": "Nog niemand ingevuld",
+  "From your AI agent": "Van je AI-agent",
+  "Change it first": "Eerst wijzigen"
 }
