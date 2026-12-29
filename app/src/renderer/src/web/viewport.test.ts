@@ -19,6 +19,7 @@ const pageWith = (activeElement: unknown, meta: unknown = null) =>
   Object.assign(new EventTarget(), {
     documentElement: root,
     activeElement,
+    visibilityState: 'visible',
     querySelector: () => meta,
   })
 const screenOf = (innerHeight: number) =>
@@ -215,6 +216,20 @@ describe('followKeyboard on the home screen of an iPhone', () => {
     show(523)
     vi.advanceTimersByTime(400)
     expect(values.get('--app-height')).toBe('523px')
+  })
+
+  it('lets go of the field when you go to another app, so that its bar does not come back alone', () => {
+    const blur = vi.fn(() => void (doc.activeElement = null))
+    doc.activeElement = { ...field, blur }
+    show(456)
+    doc.dispatchEvent(new Event('visibilitychange')) // still in sight
+    expect(blur).not.toHaveBeenCalled()
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(blur).toHaveBeenCalledTimes(1)
+    expect(root.dataset.keyboard).toBeUndefined()
+    show(852)
+    expect(values.get('--app-height')).toBeUndefined()
   })
 
   it('does not take the old height along when the phone turns', () => {
