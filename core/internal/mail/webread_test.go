@@ -284,7 +284,7 @@ func TestWebMailWithFiles(t *testing.T) {
 	if err := s.putWebLines(t.Context(), box, "Old", 2, []WebRow{
 		{Key: "d", From: "Piet", Subject: "Offer in the archive", Date: talkTime - 180_000, Files: &yes},
 		{Key: "e", From: "Piet", Subject: "Offer without", Date: talkTime - 240_000},
-	}, true, true); err != nil {
+	}, true, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := subjectsOf(s.mustList(t, Query{MailboxID: box, Files: true})); got != "Offer" {

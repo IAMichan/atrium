@@ -28,6 +28,7 @@ import {
   goesTo,
   foldersNamed,
   foldersOf,
+  gmailFolders,
   inboxKey,
   inboxName,
   inboxTabs,
@@ -60,6 +61,7 @@ import {
   atSentItems,
   composeUrl,
   folderUrl,
+  gmailListUrl,
   gmailSearchUrl,
   messageUrl,
   sharedAddress,
@@ -117,6 +119,12 @@ const FIT = 20
 const endOf = (total = Infinity): number => (total <= FIT ? 1 : Math.min(12_000, 2000 + total * 20))
 /** The next part of a list that Outlook says is longer. */
 const MORE_MS = 6000
+/** How long a page of a list in Gmail may take. */
+const PAGE_MS = 15_000
+/** How long All mail may look the same as the list before it. */
+const SAME_MS = 3000
+/** How many conversations a page of Gmail can have, by its settings. */
+const GMAIL_SIZES = [10, 15, 20, 25, 50, 100]
 /** Older than this, a list that Outlook loaded says nothing about what is below the rows in view. */
 const FRESH_MS = 60_000
 /** How long the other part of the inbox may still show rows of the one before. */
@@ -236,7 +244,11 @@ export class MailJob {
   run(job: MailWebJob): Promise<unknown> {
     switch (job.action) {
       case 'list':
-        if ((job.quiet || job.check) && job.path) return this.everything(job.path, job.limit ?? 25)
+        if ((job.quiet || job.check) && job.path) {
+          return this.page.kind === 'gmail'
+            ? this.gmailPages(job.path, job.limit ?? 25, job.page ?? 1)
+            : this.everything(job.path, job.limit ?? 25)
+        }
         return this.list(job.limit ?? 25, job.folder, job.path)
       case 'recent':
         return this.recent(RECENT).then((parts) => ({ parts }))
@@ -517,10 +529,8 @@ export class MailJob {
 
   /** Any folder of the mailbox, by its key or its name. */
   private async openPath(asked: string): Promise<MailRow[]> {
+    if (this.page.kind === 'gmail') return this.gmailPage(this.gmailFolder(asked), 1, FIND_MS)
     await this.toInbox()
-    if (this.page.kind === 'gmail') {
-      throw new Error('In Gmail on the web only the standard folders can be opened from here.')
-    }
     const key = await this.folderNamed(asked)
     const selected = async (): Promise<boolean> => {
       const facts = await this.page.facts()
@@ -605,6 +615,72 @@ export class MailJob {
         ? ended && (enough(rows.length) || (await this.page.call<boolean>('busy')) === false)
         : all && rows.length <= limit
     return { messages: rows.slice(0, limit), complete }
+  }
+
+  private gmailFolder(asked: string): string {
+    const found = foldersNamed(gmailFolders(), asked)[0]
+    if (found) return found.key
+    throw new Error('In Gmail on the web only the standard folders can be opened from here.')
+  }
+
+  /** One page of a list in Gmail, by its address. */
+  private async gmailPage(key: string, page: number, ms: number): Promise<MailRow[]> {
+    if (this.state.at === 'new') await this.toInbox()
+    const url = gmailListUrl(this.box, key, page, this.page.url)
+    // Until the list comes, the page still shows the one before.
+    const before = new Set(
+      this.page.url === url ? [] : ((await this.rows()) ?? []).map((row) => row.key),
+    )
+    this.go(url, 'browsing')
+    await this.leave()
+    await this.ready()
+    const from = Date.now()
+    return this.settledRows(
+      async (now) =>
+        now.length === 0 ||
+        before.size === 0 ||
+        now.some((row) => !before.has(row.key)) ||
+        // All mail can start with just what the inbox has.
+        (key === '#all' && page === 1 && Date.now() - from > SAME_MS),
+      undefined,
+      this.by(ms),
+    )
+  }
+
+  /**
+   * A list of Gmail for the archive, from one of its pages on. `next` is where to go on. Gmail does not
+   * say how many there are, so a page after the last one tells that it is the end.
+   */
+  private async gmailPages(
+    path: string,
+    limit: number,
+    from: number,
+  ): Promise<{ messages: MailRow[]; complete: boolean; next?: number }> {
+    const key = this.gmailFolder(path)
+    const found = new Map<string, MailRow>()
+    let page = from
+    let full = 0
+    let short = false // the page before was not full, so this one is likely not there
+    while (page === from || (found.size < limit && this.until - Date.now() > PAGE_MS + 5000)) {
+      let rows: MailRow[]
+      try {
+        rows = await this.gmailPage(key, page, short ? EMPTY_MS + 2000 : PAGE_MS)
+      } catch (error) {
+        if (page === from) throw error
+        // What came in counts, also when somebody else needs the page.
+        if (short && this.page.alive && !this.state.stopped?.()) {
+          return { messages: [...found.values()], complete: true }
+        }
+        break
+      }
+      const size = found.size
+      for (const row of rows) if (!found.has(row.key)) found.set(row.key, row)
+      if (found.size === size) return { messages: [...found.values()], complete: true }
+      short = rows.length < full || !GMAIL_SIZES.includes(rows.length)
+      full = Math.max(full, rows.length)
+      page += 1
+    }
+    return { messages: [...found.values()], complete: false, next: page }
   }
 
   private async total(): Promise<number | undefined> {
@@ -951,7 +1027,7 @@ export class MailJob {
   /** Opens a mail for the person who looks at the page, and starts an answer to it. */
   async answer(key: string, near: MailWebJob['near'], how: MailWebAnswer): Promise<boolean> {
     const { kind } = this.page
-    if (kind === 'gmail') await this.openByAddress(key)
+    if (kind === 'gmail') await this.openByAddress(key, near)
     const open = await this.page.call<{ here: boolean }>('message', kind, key)
     const press = kind !== 'gmail' && !open?.here
     if (press) {
@@ -986,7 +1062,7 @@ export class MailJob {
    */
   private async whole(key: string, near?: MailWebJob['near']): Promise<MailWebWhole> {
     if (this.page.kind === 'gmail') {
-      await this.openByAddress(key)
+      await this.openByAddress(key, near)
       return this.shownWhole(key, null, await this.message(key, false))
     }
     const row = await this.locate(key, near, true)
@@ -1256,13 +1332,13 @@ export class MailJob {
         text: message.text,
       }
     }
-    await this.openByAddress(key)
+    await this.openByAddress(key, near)
     const { subject, from, date, text } = await this.message(key, false)
     return { subject, from, date_text: date, text }
   }
 
-  private async openByAddress(key: string): Promise<void> {
-    const url = messageUrl(this.box, key, this.page.url)
+  private async openByAddress(key: string, near?: MailWebNear): Promise<void> {
+    const url = messageUrl(this.box, key, this.page.url, near)
     if (!url) throw this.notFound()
     this.go(url)
     await this.leave()
@@ -1291,7 +1367,7 @@ export class MailJob {
     change: Change,
     near?: MailWebJob['near'],
   ): Promise<{ done: true }> {
-    if (this.page.kind === 'gmail') return this.changeInGmail(key, change)
+    if (this.page.kind === 'gmail') return this.changeInGmail(key, change, near)
     // A draft that is open does not go away: it opens or saves itself again. So close it first.
     if ((await this.page.call<ComposeFacts>('compose'))?.open) this.state.at = 'new'
     const row = await this.locate(key, near)
@@ -1572,11 +1648,15 @@ export class MailJob {
     ))
   }
 
-  private async changeInGmail(key: string, change: Change): Promise<{ done: true }> {
+  private async changeInGmail(
+    key: string,
+    change: Change,
+    near?: MailWebNear,
+  ): Promise<{ done: true }> {
     if (change === 'star' || change === 'unstar') {
       throw new Error('In Gmail on the web Atrium cannot add or remove a star.')
     }
-    await this.openByAddress(key)
+    await this.openByAddress(key, near)
     await this.message(key, false)
     // Gmail marks a mail as read when it opens.
     if (change === 'seen') return { done: true }
@@ -2057,7 +2137,7 @@ export class MailJob {
     const { kind } = this.page
     const { near, forward } = more
     if (kind === 'gmail') {
-      await this.openByAddress(key)
+      await this.openByAddress(key, near)
       await this.message(key, false)
     } else {
       if (!(await this.locate(key, near))) throw this.notFound()

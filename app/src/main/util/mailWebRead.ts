@@ -491,6 +491,15 @@ const GMAIL_FOLDERS: [string, string][] = [
   ['#trash', 'Trash'],
 ]
 
+export const gmailFolders = (at = '', unread = 0): MailWebFolder[] =>
+  GMAIL_FOLDERS.map(([key, name]) => ({
+    key,
+    name,
+    unread: key === '#inbox' ? unread : 0,
+    depth: 0,
+    selected: at === key,
+  }))
+
 /** Between the names of a folder and of what it is in. Names have slashes of their own. */
 export const INSIDE = ' > '
 const MAX_FOLDERS = 1000
@@ -605,14 +614,7 @@ function placed(facts: PageFacts): Placed[] {
 export function foldersOf(box: Pick<MailWebBox, 'provider'>, facts: PageFacts): MailWebFolder[] {
   if (box.provider === 'gmail-web') {
     const at = hashOf(facts.url).split('?')[0] || '#inbox'
-    const inbox = unreadIn(facts) ?? 0
-    return GMAIL_FOLDERS.map(([key, name]) => ({
-      key,
-      name,
-      unread: key === '#inbox' ? inbox : 0,
-      depth: 0,
-      selected: at === key,
-    }))
+    return gmailFolders(at, unreadIn(facts) ?? 0)
   }
   return placed(facts)
     .slice(0, MAX_FOLDERS)

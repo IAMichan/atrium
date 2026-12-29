@@ -329,7 +329,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Searching your mail now also finds what you threw away, in every mailbox except Gmail on the web. Those mails say **Trash**, or the name of the folder in Outlook on the web. Junk still stays out. The first time Atrium has to read your trash, so it can take a while before everything in it is found ([docs/mail.md](docs/mail.md#search)).
+- A search in your mail starts with the first letter you type, without a pause, and a search that you typed past stops at once instead of making the next one wait.
+- Atrium now also searches Gmail on the web on your computer: the newest 5000 conversations and the trash, not only the newest mail of the inbox. It reads them in the background, a few pages at a time. **Also search on the server** goes through the trash of Gmail on the web too, and **Trash** has its mail ([docs/mail.md](docs/mail.md#search)).
+- Searching your mail now also finds what you threw away, in every mailbox. Those mails say **Trash**, or the name of the folder in Outlook on the web. Junk still stays out. The first time Atrium has to read your trash, so it can take a while before everything in it is found ([docs/mail.md](docs/mail.md#search)).
 - On a phone the bar above an open mail only has Back, Reply, Archive, Trash and **More actions**. Everything else, such as Forward, the star, Snooze and moving to a folder, is in that menu ([docs/web.md](docs/web.md#on-a-phone)).
 - A video call asks for your microphone and camera in one question instead of two. When your browser asks again for every call, Atrium tells you once how to allow it for good ([docs/web.md](docs/web.md#what-a-browser-cannot-do)).
 - If you run your own sync server: it can take a new version of Atrium in the browser without a restart, so that connections stay open. It only takes a page that you signed and that belongs to exactly that server. This is off until you set it up ([docs/web.md](docs/web.md#a-new-page-without-a-restart)).
@@ -471,6 +473,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A click beside a question of your AI agent, or Escape, no longer counts as a no. The question waits in a bar at the top of the window, where you open it again to answer it, up to 24 hours later instead of 15 minutes ([docs/ai-agents.md](docs/ai-agents.md)).
+- Opening a folder of Outlook on the web that Atrium had not read yet no longer keeps its older mail out of the search for a week.
 - Sharing a screen or window in a call: the list opens at once instead of after seconds, and Atrium tries again when Windows gives no picture, where it used to say that you were sharing while the other person saw nothing. A shared screen is sharper on Telegram. On a slow line a WhatsApp call lowers the quality of the picture instead of falling behind, and no longer shows green noise after a hiccup.
 - The page with your numbers tries again by itself when your messages could not be counted, such as after a short break in the connection to the Cloud. It used to show an error at once and wait until you pressed "Try again".
 - While Atrium gets your older messages, the chat it is busy with now has "Now:" in front of it, and a chat with someone without a name or number says "Unnamed chat". It only said "Unknown", which looked like an error.

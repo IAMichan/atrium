@@ -221,7 +221,7 @@ func TestWebExactly(t *testing.T) {
 	line := func(files *bool) bool {
 		t.Helper()
 		rows := []WebRow{{Key: "2", From: "Noor", Subject: "Letter", Date: minute, Files: files}}
-		if err := s.putWebLines(t.Context(), box.ID, "Old", 1, rows, true, false); err != nil {
+		if err := s.putWebLines(t.Context(), box.ID, "Old", 1, rows, true, false, false); err != nil {
 			t.Fatal(err)
 		}
 		return s.mustList(t, Query{Text: "letter"})[0].HasFiles

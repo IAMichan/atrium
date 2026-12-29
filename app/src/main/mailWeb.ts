@@ -463,7 +463,7 @@ export class MailWeb {
       typeof text === 'string' && text && text.length <= 1000 ? text : undefined
     const near = { path: short(folder), subject: short(subject) }
     const page = this.awake.get(box.id)
-    const url = messageUrl(box, key, page?.page.url)
+    const url = messageUrl(box, key, page?.page.url, near.path ? { path: near.path } : undefined)
     const how = ANSWERS.find((known) => known === answer)
     if (how) {
       if (!page && url && !near.path) this.startAt.set(box.id, url)

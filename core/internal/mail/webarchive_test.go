@@ -197,7 +197,7 @@ func TestWebArchiveRefresh(t *testing.T) {
 	}
 	put := func(rows ...WebRow) {
 		t.Helper()
-		if err := s.putWebLines(ctx, box, "Inbox", 1, rows, true, false); err != nil {
+		if err := s.putWebLines(ctx, box, "Inbox", 1, rows, true, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -234,7 +234,7 @@ func TestWebArchivePagesCountDistinctConversations(t *testing.T) {
 	}
 	put := func(path string, rows ...WebRow) {
 		t.Helper()
-		if err := s.putWebLines(ctx, box, path, len(rows), rows, true, false); err != nil {
+		if err := s.putWebLines(ctx, box, path, len(rows), rows, true, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -292,7 +292,7 @@ func TestWebArchiveSpeed(t *testing.T) {
 		for k := range rows {
 			rows[k] = WebRow{Key: fmt.Sprintf("k%d-%d", i, k), From: "Ann <ann@example.com>", Subject: fmt.Sprintf("Offer %d", k), Snippet: "We would like to thank you for your support this year", Date: int64(i*each+k+1) * 60_000}
 		}
-		if err := s.putWebLines(t.Context(), box, f.Key, each, rows, true, false); err != nil {
+		if err := s.putWebLines(t.Context(), box, f.Key, each, rows, true, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}

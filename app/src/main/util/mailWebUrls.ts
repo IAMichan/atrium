@@ -1,5 +1,11 @@
 /** Addresses of web mailboxes: where a page may go and how to open things. Pure, no electron. */
-import type { MailWebBounds, MailWebBox, MailWebJob, MailWebPlace } from '../../shared/ipc'
+import type {
+  MailWebBounds,
+  MailWebBox,
+  MailWebJob,
+  MailWebNear,
+  MailWebPlace,
+} from '../../shared/ipc'
 import { hostWithin } from './loginScope'
 
 /** Microsoft moves mailboxes between these; the page redirects by itself. */
@@ -145,14 +151,23 @@ export function atSentItems(box: Box, url: string): boolean {
 }
 
 /** Opens one message by its key; null where the page has no address for it. */
-export function messageUrl(box: Box, key: string, current = ''): string | null {
+export function messageUrl(box: Box, key: string, current = '', near?: MailWebNear): string | null {
   const url = base(box, current)
   if (box.provider === 'gmail-web') {
-    return /^[0-9a-zA-Z]+$/.test(key) ? `${url.href}#all/${key}` : null
+    // All mail does not have what was thrown away.
+    const list = near?.folder === 'trash' || near?.path === 'Trash' ? 'trash' : 'all'
+    return /^[0-9a-zA-Z]+$/.test(key) ? `${url.href}#${list}/${key}` : null
   }
   if (box.provider === 'owa' || !/^[A-Za-z0-9+/=_-]{20,}$/.test(key)) return null
   return `${url.href}inbox/id/${encodeURIComponent(key)}`
 }
+
+/** A page of a list in Gmail, by the key of its folder (`#all`). */
+export const gmailListUrl = (box: Box, key: string, page: number, current = ''): string =>
+  `${base(box, current).href}${key}${page > 1 ? `/p${page}` : ''}`
+
+/** By itself Gmail leaves out the trash. Somebody who says where to look gets just that. */
+const GMAIL_PLACE = /(^|[\s({-])(in|is|label):/i
 
 export const gmailSearchUrl = (
   box: Box,
@@ -160,7 +175,8 @@ export const gmailSearchUrl = (
   current = '',
   folder?: MailWebPlace,
 ): string => {
-  const words = folder ? `${FOLDERS[folder].gmailWord} ${text}` : text
+  const everywhere = GMAIL_PLACE.test(text) ? '' : 'in:anywhere -in:spam '
+  const words = (folder ? `${FOLDERS[folder].gmailWord} ` : everywhere) + text
   return `${base(box, current).href}#search/${encodeURIComponent(words)}`
 }
 

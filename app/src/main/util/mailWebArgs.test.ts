@@ -110,6 +110,10 @@ describe('parseJob', () => {
     expect(parseJob(check)).toMatchObject({ check: true, limit: 100 })
     expect(parseJob({ ...check, quiet: true })?.check).toBeUndefined()
     expect(parseJob({ ...check, path: '' })?.check).toBeUndefined()
+    // Only the archive goes on at a later page of a list.
+    expect(parseJob({ ...check, quiet: true, page: 3 })).toMatchObject({ page: 3, limit: 5000 })
+    expect(parseJob({ ...check, page: 3 })).toBeNull()
+    expect(parseJob({ ...check, quiet: true, page: 0 })).toBeNull()
     const near = { text: ' plan ', folder: 'archive', subject: '' }
     expect(parseJob({ ...job, action: 'read', key: 'k', near })?.near).toEqual({
       ...{ text: 'plan', folder: 'archive' },

@@ -54,7 +54,8 @@
         )
         const main = el('div', { role: 'main' })
         const every = [...state.inbox, ...state.archive, ...state.sent, ...state.trash]
-        const m = view === 'all' && every.find((x) => x.key === arg)
+        const some = { all: every.filter((x) => !state.trash.includes(x)), trash: state.trash }
+        const m = some[view]?.find((x) => x.key === arg)
         if (m) {
           if (m.unread) {
             m.unread = false
@@ -101,17 +102,25 @@
             ),
           )
         } else {
-          const [, place, words] = /^(?:in:(\w+))? ?(.*)$/.exec(arg ?? '')
+          const [, place, words] = /^(?:in:(\w+))?(?: -in:spam)? ?(.*)$/.exec(arg ?? '')
           const from =
-            { sent: state.sent, drafts: state.drafts, trash: state.trash, spam: state.junk }[
-              view
-            ] ?? (view === 'search' ? (place ? state[place] : every) : state.inbox)
+            { ...some, sent: state.sent, drafts: state.drafts, spam: state.junk }[view] ??
+            (view === 'search'
+              ? place === 'anywhere'
+                ? every
+                : place
+                  ? state[place]
+                  : some.all
+              : state.inbox)
+          // Lists have pages of 50, and a page after the last one is empty.
+          const page = Number(/^p(\d+)$/.exec(arg ?? '')?.[1] ?? 1)
           main.append(
             el(
               'table',
               {},
               ...from
                 .filter((x) => view !== 'search' || x.subject.includes(words))
+                .slice((page - 1) * 50, page * 50)
                 .map((x) =>
                   el(
                     'tr',

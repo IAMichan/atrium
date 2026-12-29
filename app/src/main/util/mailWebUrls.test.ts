@@ -4,6 +4,7 @@ import {
   canUsePasskeys,
   composeUrl,
   folderUrl,
+  gmailListUrl,
   gmailSearchUrl,
   isAdvertisement,
   isDeadSignIn,
@@ -140,9 +141,24 @@ describe('addresses', () => {
     expect(composeUrl(outlook, { ...mail, text: 'x'.repeat(2000) })).not.toContain('body=')
   })
   it('searches in Gmail', () => {
-    expect(gmailSearchUrl(gmail, 'a/b c')).toBe('https://mail.google.com/mail/#search/a%2Fb%20c')
+    expect(gmailSearchUrl(gmail, 'a/b c')).toBe(
+      'https://mail.google.com/mail/#search/in%3Aanywhere%20-in%3Aspam%20a%2Fb%20c',
+    )
+    // Whoever says where to look gets just that.
+    expect(gmailSearchUrl(gmail, 'in:sent plan')).toBe(
+      'https://mail.google.com/mail/#search/in%3Asent%20plan',
+    )
     expect(gmailSearchUrl(gmail, 'plan', '', 'archive')).toBe(
       'https://mail.google.com/mail/#search/in%3Aarchive%20plan',
+    )
+  })
+  it('goes through the lists of Gmail by their pages', () => {
+    const now = 'https://mail.google.com/mail/u/1/#inbox'
+    expect(gmailListUrl(gmail, '#all', 1, now)).toBe('https://mail.google.com/mail/u/1/#all')
+    expect(gmailListUrl(gmail, '#trash', 3, now)).toBe('https://mail.google.com/mail/u/1/#trash/p3')
+    expect(messageUrl(gmail, '18f', now)).toBe('https://mail.google.com/mail/u/1/#all/18f')
+    expect(messageUrl(gmail, '18f', now, { path: 'Trash' })).toBe(
+      'https://mail.google.com/mail/u/1/#trash/18f',
     )
   })
   it('reads the address of a shared mailbox', () => {
