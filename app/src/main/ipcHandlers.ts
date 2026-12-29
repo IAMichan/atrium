@@ -43,6 +43,7 @@ import { originForKey } from './util/keyOrigin'
 import { parsePatch } from './util/settings'
 import type { Updates } from './update'
 import { isTrustedPage } from './util/urls'
+import type { Whereabouts } from './whereAmI'
 import type { Windows } from './windows'
 
 export interface IpcDeps {
@@ -56,6 +57,7 @@ export interface IpcDeps {
   mailto: Mailto
   shared: Shared
   shareScreen: ShareScreen
+  whereabouts: Whereabouts
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
   origins: string[]
 }
@@ -136,6 +138,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (!isString(id, 200)) throw new Error('Invalid screen')
     deps.shareScreen.choose(id)
   })
+  handle(IPC.whereAmI, (event) => deps.whereabouts.find(senderWindow(event)))
   handle(IPC.openLoginWindow, (event, params: unknown) => {
     if (!isLoginParams(params)) throw new Error('Invalid sign-in request')
     return openLoginWindow(params, senderWindow(event))
