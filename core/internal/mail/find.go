@@ -76,7 +76,7 @@ func (q *Search) filter(kind int, value string) bool {
 		list := map[int]*[]string{inFrom: &q.From, inTo: &q.To, inSubject: &q.Subject}[kind]
 		*list = append(*list, value)
 	case inAfter, inBefore:
-		day, err := time.ParseInLocation(time.DateOnly, value, time.Local)
+		day, err := time.ParseInLocation(time.DateOnly, value, here())
 		if err != nil {
 			return false
 		}

@@ -125,7 +125,7 @@ func TestAnOlderDatabase(t *testing.T) {
 	eventually(t, "the message", func() bool { l := s.mustList(t, Query{}); return len(l) == 1 && l[0].Snippet != "" })
 	_ = s.Close()
 
-	d, err := openDB(t.Context(), filepath.Join(dir, "mail.db"))
+	d, err := openDB(t.Context(), filepath.Join(dir, "mail.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

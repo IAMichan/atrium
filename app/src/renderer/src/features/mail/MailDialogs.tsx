@@ -10,6 +10,7 @@ import { EditMailbox } from './EditMailbox'
 import { FolderDialog } from './FolderDialog'
 import { GroupDialog } from './GroupDialog'
 import { MailDocument } from './MailDocument'
+import { MoveToCloud } from './MoveToCloud'
 import { ShareDialog } from './ShareDialog'
 import { SignInMailbox } from './SignInMailbox'
 import { WhenDialog } from './WhenDialog'
@@ -34,6 +35,8 @@ export function MailDialogs() {
       return <EditMailbox id={dialog.id} />
     case 'mail-group':
       return <GroupDialog group={dialog.group} mailbox={dialog.mailbox} />
+    case 'mail-cloud':
+      return <MoveToCloud id={dialog.id} />
     case 'mail-signin':
       return <SignInMailbox key={dialog.id} id={dialog.id} />
     case 'mail-when':

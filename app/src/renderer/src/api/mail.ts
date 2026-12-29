@@ -41,6 +41,31 @@ export interface Mailbox {
   /** What the page of a web mailbox counts, with what is snoozed in Atrium. */
   page_unread?: number
   secret_in?: 'keychain' | 'file'
+  /** It is on the always-on Atrium and not on this computer. */
+  in_cloud?: boolean
+  /** Only in the answer to adding it: why it is on this computer and not in the Cloud, as was asked. */
+  stays?: string
+}
+
+/** Which mailboxes are on this computer, and whether they can move to the Atrium in the cloud. */
+export interface MailPlaces {
+  can: boolean
+  name?: string
+  here: {
+    id: string
+    name: string
+    email: string
+    /** Mailboxes that go along, because they use the same sign-in. */
+    with?: string[]
+    /** Why it has to stay. */
+    error?: string
+  }[]
+}
+
+/** What came of moving: a mailbox that is left did not move. */
+export interface MailMove {
+  moved: number
+  left: { id: string; name: string; error: string }[]
 }
 
 export interface NewMailbox {
@@ -54,6 +79,8 @@ export interface NewMailbox {
   smtp?: MailServer
   url?: string
   session_of?: string
+  /** Put it on the always-on Atrium that the app shows. */
+  cloud?: boolean
 }
 
 export interface MailboxPatch {
@@ -228,6 +255,8 @@ export interface MicrosoftAsk {
   name?: string
   sender?: string
   mailbox_id?: string
+  /** As in NewMailbox. */
+  cloud?: boolean
 }
 
 export interface MicrosoftSignIn {
@@ -581,6 +610,9 @@ export function mailClient(http: Http) {
     change: (id: string, body: MailboxPatch) => patch<Mailbox>(box(id), body),
     remove: (id: string) => del(box(id)),
     reconnect: (id: string) => post<Mailbox>(box(id, '/reconnect')),
+    places: () => get<MailPlaces>('/v1/mail/place'),
+    /** Moves these mailboxes to the followed Atrium, or all of them. */
+    moveToCloud: (ids?: string[]) => post<MailMove>('/v1/mail/place', { ids }),
     /** What the page of a web mailbox shows. */
     setUnread: (id: string, unread: number) => put<Mailbox>(box(id, '/unread'), { unread }),
     /** The start of the inbox as that page shows it. */

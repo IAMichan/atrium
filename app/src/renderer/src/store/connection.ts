@@ -1,4 +1,5 @@
 import { viaName } from '@/lib/accounts'
+import { useHome } from '@/lib/home'
 import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { Both } from '@/api/both'
@@ -495,7 +496,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         return
       }
       if (event.type.startsWith('mail.')) {
-        state.mailEvent(event, Date.now() < repeatsUntil)
+        if (useHome.getState().mailWithChats) state.mailEvent(event, Date.now() < repeatsUntil)
         return
       }
       if (event.type === 'status.seen') {

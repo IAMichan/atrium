@@ -14,6 +14,7 @@ import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import { AskForMail } from './AskForMail'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { confirmRemoveMailbox } from './EditMailbox'
+import { canGoToCloud, useFollows } from './toCloud'
 import { signInAtBox } from './signIn'
 
 const AWAKE = [0, 1, 2, 3, 5, 10].map((v) => ({
@@ -70,7 +71,29 @@ export function MailSettings() {
           <Plus size={15} aria-hidden="true" /> Add mailbox
         </button>
       </div>
+      <ToCloud />
     </Group>
+  )
+}
+
+/** Gives every mailbox that can to the Cloud, while the app shows the chats of there. */
+function ToCloud() {
+  const some = useStore((s) => s.mail.boxes.some((b) => canGoToCloud(b)))
+  if (!useFollows() || !some) return null
+  return (
+    <Row
+      id="move-mail"
+      title="Move your mailboxes to the Cloud"
+      hint="They then work on all your computers and in the browser, also when this computer is off. For one mailbox: right-click it in Mail."
+    >
+      <button
+        className="btn"
+        type="button"
+        onClick={() => useStore.getState().openDialog({ type: 'mail-cloud' })}
+      >
+        Move…
+      </button>
+    </Row>
   )
 }
 
@@ -302,6 +325,7 @@ function WebMailLinks() {
 
 function MailboxRow({ box }: { box: Mailbox }) {
   const web = useStore((s) => s.mail.web[box.id])
+  const cloudMail = useHome((s) => s.cloudMail)
   const [error, setError] = useState<string | null>(null)
   const problem = boxProblem(box, web)
   const first = useStore((s) => waitsFor(box.id, s.mail.boxes))
@@ -317,9 +341,10 @@ function MailboxRow({ box }: { box: Mailbox }) {
           <span className={`status-dot${problem ? ' warn' : ' ok'}`} />{' '}
           {first ? `Opens with the sign-in of ${first.name}` : boxStatus(box, web)}
           {box.email !== box.name && ` · ${box.email}`}
+          {box.in_cloud && ' · In the Cloud'}
         </span>
         {problem && !first && box.error && <span>{td(box.error)}</span>}
-        {box.secret_in === 'file' && (
+        {box.secret_in === 'file' && !box.in_cloud && (
           <span>No keychain on this computer: the password is in a file only you can read.</span>
         )}
         {error && <Problem text={error} />}
@@ -361,7 +386,7 @@ function MailboxRow({ box }: { box: Mailbox }) {
         >
           <Pencil size={14} aria-hidden="true" />
         </button>
-        {!isWebVersion && (
+        {(!isWebVersion || (box.in_cloud && cloudMail)) && (
           <button type="button" className="btn quiet" onClick={() => confirmRemoveMailbox(box)}>
             Remove
           </button>

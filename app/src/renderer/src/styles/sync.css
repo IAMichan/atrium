@@ -522,6 +522,22 @@
   font-weight: var(--fw-medium);
 }
 
+.move-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.move-box > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.move-box small {
+  color: var(--muted);
+}
+
 .move-progress {
   display: block;
   width: 100%;

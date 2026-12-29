@@ -12,6 +12,7 @@ import type {
 import type { AgentRequest } from '@/api/types'
 import { calendarOfMailbox, hasCalendar, type CalendarOffer } from '@/lib/calendarOffer'
 import { LABEL_COLORS } from '@/lib/labels'
+import { td } from '@/lib/i18n'
 import { boxColor, emailsIn } from '@/lib/mail'
 import { useStore } from '@/store'
 import { canSignInHere, useCalendar } from '@/store/calendar'
@@ -19,6 +20,7 @@ import { AddCalendar } from '../calendar/AddCalendar'
 import { confirmRemoveMailbox } from './EditMailbox'
 import { fasterWay } from './faster'
 import { useMicrosoftSignIn } from './microsoft'
+import { usePlaces } from './toCloud'
 import { Buttons, Modal, closeDialog, errorMessage, useAction } from '../dialogs/kit'
 
 interface Way {
@@ -135,6 +137,8 @@ export function AddMailbox({
   const [app, setApp] = useState<MicrosoftApp | null>(null)
   const [clientId, setClientId] = useState('')
   const { waiting, signIn, stop } = useMicrosoftSignIn()
+  const { places, sealed } = usePlaces()
+  const [wantsCloud, setWantsCloud] = useState(true)
   useEffect(() => {
     getClient()
       .mail.microsoft()
@@ -194,6 +198,9 @@ export function AddMailbox({
     if (to?.smtp) setSmtp(to.smtp)
     setError(null)
   }
+  // A web mailbox needs the page in the app, and a shared one goes where its sign-in is.
+  const canCloud = !!places?.can && !!way && !way.web && !shared
+  const cloud = canCloud && wantsCloud
   const signedIn = boxes.filter((b) => b.provider === way?.provider && !b.session_of)
 
   const close = (): void => {
@@ -217,6 +224,7 @@ export function AddMailbox({
     ...((w.provider === 'outlook' || w.provider === 'microsoft') && shared
       ? { session_of: shared }
       : {}),
+    ...(cloud ? { cloud } : {}),
   })
 
   const submit = (): void => {
@@ -232,7 +240,7 @@ export function AddMailbox({
         try {
           const box =
             way.provider === 'microsoft' && !shared
-              ? await signIn({ email, name: several ? '' : name.trim() })
+              ? await signIn({ email, name: several ? '' : name.trim(), cloud })
               : await getClient().mail.add(bodyFor(email, way))
           if (!box) return // stopped waiting for the browser
           const color = freeColor()
@@ -266,7 +274,9 @@ export function AddMailbox({
       if (box.kind === 'web') s.openMailboxPage(box.id)
       else s.openMail({ mailbox: box.id, folder: null })
       if (instead && replaces) confirmRemoveMailbox(instead, true)
-      if (box.secret_in === 'file')
+      const stays = added.find((b) => b.stays)?.stays
+      if (stays) s.showToast(`Added, but it is on this computer and not in the Cloud. ${td(stays)}`)
+      else if (box.secret_in === 'file' && !box.in_cloud)
         s.showToast(
           'This computer has no keychain, so the password is in a file that only you can read',
         )
@@ -547,6 +557,26 @@ export function AddMailbox({
         </label>
       )}
 
+      {canCloud && (
+        <div className="dlg-choices">
+          <label className="dlg-check">
+            <input
+              type="checkbox"
+              checked={wantsCloud}
+              disabled={busy}
+              onChange={(e) => setWantsCloud(e.target.checked)}
+            />
+            <span>
+              <b>Put it in the Cloud</b>
+              <span className="dlg-meta">
+                {sealed
+                  ? 'It then works on all your computers and in the browser, also when this computer is off. The password or sign-in is stored there encrypted, but the server can read your mail while it runs.'
+                  : 'It then works on all your computers and in the browser, also when this computer is off. On a server of your own nothing is encrypted: whoever manages that server can read your mail.'}
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
       {way && !several && (
         <label className="mail-form-field">
           <span className="dlg-label">Name (optional)</span>

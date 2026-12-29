@@ -403,10 +403,9 @@ func insideURL(raw string) bool {
 	return insideName(host) || oddNumber.MatchString(host)
 }
 
-// publicClient makes requests to the internet only: nothing on this computer or in its network, no
-// cookies, and it does not follow to another address by itself.
-func publicClient() *http.Client {
-	direct := &net.Dialer{Timeout: dialTimeout, Control: func(_, address string, _ syscall.RawConn) error {
+// outsideDialer only connects to addresses on the internet.
+func outsideDialer() *net.Dialer {
+	return &net.Dialer{Timeout: dialTimeout, Control: func(_, address string, _ syscall.RawConn) error {
 		// Here the name is resolved already, so a name that points inside does not get through.
 		at, err := netip.ParseAddrPort(address)
 		if err != nil || !allowedPeer(at.Addr()) {
@@ -414,6 +413,12 @@ func publicClient() *http.Client {
 		}
 		return nil
 	}}
+}
+
+// publicClient makes requests to the internet only: nothing on this computer or in its network, no
+// cookies, and it does not follow to another address by itself.
+func publicClient() *http.Client {
+	direct := outsideDialer()
 	transport := &http.Transport{
 		Proxy: nil, DisableKeepAlives: true, TLSHandshakeTimeout: dialTimeout, TLSClientConfig: tlsConfig(&Server{}, "http/1.1"),
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {

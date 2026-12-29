@@ -159,6 +159,8 @@ export type DialogState =
   | { type: 'mail-edit'; id: string }
   /** A group of mailboxes: the one to change, or a new one that starts with a mailbox. */
   | { type: 'mail-group'; group?: string; mailbox?: string }
+  /** Moves a mailbox to the Cloud; without an id all of them. */
+  | { type: 'mail-cloud'; id?: string }
   | { type: 'mail-signin'; id: string }
   | {
       type: 'mail-when'

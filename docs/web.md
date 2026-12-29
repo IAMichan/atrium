@@ -123,9 +123,12 @@ switch keeps working as well, and a computer with an older Atrium only has the s
     leaves it out.
 - Of a Gmail web mailbox you see the newest mail of its inbox and its trash, and a search finds what the app
   has read of the rest. Its page only opens in the app.
-- When your chats are in the [cloud](cloud.md) or on an [always-on Atrium](always-on.md), your mail is
-  still on your computer. The browser then connects to both. While no computer with mail is on, the
-  Mail page says so and the chats go on.
+- **[In the cloud](mail.md#in-the-cloud)** or on an always-on Atrium mailboxes work while your computers are off, and
+  without the switch above: moving a mailbox there also opens it for your browsers.
+- When your chats are there and your mail is still on a computer, the browser connects to both. While no computer with
+  mail is on, the Mail page says so and the chats go on.
+- With mailboxes in both places, a computer that is on, allows mail in the browser and shows the chats of the cloud
+  gives them together. Without such a computer you see those in the cloud.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
   mail**, see [below](#notifications).
 
@@ -235,7 +238,9 @@ These only work in the app on the computer, and the computer refuses them when a
 
 - connecting, signing in to or removing networks, and importing accounts. The PIN for old encrypted
   Messenger messages and the robot check of Signal are such a sign-in too
-- adding, removing and signing in to mailboxes, and the page of a web mailbox
+- adding and signing in to mailboxes, moving them to the cloud, and the page of a web mailbox. The sign-in is on the
+  computer, and has to come from there. Removing a mailbox works here only when the page gets it straight from the
+  cloud or an always-on Atrium
 - connecting, removing and signing in to calendars on a computer, and the list of mailboxes in Calendar by
   Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the cloud only
   signing in to Calendar by Infaris and Microsoft needs the app
@@ -322,8 +327,9 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   mail program. One about more mails goes when none of them is unread any more. Your Atrium has to know that the mail was read:
   for a web mailbox that is when its page tells.
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
-  mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
-  the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.
+  mailbox. The Atrium that you are connected to sends these, so a computer has to be on with Atrium open. When your
+  chats are in the cloud or on an always-on Atrium, that one tells of mail in the [mailboxes that you moved
+  there](mail.md#in-the-cloud), and not of those on a computer.
 - **Also before an event** tells of what begins in the calendars that you see, as long before as you chose in the
   calendar. A change of that time counts here once Atrium was open in this browser. It is there when the Atrium
   that you are connected to has the calendars: the cloud, an always-on Atrium, or your computer while it is on. With
@@ -379,7 +385,7 @@ connection. Nothing is connected twice and the sync server cannot read any of it
 What you read, send, pin or archive is then the same on both, because there is one Atrium that does
 it. The first computer has to be on, with Atrium running. While it is off the other one shows no
 chats. Choose **This computer** to go back. Networks are connected and removed on the computer
-itself. Mail stays with each computer, and so does what AI agents may do: an agent works in the chats
+itself. Mail on a computer stays with that computer, and so does what AI agents may do: an agent works in the chats
 that the app beside it shows ([ai-agents.md](ai-agents.md#with-atrium-in-the-cloud)).
 
 ## On a phone
@@ -475,7 +481,7 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 - Inside go requests and events of the [local API](api.md). Which routes a browser may use is a
   list in `core/internal/api/remote.go`; a route that is not in it is refused with
   `403 only_on_computer`. The routes for mail are in a list of their own, which only counts with the
-  switch for mail on.
+  switch for mail on, or on an always-on Atrium.
 - `POST /v1/web/window/{call}` lets the window of the app do something for the browser. What it can
   ask is a short list in the same file.
 - `POST /v1/web/mail/ask` only puts the question for mail on the screen of the computer. The answer goes

@@ -263,8 +263,8 @@ function MoveDialog({ to, onClose }: { to: SyncSource; onClose: () => void }) {
             The accounts are off while they move. That can take minutes, or longer with many chats.
           </li>
           <li>
-            The accounts stop on this computer. The chats of until now stay here, and mail stays
-            here too.
+            The accounts stop on this computer. The chats of until now stay here. Your mailboxes
+            move apart from this, under Accounts.
           </li>
         </ul>
       )}

@@ -52,6 +52,9 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 	if s.Mail == nil {
 		return
 	}
+	route(mailThere, s.answerMail)
+	route("GET /v1/mail/place", s.mailPlaces)
+	route("POST /v1/mail/place", s.moveMailboxes)
 	route("GET /v1/mail/mailboxes", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Mailboxes(r.Context()) })
 	route("POST /v1/mail/mailboxes", s.addMailbox)
 	route("PATCH /v1/mail/mailboxes/{id}", s.patchMailbox)

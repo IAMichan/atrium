@@ -29,7 +29,7 @@ vi.mock('./tunnel', () => ({
     close(): void {}
   },
 }))
-const { best, calendarsInCloud, isForHome, Home } = await import('./home')
+const { best, calendarsInCloud, isForHome, mailInCloud, Home } = await import('./home')
 const { computers } = await import('./account')
 const { Tunnel } = await import('./tunnel')
 const { useHome } = await import('@/lib/home')
@@ -98,6 +98,45 @@ describe('where calendars come from', () => {
     await home.look()
     expect(at('/v1/calendar')).toBe('cloud')
     expect(load).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+})
+
+describe('mailboxes in the cloud', () => {
+  it('takes them from the cloud, unless the computer has them together with its own', () => {
+    const cloud = { mailboxes: true }
+    expect(mailInCloud(cloud, null, 'cloud')).toBe(true)
+    expect(mailInCloud(cloud, { mail: 'here' }, 'cloud')).toBe(true)
+    expect(mailInCloud(cloud, { mail: 'here', mailWith: 'other' }, 'cloud')).toBe(true)
+    expect(mailInCloud(cloud, { mail: 'here', mailWith: 'cloud' }, 'cloud')).toBe(false)
+    // The person did not allow the mail of that computer in the browser.
+    expect(mailInCloud(cloud, { mail: 'off', mailWith: 'cloud' }, 'cloud')).toBe(true)
+    // None there, or an older Atrium.
+    expect(mailInCloud({ mailboxes: false }, null, 'cloud')).toBe(false)
+    expect(mailInCloud({}, null, 'cloud')).toBe(false)
+    expect(mailInCloud(null, null, 'cloud')).toBe(false)
+  })
+
+  it('stays there when the computer goes off', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.mocked(computers).mockResolvedValue([{ id: 'desk', alwaysOn: false }] as never)
+    delete desk.fetch
+    says.cloud = { always_on: true, window: false, mail: true, mailboxes: true }
+    says.desk = { window: true, mail: true, mailboxes: true, mail_with: 'cloud' }
+    const home = new Home({} as never, new Tunnel({} as never, 'cloud'))
+    const at = (path: string): string => home.tunnelFor(path).host
+    await home.look()
+    expect(at('/v1/mail/messages')).toBe('desk')
+    expect(useHome.getState()).toMatchObject({ mail: 'here', cloudMail: false })
+    expect(useHome.getState().mailWithChats).toBe(false)
+
+    says.desk = undefined
+    await home.look()
+    expect(at('/v1/mail/messages')).toBe('cloud')
+    expect(useHome.getState()).toMatchObject({ mail: 'here', cloudMail: true })
+    expect(useHome.getState().mailWithChats).toBe(true)
     vi.useRealTimers()
   })
 })

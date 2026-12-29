@@ -29,6 +29,10 @@ interface Home {
   helper: { host: string; ai_url: string } | null
   /** The calendars come from the Cloud and not from a computer. */
   cloudCalendars: boolean
+  /** The mail comes from the Cloud itself and not through a computer. */
+  cloudMail: boolean
+  /** News about mail on the connection of the chats counts. Otherwise it comes from the computer. */
+  mailWithChats: boolean
 }
 
 export const useHome = create<Home>(() => ({
@@ -37,6 +41,8 @@ export const useHome = create<Home>(() => ({
   window: null,
   helper: null,
   cloudCalendars: false,
+  cloudMail: false,
+  mailWithChats: true,
 }))
 
 export const mailHere = (): boolean => useHome.getState().mail === 'here'

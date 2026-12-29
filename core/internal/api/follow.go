@@ -131,7 +131,7 @@ func (c *checked) WriteHeader(status int) {
 const sourceChanged = "source.changed"
 
 // localEvent says which events are about this computer. Mailboxes and calendars are, wherever the chats
-// come from; calendars can also be there, see calendarChangedThere. Hands-free of this computer knows the
+// come from; both can also be there, see mailFromThere and calendarChangedThere. Hands-free of this computer knows the
 // chats of both (handsfreethere.go), so the one in the cloud must not say the same again.
 func localEvent(typ string) bool {
 	return strings.HasPrefix(typ, "sync.") || strings.HasPrefix(typ, "agent.") || strings.HasPrefix(typ, "mail.") ||
@@ -197,10 +197,15 @@ func (s *Server) followStream(w http.ResponseWriter, r *http.Request) {
 			}()
 			return nil
 		}
+		if strings.HasPrefix(e.Type, "mail.") {
+			s.mailFromThere(e) // it comes back as news of this computer
+			return nil
+		}
 		if localEvent(e.Type) && e.Type != sourceChanged { // that one: accounts moved to it
 			return nil // about the other computer
 		}
 		s.newsFromThere(e)
+		s.mailFromThere(e)
 		if err := write(e); err != nil || e.Type != "hello" {
 			return err
 		}

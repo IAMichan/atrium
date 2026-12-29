@@ -41,6 +41,8 @@ type Rule struct {
 	Then      Then   `json:"then"`
 	// Stop leaves out the rules after this one.
 	Stop bool `json:"stop,omitempty"`
+
+	position int
 }
 
 // When are the conditions of a rule. Capitals do not matter.
@@ -167,7 +169,7 @@ func (r Rule) title() string {
 }
 
 func (s *Service) rules(ctx context.Context, where string, args ...any) ([]Rule, error) {
-	rows, err := s.db.r.QueryContext(ctx, `SELECT id, COALESCE(mailbox_id, ''), enabled, rule FROM rules `+where+` ORDER BY position, id`, args...)
+	rows, err := s.db.r.QueryContext(ctx, `SELECT id, COALESCE(mailbox_id, ''), enabled, rule, position FROM rules `+where+` ORDER BY position, id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +179,7 @@ func (s *Service) rules(ctx context.Context, where string, args ...any) ([]Rule,
 		var r Rule
 		var id, box, raw string
 		var on bool
-		if err = rows.Scan(&id, &box, &on, &raw); err != nil {
+		if err = rows.Scan(&id, &box, &on, &raw, &r.position); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal([]byte(raw), &r); err != nil {

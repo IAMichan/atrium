@@ -233,14 +233,14 @@ func (s *Server) removeMailboxes(ctx context.Context) error {
 	if s.Mail == nil {
 		return nil
 	}
-	list, err := s.Mail.Mailboxes(ctx)
+	list, err := s.Options.Mail.Mailboxes(ctx)
 	if err != nil {
 		return err
 	}
 	// One that uses the sign-in of another goes first.
 	slices.SortStableFunc(list, func(a, b mail.Mailbox) int { return strings.Compare(b.SessionOf, a.SessionOf) })
 	for _, m := range list {
-		if err = s.Mail.Drop(ctx, m.ID); err != nil {
+		if err = s.Options.Mail.Drop(ctx, m.ID); err != nil {
 			return err
 		}
 	}
