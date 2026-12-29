@@ -29,6 +29,7 @@ beforeEach(() => {
   const get: Get = () => state
   state = {
     agentRequests: [],
+    agentLater: [],
     agentLogin: null,
     setView: vi.fn(),
     ...createAgentActions(set, get),
@@ -68,6 +69,17 @@ describe('agent requests', () => {
     expect(answerAgent.mock.lastCall?.[1]).toMatchObject({ status: 'accepted' })
     expect(openDialog).toHaveBeenCalledWith({ type: 'calendar-add', ask })
     expect(state.agentLogin).toBeNull()
+  })
+
+  it('puts off what waits without answering, and shows a new question', () => {
+    state.agentRequestChanged(request)
+    state.putOffAgent()
+    state.agentRequestChanged({ ...request, id: 'r2', created_at: 2 })
+    expect(answerAgent).not.toHaveBeenCalled()
+    expect(state.agentRequests.map((r) => r.id)).toEqual(['r1', 'r2'])
+    expect(state.agentLater).toEqual(['r1'])
+    state.resumeAgent()
+    expect(state.agentLater).toEqual([])
   })
 
   it('drops a request that expired', () => {

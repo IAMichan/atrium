@@ -60,7 +60,7 @@ const DONE: Record<string, string> = {
 /** What an AI agent wants with mail. Everything but adding a mailbox has the focus on "No". */
 export function MailQuestion({ request }: { request: AgentRequest }) {
   const boxes = useStore((s) => s.mail.boxes)
-  const { acceptAgentLogin, answerAgent, showToast } = useStore.getState()
+  const { acceptAgentLogin, answerAgent, putOffAgent, showToast } = useStore.getState()
   const { busy, error, run } = useAction()
   const box = boxes.find(
     (b) =>
@@ -76,6 +76,9 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
 
   const no = (): void => {
     void run(async () => void (await answerAgent(request, 'declined')))
+  }
+  const later = (): void => {
+    if (!busy) putOffAgent()
   }
   /** A mail of the outbox can be changed first. That is a no: what the agent asked about is another version. */
   const change = (id: string): void => {
@@ -143,7 +146,7 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
         title={title}
         sub="This version of Atrium cannot show what it is, so it can only say no. Nothing changes."
         width={440}
-        onClose={no}
+        onClose={later}
         onSubmit={no}
         busy={busy}
         error={error}
@@ -163,7 +166,7 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
       title={title}
       sub={text}
       width={send ? 620 : 440}
-      onClose={no}
+      onClose={later}
       onSubmit={yes}
       busy={busy}
       error={error}

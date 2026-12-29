@@ -77,6 +77,7 @@ export const useStore = create<AppState>()((set, get) => {
     historyEnd: {},
     login: { step: null, network: null, busy: false, error: null },
     agentRequests: [],
+    agentLater: [],
     agentLogin: null,
     mail: initialMail(),
     prefs,

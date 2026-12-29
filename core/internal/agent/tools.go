@@ -202,7 +202,7 @@ var accountTools = []tool{
 	},
 	{
 		group: "Accounts", name: "check_request", title: "Check a request", level: LevelAccounts, reads: true,
-		help:   "Waits up to 25 seconds for the user to answer in Atrium. For an account the status is \"waiting\" (not answered yet), \"accepted\" (signing in now), \"done\", \"declined\" or \"expired\"; call it again while it is waiting or accepted. For a message or another action that needed approval you get the result of that action once it is done.",
+		help:   "Waits up to 25 seconds for the user to answer in Atrium. For an account the status is \"waiting\" (not answered yet), \"accepted\" (signing in now), \"done\", \"declined\" or \"expired\"; call it again while it is waiting or accepted. The user can put a question off and answer it up to a day later: when it still waits after a few calls, say that it waits in Atrium and stop. For a message or another action that needed approval you get the result of that action once it is done.",
 		params: []param{need(text("request_id", "The id that another tool returned."))},
 		run: func(ctx context.Context, c *client, a args) (any, error) {
 			out, err := c.call(ctx, "GET", path("/requests/%s", a.str("request_id")), nil)

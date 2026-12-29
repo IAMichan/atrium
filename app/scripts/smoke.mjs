@@ -508,6 +508,14 @@ try {
     })
     assert(asked.status === 'waiting', `the mail is ${asked.status}`)
     await dialogSays(words)
+    // Closing it is not an answer: the question waits in the bar.
+    const beside = `document.querySelector('.scrim').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`
+    for (const close of [() => page.key('Escape'), () => page.evaluate(beside)]) {
+      await close()
+      await dialogGone()
+      await page.click('.agent-waiting button', 'Show question')
+      await dialogSays(words)
+    }
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] [type="submit"]')
     await dialogGone()

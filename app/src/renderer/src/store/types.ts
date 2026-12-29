@@ -341,6 +341,8 @@ export interface UiState {
   login: LoginState
   /** What AI agents asked and is not finished yet, oldest first. */
   agentRequests: AgentRequest[]
+  /** The ids of the requests that the person put away without an answer. They wait in a bar. */
+  agentLater: string[]
   /** The request whose sign-in page is open. */
   agentLogin: AgentRequest | null
   mail: MailState
@@ -534,6 +536,8 @@ export interface Actions {
 
   loadAgentRequests(): Promise<void>
   agentRequestChanged(request: AgentRequest): void
+  putOffAgent(): void
+  resumeAgent(): void
   acceptAgentLogin(request: AgentRequest): Promise<void>
   answerAgent(
     request: AgentRequest,

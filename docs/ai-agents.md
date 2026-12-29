@@ -34,7 +34,7 @@ Atrium has to be open. It works with any client that supports [MCP](https://mode
 
 Your [mail](#mail) and your [calendar](#calendar) are not in these levels. Each has a choice of its own, and both start with nothing. You can also choose [which mailboxes and calendars](#only-some-mailboxes-or-calendars) an agent gets.
 
-With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. A question that you do not answer expires after 15 minutes, and nothing happens.
+With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. Closing a question, with Escape or a click beside it, is not an answer: it waits in a bar at the top of the window until you open it again. A question that you do not answer expires after 24 hours, or when Atrium stops, and nothing happens.
 
 These are never open to an agent, at any level:
 

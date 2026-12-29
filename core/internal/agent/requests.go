@@ -49,7 +49,8 @@ const (
 )
 
 const (
-	requestTTL  = 15 * time.Minute
+	// The person can put a question off and answer it later that day.
+	requestTTL  = 24 * time.Hour
 	keepFor     = time.Hour
 	maxRequests = 10
 	maxActs     = 50 // these can come in series, such as an answer to every unread chat

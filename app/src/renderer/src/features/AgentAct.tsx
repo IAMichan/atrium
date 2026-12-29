@@ -15,7 +15,7 @@ const CALM_MS = 600
 
 /** Shows exactly what an AI agent wants to send or change, and asks for a yes. */
 export function ActQuestion({ request, act }: { request: AgentRequest; act: AgentAct }) {
-  const { answerAgent } = useStore.getState()
+  const { answerAgent, putOffAgent } = useStore.getState()
   const waiting = useStore((s) => s.agentRequests.filter((r) => r.status === 'waiting').length)
   const network = useStore((s) => (act.network ? networkInfo(s.networks, act.network).name : ''))
   const [calm, setCalm] = useState(false)
@@ -41,7 +41,7 @@ export function ActQuestion({ request, act }: { request: AgentRequest; act: Agen
           : 'Your AI agent asks this.'
       }
       width={440}
-      onClose={answer('declined')}
+      onClose={() => !busy && putOffAgent()}
       onSubmit={answer('accepted')}
       busy={busy}
       error={error}
