@@ -154,6 +154,8 @@ export type DialogState =
   /** With `ask` it is an AI agent that wants this mailbox. `instead` is a web mailbox to replace. */
   | { type: 'mail-add'; ask?: AgentRequest; instead?: string; email?: string }
   | { type: 'mail-edit'; id: string }
+  /** A group of mailboxes: the one to change, or a new one that starts with a mailbox. */
+  | { type: 'mail-group'; group?: string; mailbox?: string }
   | { type: 'mail-signin'; id: string }
   | {
       type: 'mail-when'
@@ -304,6 +306,8 @@ export interface UiState {
   statusSeen: Record<string, number>
   /** New stories are being fetched. */
   statusBusy: boolean
+  /** The network whose updates the Status page shows, or null for all. */
+  statusNetwork: NetworkID | null
   /** The import of all older messages, per network; null until someone looks at it. */
   history: HistoryImport[] | null
   /** Goes up when the rules or the words that notify changed. */
@@ -481,8 +485,8 @@ export interface Actions {
   toggleMute(key?: string): void
   toggleLowPriority(key?: string): void
   archiveRead(): void
-  /** Marks the chats in the list as read. */
-  readAll(): void
+  /** Marks the current list as read, or the conversations confirmed across all tabs. */
+  readAll(keys?: ReadonlySet<string>): void
   /** Changes every selected chat that is still in the list, then ends the selection. */
   changeSelected(change: 'archive' | 'read' | 'mute'): void
   /** Runs a change on the network and puts the resulting chat in place. */
@@ -496,6 +500,8 @@ export interface Actions {
   readStatuses(): Promise<void>
   /** Remembers until when the updates of people were looked at. The core tells the networks. */
   seeStatuses(seen: Record<string, number>): void
+  /** Shows the updates of one network on the Status page, or of all with null. */
+  setStatusNetwork(network: NetworkID | null): void
   /** Takes over what was looked at elsewhere, such as on the phone. */
   adoptStatusSeen(seen: Record<string, number>): void
 

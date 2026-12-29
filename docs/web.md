@@ -104,7 +104,8 @@ switch keeps working as well, and a computer with an older Atrium only has the s
 - You read, answer, send, plan, snooze, search and tidy your mail like in the app, and let your AI service prepare answers when you ask. It stays on the
   computer; the browser gets what you open.
 - A mail opens in a frame that runs none of its own scripts and has no access to the rest of the page.
-  The one script in that frame is of Atrium and tells how high the mail is, in the app too.
+  The one script in that frame is of Atrium and tells how high the mail is and that you pressed <kbd>Esc</kbd>
+  in it, in the app too.
   Pictures from the internet load automatically, except in junk or when you turn off **Load pictures in mail**.
 - An Outlook web mailbox opens with its inbox and folders, just as in the desktop app. On a small
   screen, use the folder button above the list. You can read, answer, write, snooze, move and archive
@@ -242,6 +243,9 @@ computer you are at with one click, and locking together
 with the computer. A document opens in the page, not in a window of its own: it stays in the sandbox
 that keeps it away from your chats.
 
+You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
+that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.
+
 ## Notifications
 
 Settings, Notifications, **Notifications on this device** turns them on for the browser or phone
@@ -352,7 +356,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
   or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
   a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a
-  menu does nothing. Turn it off under Settings, Actions and shortcuts, **Haptic feedback**. An iPhone with
+  menu does nothing. In mail and the calendar it ticks for what changes a mail or an event, for an answer to
+  an invitation, and when your finger pulls the calendar to other days. Turn it off under Settings,
+  Actions and shortcuts, **Haptic feedback**. An iPhone with
   iOS 26.5 or newer only ticks when you tap a button or switch: Safari does not let a web app do it for a
   swipe or a hold. An iPad and most computers have nothing that ticks, so the setting is not there, nor in
   the desktop app.
@@ -435,6 +441,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 
 - Photos and files have places of their own in the connection, and little of them is on its way at
   once, so a message you send does not wait behind them. Lists go packed (deflate).
+  When both sides support it, a JSON answer that fits in one piece travels with its headers in
+  one message. Older versions and larger answers keep using separate messages.
 - An app that shows the chats of another Atrium has a second connection for photos, videos and files
   that are sent, with at most eight photos at once. The first one stays free for messages.
 - When the connection breaks, what only reads is asked once more over a new one. So is a message you

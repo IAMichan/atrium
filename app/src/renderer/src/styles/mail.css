@@ -195,6 +195,32 @@ img.box-mark {
   bottom: -2px;
 }
 
+/* A group of mailboxes. */
+.box-group {
+  margin-top: 1px;
+  border-radius: var(--r-md);
+}
+
+.box-group.dropping > .box-group-name {
+  background: var(--hover);
+}
+
+.box-group-in {
+  padding-inline-start: 14px;
+}
+
+.box-group-name .box-chevron {
+  opacity: 1;
+}
+
+.mail-group-pick > .truncate {
+  min-width: 0;
+}
+
+.mail-group-pick > .dlg-meta {
+  margin-inline-start: auto;
+}
+
 .box-folders {
   margin: 1px 0 6px;
   padding: 0;
@@ -629,19 +655,12 @@ img.box-mark {
   flex-shrink: 0;
 }
 
-/* Opens above the list while a finger pulls it down. */
+/* In the room above the list while a finger pulls that down (hooks/usePullToRefresh.ts). */
 .mail-pull {
   display: flex;
-  align-items: center;
   justify-content: center;
-  height: var(--pull, 0);
-  overflow: hidden;
+  height: 0;
   color: var(--muted);
-  transition: height var(--dur-slow) var(--ease);
-}
-
-.mail-pull.held {
-  transition: none;
 }
 
 .mail-pull.ready {
@@ -650,7 +669,17 @@ img.box-mark {
 
 .mail-pull svg {
   flex-shrink: 0;
+  opacity: var(--near, 0);
+  translate: 0 calc(var(--pull, 0px) / 2 - 50%);
   rotate: var(--turn, 0deg);
+  transition:
+    opacity var(--dur) var(--ease),
+    translate var(--dur-slow) var(--ease),
+    rotate var(--dur-slow) var(--ease);
+}
+
+.mail-pull.held svg {
+  transition: none;
 }
 
 .mail-list .empty {
@@ -3073,6 +3102,10 @@ button.mail-file:hover:not(:disabled) {
     position: relative;
     justify-content: center;
     padding: 4px;
+  }
+
+  .mail-boxes .box-group-in {
+    padding: 0;
   }
 
   .mail-boxes .box-row > .status-dot {

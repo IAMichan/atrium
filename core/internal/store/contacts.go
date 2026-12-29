@@ -203,20 +203,26 @@ func (s *Store) GetContact(ctx context.Context, id string) (*model.Contact, erro
 	return cs[0], nil
 }
 
-// ListContacts returns people the user talks to, optionally filtered.
+// talksTo are the contacts with a direct chat.
+const talksTo = `SELECT i.contact_id FROM chats h JOIN identities i ON i.network = h.network AND i.remote_id = h.other_remote_id
+	WHERE h.hidden = 0 AND h.kind = 'dm' AND i.is_self = 0`
+
+// ListContacts returns people by name, optionally filtered. Everybody in a group is a contact too,
+// so there can be far more than fit: in the whole list those with a direct chat go first.
 func (s *Store) ListContacts(ctx context.Context, q string, limit int) ([]*model.Contact, error) {
 	if limit <= 0 {
 		limit = 500
 	}
 	limit = min(limit, 1000)
+	const byName = ` ORDER BY c.display_name COLLATE NOCASE`
 	where := `WHERE EXISTS (SELECT 1 FROM identities i WHERE i.contact_id = c.id AND i.is_self = 0)`
-	args := []any{}
-	if q = strings.TrimSpace(q); q != "" {
-		// The identities are matched once, not looked up again for every contact.
-		where += ` AND (c.display_name LIKE ?1 ESCAPE '\' OR c.id IN (SELECT named.contact_id FROM identities named WHERE named.name LIKE ?1 ESCAPE '\' OR named.handle LIKE ?1 ESCAPE '\'))`
-		args = append(args, "%"+escapeLike(q)+"%")
+	if q = strings.TrimSpace(q); q == "" {
+		return s.queryContacts(ctx, `WHERE c.id IN (SELECT c.id FROM contacts c `+where+
+			` ORDER BY c.id IN (`+talksTo+`) DESC, c.display_name COLLATE NOCASE LIMIT `+itoa(limit)+`)`+byName)
 	}
-	return s.queryContacts(ctx, where+` ORDER BY c.display_name COLLATE NOCASE LIMIT `+itoa(limit), args...)
+	// The identities are matched once, not looked up again for every contact.
+	where += ` AND (c.display_name LIKE ?1 ESCAPE '\' OR c.id IN (SELECT named.contact_id FROM identities named WHERE named.name LIKE ?1 ESCAPE '\' OR named.handle LIKE ?1 ESCAPE '\'))`
+	return s.queryContacts(ctx, where+byName+` LIMIT `+itoa(limit), "%"+escapeLike(q)+"%")
 }
 
 func (s *Store) queryContacts(ctx context.Context, where string, args ...any) ([]*model.Contact, error) {
@@ -364,17 +370,26 @@ func (s *Store) afterContactChange(ctx context.Context, id string) (*model.Conta
 func normalizeName(s string) string {
 	s = norm.NFKD.String(strings.ToLower(s))
 	var b strings.Builder
+	b.Grow(len(s))
+	space := false
 	for _, r := range s {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if space {
+				b.WriteByte(' ')
+				space = false
+			}
 			b.WriteRune(r)
 		} else if unicode.IsSpace(r) {
-			b.WriteRune(' ')
+			space = b.Len() > 0
 		}
 	}
-	return strings.Join(strings.Fields(b.String()), " ")
+	return b.String()
 }
 
 func normalizePhone(s string) string {
+	if len(s) < 8 {
+		return ""
+	}
 	var b strings.Builder
 	for _, r := range s {
 		if r >= '0' && r <= '9' {
@@ -439,6 +454,7 @@ func (s *Store) Suggestions(ctx context.Context) ([]model.MergeSuggestion, error
 	}
 	byPhone := map[string][]ent{}
 	byName := map[string][]ent{}
+	talks := map[string]bool{} // contacts with a direct chat
 	for rows.Next() {
 		var cid, network, name, handle, remote string
 		if err = rows.Scan(&cid, &network, &name, &handle, &remote); err != nil {
@@ -446,6 +462,9 @@ func (s *Store) Suggestions(ctx context.Context) ([]model.MergeSuggestion, error
 			return nil, err
 		}
 		e := ent{cid, network, direct[[2]string{network, remote}]}
+		if len(e.accounts) > 0 {
+			talks[cid] = true
+		}
 		if p := normalizePhone(readableHandle(network, remote, handle)); p != "" {
 			byPhone[p] = append(byPhone[p], e)
 		}
@@ -467,12 +486,18 @@ func (s *Store) Suggestions(ctx context.Context) ([]model.MergeSuggestion, error
 	_ = drows.Close()
 
 	const sameName = "Same name on both networks"
+	const limit = 50
 	seen := map[string]bool{}
-	var out []model.MergeSuggestion
-	add := func(groups map[string][]ent, reason string) {
-		keys := make([]string, 0, len(groups))
-		for k := range groups {
-			keys = append(keys, k)
+	out := []model.MergeSuggestion{}
+	add := func(groups map[string][]ent, reason string, chats int) {
+		if len(out) == limit {
+			return
+		}
+		var keys []string
+		for k, group := range groups {
+			if len(group) > 1 {
+				keys = append(keys, k)
+			}
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
@@ -480,7 +505,7 @@ func (s *Store) Suggestions(ctx context.Context) ([]model.MergeSuggestion, error
 			for i := 0; i < len(g); i++ {
 				for j := i + 1; j < len(g); j++ {
 					a, b := g[i], g[j]
-					if !mayBeOne(a, b) {
+					if b2i(talks[a.contact])+b2i(talks[b.contact]) != chats || !mayBeOne(a, b) {
 						continue
 					}
 					x, y := a.contact, b.contact
@@ -497,17 +522,17 @@ func (s *Store) Suggestions(ctx context.Context) ([]model.MergeSuggestion, error
 						why = "Same name on two of your accounts"
 					}
 					out = append(out, model.MergeSuggestion{ID: id, ContactIDs: [2]string{x, y}, Reason: why})
+					if len(out) == limit {
+						return
+					}
 				}
 			}
 		}
 	}
-	add(byPhone, "Same phone number")
-	add(byName, sameName)
-	if out == nil {
-		out = []model.MergeSuggestion{}
-	}
-	if len(out) > 50 {
-		out = out[:50]
+	// Two chats that can become one matter most, and must not fall off behind people from groups.
+	for chats := 2; chats >= 0; chats-- {
+		add(byPhone, "Same phone number", chats)
+		add(byName, sameName, chats)
 	}
 	return out, nil
 }

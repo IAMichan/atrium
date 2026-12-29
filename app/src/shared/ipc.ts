@@ -441,12 +441,25 @@ export type ThemeMode = 'system' | 'light' | 'dark'
 /** All "#rrggbb". */
 export interface WindowColors {
   page: string
-  bar: string
   symbols: string
 }
 
+/** A screen or window that can be shared in a call. */
+export interface ShareSource {
+  id: string
+  kind: 'screen' | 'window'
+  name: string
+  /** What is on it now, as a data address. Empty when it could not be seen. */
+  picture: string
+}
+
+/** Given to the page when the system manages the windows, so it draws no title bar. */
+export const NO_TITLE_BAR = '--atrium-no-title-bar'
+
 export interface AtriumBridge {
   platform: string
+  /** False where the system manages the windows, such as on Hyprland. */
+  titleBar: boolean
   getAppVersion(): Promise<string>
   getConnection(): Promise<CoreConnection>
   restartCore(): Promise<void>
@@ -455,6 +468,13 @@ export interface AtriumBridge {
   onCoreStatus(listener: (status: CoreStatus) => void): () => void
   openLoginWindow(params: LoginWindowParams): Promise<LoginWindowResult>
   setBadgeCount(count: number): void
+  /**
+   * What can be shared in a call. Null when the system itself asks that. Not in an older desktop
+   * shell, which cannot share.
+   */
+  shareSources?(): Promise<ShareSource[] | null>
+  /** The next request for a screen gets this one. Only once, and not for long. */
+  chooseShare?(id: string): Promise<void>
   /** Whether somebody uses this computer now, also when they work in another app. */
   atComputer(): Promise<boolean>
   /** The computer was locked or went to sleep. Not in an older desktop shell. */
@@ -628,6 +648,8 @@ export const IPC = {
   coreStatus: 'atrium:core-status',
   openLoginWindow: 'atrium:open-login-window',
   setBadgeCount: 'atrium:set-badge-count',
+  shareSources: 'atrium:share-sources',
+  chooseShare: 'atrium:choose-share',
   atComputer: 'atrium:at-computer',
   inFront: 'atrium:in-front',
   mouseHere: 'atrium:mouse-here',

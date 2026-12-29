@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { Tick } from '@/components/Tick'
 import type { CalendarOverview } from '@/api/calendar'
 import { getClient } from '@/api/session'
 import { Popover } from '@/components/Popover'
@@ -50,6 +51,7 @@ import { NextUp } from './NextUp'
 import { RequestsButton } from './Requests'
 import { useCalendarLook } from './useLook'
 import { WeekStrip } from './WeekStrip'
+import { YearGrid } from './YearGrid'
 
 const VIEWS: { value: CalendarView; label: string; key: string }[] = [
   { value: 'day', label: 'Day', key: 'd' },
@@ -113,7 +115,8 @@ export function CalendarPage() {
   const waiting = useCalendar((s) => s.waiting)
   const today = startOfDay(useNow())
   const view = chosen ?? (phone ? 'two' : 'week')
-  const { go } = useCalendar.getState()
+  const inYear = useCalendar((s) => s.year)
+  const { go, showYear } = useCalendar.getState()
   const step = useCallback(
     (by: -1 | 1) =>
       useCalendar.getState().go(view === 'month' ? monthStart(at, by) : movedBy(view, at, by)),
@@ -208,8 +211,23 @@ export function CalendarPage() {
       </main>
     )
 
-  const outside = to <= overview.from || from >= overview.to
   const writable = overview.calendars.some((c) => !c.read_only)
+  if (phone && view === 'month' && inYear)
+    return (
+      <main className="page cal-page">
+        <section className="cal-main" aria-label="Calendar">
+          <YearGrid at={at} today={today} first={look.week.first} />
+          <Dock
+            today={today}
+            overview={overview}
+            onToday={() => showYear(Date.now())}
+            onNew={writable ? () => newEvent(day) : undefined}
+          />
+        </section>
+      </main>
+    )
+
+  const outside = to <= overview.from || from >= overview.to
   const [main, extra] = titleFor(view, at, days, phone)
   const down = view === 'month'
   const [Earlier, Later] = down ? [ChevronUp, ChevronDown] : [ChevronLeft, ChevronRight]
@@ -230,12 +248,12 @@ export function CalendarPage() {
       )}
       <section className="cal-main" aria-label="Calendar">
         <header className="cal-head">
-          {phone && !down && (
+          {phone && (
             <button
               type="button"
               className="icon-btn cal-round cal-back"
-              aria-label="Month"
-              onClick={() => go(at, 'month')}
+              aria-label={down ? 'Year' : 'Month'}
+              onClick={() => (down ? showYear(at) : go(at, 'month'))}
             >
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
@@ -393,6 +411,7 @@ export function CalendarPage() {
                       ) : (
                         <span className="hint">{key.toUpperCase()}</span>
                       )}
+                      <Tick />
                     </button>
                   ))
                 }
@@ -491,6 +510,7 @@ function Dock({
       <button type="button" className="cal-dock-today" aria-label="Today" onClick={onToday}>
         <small>{weekday.format(today)}</small>
         <b>{new Date(today).getDate()}</b>
+        <Tick />
       </button>
       <div className="cal-dock-bar">
         <Popover

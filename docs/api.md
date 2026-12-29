@@ -369,7 +369,9 @@ A contact is one person, merged across networks: `{id, display_name, avatar_url?
 | `POST /v1/contacts/{id}/unmerge` | `{account_id?, remote_id}` | `{contact, split}`: what is left and the new contact. |
 | `GET /v1/contacts/suggestions` | | List of `{id, contact_ids: [a, b], reason}`. |
 | `POST /v1/contacts/suggestions/{id}/dismiss` | | `204`. |
-| `GET /v1/search` | query `q`, `limit` (default 30, at most 100), `chat_ids` | `{chats, contacts, messages}`. Messages are also found by what is said in their voice messages. |
+| `GET /v1/search` | query `q`, `limit` (default 30, at most 100), `chat_ids`, `contacts` (default true) | `{chats, contacts, messages}`. Set `contacts=false` to skip the contact lookup and return an empty contacts list. Messages are also found by what is said in their voice messages. |
+
+Everybody in a group is a contact too. When there are more contacts than `limit` and there is no `q`, those with a direct chat go first.
 
 Search reads filters from `q`: `from:sanne`, `in:whatsapp`, `has:photo` (also `video`, `audio`, `file`, `link`), `before:2026-01-31` and `after:2026-01-31`. Put values with spaces in double quotes. Anything else is plain text. With `chat_ids` (at most 20) only messages of those chats are searched and `chats` and `contacts` are empty. Closing the connection stops the search.
 
@@ -386,7 +388,7 @@ Voice and video calls with one person, where `capabilities.call` and `capabiliti
 | `POST /v1/chats/{id}/call` | `{client, video?}` | The `Call`. It rings at the other person. `409 in_call` when this client has a call already. |
 | `POST /v1/calls/{id}/answer` | `{client}` | The `Call`. `409 call_elsewhere` when another client was first, `410 call_over` when it is over. |
 | `POST /v1/calls/{id}/hangup` | `{client}` | `204`. Hangs up, or declines a call that rings. |
-| `PATCH /v1/calls/{id}` | `{client, muted?, camera?}` | `204`. Tells the other person that the microphone or the camera is on or off. |
+| `PATCH /v1/calls/{id}` | `{client, muted?, camera?, screen?}` | `204`. Tells the other person that the microphone or the camera is on or off, or that the picture is a shared screen. A screen goes in the place of the camera, so send `camera: true` with `screen: true`. |
 | `GET /v1/calls/{id}/media` | query `client`, `acked` | What came in since the last time, as frames. It waits up to 10 seconds, so ask again right away. A client that stops asking for 20 seconds has hung up. |
 | `POST /v1/calls/{id}/media` | query `client`, frames | `204`. At most 4 MB. |
 

@@ -186,6 +186,25 @@ func TestSameNumberIsOneIdentity(t *testing.T) {
 	}
 }
 
+func TestSuggestionLimitAfterDismissals(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	for i := range 8 {
+		dm(t, s, "whatsapp", fmt.Sprintf("w%d", i), "  Joës  \t Doe ")
+		dm(t, s, "signal", fmt.Sprintf("s%d", i), "Joes Doe")
+	}
+	first := must[[]model.MergeSuggestion](t)(s.Suggestions(ctx))
+	if len(first) != 50 {
+		t.Fatalf("got %d suggestions", len(first))
+	}
+	if err := s.DismissSuggestion(ctx, first[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	next := must[[]model.MergeSuggestion](t)(s.Suggestions(ctx))
+	if len(next) != 50 || next[0].ID != first[1].ID {
+		t.Fatalf("did not fill the page in order: %v", next)
+	}
+}
+
 // Two accounts on one network can know one person by different IDs.
 func TestSuggestsAcrossAccountsOfOneNetwork(t *testing.T) {
 	s, ctx := open(t), context.Background()
@@ -204,6 +223,26 @@ func TestSuggestsAcrossAccountsOfOneNetwork(t *testing.T) {
 	}
 	if ids := got[0].ContactIDs; ids != [2]string{one, two} && ids != [2]string{two, one} {
 		t.Errorf("suggested %v", ids)
+	}
+}
+
+// Everybody in a group is a contact. They must not push out the people the user writes with.
+func TestPeopleWithAChatComeBeforeOthers(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	for i := range 60 {
+		for _, network := range []string{"whatsapp", "slack"} {
+			id := fmt.Sprintf("member%d", i)
+			must[string](t)(s.UpsertIdentity(ctx, IdentityInput{Network: network, RemoteID: id, Name: fmt.Sprintf("Anna Member%d", i)}))
+		}
+	}
+	one, two := dm(t, s, "linkedin", "zoe-1", "Zoe Young"), dm(t, s, "whatsapp", "zoe-2", "Zoe Young")
+	got := must[[]*model.Contact](t)(s.ListContacts(ctx, "", 3))
+	if len(got) != 3 || got[0].DisplayName != "Anna Member0" || got[1].DisplayName != "Zoe Young" || got[2].DisplayName != "Zoe Young" {
+		t.Errorf("contacts: %+v", got)
+	}
+	first := must[[]model.MergeSuggestion](t)(s.Suggestions(ctx))[0].ContactIDs
+	if first != [2]string{one.ContactID, two.ContactID} && first != [2]string{two.ContactID, one.ContactID} {
+		t.Errorf("suggested %v first", first)
 	}
 }
 
@@ -437,5 +476,23 @@ func TestAnAnswerHasTheFileItIsAbout(t *testing.T) {
 		case want != "" && (a == nil || a.URL != want || a.RetryRef != ""):
 			t.Errorf("%s: got %+v, want %s", about, a, want)
 		}
+	}
+}
+
+// A network can send a message before it tells who wrote it: the list then takes the name that came later.
+func TestTheListNamesWhoWroteLast(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "slack", "bob", "Bob")
+	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, SenderID: "t1-u2", SenderName: "t1-u2", Text: "hi", Timestamp: 1000})
+	name := func() string {
+		t.Helper()
+		return must[*model.Chat](t)(s.GetChat(ctx, c.ID)).LastMessage.SenderName
+	}
+	if got := name(); got != "t1-u2" {
+		t.Errorf("before it is known: %q", got)
+	}
+	must[string](t)(s.UpsertIdentity(ctx, IdentityInput{Network: "slack", RemoteID: "t1-u2", AccountID: c.AccountID, Name: "GitHub (bot)"}))
+	if got := name(); got != "GitHub (bot)" {
+		t.Errorf("after: %q", got)
 	}
 }

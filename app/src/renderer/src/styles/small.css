@@ -1305,6 +1305,7 @@
     right: 12px;
     bottom: calc(var(--rail-bar) + 4px);
     left: 12px;
+    align-items: stretch;
     width: auto;
     max-width: none;
   }
@@ -1642,14 +1643,6 @@
   .msg,
   .msg :is(button, a, label) {
     touch-action: pan-y pinch-zoom;
-  }
-
-  .msg .msg-body {
-    transition: transform var(--dur) var(--ease);
-  }
-
-  .msg[data-swipe] .msg-body {
-    transition: none;
   }
 
   .row-wrap .row {

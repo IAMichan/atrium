@@ -1,12 +1,12 @@
 import { CalendarDays, MapPin, Sparkles, Text, TriangleAlert, Video } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Tick } from '@/components/Tick'
 import type { Calendar, CalendarDraft, CalendarItem } from '@/api/calendar'
 import { dayKey, shownItems } from '@/lib/agenda'
 import { colorOfCalendar, colorOfEvent } from '@/lib/eventColor'
 import { keepSource, sourceOf, type EventSource } from '@/lib/eventSource'
 import { clashes } from '@/lib/freeTime'
 import { dayOf } from '@/lib/invite'
-import { copiesOf, mergeEvents } from '@/lib/mergeEvents'
 import { formOf, moveForm, problemOf, ruleOf, type RepeatForm } from '@/lib/repeats'
 import { addDays, startOfDay } from '@/lib/time'
 import { readTyped } from '@/lib/typedEvent'
@@ -325,6 +325,7 @@ export function EditEvent({
               checked={allDay}
               onChange={(e) => setAllDay(e.target.checked)}
             />
+            <Tick />
           </label>
           {!allDay && (
             <Clashes start={moment(day, time)} end={moment(lastDay, endTime)} event={event} />
@@ -441,12 +442,8 @@ function Clashes({ start, end, event }: { start: number; end: number; event?: Ca
   }, [day])
   const found = useMemo(() => {
     if (!(end > start)) return []
-    const own = new Set(event ? copiesOf(event).map((e) => e.id) : [])
-    return clashes(
-      mergeEvents(shownItems(months, waiting, calendars ?? [], start, end), choices),
-      { start, end },
-      own,
-    )
+    const events = shownItems(months, waiting, calendars ?? [], start, end)
+    return clashes(events, { start, end }, choices, event)
   }, [months, waiting, calendars, choices, start, end, event])
   if (found.length === 0) return null
   const more = found.length - 2

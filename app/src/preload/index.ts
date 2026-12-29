@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'ele
 import type { Language } from '../shared/languages'
 import {
   IPC,
+  NO_TITLE_BAR,
   type AtriumBridge,
   type CoreStatus,
   type LoginWindowParams,
@@ -23,6 +24,7 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 const bridge: AtriumBridge = {
   platform: process.platform,
+  titleBar: !process.argv.includes(NO_TITLE_BAR),
   getAppVersion: () => ipcRenderer.invoke(IPC.getAppVersion),
   getConnection: () => ipcRenderer.invoke(IPC.getConnection),
   restartCore: () => ipcRenderer.invoke(IPC.restartCore),
@@ -30,6 +32,8 @@ const bridge: AtriumBridge = {
   onCoreStatus: (listener) => subscribe<CoreStatus>(IPC.coreStatus, listener),
   openLoginWindow: (params: LoginWindowParams) => ipcRenderer.invoke(IPC.openLoginWindow, params),
   setBadgeCount: (count: number) => ipcRenderer.send(IPC.setBadgeCount, count),
+  shareSources: () => ipcRenderer.invoke(IPC.shareSources),
+  chooseShare: (id) => ipcRenderer.invoke(IPC.chooseShare, id),
   atComputer: () => ipcRenderer.invoke(IPC.atComputer),
   onComputerLock: (listener) => subscribe<void>(IPC.computerLock, listener),
   setLocked: (on) => ipcRenderer.send(IPC.setLocked, on),

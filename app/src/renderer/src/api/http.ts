@@ -576,8 +576,12 @@ export function createHttpClient(
     answerCall: (id: string, client: string) => post<Call>(call(id, '/answer'), { client }),
     /** Also declines a call that rings. */
     hangUpCall: (id: string, client: string) => post<void>(call(id, '/hangup'), { client }),
-    setCall: (id: string, client: string, body: { muted?: boolean; camera?: boolean }) =>
-      patch<void>(call(id), { client, ...body }),
+    /** A screen goes where the camera goes, so with `screen` comes `camera`. */
+    setCall: (
+      id: string,
+      client: string,
+      body: { muted?: boolean; camera?: boolean; screen?: boolean },
+    ) => patch<void>(call(id), { client, ...body }),
     /** Waits until there is sound, a picture or a signal. Empty when there was none for a while. */
     callMedia: async (id: string, client: string, acked: number, signal: AbortSignal) =>
       (await raw('GET', call(id, '/media'), { query: { client, acked }, signal })).arrayBuffer(),
@@ -624,10 +628,20 @@ export function createHttpClient(
 
     search: (
       q: string,
-      options: { limit?: number; chatIds?: string[]; signal?: AbortSignal } = {},
+      options: {
+        limit?: number
+        chatIds?: string[]
+        contacts?: boolean
+        signal?: AbortSignal
+      } = {},
     ) =>
       request<SearchResult>('GET', '/v1/search', {
-        query: { q, limit: options.limit ?? 30, chat_ids: options.chatIds?.join(',') },
+        query: {
+          q,
+          limit: options.limit ?? 30,
+          chat_ids: options.chatIds?.join(','),
+          contacts: options.contacts === false ? 'false' : undefined,
+        },
         signal: options.signal,
       }),
 

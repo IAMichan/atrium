@@ -1,4 +1,7 @@
 import type { Chat, Message, NetworkID } from '@/api/types'
+import { chatList } from './chatList'
+
+export { isStatusChat } from './chatList'
 
 /** WhatsApp and Instagram show an update for a day. */
 export const STATUS_TTL_MS = 24 * 60 * 60_000
@@ -16,22 +19,8 @@ export interface StatusGroup {
   firstNew: number
 }
 
-/** The chat a network uses to collect updates: not a conversation, so it stays out of the inbox. */
-export const isStatusChat = (chat: Pick<Chat, 'kind'>): boolean => chat.kind === 'status'
-
-let found: { chats: Record<string, Chat>; ids: string[] } | undefined
-
-/**
- * The chats that hold statuses. Every part that shows them asks this at every change of the store,
- * so it only goes through all the chats when those changed.
- */
 export function statusChatIds(chats: Record<string, Chat>): string[] {
-  if (found?.chats !== chats) {
-    const ids: string[] = []
-    for (const id in chats) if (chats[id] && isStatusChat(chats[id])) ids.push(id)
-    found = { chats, ids }
-  }
-  return found.ids
+  return chatList(chats).statuses
 }
 
 /** The times in `seen` that are later than what is known. */
@@ -40,6 +29,17 @@ export const newerSeen = (
   seen: Record<string, number>,
 ): Record<string, number> =>
   Object.fromEntries(Object.entries(seen).filter(([id, at]) => at > (known[id] ?? 0)))
+
+/** The networks that have updates, by ID, with how many people posted something new there. */
+export function statusNetworks(groups: StatusGroup[]): { id: NetworkID; fresh: number }[] {
+  const fresh = new Map<NetworkID, number>()
+  for (const g of groups) {
+    fresh.set(g.network, (fresh.get(g.network) ?? 0) + (g.firstNew >= 0 ? 1 : 0))
+  }
+  return [...fresh]
+    .map(([id, count]) => ({ id, fresh: count }))
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+}
 
 /** One group per person: your own first, then people with something new, then the rest. */
 export function groupStatuses(

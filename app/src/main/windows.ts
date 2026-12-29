@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { app, BrowserWindow, nativeTheme, screen, webContents, type WebContents } from 'electron'
 import { READER_ORIGIN } from '../shared/csp'
-import { IPC, type WindowColors } from '../shared/ipc'
+import { IPC, NO_TITLE_BAR, type WindowColors } from '../shared/ipc'
 import { loadImage } from './assets'
 import { readJson, writeJsonSync } from './jsonFile'
 import { APP_ORIGIN } from './protocol'
@@ -10,6 +10,7 @@ import { guardPage } from './pageGuard'
 import { reveal } from './reveal'
 import { lockDownNavigation } from './security'
 import { fitBounds, nextRequest, parseBounds, type SavedBounds } from './util/bounds'
+import { managesWindows } from './util/linux'
 import {
   MAX_PAGE_WINDOWS,
   pageQuery,
@@ -21,6 +22,7 @@ import {
 
 const isMac = process.platform === 'darwin'
 const TITLEBAR_HEIGHT = 36
+const hasTitleBar = !managesWindows(process.platform, process.env)
 const SAVE_DELAY_MS = 400
 /** Where each next conversation window lands, so they do not hide one another. */
 const CASCADE = 28
@@ -51,12 +53,12 @@ export interface WindowsOptions {
   onSessionEnd: () => void
 }
 
-/** What the page says its colours are; null for anything else than three colours. */
+/** What the page says its colours are; null for anything else than two colours. */
 export function windowColors(value: unknown): WindowColors | null {
   if (typeof value !== 'object' || value === null) return null
-  const { page, bar, symbols } = value as Record<string, unknown>
+  const { page, symbols } = value as Record<string, unknown>
   const ok = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
-  return ok(page) && ok(bar) && ok(symbols) ? { page, bar, symbols } : null
+  return ok(page) && ok(symbols) ? { page, symbols } : null
 }
 
 const inSight = (win: BrowserWindow): boolean =>
@@ -66,16 +68,12 @@ const inSight = (win: BrowserWindow): boolean =>
 let colors: WindowColors | null = null
 
 function chrome(): { background: string; color: string; symbolColor: string; height: number } {
-  if (colors)
-    return {
-      background: colors.page,
-      color: colors.bar,
-      symbolColor: colors.symbols,
-      height: TITLEBAR_HEIGHT,
-    }
-  return nativeTheme.shouldUseDarkColors
-    ? { background: '#0F1115', color: '#14171C', symbolColor: '#B3B9C4', height: TITLEBAR_HEIGHT }
-    : { background: '#FFFFFF', color: '#F7F7F8', symbolColor: '#4B5160', height: TITLEBAR_HEIGHT }
+  const standard = nativeTheme.shouldUseDarkColors
+    ? { page: '#0F1115', symbols: '#B3B9C4' }
+    : { page: '#FFFFFF', symbols: '#4B5160' }
+  const { page, symbols } = colors ?? standard
+  // Nothing behind the window buttons: the page is there (styles/titlebar.css).
+  return { background: page, color: '#00000000', symbolColor: symbols, height: TITLEBAR_HEIGHT }
 }
 
 function installZoomKeys(win: BrowserWindow): void {
@@ -236,7 +234,8 @@ export class Windows {
     if (isMac) return
     const { background, ...overlay } = chrome()
     for (const win of this.all()) {
-      win.setTitleBarOverlay(overlay)
+      // Throws for a window that was made without one.
+      if (hasTitleBar) win.setTitleBarOverlay(overlay)
       win.setBackgroundColor(background)
     }
   }
@@ -292,10 +291,11 @@ export class Windows {
       icon: isMac ? undefined : loadImage('icon.png'),
       backgroundColor: background,
       titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-      titleBarOverlay: isMac ? undefined : overlay,
+      titleBarOverlay: isMac || !hasTitleBar ? undefined : overlay,
       trafficLightPosition: { x: 14, y: 11 },
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
+        additionalArguments: hasTitleBar ? [] : [NO_TITLE_BAR],
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,

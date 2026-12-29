@@ -17,6 +17,7 @@ import { serveReader } from './inlineReader'
 import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
 import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
+import { ShareScreen } from './shareScreen'
 import { Shared } from './shared'
 import { SnapchatHost } from './snapchat/host'
 import { TrayIcon } from './tray'
@@ -165,6 +166,8 @@ if (installerBusyNow()) {
     })
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     hardenDefaultSession(!!devOrigin, origins)
+    const shareScreen = new ShareScreen(origins)
+    shareScreen.start()
     serveApp(join(__dirname, '../renderer'), serveReader)
     registerIpc({
       core,
@@ -176,6 +179,7 @@ if (installerBusyNow()) {
       mailWeb,
       mailto,
       shared,
+      shareScreen,
       origins,
     })
     const menu = (): void => installMenu(() => windows.mainWindow, !!devOrigin)

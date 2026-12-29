@@ -115,7 +115,38 @@ try {
   })
 
   await step('the reply arrives', async () => {
-    await page.waitFor(`document.body.innerText.includes('automatic demo reply')`, 15_000)
+    // In the chat itself: the list of chats can show it a moment earlier.
+    await page.waitFor(
+      `[...document.querySelectorAll('.thread [data-message]')].some(m => m.innerText.includes('automatic demo reply'))`,
+      15_000,
+    )
+  })
+
+  await step('message actions appear on focus and hover', async () => {
+    const messages = `[...document.querySelectorAll('.thread [data-message]')]`
+    const more = `.msg-actions button[aria-label="More"]`
+    const sent = `${messages}.find(m => m.innerText.includes(${JSON.stringify(text)}))`
+    await page.evaluate(`${sent}.focus({ preventScroll: true })`)
+    await page.waitFor(
+      `document.querySelector('[data-message]:focus ${more}')?.checkVisibility({ visibilityProperty: true })`,
+    )
+    const reply = `${messages}.findLast(m => m.innerText.includes('automatic demo reply'))`
+    // A new message still moves while the chat scrolls to it, so point at where it is now.
+    const shown = `(() => {
+      const row = ${reply}
+      return row?.matches(':hover') &&
+        row.querySelector('${more}')?.checkVisibility({ visibilityProperty: true })
+    })()`
+    const end = Date.now() + 10_000
+    while (!(await page.evaluate(`!!${shown}`))) {
+      assert(Date.now() < end, 'The actions of the reply did not appear on hover')
+      const point = await page.evaluate(`(() => {
+        const box = ${reply}?.getBoundingClientRect()
+        return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      })()`)
+      if (point) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+      await page.sleep(50)
+    }
   })
 
   await step('Esc closes the chat and keeps the draft', async () => {
@@ -239,7 +270,14 @@ try {
     await page.click('.mail-boxes .box-row', 'Work')
     await page.waitFor(`document.querySelectorAll('.mail-row').length >= 5`)
     await page.click('.mail-row', 'Your order is ready')
-    await page.waitFor(`document.querySelector('iframe.mail-frame')`)
+    await page.waitFor(`document.querySelector('iframe.mail-frame')?.style.height`)
+    // The keys go to the frame after a click in the mail; Escape still closes it.
+    await page.click('iframe.mail-frame')
+    await page.waitFor(`document.activeElement?.matches('iframe.mail-frame')`)
+    await page.key('Escape')
+    await page.waitFor(
+      `!document.querySelector('iframe.mail-frame') && document.querySelector('.mail-list')`,
+    )
     await page.click('.mail-row', 'Notes of Monday')
     await page.waitFor(
       `document.querySelector('.mail-text')?.innerText.includes('two more photos')`,

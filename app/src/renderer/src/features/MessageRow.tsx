@@ -1,5 +1,6 @@
 import { ReactionEmoji } from '@/components/ReactionEmoji'
 import { reactionName } from '@/lib/customEmoji'
+import { glide, setGlide, shiftOf } from '@/lib/glide'
 import { haptic } from '@/lib/haptics'
 import { t3Installed, useT3 } from '@/lib/t3'
 import { MessagesSquare, MoreHorizontal } from 'lucide-react'
@@ -145,6 +146,9 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const sender = useRef<HTMLButtonElement>(null)
   const [card, setCard] = useState(false)
   const [menu, setMenu] = useState<MenuState | null>(null)
+  // The floating actions do not take up room. Mount them on first use and
+  // keep them while the row lives so moving focus into the toolbar is safe.
+  const [hasToolbar, setHasToolbar] = useState(false)
   const [translation, setTranslation] = useState<Translation | null>(null)
   const [reacted, setReacted] = useReacted(row)
 
@@ -334,12 +338,21 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     act({ action: gesture }, { x: event.clientX, y: event.clientY })
   }
 
-  const showSwipe = (offset: number): void => {
+  const swipeEnd = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(swipeEnd.current), [])
+  const showSwipe = (offset: number, speed = 0): void => {
     const el = row.current
     if (!el) return
+    clearTimeout(swipeEnd.current)
+    if (offset === 0) {
+      if (!el.dataset.swipe) return
+      const way = glide(-shiftOf(el.querySelector('.msg-body')), speed)
+      setGlide(el, way)
+      el.dataset.swipe = 'back'
+      swipeEnd.current = setTimeout(() => delete el.dataset.swipe, way.ms)
+    } else el.dataset.swipe = Math.abs(offset) >= SWIPE_AT ? 'ready' : 'on'
     el.style.setProperty('--swipe', `${offset}px`)
-    if (offset === 0) delete el.dataset.swipe
-    else el.dataset.swipe = Math.abs(offset) >= SWIPE_AT ? 'ready' : 'on'
+    el.style.setProperty('--near', String(Math.min(1, Math.abs(offset) / SWIPE_AT)))
   }
   const latestCanDo = useRef(canDo)
   useEffect(() => {
@@ -422,6 +435,10 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       aria-label={`${who}, ${formatClock(m.timestamp)}`}
       tabIndex={-1}
       data-message={m.id}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setHasToolbar(true)
+      }}
+      onFocus={() => setHasToolbar(true)}
       onClickCapture={onClickCapture}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
@@ -529,7 +546,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
               m.previews?.slice(0, 2).map((p) => <LinkCard key={p.url} preview={p} />)}
             <BotButtons message={m} />
           </div>
-          {!m.deleted && (settled || m.status === 'failed') && (
+          {(hasToolbar || menu) && !m.deleted && (settled || m.status === 'failed') && (
             <Toolbar
               message={m}
               context={context}

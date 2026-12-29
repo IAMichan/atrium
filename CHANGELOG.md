@@ -45,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Suggestions while you write: in a chat you see in grey how your message could go on, or an answer when you have not typed yet. Tab puts it in the field, Esc hides it, and nothing is sent by itself. Off until you turn on **Suggest the rest of your message** in Settings, AI and speech, because the last messages of the chat then go to the AI you chose without a click ([docs/privacy.md](docs/privacy.md)).
 - AI help with a model on your own computer: Atrium finds the models of Ollama and LM Studio by itself, and you pick one in Settings, AI and speech. What you ask then stays on your computer.
 - AI help with your Claude plan, through the Claude Code that you installed and signed in to yourself. Atrium never sees that sign-in.
+- On a phone the month in the calendar has an arrow back to the whole year. Scroll to another year and tap a month to open it ([docs/calendar.md](docs/calendar.md#use-it)).
+- The Status page can show the stories of one network: choose **WhatsApp** or **Instagram** above them, with how many people have something new there. The viewer and **Mark all as seen** then keep to that network too.
+- Put your mailboxes in groups, such as Work and Private, that you can close: right-click a mailbox and choose **Group**. They sync with your Atrium account, and AI agents can make and change them ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
+- Share a screen or a window in a call on WhatsApp and Telegram, in the app and in the browser, and see what the other person shares. Your screen takes the place of your camera, which comes back when you stop. The browser of a phone cannot share a screen. Not yet tested in a real call.
 - The calendar looks and works like the one of Apple: 2 days beside each other, events that lie on each other with a bar in their colour, a red line for now, and on a phone a week to swipe, round buttons at the bottom and days that move along with your finger ([docs/calendar.md](docs/calendar.md#use-it)).
 - A notification before an event starts, 10 minutes ahead unless you choose something else, with a button to join the meeting ([docs/calendar.md](docs/calendar.md#use-it)).
 - Connect the calendar along with the account: after you connect Microsoft Teams, or add a mailbox of Microsoft, Gmail, iCloud, Fastmail and some others, Atrium offers its calendar too, with the address filled in ([docs/calendar.md](docs/calendar.md#connect-a-calendar)).
@@ -306,7 +310,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Above the days of the calendar the date now comes first and then the name of the day, such as "28 Mon".
 - Short messages in Atrium, such as “Archived” or “Could not reconnect”, look like the cards of new messages: in the colours of your theme, with a button to close them and an icon that tells whether it worked, went wrong or can be undone.
+- Swiping feels smoother everywhere: chats, mail and messages, the days of the calendar, photos and the panels from the bottom go on at the speed of your finger when you let go, and you can take them again while they still move. A photo now follows your finger to the next one ([docs/web.md](docs/web.md#on-a-phone)).
+- The small tick of a phone is now in all of mail and the calendar: archiving, moving, starring and selecting mail, answering an invitation, copying a code, going to other days, choosing days and calendars, and deleting or merging events ([docs/web.md](docs/web.md#on-a-phone)).
 - The settings are shorter and easier to scan. What belongs together is now in one place, what you rarely change is folded under a clear name with what is in it, and a long explanation shows its first sentence with **More** behind it. Labels moved from Writing to **Labels and rules**. Search still finds every setting and opens the part it is in.
 - The menus of chats, messages and mail are shorter and in a fixed order: what you use most on top, the rest under **More**, and leaving or deleting at the bottom. **Rename** and **Merge with another contact** are in **Edit chat**, and **Block** is under **More**. The filter button of the inbox has your accounts under **Show in All chats**.
 - "Edited" now stands under the time in the corner of a message, instead of between the text and the time.
@@ -314,6 +321,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - WhatsApp status updates and Instagram stories open faster in the app and browser. The story you open goes ahead of previews and the next update can load while you watch.
 - A WhatsApp status or Instagram story you look at in Atrium is now seen in WhatsApp and Instagram too, so who posted it can see that you looked. This goes along with your read receipts: if you hide those, nobody is told, as before. Choose **Always** or **Never** under **Show that I looked at stories** in Settings, Privacy.
 - A PDF, Word or Excel file in a mail opens in Atrium itself, over your mail, and no longer in a bare window of its own. Atrium draws a PDF itself now, in mail and in chats, in the app and in the browser: only the pages, with the page you are at, zoom, text to select, links, and a field for the password. **Print or search** opens the reader you had before.
+- Search results appear sooner, especially for common words and large mail archives. The inbox updates faster when messages arrive or you mark everything as read.
 - Mail uses the whole width of a phone. The strip with icons beside your mail is gone. The arrow at the top left, or a second tap on **Mail**, goes to a page with all your mailboxes, and below them the folders of all mailboxes together and of each one, in sections that you can close.
 - On a phone or in a small window you can pull every dialog down by its top to close it, as you already could with menus ([docs/web.md](docs/web.md#on-a-phone)).
 - The side bar shows how many chats and mails are unread, instead of only a dot.
@@ -437,8 +445,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On Windows and Linux there is no empty bar above your chats any more. The page goes on to the top of the window, with the window buttons in the heading of the chat, the mail or the calendar. You move the window by that heading. In a narrow window, with a split screen and in a window that shows its name, the bar stays.
+- On Hyprland, Sway and other systems that manage the windows themselves, Atrium no longer has an empty bar at the top, below the title bar of the system.
+- With more than 1000 contacts you can merge people from the contact details again. Everybody in your groups counts as a contact, and those could push out the people you have a chat with: then the accounts and **Merge with another contact** were missing. Suggestions to merge now also start with people you have a chat with.
+- Changing an event only says that you already have something then when you move it to another time, and no longer because of the same event in another calendar.
+- Messages of bots look better, such as those of GitHub in Slack: tables show as tables, lists as lists, and the fields and the line at the bottom stand by themselves instead of in one long sentence. The list of chats shows bold text in bold, leaves out signs such as `**` and the addresses of links, and says who wrote the last message instead of showing a code.
+- When you called somebody on WhatsApp, they could see and hear you while your screen stayed on “Ringing…”, without their picture and sound. Atrium now tells WhatsApp what a phone tells it too, and shows the picture of the other person as soon as it is there. Pictures that lie on their side are turned the right way.
 - Signing in to Slack on the website works again. It stopped at **Launching** with the name of your workspace, and also did not go on after **use Slack in your browser**.
 - Connecting an account now goes on when you leave the page while the sign-in window is open or Atrium is still connecting. Before, that stopped it without a word and the account never came. Atrium tells you when it is connected, or what went wrong.
+- <kbd>Esc</kbd> now also closes an open mail after you clicked in its text, as it does with a chat.
 - The list of open source notices in Settings, About shows in its place again, not in the corner over the page.
 - <kbd>Ctrl</kbd> <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) now also works on the mail screen: it puts back the mail that you deleted, archived, moved or snoozed last, up to a minute later. In a text that you write it keeps undoing the text.
 - The name that appears next to a button in the side bar is now shown in full: a long name continues on a next line instead of being cut off.
