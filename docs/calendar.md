@@ -20,6 +20,12 @@ Settings, Accounts, **Connect a calendar**.
 Use Calendar by Infaris when you have it: you sign in once and type nothing again. Do not connect the
 same calendar directly as well, or Atrium gets its events twice.
 
+**With another account.** After you connect Microsoft Teams, or add a mailbox of Microsoft, Gmail, iCloud, Fastmail,
+GMX, WEB.DE, Yahoo or AOL, Atrium offers to connect the calendar of that account as well. The meetings of Teams are in
+your Microsoft calendar. The address is filled in, and so is an app password that you just gave for the mail.
+Microsoft asks you to sign in once more, because the calendar has a permission of its own. Nothing is connected
+until you say so, and Atrium does not ask when it has that calendar already, also in Calendar by Infaris.
+
 **Mailboxes from Calendar**, next to that account in Settings, lists the mailboxes you have there. Atrium
 fills in the address. You still sign in once or type the password, because Calendar does not give
 passwords to other programs.
