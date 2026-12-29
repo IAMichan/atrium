@@ -329,6 +329,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Searching your mail now also finds what you threw away, in every mailbox except Gmail on the web. Those mails say **Trash**, or the name of the folder in Outlook on the web. Junk still stays out. The first time Atrium has to read your trash, so it can take a while before everything in it is found ([docs/mail.md](docs/mail.md#search)).
 - On a phone the bar above an open mail only has Back, Reply, Archive, Trash and **More actions**. Everything else, such as Forward, the star, Snooze and moving to a folder, is in that menu ([docs/web.md](docs/web.md#on-a-phone)).
 - A video call asks for your microphone and camera in one question instead of two. When your browser asks again for every call, Atrium tells you once how to allow it for good ([docs/web.md](docs/web.md#what-a-browser-cannot-do)).
 - If you run your own sync server: it can take a new version of Atrium in the browser without a restart, so that connections stay open. It only takes a page that you signed and that belongs to exactly that server. This is off until you set it up ([docs/web.md](docs/web.md#a-new-page-without-a-restart)).

@@ -75,7 +75,8 @@ func (s *Service) SetIndexing(ctx context.Context, on bool) error {
 	return nil
 }
 
-const notThrownAway = `role NOT IN ('junk', 'trash')`
+// notJunk is for the folders that a search goes through.
+const notJunk = `role != 'junk'`
 
 // Indexed is how far one mailbox is.
 type Indexed struct {
@@ -94,11 +95,11 @@ type Indexed struct {
 // Index says how far the mailboxes are that can be searched here completely.
 func (s *Service) Index(ctx context.Context) ([]Indexed, error) {
 	rows, err := s.db.r.QueryContext(ctx, `SELECT m.id, m.name,
-		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+`),
-		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND f.filled_at = 0 AND NOT `+inAllMail+`),
-		(SELECT COALESCE(SUM(f.total), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id AND x.indexed = 0)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`)
+		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notJunk+`),
+		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notJunk+` AND f.filled_at = 0 AND NOT `+inAllMail+`),
+		(SELECT COALESCE(SUM(f.total), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notJunk+` AND NOT `+inAllMail+`),
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notJunk+` AND NOT `+inAllMail+`),
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id AND x.indexed = 0)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notJunk+` AND NOT `+inAllMail+`)
 		FROM mailboxes m WHERE m.kind = 'imap' ORDER BY m.position, m.id`)
 	if err != nil {
 		return nil, err
@@ -125,9 +126,9 @@ func (s *Service) Index(ctx context.Context) ([]Indexed, error) {
 // complete is for folder f: nothing came or went since it was filled, or what came is here too.
 const complete = `(f.filled_total = f.total OR f.total = (SELECT COUNT(*) FROM messages c WHERE c.folder_id = f.id))`
 
-// inAllMail is for folder f of mailbox m: Gmail has everything in All Mail too, so the other
-// folders do not have to be filled there.
-const inAllMail = `(m.provider = 'gmail' AND f.role != 'archive' AND EXISTS (SELECT 1 FROM folders a WHERE a.mailbox_id = m.id AND a.role = 'archive'))`
+// inAllMail is for folder f of mailbox m: Gmail has everything but the trash in All Mail too, so the
+// other folders do not have to be filled there.
+const inAllMail = `(m.provider = 'gmail' AND f.role NOT IN ('archive', 'trash') AND EXISTS (SELECT 1 FROM folders a WHERE a.mailbox_id = m.id AND a.role = 'archive'))`
 
 // wholeFolders are the folders of which everything can be searched here.
 func (d *db) wholeFolders(ctx context.Context, mailboxID string) (map[string]bool, error) {
@@ -209,8 +210,8 @@ func (w *worker) fillIndex(ctx context.Context) (more bool, err error) {
 func (w *worker) nextToFill(ctx context.Context) (*Folder, error) {
 	f, err := scanFolder(w.s.db.r.QueryRowContext(ctx, `SELECT f.id, f.mailbox_id, f.path, f.name, f.role, f.uid_validity, f.unread, f.total
 		FROM folders f JOIN mailboxes m ON m.id = f.mailbox_id
-		WHERE f.mailbox_id = ? AND f.`+notThrownAway+` AND (f.filled_at < ? OR NOT `+complete+`) AND NOT `+inAllMail+`
-		ORDER BY f.filled_at > 0, CASE f.role WHEN 'inbox' THEN 0 WHEN 'archive' THEN 1 WHEN 'sent' THEN 2 WHEN 'drafts' THEN 4 ELSE 3 END, f.total DESC LIMIT 1`,
+		WHERE f.mailbox_id = ? AND f.`+notJunk+` AND (f.filled_at < ? OR NOT `+complete+`) AND NOT `+inAllMail+`
+		ORDER BY f.filled_at > 0, CASE f.role WHEN 'inbox' THEN 0 WHEN 'archive' THEN 1 WHEN 'sent' THEN 2 WHEN 'drafts' THEN 4 WHEN 'trash' THEN 5 ELSE 3 END, f.total DESC LIMIT 1`,
 		w.box.ID, time.Now().Add(-refillAfter).UnixMilli()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -258,7 +259,7 @@ func (w *worker) filled(ctx context.Context, f Folder) error {
 // indexTexts gets the start of the text of a few messages in one folder.
 func (w *worker) indexTexts(ctx context.Context) (more bool, err error) {
 	rows, err := w.s.db.r.QueryContext(ctx, `SELECT `+messageCols+` FROM messages x WHERE x.indexed = 0 AND x.folder_id = (
-			SELECT y.folder_id FROM messages y WHERE y.mailbox_id = ? AND y.indexed = 0 AND y.folder_id IN (SELECT id FROM folders WHERE mailbox_id = ? AND `+notThrownAway+`) ORDER BY y.sort DESC LIMIT 1)
+			SELECT y.folder_id FROM messages y WHERE y.mailbox_id = ? AND y.indexed = 0 AND y.folder_id IN (SELECT id FROM folders WHERE mailbox_id = ? AND `+notJunk+`) ORDER BY y.sort DESC LIMIT 1)
 		ORDER BY x.sort DESC LIMIT ?`, w.box.ID, w.box.ID, textBatch)
 	if err != nil {
 		return false, err

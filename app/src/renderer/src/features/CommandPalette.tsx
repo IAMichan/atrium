@@ -557,6 +557,7 @@ export function CommandPalette() {
               </span>
             )}
           </span>
+          {m.in_trash && <span className="palette-hint">Trash</span>}
           <span className="palette-hint">{formatRelative(m.date, now)}</span>
         </>
       ),

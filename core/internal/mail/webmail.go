@@ -298,6 +298,10 @@ func (s *Service) WebDone(ctx context.Context, mailboxID, key string, change Job
 		// Where it went is read again with that folder.
 		_, err = s.db.w.ExecContext(ctx, `DELETE FROM web_lines WHERE mailbox_id = ? AND key = ?`, mailboxID, key)
 	}
+	if err == nil && action == JobTrash {
+		// One more in the trash, so that its top is read again soon and a search finds it there.
+		_, err = s.db.w.ExecContext(ctx, `UPDATE web_folders SET total = total + 1 WHERE mailbox_id = ? AND role = ? AND total >= 0`, mailboxID, RoleTrash)
+	}
 	if err == nil && action == JobMove && change.Folder == RoleInbox {
 		err = s.comeBack(ctx, mailboxID, key)
 	}

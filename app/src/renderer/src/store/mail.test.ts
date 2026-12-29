@@ -300,6 +300,13 @@ describe('changing mail', () => {
     await get().moveMail(['m1'], { role: 'inbox' })
     expect(api.move).not.toHaveBeenCalled()
   })
+
+  it('does not throw away again what a search found in the trash', async () => {
+    const found = mail(9, { mailbox_id: 'b9', folder_id: 'f-far', in_trash: true })
+    get().adoptMail([found])
+    await get().moveMail(['m9'], { role: 'trash' })
+    expect(api.move).not.toHaveBeenCalled()
+  })
 })
 
 describe('putting mail off', () => {

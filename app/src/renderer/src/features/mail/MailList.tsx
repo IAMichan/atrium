@@ -705,6 +705,7 @@ const Row = memo(function Row({ id, tabbable, mixed, onMenu }: RowProps) {
   if (!m) return <div className="row-wrap mail-row-wrap" />
   const name = rowName(m, box)
   const subject = m.subject || 'No subject'
+  const foundIn = m.folder?.split(' > ').at(-1) || (m.in_trash ? 'Trash' : '')
 
   const onClick = (event: MouseEvent): void => {
     const s = useStore.getState()
@@ -780,9 +781,9 @@ const Row = memo(function Row({ id, tabbable, mixed, onMenu }: RowProps) {
           </span>
           <span className="row-line">
             <span className="mail-subject truncate">{subject}</span>
-            {m.folder && !inRole && (
-              <span className="mail-found-in truncate" title={m.folder}>
-                <bdi>{m.folder.split(' > ').at(-1)}</bdi>
+            {foundIn && !inRole && (
+              <span className="mail-found-in truncate" title={m.folder || foundIn}>
+                <bdi>{foundIn}</bdi>
               </span>
             )}
           </span>

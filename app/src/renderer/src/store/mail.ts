@@ -1600,7 +1600,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       const role = 'role' in to ? to.role : to.folder.role
       const inTarget = (m: MailMessage): boolean => {
         const from = messageFolder(m, start.folders[m.mailbox_id])
-        if ('role' in to) return from?.role === to.role
+        if ('role' in to) return (from?.role ?? (m.in_trash ? 'trash' : undefined)) === to.role
         return (
           m.mailbox_id !== to.folder.mailbox_id ||
           (m.web ? (m.folder ?? from?.id) : m.folder_id) === to.folder.id
