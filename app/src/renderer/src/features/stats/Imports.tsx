@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { getClient } from '@/api/session'
 import type { HistoryImport } from '@/api/types'
 import { NetworkBadge, useNetwork } from '@/components/NetworkBadge'
-import { displayName } from '@/lib/files'
-import { histories, isImporting } from '@/lib/history'
+import { chatName, histories, isImporting } from '@/lib/history'
 import { t } from '@/lib/i18n'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { num } from '@/lib/stats'
@@ -128,7 +127,7 @@ function ImportRow({ history: h }: { history: HistoryImport }) {
             {h.waiting === 1 ? '1 message to go' : t('{0} messages to go', num(h.waiting))}
           </span>
         )}
-        {on && h.chat && <span className="truncate">{displayName(h.chat)}</span>}
+        {on && h.chat && <span className="truncate">{t('Now: {0}', chatName(h.chat))}</span>}
       </p>
     </div>
   )

@@ -2537,6 +2537,7 @@
   "{0} was removed": "{0} wurde entfernt",
   "{0} works in “{1}” now": "{0} läuft jetzt in „{1}“",
   "Now in “{0}”: {1}": "Jetzt in „{0}“: {1}",
+  "Now: {0}": "Jetzt: {0}",
   "{0} was signed out": "{0} wurde abgemeldet",
   "{0} {1} will be read.": "Die KI liest dann {0} {1}.",
   "{0}, after {1}": "{0}, {1} später",
