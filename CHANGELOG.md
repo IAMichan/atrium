@@ -42,8 +42,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Many more keyboard shortcuts. <kbd>G</kbd> and then a letter goes to a page: <kbd>A</kbd> for the calendar, <kbd>M</kbd> for mail, <kbd>D</kbd> for Today and <kbd>C</kbd> for the chats. On the message you point at, <kbd>Ctrl</kbd> <kbd>C</kbd> copies the photo, <kbd>O</kbd> opens it and <kbd>D</kbd> saves it. There are keys for a new mail, a new event and the next event as well. Press <kbd>?</kbd> for all of them, now with those of mail, the calendar and photos; most can be changed in Settings, Actions and shortcuts.
+- **Edit chat**: <kbd>Ctrl</kbd> <kbd>T</kbd> (<kbd>Alt</kbd> <kbd>T</kbd> in a browser tab) puts everything you can change about a chat on one screen, such as its name, labels, notifications, sound and whether you read privately.
 - From an invitation in a mail, or the answer of somebody to yours, you go to the event in your calendar with **Open in calendar**. Is it not in there, then **Show this day** shows what else you have.
 - **Show that I read it when I answer** in Settings, Privacy: when you read a chat privately and send a message or react, the others then do see that you read it, and the chat is read on your phone too. Off by default.
+- Click a name or address in a mail, of the sender or of anyone it went to, for a card of that person: write them a mail, open your chat with them, copy the address, or see their latest mail and everything they sent ([docs/mail.md](docs/mail.md)).
 - AI agents can give your calendars another colour, with `set_calendar_color`, by name or as `#0d9488`, and see the colours with `get_calendar_colors`. It is the same choice as the palette next to a calendar and changes nothing at Google, iCloud or Outlook ([docs/ai-agents.md](docs/ai-agents.md#calendar)).
 - AI agents can add a picture as the background of your chats, with `add_chat_background`, and switch between your pictures ([docs/ai-agents.md](docs/ai-agents.md#chat-backgrounds)).
 - Notifications in Atrium itself: while you are busy in Atrium a new message or mail shows in the corner of its window, and no longer gives a notification of your computer, browser or phone there. With more screens you only get it there while your mouse is on Atrium or you type in it; otherwise you get the normal notification, also when Atrium is still the window in front. This works in the app, in the browser and with Atrium in the cloud ([docs/web.md](docs/web.md#notifications)).
@@ -405,6 +408,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - <kbd>Ctrl</kbd> <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) now also works on the mail screen: it puts back the mail that you deleted, archived, moved or snoozed last, up to a minute later. In a text that you write it keeps undoing the text.
+- The name that appears next to a button in the side bar is now shown in full: a long name continues on a next line instead of being cut off.
 - A mail that goes out right away through the outbox no longer sometimes says that it was not found, while it was sent.
 - The colour you choose for a calendar in Atrium is now the colour of all its events. An event that came with a colour of its own, such as one that a colleague shared, kept that one.
 - With Calendar by Infaris, what you change or remove in Google, iCloud or Outlook shows as soon as you open the calendar or come back to Atrium, instead of minutes later. A calendar that you removed at iCloud also leaves the list ([docs/calendar.md](docs/calendar.md#fast-also-without-internet)).
