@@ -341,3 +341,37 @@ func TestALostFileComesBackWithItsPageOfHistory(t *testing.T) {
 		})
 	}
 }
+
+// Atrium looks for lost files in the background after the start, when someone may look at one already.
+func TestLookingForLostFilesKeepsOneThatIsOnItsWay(t *testing.T) {
+	old := pagePause
+	pagePause = time.Millisecond
+	pageNetworks["signal"] = true
+	t.Cleanup(func() { pagePause = old; delete(pageNetworks, "signal") })
+
+	m, nb, client, id, photo := withPhoto(t)
+	ctx := context.Background()
+	asked, answer := make(chan struct{}), make(chan struct{})
+	client.login.Client = &pagingClient{fakeClient: client, page: func(bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
+		close(asked)
+		<-answer
+		return &bridgev2.FetchMessagesResponse{}, nil
+	}}
+	stored(t, m, "something else")
+	remove(t, m, photo)
+	m.markLostFiles(ctx, nb)
+	if _, err := m.RetryMedia(ctx, id, pagePrefix+photo); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	m.markLostFiles(ctx, nb)
+	_, a := attachmentOf(t, m, id)
+	close(answer)
+	if a.State != model.MediaQueued {
+		t.Errorf("got %+v", a)
+	}
+	eventually(t, "an end", func() (bool, bool) {
+		_, now := attachmentOf(t, m, id)
+		return true, now.State == model.MediaFailed
+	})
+}
