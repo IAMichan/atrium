@@ -100,40 +100,48 @@ interface Rect {
   bottom: number
 }
 
+/** Something that shows on the screen, and where on the drawing it is. */
+interface Row {
+  key: string
+  state: FlowState
+  kind: FlowKind
+  place: number
+  at: Rect
+}
+
 /**
- * The lines from what is on a place to the screen. Beside each other they bend to it. Under each
- * other, as on a phone, they go up along the side.
+ * The lines from what is on a place to the same kind of thing on the screen, so that mail of two
+ * places comes together. A place can be on either side of the screen. Under it, as on a phone, the
+ * lines go up along the side. What flows comes last, so that it is on top.
  */
 export function wires(
-  rows: readonly { key: string; state: FlowState; place: number; at: Rect }[],
+  rows: readonly Row[],
   screen: Rect,
+  ports: Partial<Record<FlowKind, Rect>>,
 ): Wire[] {
-  const live = rows.filter((r) => r.state !== 'none')
-  const beside = live.every((r) => r.at.right <= screen.left)
-  return live.map(({ key, state, place, at }, i) => {
-    const y = (at.top + at.bottom) / 2
-    if (beside) {
-      const x = at.right
-      const height = screen.bottom - screen.top
-      const to = screen.top + (height * (i + 1)) / (live.length + 1)
-      const half = (screen.left - x) / 2
+  return rows
+    .filter((r) => r.state !== 'none')
+    .sort((a, b) => Number(a.state === 'on') - Number(b.state === 'on'))
+    .map(({ key, state, kind, place, at }) => {
+      const y = (at.top + at.bottom) / 2
+      const port = ports[kind] ?? screen
+      const leftOf = at.right <= screen.left
+      if (leftOf || at.left >= screen.right) {
+        const x = leftOf ? at.right : at.left
+        const end = leftOf ? port.left : port.right
+        const to = (port.top + port.bottom) / 2
+        const middle = (x + (leftOf ? screen.left : screen.right)) / 2
+        return { key, state, x, y, path: `M${x} ${y}C${middle} ${y} ${middle} ${to} ${end} ${to}` }
+      }
+      const x = at.left
+      const side = screen.left + 10 + place * 7
+      const bend = Math.max(0, Math.min(10, x - side))
       return {
         key,
         state,
         x,
         y,
-        path: `M${x} ${y}C${x + half} ${y} ${screen.left - half} ${to} ${screen.left} ${to}`,
+        path: `M${x} ${y}H${side + bend}Q${side} ${y} ${side} ${y - bend}V${screen.bottom}`,
       }
-    }
-    const x = at.left
-    const side = screen.left + 8 + place * 6
-    const bend = Math.min(8, x - side)
-    return {
-      key,
-      state,
-      x,
-      y,
-      path: `M${x} ${y}H${side + bend}Q${side} ${y} ${side} ${y - bend}V${screen.bottom}`,
-    }
-  })
+    })
 }

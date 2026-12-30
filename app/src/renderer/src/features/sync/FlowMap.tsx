@@ -6,11 +6,17 @@ import {
   Lock,
   Mail,
   MessageCircle,
-  Monitor,
-  Smartphone,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { BoxMark } from '../mail/BoxMark'
 import { Problem } from '../settings-parts/kit'
@@ -41,7 +47,11 @@ const STATES: Record<FlowState, string> = {
 
 /** This many names fit before the rest goes behind a button. */
 const NAMES = 6
+/** This many logos fit beside each other on the drawing of the screen. */
+const MARKS = 4
 const DRAG = 'text/x-atrium-to-cloud'
+
+const heightOf = ({ top, bottom }: { top: number; bottom: number }) => ({ top, bottom })
 
 export interface FlowScreen {
   kind: 'phone' | 'computer'
@@ -85,13 +95,20 @@ export function FlowMap({
         }
       }
       if (!target.current) return
+      const ports: Parameters<typeof wires>[2] = {}
+      for (const el of target.current.querySelectorAll<HTMLElement>('[data-port]'))
+        ports[el.dataset.port as FlowKind] = rect(el)
       const rows = [...box.querySelectorAll<HTMLElement>('[data-wire]')].map((el) => ({
         key: el.dataset.wire ?? '',
         state: el.dataset.state as FlowState,
+        kind: el.dataset.kind as FlowKind,
         place: Number(el.dataset.place),
-        at: rect(el),
+        // Beside its title, so that the lines stay clear of what is below it.
+        at: el.firstElementChild
+          ? { ...rect(el), ...heightOf(rect(el.firstElementChild)) }
+          : rect(el),
       }))
-      const next = wires(rows, rect(target.current))
+      const next = wires(rows, rect(target.current), ports)
       setLines((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
     }
     draw()
@@ -101,42 +118,99 @@ export function FlowMap({
     return () => watch.disconnect()
   }, [places, screen])
 
-  const ScreenIcon = screen.kind === 'phone' ? Smartphone : Monitor
+  const place = (p: FlowPlace): ReactNode => (
+    <Place
+      key={p.id}
+      place={p}
+      index={places.indexOf(p)}
+      busy={busy}
+      run={run}
+      dragged={dragged}
+      onDrag={setDragged}
+    />
+  )
+  const clouds = places.filter((p) => p.cloud)
+  const own = places.filter((p) => !p.cloud)
   return (
     <section className="flow" id="s-map" aria-label="What shows where">
       {children}
-      <div className="flow-map" ref={root}>
+      <div className={`flow-map${clouds.length && own.length ? ' sides' : ''}`} ref={root}>
         <svg className="flow-lines" aria-hidden="true">
-          {lines.map((l) => (
+          {lines.map((l, i) => (
             <g key={l.key} data-state={l.state}>
               <path d={l.path} />
-              {l.state === 'on' && <path className="flow-run" d={l.path} pathLength={100} />}
+              {l.state === 'on' && (
+                <path
+                  className="flow-run"
+                  d={l.path}
+                  pathLength={100}
+                  style={{ animationDelay: `${(i * -1.3).toFixed(1)}s` }}
+                />
+              )}
               <circle cx={l.x} cy={l.y} r={4} />
             </g>
           ))}
         </svg>
-        <div className="flow-screen" ref={target}>
-          <ScreenIcon size={28} strokeWidth={1.5} aria-hidden="true" />
-          <b>{screen.title}</b>
-          <p role="status">{screen.text}</p>
+        <div className="flow-screen">
+          <Device places={places} kind={screen.kind} box={target} />
+          <div className="flow-about">
+            <b>{screen.title}</b>
+            <p role="status">{screen.text}</p>
+          </div>
         </div>
-        <div className="flow-places">
-          {places.map((p, i) => (
-            <Place
-              key={p.id}
-              place={p}
-              index={i}
-              busy={busy}
-              run={run}
-              dragged={dragged}
-              onDrag={setDragged}
-            />
-          ))}
-        </div>
+        {clouds.length > 0 && <div className="flow-places">{clouds.map(place)}</div>}
+        {own.length > 0 && <div className="flow-places own">{own.map(place)}</div>}
       </div>
       {error && <Problem text={error} />}
     </section>
   )
+}
+
+/** The screen itself, with what comes together on it. The rest of the map says the same in words. */
+function Device({
+  places,
+  kind,
+  box,
+}: {
+  places: readonly FlowPlace[]
+  kind: FlowScreen['kind']
+  box: Ref<HTMLDivElement>
+}) {
+  const streams = places.flatMap((p) => p.streams).filter((s) => s.state !== 'none')
+  const kinds = (Object.keys(KINDS) as FlowKind[]).filter((k) => streams.some((s) => s.kind === k))
+  return (
+    <div className="flow-device" data-screen={kind} ref={box} aria-hidden="true">
+      {kinds.map((k) => {
+        const { icon: Icon, title } = KINDS[k]
+        const on = streams.filter((s) => s.kind === k && s.state === 'on')
+        const marks = on.flatMap((s) => s.items).filter((i) => i.box ?? i.network)
+        const rest = marks.length - MARKS
+        const plain = marks.length > 0 ? 0 : on.reduce((n, s) => n + s.items.length, 0)
+        return (
+          <div key={k} className="flow-port" data-port={k} data-on={on.length > 0 || undefined}>
+            <span className="flow-app">
+              <Icon size={15} />
+            </span>
+            <span className="flow-app-name truncate">{title}</span>
+            {plain > 0 && <small className="flow-marks">{plain}</small>}
+            {marks.length > 0 && (
+              <span className="flow-marks">
+                {marks.slice(0, MARKS).map((i) => (
+                  <Mark key={i.id} item={i} />
+                ))}
+                {rest > 0 && <small>+{rest}</small>}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Mark({ item }: { item: FlowItem }) {
+  if (item.box) return <BoxMark box={item.box} size={16} />
+  return item.network ? <NetworkBadge id={item.network} size={16} /> : null
 }
 
 type Run = (what: () => Promise<void>) => Promise<unknown>
@@ -187,7 +261,9 @@ function Place({
           <h3 id={title}>
             <bdi>{place.name}</bdi>
           </h3>
-          <span>{takes ? 'Drop it here to move it to the Cloud' : place.note}</span>
+          <span className="flow-note">
+            {takes ? 'Drop it here to move it to the Cloud' : place.note}
+          </span>
         </div>
       </header>
       {shown.length === 0 && (
@@ -237,6 +313,7 @@ function Stream({
     <div
       className="flow-stream"
       data-wire={wire}
+      data-kind={s.kind}
       data-state={s.state}
       data-place={index}
       role="group"
@@ -297,11 +374,7 @@ function Stream({
 }
 
 function Item({ item, onDrag }: { item: FlowItem; onDrag: (item: FlowItem | null) => void }) {
-  const mark = item.box ? (
-    <BoxMark box={item.box} size={16} />
-  ) : item.network ? (
-    <NetworkBadge id={item.network} size={16} />
-  ) : null
+  const mark = <Mark item={item} />
   const name = <bdi className="truncate">{item.name}</bdi>
   if (!item.move)
     return (

@@ -1,15 +1,31 @@
-/* The map in Settings, Cloud and browser: what is where, with a line to the screen it shows on. */
+/* The map in Settings, Cloud and browser: what is where, with a line to the screen it shows on.
+   Three layouts, by the room there is: the screen on top, beside the places, or between them. */
+
+.settings-body:has(.flow) {
+  container: settings / inline-size;
+}
 
 .flow {
+  --flow: var(--link);
+
   container: flow / inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
+  gap: var(--space-5);
+  align-self: center;
+  width: 100%;
+  margin-bottom: var(--space-4);
+}
+
+/* Wider than the rest of the page, when both sides of the screen fit. */
+@container settings (min-width: 860px) {
+  .flow {
+    width: min(1080px, 100cqi);
+  }
 }
 
 .flow > .segmented {
-  align-self: flex-start;
+  align-self: center;
 }
 
 .flow-wait {
@@ -21,29 +37,24 @@
 .flow-map {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 168px;
-  column-gap: 72px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 184px;
+  gap: var(--space-4) 72px;
 }
 
 .flow-places {
   display: flex;
-  grid-row: 1;
   grid-column: 1;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
-.flow-place,
-.flow-screen {
+/* The places */
+.flow-place {
+  overflow: clip;
   border-radius: var(--r-xl);
   background: var(--bg);
   box-shadow: var(--shadow-sm);
-}
-
-.flow-place {
-  overflow: clip;
   transition:
     box-shadow var(--dur) var(--ease),
     background-color var(--dur) var(--ease);
@@ -51,16 +62,18 @@
 
 .flow-place.away {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: none;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
 }
 
 .flow-place.takes {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flow) 45%, transparent);
 }
 
 .flow-place.over {
   background: var(--accent-soft);
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--flow);
 }
 
 .flow-place > header {
@@ -77,23 +90,27 @@
 .flow-place h3 {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
   overflow-wrap: anywhere;
 }
 
-.flow-place > header div > span {
+.flow-note {
+  display: inline-block;
+  margin-top: 2px;
   color: var(--muted);
   font-size: var(--fs-sm);
+  line-height: var(--lh-base);
 }
 
 .flow-icon {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--r-lg);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--flow);
 }
 
 .away .flow-icon {
@@ -104,9 +121,10 @@
 .flow-stream {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border);
+  gap: 10px;
+  padding: var(--space-3) var(--space-4) 14px;
+  background: linear-gradient(var(--border) 0 0) center top / calc(100% - 2 * var(--space-4)) 1px
+    no-repeat;
 }
 
 .flow-head {
@@ -121,7 +139,7 @@
 }
 
 .flow-stream[data-state='on'] .flow-head > svg {
-  color: var(--accent);
+  color: var(--flow);
 }
 
 .flow-head b {
@@ -154,8 +172,8 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  min-height: 26px;
-  padding: 3px 9px 3px 5px;
+  min-height: 28px;
+  padding: 4px 10px 4px 6px;
   border-radius: var(--r-pill);
   background: var(--field);
   color: var(--soft);
@@ -168,9 +186,9 @@
   color: var(--muted);
 }
 
-.flow-item > bdi:first-child,
+.flow-item:has(> bdi:first-child),
 button.flow-item:not([draggable]) {
-  padding-left: 9px;
+  padding-left: 10px;
 }
 
 .flow-stream[data-state='off'] .flow-item {
@@ -190,7 +208,7 @@ button.flow-item[draggable] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: 10px var(--space-3);
   color: var(--muted);
   font-size: var(--fs-sm);
   line-height: var(--lh-base);
@@ -198,42 +216,170 @@ button.flow-item[draggable] {
 
 .flow-why > p {
   flex: 1 1 200px;
+  text-wrap: pretty;
 }
 
 .flow-stream[data-state='ask'] .flow-why > p {
   color: var(--warn);
 }
 
+/* The screen */
 .flow-screen {
   position: sticky;
   z-index: 1;
   top: var(--space-6);
   display: flex;
-  grid-row: 1;
+  grid-row: 1 / span 2;
   grid-column: 2;
   flex-direction: column;
+  align-self: center;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-4);
+  gap: var(--space-4);
+}
+
+.flow-about {
   text-align: center;
 }
 
-.flow-screen > svg {
-  color: var(--accent);
-}
-
-.flow-screen b {
+.flow-about b {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
 }
 
-.flow-screen p {
+.flow-about p {
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--fs-sm);
   line-height: var(--lh-base);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
+.flow-device {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  border: 5px solid var(--border-strong);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+}
+
+.flow-device[data-screen='phone'] {
+  max-width: 168px;
+  min-height: 292px;
+  padding: 40px 8px 28px;
+  border-radius: 30px;
+}
+
+/* The camera, and the line to swipe from. */
+.flow-device[data-screen='phone']::before,
+.flow-device[data-screen='phone']::after {
+  position: absolute;
+  left: 50%;
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
+  content: '';
+  translate: -50%;
+}
+
+.flow-device[data-screen='phone']::before {
+  top: 10px;
+  width: 46px;
+  height: 13px;
+}
+
+.flow-device[data-screen='phone']::after {
+  bottom: 8px;
+  width: 54px;
+  height: 4px;
+}
+
+.flow-device[data-screen='computer'] {
+  margin-bottom: 22px;
+  padding: 10px 8px;
+  border-radius: var(--r-lg);
+}
+
+/* Its foot. */
+.flow-device[data-screen='computer']::after {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  width: 76px;
+  height: 20px;
+  background:
+    linear-gradient(var(--border-strong) 0 0) center top / 26px 16px no-repeat,
+    linear-gradient(var(--border-strong) 0 0) center bottom / 100% 5px no-repeat;
+  border-radius: 0 0 var(--r-xs) var(--r-xs);
+  content: '';
+  translate: -50%;
+}
+
+.flow-port {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px;
+  border-radius: var(--r-lg);
+  background: var(--field);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  transition:
+    background-color var(--dur-slow) var(--ease),
+    color var(--dur-slow) var(--ease);
+}
+
+.flow-port[data-on] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.flow-app {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-md);
+  background: var(--border-strong);
+  color: var(--bg);
+}
+
+.flow-port[data-on] .flow-app {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Calendars have no logos here, only how many there are. */
+small.flow-marks {
+  grid-column: auto;
+}
+
+.flow-port:has(> small.flow-marks) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.flow-marks:not(small) {
+  grid-column: 1 / -1;
+}
+
+.flow-marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+small.flow-marks,
+.flow-marks small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+/* The lines */
 .flow-lines {
   position: absolute;
   z-index: 1;
@@ -247,7 +393,7 @@ button.flow-item[draggable] {
 .flow-lines path {
   fill: none;
   stroke: var(--border-strong);
-  stroke-dasharray: 3 5;
+  stroke-dasharray: 2 6;
   stroke-linecap: round;
   stroke-width: 2;
 }
@@ -259,12 +405,12 @@ button.flow-item[draggable] {
 }
 
 .flow-lines [data-state='on'] path {
-  stroke: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  stroke: color-mix(in srgb, var(--flow) 38%, var(--bg));
   stroke-dasharray: none;
 }
 
 .flow-lines [data-state='on'] circle {
-  fill: var(--accent);
+  fill: var(--flow);
   stroke: var(--bg);
 }
 
@@ -272,20 +418,21 @@ button.flow-item[draggable] {
   stroke: var(--warn);
 }
 
-/* What flows: a short piece of light that goes to the screen. */
+/* What flows: a drop that goes to the screen. */
 .flow-lines [data-state='on'] .flow-run {
-  animation: flow-run 3.2s linear infinite;
-  stroke: var(--accent);
-  stroke-dasharray: 8 92;
+  animation: flow-run 3.6s linear infinite;
+  stroke: var(--flow);
+  stroke-dasharray: 0.01 100;
+  stroke-width: 6;
 }
 
 @keyframes flow-run {
   from {
-    stroke-dashoffset: 8;
+    stroke-dashoffset: 0;
   }
 
   to {
-    stroke-dashoffset: -92;
+    stroke-dashoffset: -100;
   }
 }
 
@@ -295,24 +442,114 @@ button.flow-item[draggable] {
   }
 }
 
-/* On a phone, or beside a wide list: the screen on top and the lines along the side. */
+/* Much room: the Cloud and the computers on either side of the screen. */
+@container flow (min-width: 860px) {
+  .flow-map.sides {
+    grid-template-columns: minmax(0, 1fr) 184px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .flow-map.sides > :is(.flow-screen, .flow-places) {
+    grid-row: 1;
+  }
+
+  .flow-map.sides > .flow-places.own {
+    grid-column: 3;
+  }
+
+  .flow-map:not(.sides) {
+    width: 680px;
+    margin: 0 auto;
+  }
+}
+
+/* Little room, as on a phone: the screen on top, and the lines along the side. */
 @container flow (max-width: 559px) {
+  .flow > .segmented {
+    align-self: stretch;
+  }
+
+  .flow > .segmented button {
+    flex: 1;
+  }
+
   .flow-map {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-6);
+    row-gap: var(--space-4);
   }
 
   .flow-screen {
-    position: relative;
-    top: 0;
-    grid-row: 1;
+    position: static;
+    grid-row: auto;
     grid-column: 1;
-    padding: var(--space-4);
+    flex-direction: column-reverse;
+    align-self: stretch;
+    margin-bottom: var(--space-2);
+  }
+
+  .flow-screen > .flow-device {
+    flex-direction: row;
+    gap: 6px;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 8px;
+    border-width: 4px;
+    border-radius: 22px;
+  }
+
+  .flow-screen > .flow-device::before,
+  .flow-screen > .flow-device::after {
+    content: none;
+  }
+
+  .flow-port,
+  .flow-port:has(> small.flow-marks) {
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: start;
+    min-width: 0;
+    padding: 10px 4px;
+    text-align: center;
+  }
+
+  .flow-app-name {
+    max-width: 100%;
+  }
+
+  .flow-marks {
+    justify-content: center;
+    gap: 3px;
   }
 
   .flow-places {
-    grid-row: 2;
     padding-left: 34px;
+  }
+}
+
+/* The smallest phones, or very large text. */
+@container flow (max-width: 339px) {
+  .flow-places {
+    padding-left: 26px;
+  }
+
+  .flow-stream {
+    padding-inline: var(--space-3);
+  }
+
+  .flow-place > header {
+    padding: var(--space-3);
+  }
+
+  .flow-marks > :nth-child(n + 4):not(small) {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button.flow-item {
+    min-height: 36px;
   }
 }
 
