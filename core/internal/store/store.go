@@ -263,8 +263,8 @@ func (s *Store) Close() error {
 // compared the code with them (see secrets.go). secret_waiting has the secrets that go when somebody
 // gives their key, sealed, with the message that asked for it.
 //
-// message_pins has the messages that are pinned for everyone in a chat, until when (see pins.go).
-// locked_chats are the ones that the user locked.
+// message_pins has the messages that are pinned for everyone in a chat, until when, and member_tags
+// what people say to be in a group (see pins.go). locked_chats are the ones that the user locked.
 //
 // chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
 // the chats where a person took that back. push_devices are the browsers that get notifications.
@@ -369,6 +369,13 @@ CREATE TABLE IF NOT EXISTS message_pins (
 	until      INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS message_pins_chat ON message_pins(chat_id, at);
+CREATE TABLE IF NOT EXISTS member_tags (
+	chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	person_id TEXT NOT NULL,
+	tag       TEXT NOT NULL,
+	at        INTEGER NOT NULL,
+	PRIMARY KEY (chat_id, person_id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS locked_chats (
 	chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE
 ) WITHOUT ROWID;

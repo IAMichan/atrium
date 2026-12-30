@@ -154,6 +154,8 @@ export type DialogState =
   | { type: 'unlock-chats' }
   /** Sets a passcode first, for something that needs one. */
   | { type: 'set-passcode'; done: () => void }
+  | { type: 'permissions'; chatId: string }
+  | { type: 'member-tag'; chatId: string; tag: string }
   | { type: 'event'; chatId: string }
   | { type: 'topic'; chatId: string }
   | { type: 'join-requests'; chatId: string }

@@ -42,7 +42,7 @@ var Catalogue = []Info{
 	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) {
 		c.ReplyPrivately, c.ViewOnce, c.GIFVideo = true, once, true
 		c.SetAdmins, c.InviteLink, c.JoinRequests = true, true, true
-		c.Pin, c.Events = true, true
+		c.Permissions, c.MemberTag, c.Pin, c.Events = true, true, true, true
 		c.Meeting, c.CallLink = true, true
 	})},
 	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: with(cards, func(c *model.ChatCapabilities) { c.ViewOnce, c.ViewOncePlain, c.Spoilers = once, true, true })},
@@ -98,6 +98,7 @@ func Caps(id, kind string) model.ChatCapabilities {
 	c := n.Caps
 	if kind == "dm" {
 		c.SetTopic, c.SetAdmins, c.InviteLink, c.JoinRequests = false, false, false, false
+		c.Permissions, c.MemberTag = false, false
 		c.Rename, c.SetAvatar, c.Invite, c.RemoveMembers, c.Leave = false, false, false, false, false
 	} else {
 		c.Block, c.Report, c.DeleteForBoth = false, false, false

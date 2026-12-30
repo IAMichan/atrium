@@ -1958,6 +1958,11 @@ button.msg-sender:hover {
   color: var(--muted);
 }
 
+.msg-sender .tag {
+  margin-left: 6px;
+  font-weight: var(--fw-regular);
+}
+
 .meta-pin {
   flex: none;
 }

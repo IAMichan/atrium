@@ -78,3 +78,53 @@ func TestAnAgentPlansAnEventAfterAYes(t *testing.T) {
 		t.Errorf("the person saw %+v", act)
 	}
 }
+
+func TestTagsAndPermissions(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	path := "/v1/chats/" + chatNamed(t, ts, "Sunday football").ID
+	if code := call(t, ts, "PUT", path+"/tag", map[string]any{"tag": " Left  back "}, nil); code != 200 {
+		t.Errorf("a tag returned %d", code)
+	}
+	var people []model.Person
+	call(t, ts, "GET", path+"/members", nil, &people)
+	mine, others := "", 0
+	for _, p := range people {
+		if p.IsMe {
+			mine = p.Tag
+		} else if p.Tag != "" {
+			others++
+		}
+	}
+	if mine != "Left back" || others == 0 {
+		t.Errorf("my tag is %q and %d others have one", mine, others)
+	}
+
+	var p model.GroupPermissions
+	if code := call(t, ts, "PATCH", path+"/permissions", map[string]any{"admins_send": true}, nil); code != 200 {
+		t.Errorf("changing returned %d", code)
+	}
+	if call(t, ts, "GET", path+"/permissions", nil, &p); !p.AdminsSend || !p.AdminsEdit || p.Approve {
+		t.Errorf("permissions: %+v", p)
+	}
+	slack := chatNamed(t, ts, "Neighbourhood swap")
+	if code := call(t, ts, "GET", "/v1/chats/"+slack.ID+"/permissions", nil, nil); code != 400 {
+		t.Errorf("permissions of a chat that has none returned %d", code)
+	}
+	var groups []model.Chat
+	if call(t, ts, "GET", "/v1/contacts/"+chatNamed(t, ts, "Tom Bakker").ContactID+"/groups", nil, &groups); len(groups) == 0 {
+		t.Error("no groups in common")
+	}
+}
+
+func TestAnAgentChangesPermissionsAfterAYes(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	allow(t, ts, "ask")
+	c := startMCP(t, dir)
+	yes := answerNext(t, ts, "accepted")
+	c.must("set_group_permissions", map[string]any{"chat_id": chatNamed(t, ts, "Sunday football").ID, "approve": true}, nil)
+	if act := <-yes; act.Kind != "permissions" || act.Permissions == nil || act.Permissions.Approve == nil || act.Permissions.AdminsAdd != nil {
+		t.Errorf("the person saw %+v", act)
+	}
+}

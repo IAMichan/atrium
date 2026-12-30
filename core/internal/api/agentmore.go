@@ -149,6 +149,16 @@ func (s *Server) describeMore(r *http.Request, call agentCall, body []byte, act 
 		}
 		act.Seconds = in.Seconds
 		return nil
+	case "permissions":
+		var p model.GroupPermissionsPatch
+		if err := read(&p); err != nil {
+			return err
+		}
+		if p == (model.GroupPermissionsPatch{}) {
+			return badRequest("Say what should change")
+		}
+		act.Permissions = &p
+		return nil
 	}
 	if err := read(&in); err != nil {
 		return err

@@ -174,6 +174,8 @@ type Act struct {
 	Rule *model.ChatRule `json:"rule,omitempty"`
 	// WorkStatus is what changes of what colleagues see.
 	WorkStatus *model.WorkStatusPatch `json:"work_status,omitempty"`
+	// Permissions is what changes of what only admins can do in a group.
+	Permissions *model.GroupPermissionsPatch `json:"permissions,omitempty"`
 }
 
 func (a *Act) inCalendar() bool { return a != nil && (a.Event != nil || a.EventWas != nil) }

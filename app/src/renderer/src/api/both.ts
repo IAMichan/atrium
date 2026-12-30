@@ -49,6 +49,7 @@ const NO_MORE = '-'
 /** Paths about one thing, which is on one of the two. */
 const ONE = /^\/v1\/(?:chats|messages|accounts|scheduled|reminders|logins|calls)\/([^/]+)/
 const MEDIA = /^\/v1\/media\/[^/]+/
+const GROUPS_OF = /^GET \/v1\/contacts\/[^/]+\/groups$/
 const CONTACT = /^\/v1\/contacts\/(?!(?:suggestions|merge)$)([^/]+)(\/unmerge|\/photo)?$/
 /** Both have to know: aside keeps a copy of it, or does its own part of the work. */
 const TELL_BOTH =
@@ -273,6 +274,7 @@ export class Both implements Transport {
       return res
     }
     if (TELL_BOTH.test(route)) return this.tellBoth(path, init)
+    if (GROUPS_OF.test(route)) return this.groupsOf(path, init)
     if (CONTACT.test(url.pathname)) return this.contact(path, url, init)
     switch (route) {
       case 'GET /v1/networks':
@@ -810,6 +812,18 @@ export class Both implements Transport {
       sum.links += c?.links ?? 0
     }
     return answer(sum)
+  }
+
+  private async groupsOf(path: string, init: Init): Promise<Response> {
+    const [res, own] = await Promise.all([
+      this.main.fetch(path, init),
+      this.read<Chat[]>(path, init),
+    ])
+    // Somebody that only aside knows.
+    if (!res.ok && !(res.status === 404 && own)) return res
+    const list = res.ok ? await jsonOf<Chat[]>(res) : []
+    const there = new Set(list.map((c) => c.id))
+    return answer([...list, ...this.ownChats(own ?? []).filter((c) => !there.has(c.id))])
   }
 
   private async search(url: URL, init: Init): Promise<Response> {

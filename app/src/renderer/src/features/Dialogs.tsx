@@ -11,7 +11,12 @@ import {
   RenameDialog,
 } from './dialogs/ChatDialogs'
 import { AddToCallDialog, CallGroupDialog } from './dialogs/CallDialogs'
-import { JoinRequestsDialog, TopicDialog } from './dialogs/GroupDialogs'
+import {
+  JoinRequestsDialog,
+  MemberTagDialog,
+  PermissionsDialog,
+  TopicDialog,
+} from './dialogs/GroupDialogs'
 import { SecretDialog } from './dialogs/SecretDialog'
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
 import { EditChatDialog } from './dialogs/EditChat'
@@ -72,6 +77,10 @@ export function Dialogs() {
       return <TopicDialog chatId={dialog.chatId} />
     case 'join-requests':
       return <JoinRequestsDialog chatId={dialog.chatId} />
+    case 'permissions':
+      return <PermissionsDialog chatId={dialog.chatId} />
+    case 'member-tag':
+      return <MemberTagDialog chatId={dialog.chatId} tag={dialog.tag} />
     case 'event':
       return <EventDialog chatId={dialog.chatId} />
     case 'unlock-chats':

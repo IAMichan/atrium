@@ -331,6 +331,25 @@ var moreGroupTools = []tool{
 		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject", "video"),
 	},
 	{
+		group: "Groups", name: "get_group_permissions", title: "Get what members may do", level: LevelRead, reads: true,
+		help:   "What only the admins of a group can do: edit it, send messages, add members, and whether an admin has to let in who joins. Needs permissions in \"can\" of get_chat.",
+		params: []param{chatID}, run: get("/chats/%s/permissions", "chat_id"),
+	},
+	{
+		group: "Groups", name: "set_group_permissions", title: "Change what members may do", level: LevelAsk, public: true,
+		help: "Changes who can do what in a group. Only an admin can. Give only what changes. Needs permissions in \"can\" of get_chat.",
+		params: []param{
+			chatID, yesNo("admins_edit", "Only admins change the name, the photo and the description."), yesNo("admins_send", "Only admins send messages."),
+			yesNo("admins_add", "Only admins add members."), yesNo("approve", "An admin has to let in who joins."),
+		},
+		run: simple("PATCH", "/chats/%s/permissions", []string{"chat_id"}, "admins_edit", "admins_send", "admins_add", "approve"),
+	},
+	{
+		group: "Groups", name: "list_shared_groups", title: "List groups in common", level: LevelRead, reads: true,
+		help:   "The groups that the user and a contact are both in, on every network.",
+		params: []param{contactID}, run: get("/contacts/%s/groups", "contact_id"),
+	},
+	{
 		group: "Messages", name: "list_pinned_messages", title: "List pinned messages", level: LevelRead, reads: true,
 		help:   "The messages that are pinned for everyone in a chat. Not the same as list_saved_messages, which only the user sees.",
 		params: []param{chatID}, run: get("/chats/%s/pins", "chat_id"),

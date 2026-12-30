@@ -11,12 +11,14 @@ import (
 	"go.mau.fi/mautrix-whatsapp/pkg/msgconv"
 	"go.mau.fi/mautrix-whatsapp/pkg/waid"
 	"go.mau.fi/whatsmeow"
+	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
+	"maunium.net/go/mautrix/bridgev2/simplevent"
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
@@ -24,8 +26,8 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
-// This file has what WhatsApp can and the bridge library has no words for: pinned messages, events
-// and links to a call.
+// This file has what WhatsApp can and the bridge library has no words for: pinned messages, events,
+// tags of members, permissions of a group and links to a call.
 
 // pinUsual is how long a pin stays when the message about it does not say so. It is what the app of
 // WhatsApp suggests.
@@ -230,6 +232,150 @@ func waEventOf(e model.ChatEvent) (*waE2E.Message, error) {
 		msg.EndTime = proto.Int64(e.End / 1000)
 	}
 	return &waE2E.Message{EventMessage: msg, MessageContextInfo: &waE2E.MessageContextInfo{MessageSecret: secret}}, nil
+}
+
+// --- tags of members ------------------------------------------------------------------
+
+// SetMemberTag changes what the user says to be in a group; an empty tag takes it away.
+func (m *Manager) SetMemberTag(ctx context.Context, chat *model.Chat, tag string) error {
+	_, cli, jid, err := m.whatsAppIn(ctx, chat)
+	if err != nil {
+		return err
+	}
+	kind := waE2E.ProtocolMessage_GROUP_MEMBER_LABEL_CHANGE
+	return sendRaw(ctx, cli, jid, &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{
+		Type: &kind, MemberLabel: &waE2E.MemberLabel{Label: &tag, LabelTimestamp: proto.Int64(time.Now().Unix())},
+	}}, whatsmeow.SendRequestExtra{AdditionalNodes: &[]waBinary.Node{{
+		Tag: "meta", Attrs: waBinary.Attrs{"tag_reason": "user_update", "appdata": "member_tag"},
+	}}})
+}
+
+// tagIn is the tag that a message tells about who sent it. A message with nothing about it says
+// nothing: only the change itself can take a tag away.
+func tagIn(msg *waE2E.Message) (tag string, ok bool) {
+	if p := msg.GetProtocolMessage(); p.GetType() == waE2E.ProtocolMessage_GROUP_MEMBER_LABEL_CHANGE && p.GetMemberLabel() != nil {
+		return p.GetMemberLabel().GetLabel(), true
+	}
+	for _, part := range []interface{ GetContextInfo() *waE2E.ContextInfo }{
+		msg.GetExtendedTextMessage(), msg.GetImageMessage(), msg.GetVideoMessage(), msg.GetAudioMessage(), msg.GetDocumentMessage(), msg.GetStickerMessage(),
+	} {
+		if tag = part.GetContextInfo().GetMemberLabel().GetLabel(); tag != "" {
+			return tag, true
+		}
+	}
+	return "", false
+}
+
+// maxTag is how much of a tag is kept. WhatsApp itself allows 30 characters.
+const maxTag = 60
+
+// hearTags notes the tag of who sent a message to a group.
+func (m *Manager) hearTags(login *bridgev2.UserLogin, evt *events.Message) {
+	tag, ok := tagIn(evt.Message)
+	if !ok || evt.Info.Chat.Server != types.GroupServer || evt.Info.Sender.IsEmpty() {
+		return
+	}
+	if letters := []rune(tag); len(letters) > maxTag {
+		tag = string(letters[:maxTag])
+	}
+	var people []networkid.UserID
+	for _, jid := range []types.JID{evt.Info.Sender, evt.Info.SenderAlt} {
+		if !jid.IsEmpty() {
+			people = append(people, waid.MakeUserID(jid))
+		}
+	}
+	at := evt.Info.Timestamp
+	login.QueueRemoteEvent(&simplevent.Receipt{
+		EventMeta: simplevent.EventMeta{
+			Type: bridgev2.RemoteEventDeliveryReceipt, OnlyExisting: true, Timestamp: at,
+			PortalKey: networkid.PortalKey{ID: waid.MakePortalID(evt.Info.Chat), Receiver: login.ID},
+			Sender:    bridgev2.EventSender{Sender: people[0]},
+			PreHandleWithResultFunc: func(ctx context.Context, portal *bridgev2.Portal) *bridgev2.EventHandlingResult {
+				res := bridgev2.EventHandlingResultSuccess
+				person := string(memberOf(ctx, portal, people))
+				if _, err := m.store.SetMemberTag(ctx, store.ChatIDFromRoom(string(portal.MXID)), person, tag, readTime(at)); err != nil {
+					res = bridgev2.EventHandlingResultFailed.WithError(err)
+				}
+				return &res
+			},
+		},
+	})
+}
+
+// --- permissions of a group -----------------------------------------------------------
+
+// Permissions tells what only admins can do in a group.
+func (m *Manager) Permissions(ctx context.Context, chat *model.Chat) (*model.GroupPermissions, error) {
+	_, cli, jid, err := m.whatsAppIn(ctx, chat)
+	if err != nil {
+		return nil, err
+	}
+	info, err := cli.GetGroupInfo(ctx, jid)
+	if err != nil {
+		return nil, err
+	}
+	return &model.GroupPermissions{
+		AdminsEdit: info.IsLocked, AdminsSend: info.IsAnnounce, Approve: info.IsJoinApprovalRequired,
+		AdminsAdd: info.MemberAddMode != types.GroupMemberAddModeAllMember,
+	}, nil
+}
+
+// SetPermissions changes who can do what in a group. Only its admins can.
+func (m *Manager) SetPermissions(ctx context.Context, chat *model.Chat, p model.GroupPermissionsPatch) error {
+	_, cli, jid, err := m.whatsAppIn(ctx, chat)
+	if err != nil {
+		return err
+	}
+	for _, change := range []struct {
+		to  *bool
+		set func(on bool) error
+	}{
+		{p.AdminsEdit, func(on bool) error { return cli.SetGroupLocked(ctx, jid, on) }},
+		{p.AdminsSend, func(on bool) error { return cli.SetGroupAnnounce(ctx, jid, on) }},
+		{p.Approve, func(on bool) error { return cli.SetGroupJoinApprovalMode(ctx, jid, on) }},
+		{p.AdminsAdd, func(on bool) error {
+			mode := types.GroupMemberAddModeAllMember
+			if on {
+				mode = types.GroupMemberAddModeAdmin
+			}
+			return cli.SetGroupMemberAddMode(ctx, jid, mode)
+		}},
+	} {
+		if change.to == nil {
+			continue
+		}
+		if err = change.set(*change.to); err != nil {
+			return adminError(err)
+		}
+	}
+	return nil
+}
+
+// --- groups in common -----------------------------------------------------------------
+
+// GroupsWith lists the groups that somebody is in too, for all the names they have on the networks.
+func (m *Manager) GroupsWith(ctx context.Context, people []model.Identity) ([]*model.Chat, error) {
+	var rooms []string
+	for _, p := range people {
+		nb, err := m.net(p.Network)
+		if err != nil {
+			continue // a network that is off
+		}
+		rooms = append(rooms, nb.mx.roomsWith(networkid.UserID(p.RemoteID))...)
+	}
+	return m.store.VisibleGroups(ctx, rooms)
+}
+
+func (mx *localMX) roomsWith(person networkid.UserID) (out []string) {
+	ghost := mx.FormatGhostMXID(person)
+	mx.mu.Lock()
+	defer mx.mu.Unlock()
+	for roomID, r := range mx.rooms {
+		if member := r.Members[ghost]; member != nil && member.Membership == event.MembershipJoin {
+			out = append(out, string(roomID))
+		}
+	}
+	return out
 }
 
 // --- links to a call --------------------------------------------------------------------

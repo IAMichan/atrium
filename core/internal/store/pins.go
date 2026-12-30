@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -59,4 +60,55 @@ func (s *Store) SetEvent(ctx context.Context, messageID string, e model.ChatEven
 	}
 	_, err = s.emitMessage(ctx, messageID)
 	return err
+}
+
+// SetMemberTag notes what somebody says to be in a group; an empty tag takes it away. News that is older
+// than what is known does nothing. changed says whether the tag is another one now.
+func (s *Store) SetMemberTag(ctx context.Context, chatID, personID, tag string, at int64) (changed bool, err error) {
+	var was string
+	var since int64
+	err = s.w.QueryRowContext(ctx, `SELECT tag, at FROM member_tags WHERE chat_id = ? AND person_id = ?`, chatID, personID).Scan(&was, &since)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	if since > at || was == tag {
+		return false, nil
+	}
+	// An empty one stays, so that an older message does not bring the tag of before back.
+	_, err = s.w.ExecContext(ctx, `INSERT INTO member_tags (chat_id, person_id, tag, at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (chat_id, person_id) DO UPDATE SET tag = excluded.tag, at = excluded.at`, chatID, personID, tag, at)
+	return err == nil, err
+}
+
+// MemberTags has the tags of a group by person.
+func (s *Store) MemberTags(ctx context.Context, chatID string) (map[string]string, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT person_id, tag FROM member_tags WHERE chat_id = ? AND tag <> ''`, chatID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, tag string
+		if err = rows.Scan(&id, &tag); err != nil {
+			return nil, err
+		}
+		out[id] = tag
+	}
+	return out, rows.Err()
+}
+
+// VisibleGroups gives those of these rooms that are groups in the list of chats, the last used first.
+func (s *Store) VisibleGroups(ctx context.Context, roomIDs []string) ([]*model.Chat, error) {
+	out := []*model.Chat{}
+	for part := range slices.Chunk(roomIDs, 500) {
+		found, err := s.queryChats(ctx, s.r, chatSelect+` WHERE c.hidden = 0 AND c.kind = 'group' AND `+notLocked+
+			` AND c.room_id IN (`+placeholders(len(part))+`)`, anySlice(part)...)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	slices.SortFunc(out, func(a, b *model.Chat) int { return int(b.LastActivityAt - a.LastActivityAt) })
+	return out, nil
 }
