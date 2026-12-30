@@ -39,9 +39,12 @@ func mailOf(t *testing.T, server, made bool) (*mail.Service, func(*api.Options))
 type news struct {
 	*line
 	say chan webaccess.Event
+	// listens gets one for every window that hears the news from now on.
+	listens chan struct{}
 }
 
 func (n *news) Listen(ctx context.Context, _ uint64, emit func(webaccess.Event) error) error {
+	n.listens <- struct{}{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -59,7 +62,7 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 	there, on := mailOf(t, true, true)
 	remote := httptest.NewServer(newDemo(t, nil, on).Remote())
 	t.Cleanup(remote.Close)
-	n := &news{&line{url: remote.URL}, make(chan webaccess.Event, 8)}
+	n := &news{&line{url: remote.URL}, make(chan webaccess.Event, 8), make(chan struct{}, 8)}
 	mine, at := mailOf(t, false, false)
 	here := httptest.NewServer(newDemo(t, nil, func(o *api.Options) { at(o); o.Source = n }).Handler())
 	t.Cleanup(here.Close)
@@ -119,6 +122,13 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 
 	// News from there reaches the app once, also when two windows listen.
 	first, second := streamOf(t, here), streamOf(t, here)
+	for range 2 { // a stream is open a moment before it listens
+		select {
+		case <-n.listens:
+		case <-time.After(10 * time.Second):
+			t.Fatal("a window does not listen")
+		}
+	}
 	for range 2 {
 		n.say <- webaccess.Event{Seq: 7, Type: "mail.new", Data: json.RawMessage(`{"mailbox_id":"x"}`)}
 	}
