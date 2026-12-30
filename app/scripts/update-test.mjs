@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
-import { statSync, writeFileSync } from 'node:fs'
+import { readlinkSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -234,6 +234,19 @@ try {
   }
   assert(back.length, 'the app did not come back by itself')
   ok(`it came back: ${back[0].line}`)
+  if (process.platform === 'linux') {
+    // The new app has its own profile, so a file of this one was open in the old app.
+    const open = `/proc/${back[0].pid}/fd`
+    const kept = readdirSync(open).filter((fd) => {
+      try {
+        return readlinkSync(join(open, fd)).startsWith(`${profile}/`)
+      } catch {
+        return false // Closed in the meantime.
+      }
+    })
+    assert(!kept.length, `it kept ${kept.length} files of the old version open`)
+    ok('it has no files of the old version open')
+  }
   const port = process.env.ATRIUM_RELAUNCH_PORT ?? (process.platform === 'darwin' ? 9340 : null)
   if (port) {
     page = await attach(Number(port), 60_000)

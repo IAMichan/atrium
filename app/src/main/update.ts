@@ -1,5 +1,5 @@
 /** Updating the app: which release, how it gets here and how it is installed. */
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import {
   accessSync,
   constants,
@@ -17,7 +17,7 @@ import type { AppUpdater, NsisUpdater } from 'electron-updater'
 import { REPO_URL } from '../shared/repo'
 import updateKeys from '../shared/updateKeys.json'
 import type { UpdateState } from '../shared/ipc'
-import type { CoreSupervisor } from './core'
+import { resolveCoreBinary, type CoreSupervisor } from './core'
 import { downloadTo, userAgent, type DownloadOptions } from './download'
 import { httpRequest } from './http'
 import { writeJsonSync } from './jsonFile'
@@ -221,6 +221,25 @@ interface Installer {
   cleanUp(): Promise<void>
 }
 
+/**
+ * Starts the new AppImage, instead of electron-updater. That one passes on every file that is open
+ * here, so each update kept the version before it mounted, and it throws the logs away.
+ */
+function startImage(image: string, args: string[], env: NodeJS.ProcessEnv): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(resolveCoreBinary(), ['start-clean', image, ...args], {
+      stdio: ['ignore', 'inherit', 'inherit'],
+      env,
+      detached: true,
+    })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve(true)
+    })
+  })
+}
+
 /** NSIS and AppImage: electron-updater, pointed at the files of the chosen release. */
 class ElectronUpdaterInstaller implements Installer {
   private updater: AppUpdater | null = null
@@ -250,6 +269,7 @@ class ElectronUpdaterInstaller implements Installer {
         return headers
       },
     })
+    if (this.kind === 'appimage') Object.assign(updater, { spawnLog: startImage })
     updater.on('login', (authInfo, callback) => {
       const login = proxyLogin(authInfo)
       if (login) callback(login.user, login.password)
