@@ -77,16 +77,23 @@ const WAYS: Way[] = [
   },
 ]
 
-/**
- * In a browser a mailbox goes to the Cloud, which has no page of a provider. The one of Microsoft to
- * sign in comes back to the computer that asked, which a web page cannot catch.
- */
+// A browser can add a shared address to a Microsoft account already in the Cloud.
+// Only the desktop can receive Microsoft's localhost callback for a new sign-in.
 const SHOWN: Way[] = isWebVersion
-  ? WAYS.filter((w) => !w.web && w.provider !== 'microsoft').map((w) =>
-      w.provider === 'gmail'
-        ? { ...w, text: 'With an app password. You read, search and write your mail in Atrium.' }
-        : w,
-    )
+  ? WAYS.filter((w) => !w.web).map((w) => {
+      if (w.provider === 'microsoft')
+        return {
+          ...w,
+          title: 'Shared Microsoft mailbox',
+          text: 'Use a Microsoft account already in the Cloud.',
+        }
+      if (w.provider === 'gmail')
+        return {
+          ...w,
+          text: 'With an app password. You read, search and write your mail in Atrium.',
+        }
+      return w
+    })
   : WAYS
 
 const APP_PASSWORDS = 'https://myaccount.google.com/apppasswords'
@@ -216,7 +223,11 @@ export function AddMailbox({
   // A web mailbox needs the page in the app, and a shared one goes where its sign-in is.
   const canCloud = !!places?.can && !!way && !way.web && !shared
   const cloud = canCloud && wantsCloud
-  const signedIn = boxes.filter((b) => b.provider === way?.provider && !b.session_of)
+  const signedIn = boxes.filter(
+    (b) => b.provider === way?.provider && !b.session_of && (!isWebVersion || b.in_cloud),
+  )
+  const needsOwner =
+    isWebVersion && way?.provider === 'microsoft' && !signedIn.some((b) => b.id === shared)
 
   const close = (): void => {
     stop()
@@ -245,6 +256,7 @@ export function AddMailbox({
   const submit = (): void => {
     if (emails.length === 0) return setError('Fill in an email address')
     if (isWebVersion && several) return setError('In the browser you add one mailbox at a time')
+    if (needsOwner) return setError('Choose the Microsoft account that can open this mailbox')
     if (!way) return setError('Choose what kind of mailbox this is')
     void run(async () => {
       if (way.provider === 'microsoft' && clientId.trim() !== (app?.own ? app.client_id : ''))
@@ -256,7 +268,12 @@ export function AddMailbox({
         try {
           const box =
             way.provider === 'microsoft' && !shared
-              ? await signIn({ email, name: several ? '' : name.trim(), cloud })
+              ? await signIn({
+                  email,
+                  name: several ? '' : name.trim(),
+                  sender: several ? '' : sender.trim(),
+                  cloud,
+                })
               : await getClient().mail.add(bodyFor(email, way))
           if (!box) return // stopped waiting for the browser
           const color = freeColor()
@@ -369,7 +386,7 @@ export function AddMailbox({
           label={several ? `Add ${emails.length} mailboxes` : 'Add mailbox'}
           busyLabel={waiting ? 'Waiting for your browser…' : 'Checking…'}
           busy={busy}
-          disabled={emails.length === 0 || (!way && !(isWebVersion && several))}
+          disabled={needsOwner || emails.length === 0 || (!way && !(isWebVersion && several))}
         />
       }
     >
@@ -401,9 +418,9 @@ export function AddMailbox({
       </label>
       {isWebVersion && (
         <p className="dlg-note">
-          It goes to the Cloud, so it works on all your devices while your computers are off. The
-          password is kept there, and the server can read your mail while it runs. Microsoft and
-          mailboxes as a web page you add in the app on your computer.
+          The Cloud stores your password or sign-in and can read your mail while it runs. To connect
+          a new Microsoft account, use the desktop app. For an existing Outlook web mailbox, choose
+          Move to the Cloud there.
         </p>
       )}
 
@@ -537,7 +554,7 @@ export function AddMailbox({
         </label>
       )}
 
-      {way?.provider === 'microsoft' && (
+      {!isWebVersion && way?.provider === 'microsoft' && !shared && (
         <p className="dlg-note" role="status">
           {waiting
             ? 'Finish signing in on the page in your browser. Atrium goes on by itself.'
@@ -561,6 +578,12 @@ export function AddMailbox({
         </label>
       )}
 
+      {isWebVersion && way?.provider === 'microsoft' && !signedIn.length && (
+        <p className="dlg-note" role="status">
+          First connect the Microsoft account that can open this mailbox in the desktop app and put
+          it in the Cloud.
+        </p>
+      )}
       {(way?.provider === 'outlook' || way?.provider === 'microsoft') && signedIn.length > 0 && (
         <label className="mail-form-field">
           <span className="dlg-label">Sign-in</span>
@@ -569,7 +592,9 @@ export function AddMailbox({
             value={shared}
             onChange={(e) => setShared(e.target.value)}
           >
-            <option value="">Its own sign-in</option>
+            <option value="">
+              {isWebVersion ? 'Choose a Microsoft account' : 'Its own sign-in'}
+            </option>
             {signedIn.map((b) => (
               <option key={b.id} value={b.id}>
                 {`Shared mailbox, opens with ${b.name}`}

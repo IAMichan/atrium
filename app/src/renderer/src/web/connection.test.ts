@@ -98,6 +98,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   Socket.all = []
   // A page of its own, so the connections of an earlier test hear nothing.
+  vi.stubGlobal('window', new EventTarget())
   page = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   vi.stubGlobal('document', page)
 })
@@ -189,6 +190,22 @@ describe('the connection to the computer', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(paths(0)).toContain('/v1/media/8')
   })
+
+  it.each(['/v1/mail/send', '/v1/mail/outbox/o1/send?rev=4', '/v1/mail/messages/web%3Ab%3Ad/send'])(
+    'reports uncertainty without repeating %s when its answer is lost',
+    async (path) => {
+      const tunnel = await connected()
+      const body = JSON.stringify({ text: 'Hi', client_txn_id: 'a' })
+      const sent = tunnel.fetch(path, { method: 'POST', body }).catch((e: Error) => e)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(paths(0)).toEqual([path])
+      at(0).onclose?.({ code: 1006, reason: '' })
+      await vi.advanceTimersByTimeAsync(5)
+      expect(Socket.all).toHaveLength(1)
+      expect(await sent).toMatchObject({ code: 'maybe_sent' })
+      tunnel.close()
+    },
+  )
 
   it('asks once more over a new connection when that does no harm', async () => {
     const tunnel = await connected()

@@ -43,12 +43,15 @@ export interface Mailbox {
   secret_in?: 'keychain' | 'file'
   /** It is on the always-on Atrium and not on this computer. */
   in_cloud?: boolean
+  /** The cloud has the group but has not confirmed activation yet. */
+  move_pending?: boolean
   /** Only in the answer to adding it: why it is on this computer and not in the Cloud, as was asked. */
   stays?: string
 }
 
 /** Which mailboxes are on this computer, and whether they can move to the Atrium in the cloud. */
 export interface MailPlaces {
+  destination?: string
   can: boolean
   name?: string
   here: {
@@ -57,6 +60,8 @@ export interface MailPlaces {
     email: string
     /** Mailboxes that go along, because they use the same sign-in. */
     with?: string[]
+    /** Owner of an Outlook group that can switch to Microsoft sign-in. */
+    outlook?: string
     /** Why it has to stay. */
     error?: string
   }[]
@@ -253,6 +258,8 @@ export interface MicrosoftApp {
 
 /** A new mailbox, or with `mailbox_id` one that is there and needs a new sign-in. */
 export interface MicrosoftAsk {
+  outlook?: string[]
+  destination?: string
   email?: string
   name?: string
   sender?: string

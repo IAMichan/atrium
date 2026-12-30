@@ -143,6 +143,8 @@ switch keeps working as well, and a computer with an older Atrium only has the s
 
 - You read, answer, send, plan, snooze, search and tidy your mail like in the app, and let your AI service prepare answers when you ask. It stays on the
   computer; the browser gets what you open.
+- If the browser loses the connection while sending, check Sent before sending again. Atrium warns you
+  when it cannot confirm the result and leaves the decision to you.
 - A mail opens in a frame that runs none of its own scripts and has no access to the rest of the page.
   The one script in that frame is of Atrium and tells how high the mail is and that you pressed <kbd>Esc</kbd>
   in it, in the app too.
@@ -150,6 +152,9 @@ switch keeps working as well, and a computer with an older Atrium only has the s
 - An Outlook web mailbox opens with its inbox and folders, just as in the desktop app. On a small
   screen, use the folder button above the list. You can read, answer, write, snooze, move and archive
   without signing in to Microsoft on your phone. The desktop app has to be open to do this.
+  - To keep using mail with that computer off, choose **Move to the Cloud…** in the desktop app and
+    [sign in at Microsoft](mail.md#in-the-cloud). The desktop app receives the reply on a local port.
+    After the move the browser uses the cloud mailbox directly, without the Outlook page.
   - **Open in Outlook** opens the site in a new tab, where Microsoft may ask you to sign in separately.
     Only the desktop app can show the Outlook page you signed in to there. Its cookies stay on that computer.
   - Mail you write keeps its formatting and goes out with the signature that you see under it. Up to 10 files, 25 MB
@@ -163,8 +168,10 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   has read of the rest. Its page only opens in the app.
 - **[In the cloud](mail.md#in-the-cloud)** or on an always-on Atrium mailboxes work while your computers are off, and
   without the switch above: moving a mailbox there also opens it for your browsers.
-- With your chats there you **add a mailbox** in the browser too: Gmail with an app password, or any other with IMAP and
-  a password. It goes to the cloud, never to your computer. While the page shows only the mail of a computer that does not
+- With your chats there you can **add a mailbox** in the browser too. Choose Gmail with an app password,
+  IMAP with a password, or **Shared Microsoft mailbox**. For a shared address, select an existing Microsoft
+  account in the cloud that has access to it. A new Microsoft sign-in still needs the desktop app.
+  The mailbox goes to the cloud, never to your computer. While the page shows only the mail of a computer that does not
   show the chats of the cloud, add it in the app: the page would show the cloud's mail instead.
 - **Prepare answers to new mail**, in Settings, AI and speech, works here once there is an AI: with a key in the cloud, or
   the AI of a computer that is on. You turn it on in each browser by itself, and it works while Atrium is open in it.
@@ -287,7 +294,8 @@ These only work in the app on the computer, and the computer refuses them when a
   Messenger messages and the robot check of Signal are such a sign-in too
 - adding and signing in to mailboxes on a computer, also all at once with 1Password, moving them to the cloud, and
   the page of a web mailbox. The sign-in is on the computer, and has to come from there. In the cloud or on an
-  always-on Atrium you can [add a mailbox with a password](#mail) here. Changing that password and removing the
+  always-on Atrium you can [add a mailbox with a password or a shared address](#mail) here. A shared Microsoft
+  address uses a Microsoft account already connected there. Changing a password and removing the
   mailbox work here only when the page gets it straight from there, and not through a computer. Signing in at
   Microsoft needs the app: its page comes back to an address on the computer that asked
 - connecting, removing and signing in to calendars on a computer, and the list of mailboxes in Calendar by

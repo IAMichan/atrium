@@ -200,6 +200,12 @@ func microsoftError(code, description string) error {
 	return invalid("Microsoft refused this (%s)", cmp.Or(at, clip(oneLine(code), 60)))
 }
 
+func (m microsoft) refresh(ctx context.Context, g grant, scope string) (*tokenAnswer, error) {
+	return m.askToken(ctx, url.Values{
+		"client_id": {g.Client}, "grant_type": {"refresh_token"}, "refresh_token": {g.Refresh}, "scope": {scope + " offline_access"},
+	})
+}
+
 // access gives a token for one scope of a mailbox, a new one when the last has run out.
 func (s *Service) access(ctx context.Context, m *Mailbox, scope string) (string, error) {
 	ctx = anywhere(ctx) // who may use this mailbox uses its sign-in, also when that is of another one
@@ -227,9 +233,7 @@ func (s *Service) access(ctx context.Context, m *Mailbox, scope string) (string,
 	if json.Unmarshal([]byte(raw), &g) != nil || g.Refresh == "" {
 		return "", ErrPassword
 	}
-	a, err := s.microsoft.askToken(ctx, url.Values{
-		"client_id": {g.Client}, "grant_type": {"refresh_token"}, "refresh_token": {g.Refresh}, "scope": {scope + " offline_access"},
-	})
+	a, err := s.microsoft.refresh(ctx, g, scope)
 	if err != nil {
 		return "", err
 	}
@@ -299,7 +303,7 @@ type SignIn struct {
 	back    string
 	stop    context.CancelFunc
 	started time.Time
-	// renew takes a new sign-in for a mailbox that is on another Atrium.
+	// renew takes a sign-in for a mailbox on its way to, or already on, another Atrium.
 	renew func(ctx context.Context, who string, g grant, access string, expires int) (*Mailbox, error)
 	// added goes on with a mailbox that is new.
 	added func(ctx context.Context, m *Mailbox) *Mailbox
@@ -313,6 +317,9 @@ type SignInAsk struct {
 	MailboxID string `json:"mailbox_id"`
 	// Cloud is as in New.
 	Cloud bool `json:"cloud"`
+	// Outlook is the whole group of web mailboxes the person chose to move, owner first.
+	Outlook     []string `json:"outlook,omitempty"`
+	Destination string   `json:"destination,omitempty"`
 
 	added func(ctx context.Context, m *Mailbox) *Mailbox
 }
@@ -534,9 +541,13 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 	if q.Get("error") != "" {
 		return nil, microsoftError(q.Get("error"), q.Get("error_description"))
 	}
+	scope := scopeIMAP + " " + scopeSMTP + " offline_access"
+	if len(in.ask.Outlook) > 0 {
+		scope += " openid profile email"
+	}
 	a, err := s.microsoft.askToken(ctx, url.Values{
 		"client_id": {in.client}, "grant_type": {"authorization_code"}, "code": {q.Get("code")}, "redirect_uri": {in.back},
-		"code_verifier": {in.proof}, "scope": {scopeIMAP + " " + scopeSMTP + " offline_access"},
+		"code_verifier": {in.proof}, "scope": {scope},
 	})
 	if err != nil {
 		return nil, err
@@ -545,7 +556,7 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 		return nil, invalid("Microsoft did not let Atrium stay signed in")
 	}
 	who := accountOf(a.ID)
-	if who == "" {
+	if who == "" && len(in.ask.Outlook) == 0 {
 		who = in.ask.Email
 	}
 	g := grant{in.client, a.Refresh}

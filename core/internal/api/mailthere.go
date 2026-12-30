@@ -131,6 +131,8 @@ type boxHere struct {
 	Email string `json:"email"`
 	// With are the mailboxes that go along, because they use the same sign-in.
 	With []string `json:"with,omitempty"`
+	// Outlook names the owner for a separate, interactive Microsoft sign-in.
+	Outlook string `json:"outlook,omitempty"`
 	// Error says why it cannot move; empty when it can.
 	Error string `json:"error,omitempty"`
 }
@@ -142,17 +144,27 @@ func (s *Server) mailPlaces(_ http.ResponseWriter, r *http.Request) (any, error)
 		return nil, err
 	}
 	out := struct {
-		Can  bool      `json:"can"`            // the followed Atrium can have mailboxes
-		Name string    `json:"name,omitempty"` // of that one
-		Here []boxHere `json:"here"`
+		Destination string    `json:"destination,omitempty"`
+		Can         bool      `json:"can"`            // the followed Atrium can have mailboxes
+		Name        string    `json:"name,omitempty"` // of that one
+		Here        []boxHere `json:"here"`
 	}{Here: []boxHere{}}
-	if out.Can = s.Mail.CanMoveThere(r.Context()); out.Can && s.Sync != nil {
+	if out.Can = s.Mail.CanMoveThere(r.Context()); out.Can {
+		out.Destination = s.shown()
+	}
+	if out.Can && s.Sync != nil {
 		if f := s.Sync.Following(); f != nil {
 			out.Name = f.Name
 		}
 	}
 	for _, m := range list {
 		b := boxHere{ID: m.ID, Name: m.Name, Email: m.Email}
+		if m.Kind == mail.KindWeb && (m.Provider == mail.ProviderOutlook || m.Provider == mail.ProviderOutlookLive) {
+			b.Outlook = m.SessionOf
+			if b.Outlook == "" {
+				b.Outlook = m.ID
+			}
+		}
 		for _, g := range mail.Group(list, m.ID) {
 			if g.ID != m.ID {
 				b.With = append(b.With, g.ID)

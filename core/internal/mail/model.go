@@ -128,6 +128,8 @@ type Mailbox struct {
 	SecretIn string `json:"secret_in,omitempty"`
 	// InCloud says that it is on an always-on Atrium.
 	InCloud bool `json:"in_cloud,omitempty"`
+	// MovePending is only in the sign-in result when activation in the cloud is unconfirmed.
+	MovePending bool `json:"move_pending,omitempty"`
 	// Stays says why a new mailbox that was meant for the always-on Atrium is on this computer. Only in
 	// the answer to adding it.
 	Stays string `json:"stays,omitempty"`

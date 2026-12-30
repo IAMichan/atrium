@@ -31,16 +31,17 @@ type fakeMicrosoft struct {
 	web  *httptest.Server
 	user *imapmemserver.User
 
-	mu        sync.Mutex
-	challenge string
-	refresh   string // the one that works now
-	access    string
-	renewals  int
-	refuse    string // the error of the token endpoint
-	noShared  bool   // nobody agreed to sending from shared mailboxes
-	denied    bool   // Graph refuses every mail
-	paths     []string
-	sent      []string
+	mu          sync.Mutex
+	challenge   string
+	refresh     string // the one that works now
+	access      string
+	renewals    int
+	refuse      string // the error of the token endpoint
+	allowShared bool
+	noShared    bool // nobody agreed to sending from shared mailboxes
+	denied      bool // Graph refuses every mail
+	paths       []string
+	sent        []string
 }
 
 type tokenSession struct {
@@ -61,8 +62,9 @@ func (l tokenLogin) Next(in []byte) ([]byte, bool, error) {
 	}
 	l.s.f.mu.Lock()
 	want := "user=" + me + "\x01auth=Bearer " + l.s.f.access + "\x01\x01"
+	shared := l.s.f.allowShared && string(in) == strings.Replace(want, me, sharedBox, 1)
 	l.s.f.mu.Unlock()
-	if string(in) != want {
+	if string(in) != want && !shared {
 		return nil, true, imapserver.ErrAuthFailed
 	}
 	return nil, true, l.s.Login(me, password)

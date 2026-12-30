@@ -31,8 +31,9 @@ set it up.
 - Snapchat is not available there, but can [show beside it](#the-chats-of-this-computer-beside-it). Signal is in the service of Infaris, but not in an image you
   [build yourself](#running-it).
 - Your [mailboxes](mail.md#in-the-cloud) can be there too, when you move them. Their mail and sign-ins are sealed
-  in the same way, and the running server can read them. Mail of Outlook and Gmail in their own web page stays on your
-  computer. The browser can [show it from there](web.md#mail) while that one is on.
+  in the same way, and the running server can read them. An Outlook web mailbox can switch to a Microsoft
+  sign-in during the move. This needs permission for IMAP and sending mail. Web pages and their cookies never move.
+  For mailboxes that still use a web page the browser can [show mail from your computer](web.md#mail) while it is on.
 
 If you do not want this, let your devices [show the chats of a computer that is
 on](web.md#on-your-other-computers), which nobody else can read, or run an [always-on Atrium](always-on.md) on a

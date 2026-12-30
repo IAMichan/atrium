@@ -8,7 +8,7 @@ import { td } from '@/lib/i18n'
 import { movedTo } from '@/lib/moved'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
-import { canGoToCloud } from '../mail/toCloud'
+import { canGoToCloud, canMoveFromMap } from '../mail/toCloud'
 import { Segmented } from '../settings-parts/kit'
 import { FlowMap, type FlowScreen } from './FlowMap'
 import type { FlowItem, FlowPlace, FlowStream } from './flow'
@@ -121,15 +121,15 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     const ownMail: FlowItem[] = boxes
       .filter((b) => !b.in_cloud)
       .map((box) => {
-        const error = around.mail?.here.find((b) => b.id === box.id)?.error
+        const place = around.mail?.here.find((b) => b.id === box.id)
         const item = { id: box.id, name: box.name, box }
-        if (combined && around.mail?.can && canGoToCloud(box) && !error)
+        if (combined && around.mail?.can && canMoveFromMap(box, place, around.mail.destination))
           return {
             ...item,
             move: () => useStore.getState().openDialog({ type: 'mail-cloud', id: box.id }),
           }
-        if (error) return { ...item, stays: td(error) }
-        return box.kind === 'web'
+        if (place?.error && !place.outlook) return { ...item, stays: td(place.error) }
+        return box.kind === 'web' && !canGoToCloud(box)
           ? { ...item, stays: 'A mailbox in its own web page cannot go to the Cloud.' }
           : item
       })

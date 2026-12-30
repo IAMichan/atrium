@@ -260,9 +260,6 @@ func (b *Both) CanMoveThere(ctx context.Context) bool {
 // MoveThere gives a mailbox of this computer to the Atrium that is followed now.
 func (b *Both) MoveThere(ctx context.Context, id string) error {
 	err := b.Release(ctx, id, &taker{b, b.host()})
-	b.mu.Lock()
-	b.known.at = time.Time{}
-	b.mu.Unlock()
 	if errors.Is(err, ErrDuplicate) {
 		return invalid("This mailbox is in the cloud already. Remove it from this computer")
 	}
@@ -272,8 +269,19 @@ func (b *Both) MoveThere(ctx context.Context, id string) error {
 // Follow up what is left of moves, such as after the connection was lost.
 func (b *Both) finishMoves(ctx context.Context) {
 	if host := b.host(); host != "" {
-		if err := b.FinishMoves(ctx, &taker{b, host}); err != nil {
+		done, err := b.FinishMoves(ctx, &taker{b, host})
+		if err != nil {
 			b.log.Warn().Msg("A mailbox that moved could not be started in the cloud yet")
+		}
+		// If only the acknowledgement was lost, the cloud has already published the
+		// mailboxes while we were offline. Tell the open windows about them now.
+		if len(done) > 0 && b.host() == host {
+			list := b.boxesThere(ctx)
+			for _, id := range done {
+				for _, m := range Group(list, id) {
+					b.hub.PublishLatest("mail.mailbox", m.ID, m)
+				}
+			}
 		}
 	}
 }
@@ -310,7 +318,17 @@ func (t *taker) Hold(ctx context.Context, id string, bundle Bundle) error {
 	return t.say(ctx, "HoldBoxes", id, bundle)
 }
 
-func (t *taker) Start(ctx context.Context, id string) error { return t.say(ctx, "StartBoxes", id) }
+func (t *taker) Start(ctx context.Context, id string) error {
+	err := t.say(ctx, "StartBoxes", id)
+	// A retry after restarting can activate the group after the first mailbox list arrived.
+	// Refresh on a lost acknowledgement too, as the cloud may already have started it.
+	t.b.mu.Lock()
+	if t.b.known.Host == t.host {
+		t.b.known.at = time.Time{}
+	}
+	t.b.mu.Unlock()
+	return err
+}
 
 // --- where something is ------------------------------------------------------------------------------
 
@@ -548,6 +566,9 @@ func (b *Both) Reconnect(ctx context.Context, id string) (*Mailbox, error) {
 
 // StartSignIn signs in at Microsoft with the browser of this computer, also for a mailbox there.
 func (b *Both) StartSignIn(ctx context.Context, ask SignInAsk) (*SignIn, error) {
+	if ask.Outlook != nil || ask.Destination != "" {
+		return b.startOutlookMove(ctx, ask)
+	}
 	if !b.boxAway(ctx, ask.MailboxID) {
 		if ask.MailboxID == "" {
 			if err := b.freeThere(ctx, New{Provider: ProviderMicrosoft, Email: ask.Email}); err != nil {

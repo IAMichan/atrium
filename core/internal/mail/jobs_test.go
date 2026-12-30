@@ -89,3 +89,26 @@ func TestWebSendTaken(t *testing.T) {
 		}
 	})
 }
+
+func TestWebJobsDuringOutlookMove(t *testing.T) {
+	group := []Mailbox{{ID: "owner"}, {ID: "shared"}}
+	for _, action := range []string{JobDraft, JobSend} {
+		var q *Jobs
+		q = newJobs(func(j Job) {
+			if !q.writingMail(group) || q.writingMail([]Mailbox{{ID: "other"}}) {
+				t.Fatal("wrong mailbox busy")
+			}
+			if err := q.Finish(j.ID, []byte("{}"), "", false); err != nil {
+				t.Fatal(err)
+			}
+		})
+		j := Job{MailboxID: "shared", Action: action}
+		if _, err := q.Run(t.Context(), j); err != nil || q.writingMail(group) {
+			t.Fatalf("after job: %v", err)
+		}
+		q.moving = func(id string) bool { return id == j.MailboxID }
+		if _, err := q.Run(t.Context(), j); !errors.Is(err, errMoving) {
+			t.Fatalf("during move: %v", err)
+		}
+	}
+}

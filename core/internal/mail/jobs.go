@@ -124,6 +124,8 @@ type answer struct {
 type Jobs struct {
 	publish func(Job)
 	started time.Time
+	moving  func(string) bool
+	writing map[string]int
 	mu      sync.Mutex
 	open    map[string]chan answer
 	taken   map[string]chan struct{} // of mail that waits to be sent; closed once an app has begun
@@ -131,7 +133,19 @@ type Jobs struct {
 }
 
 func newJobs(publish func(Job)) *Jobs {
-	return &Jobs{publish: publish, started: time.Now(), open: map[string]chan answer{}, taken: map[string]chan struct{}{}, files: map[string][]OutputFile{}}
+	return &Jobs{writing: map[string]int{}, publish: publish, started: time.Now(), open: map[string]chan answer{}, taken: map[string]chan struct{}{}, files: map[string][]OutputFile{}}
+}
+
+// writingMail checks the whole group after the move has closed it to new sends and drafts.
+func (q *Jobs) writingMail(group []Mailbox) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, m := range group {
+		if q.writing[m.ID] > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // Run gives a job to the app and waits for what comes back.
@@ -142,6 +156,14 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 	j.ID = newID("j")
 	ch := make(chan answer, 1)
 	q.mu.Lock()
+	write := j.Action == JobSend || j.Action == JobDraft
+	if write {
+		if q.moving != nil && q.moving(j.MailboxID) {
+			q.mu.Unlock()
+			return nil, errMoving
+		}
+		q.writing[j.MailboxID]++
+	}
 	q.open[j.ID] = ch
 	wait := jobWait
 	var took chan struct{}
@@ -169,6 +191,12 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 	q.mu.Unlock()
 	defer func() {
 		q.mu.Lock()
+		if write {
+			q.writing[j.MailboxID]--
+			if q.writing[j.MailboxID] == 0 {
+				delete(q.writing, j.MailboxID)
+			}
+		}
 		delete(q.open, j.ID)
 		delete(q.taken, j.ID)
 		delete(q.files, j.ID)

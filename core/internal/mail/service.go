@@ -126,6 +126,7 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 		busy:      map[string]bool{}, moving: map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
 	}
 	s.jobs = newJobs(func(j Job) { o.Hub.Publish("mail.job", s.forPage(j)) })
+	s.jobs.moving = s.isMoving
 	return s, nil
 }
 
@@ -756,7 +757,7 @@ func (s *Service) forgotten(ctx context.Context, id string) error {
 	}
 	s.talks.forget(id)
 	s.left.forget(id)
-	s.hub.Publish("mail.removed", map[string]string{"id": id})
+	s.hub.PublishOver("mail.removed", map[string]string{"id": id}, "mail.mailbox", id)
 	s.mailChanged()
 	s.scrubSoon()
 	return err

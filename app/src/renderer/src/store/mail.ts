@@ -961,6 +961,15 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   }
 
   function dropBox(id: string): void {
+    // A move can reuse the mailbox id. Ignore lists still arriving from its old page.
+    for (const [key, turn] of asked) {
+      if (key.startsWith(`${id}\n`)) asked.set(key, turn + 1)
+    }
+    clearTimeout(counting.get(id))
+    counting.delete(id)
+    numbered.delete(id)
+    readUpTo.delete(id)
+    ahead.delete(id)
     patch((m) => {
       const gone = (messageId: string): boolean => m.messages[messageId]?.mailbox_id === id
       const lists = Object.fromEntries(
@@ -995,6 +1004,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   }
 
   const putBox = (raw: Mailbox): void => {
+    if (mail().boxes.some((b) => b.id === raw.id && b.kind !== raw.kind)) dropBox(raw.id)
     const box = counted(raw)
     patch((m) => ({ boxes: sortBoxes([...m.boxes.filter((b) => b.id !== box.id), box]) }))
   }
@@ -1142,13 +1152,19 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       } catch {
         return // A core without mail; the chats work as always.
       }
+      // Reconnecting can skip mail.removed and go straight to the cloud copy.
+      const old = mail().view
+      const kinds = new Map(boxes.map((b) => [b.id, b.kind]))
+      for (const b of mail().boxes) {
+        if (kinds.has(b.id) && kinds.get(b.id) !== b.kind) dropBox(b.id)
+      }
       patch({ boxes: sortBoxes(boxes.map(counted)), loaded: true })
       moreChanged()
       clearNotices()
       const { view, folders } = mail()
       if (view.mailbox && !boxes.some((b) => b.id === view.mailbox)) {
         show({ ...ALL_INBOXES, filter: 'all', search: '' })
-      } else if (!isWeb(view) && boxes.length > 0) void read(view)
+      } else if (view === old && !isWeb(view) && boxes.length > 0) void read(view)
       if (mixedKey() !== viewKey(mail().view)) void readMixed()
       for (const id of Object.keys(folders)) void get().loadMailFolders(id)
     },
@@ -1354,14 +1370,15 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     },
 
     async loadMailFolders(mailbox) {
+      const kind = mail().boxes.find((b) => b.id === mailbox)?.kind
+      const current = (): boolean => mail().boxes.some((b) => b.id === mailbox && b.kind === kind)
       if (mail().folderProblems[mailbox])
         patch((m) => ({ folderProblems: omit(m.folderProblems, mailbox) }))
       try {
         const folders = await getClient().mail.folders(mailbox)
-        if (folders && mail().boxes.some((b) => b.id === mailbox))
-          patch((m) => ({ folders: { ...m.folders, [mailbox]: folders } }))
+        if (folders && current()) patch((m) => ({ folders: { ...m.folders, [mailbox]: folders } }))
       } catch (error) {
-        if (!mail().folders[mailbox] && mail().boxes.some((b) => b.id === mailbox))
+        if (!mail().folders[mailbox] && current())
           patch((m) => ({
             folderProblems: {
               ...m.folderProblems,

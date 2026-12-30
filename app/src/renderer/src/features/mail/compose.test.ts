@@ -15,6 +15,7 @@ const {
   keepPrepared,
   planMail,
   savePlanned,
+  saveToServer,
   sendMail,
   sendWebDraft,
   takeBack,
@@ -58,6 +59,7 @@ const api = {
   move: vi.fn(async () => undefined),
   send: vi.fn(async (_mail: OutgoingMail) => undefined),
   sendDraft: vi.fn(async (_id: string, _version: string) => undefined),
+  saveDraft: vi.fn(async () => undefined),
   get: vi.fn(async (id: string): Promise<MailBody> => Promise.reject(new Error(id))),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
@@ -272,9 +274,10 @@ describe('sending', () => {
     expect(get().toast?.text).toBe('This mail has already gone out')
   })
 
-  it('sends nothing after Undo, and opens the mail again', async () => {
+  it('sends nothing after Undo even after pressing Send twice, and opens the mail again', async () => {
     get().setPref('undoSend', 10)
     const id = write()
+    sendMail(id)
     sendMail(id)
     get().toast?.undo?.()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -297,6 +300,49 @@ describe('sending', () => {
     }
     expect(draft()).toMatchObject({ id, text: 'Hi' })
   })
+
+  it('ignores a second Send while waiting for the cloud', async () => {
+    get().setPref('undoSend', 5)
+    let finish!: () => void
+    api.send.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          finish = () => resolve(undefined)
+        }),
+    )
+    const id = write()
+    sendMail(id)
+    await vi.advanceTimersByTimeAsync(5000)
+    sendMail(id)
+    expect(draft()?.state).toBe('sending')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.send).toHaveBeenCalledTimes(1)
+    finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(draft()).toBeUndefined()
+  })
+
+  it.each(['Sent', 'Saved', 'Scheduled'])(
+    'keeps %s confirmed if the old draft cannot be removed',
+    async (result) => {
+      get().setPref('undoSend', 0)
+      const id = get().startMail({ text: 'Hi', replaces: 'old' })!
+      api.move.mockRejectedValueOnce(new Error('Offline'))
+      if (result === 'Sent') sendMail(id)
+      else if (result === 'Saved') await saveToServer(id)
+      else await planMail(id, Date.now() + 3_600_000)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(get().toast?.text).toBe(`${result}. The old draft may still be in Drafts.`)
+      expect(draft()).toBeUndefined()
+      expect(api.send).toHaveBeenCalledTimes(result === 'Sent' ? 1 : 0)
+      expect(api.move).toHaveBeenCalledExactlyOnceWith(['old'], { role: 'trash' })
+      if (result === 'Scheduled') {
+        get().toast?.undo?.()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(draft()?.id).toBe(id)
+      }
+    },
+  )
 
   it('throws the old draft on the server away only after sending', async () => {
     get().setPref('undoSend', 0)

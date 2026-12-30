@@ -23,8 +23,8 @@ export function CloudTerms() {
         network can see it as a new device.
       </li>
       <li>
-        Your mailboxes and calendars can be there too: move them under Accounts. Outlook and Gmail
-        in their own web page stay on your computer.
+        Move mailboxes and calendars under Accounts. To move an Outlook web mailbox, sign in at
+        Microsoft in the desktop app. Web pages and cookies stay on your computer.
       </li>
       <li>
         <b>What is stored there is encrypted, and only your devices can open it.</b> Whoever gets
