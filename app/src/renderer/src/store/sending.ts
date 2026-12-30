@@ -1,8 +1,10 @@
 import { getClient } from '@/api/session'
 import type { Attachment, Chat, Message, Outgoing } from '@/api/types'
+import { updateChats } from '@/lib/chatList'
 import { imageSize } from '@/lib/files'
 import { t } from '@/lib/i18n'
 import { newTxnId } from '@/lib/id'
+import { chatWithReaction } from '@/lib/listed'
 import { mapUrl } from '@/lib/location'
 import { cardsText } from '@/lib/phone'
 import { markFailed, omit, removeMessage, showMessage, withReaction } from './reducers'
@@ -100,6 +102,22 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
   const accept = (answer: Message): void => {
     const now = get().messages[answer.chat_id]?.find((m) => m.id === answer.id)
     if (answer.status !== 'pending' || now?.status !== 'failed') put(answer)
+  }
+
+  /** Shows your reaction in the list of chats too, before the core says it. Gives back how to undo that. */
+  const reactInList = (message: Message, key: string, on: boolean): (() => void) => {
+    const id = message.chat_id
+    const was = get().chats[id]
+    const next = was && chatWithReaction(was, message, key, on)
+    if (!next || next === was) return () => undefined
+    set((s) => ({ chats: updateChats(s.chats, { [id]: next }) }))
+    return () => {
+      const now = get().chats[id]
+      // The core can have said something newer meanwhile.
+      if (!now || now.last_reaction !== next.last_reaction) return
+      const back = { ...now, last_reaction: was.last_reaction }
+      set((s) => ({ chats: updateChats(s.chats, { [id]: back }) }))
+    }
   }
 
   /** What is sent goes under the newest message, so that is where you are then. */
@@ -486,6 +504,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       const shown = shownNow(message)
       const on = !(shown ?? message).reactions.some((r) => r.key === key && r.me)
       if (shown) put(withReaction(shown, key, on))
+      const undoInList = reactInList(shown ?? message, key, on)
       reacting.set(id, (reacting.get(id) ?? 0) + 1)
       /** Whether this was the last one on its way: an older answer does not know the newer ones. */
       const settled = (): boolean => {
@@ -504,6 +523,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         settled()
         const now = shownNow(message)
         if (shown && now) put(withReaction(now, key, !on))
+        undoInList()
         get().showToast('Could not send the reaction', { tone: 'error' })
       }
     },

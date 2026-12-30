@@ -508,6 +508,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The list of chats shows your message or reaction at once, with the chat already in its place. It used to change just after you went back to the list.
 - A forwarded photo on WhatsApp no longer says "Forwarded message" and "edited" below it once its HD version comes in. Messages that already say so are put right, and get back a caption that was lost this way.
 - The keyboard of Atrium on an iPhone types a letter as soon as you lift your finger. Every letter waited for the tick you feel, at least 35 milliseconds and longer when you type fast. The tick stays, but comes less often when you type very fast.
 - Typing with the keyboard of Atrium on a phone looks calmer. The letter above your finger fades instead of vanishing at once, also after a quick tap, the words above the keys keep their place, and looking for those words waits until your letter is on the screen. The first words you type are no longer held up, and in a long message Safari shows the whole last line instead of half of it.
