@@ -508,6 +508,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The page with your numbers tries again by itself when your messages could not be counted, such as after a short break in the connection to the Cloud. It used to show an error at once and wait until you pressed "Try again".
 - While Atrium gets your older messages, the chat it is busy with now has "Now:" in front of it, and a chat with someone without a name or number says "Unnamed chat". It only said "Unknown", which looked like an error.
 - The app icon you choose in Settings, Appearance now also shows in the menu and the dock on Linux, with the AppImage and the `.deb`. Desktops there kept showing the old one. A running window can keep it until you start Atrium again.
+- The app icon you choose in Settings, Appearance now shows everywhere in Atrium: also while it starts, when no chat is open, and on the welcome, sign-in and update screens. Those kept the original green logo.
 - A web address without `https://`, such as `atrium.infaris.app`, is now a link that you can click, in chats, mails in plain text and the notes of events. Addresses in messages with formatting are links too.
 - Links also work in the text under a photo, statuses, polls, translations, voice messages as text, the description of a group you are invited to, and the place of an event.
 - The lists of links, in a chat and in all files, and searching with `has:link` also find addresses without `https://`.

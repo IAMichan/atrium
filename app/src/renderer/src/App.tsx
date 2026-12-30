@@ -2,7 +2,7 @@ import { td, uiLanguage } from '@/lib/i18n'
 import { useEffect } from 'react'
 import { chatList } from '@/lib/chatList'
 import { Closed, ErrorBoundary, OverlayBoundary } from '@/components/ErrorBoundary'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useHere } from '@/hooks/useHere'
@@ -159,7 +159,7 @@ function CoreFailed() {
   const message = useStore((s) => s.coreMessage)
   return (
     <div className="stage" role="alert">
-      <Logo size={52} />
+      <AppLogo size={52} />
       <h1>Atrium could not start</h1>
       <p>
         The part that talks to your networks did not start. Your messages are still on this

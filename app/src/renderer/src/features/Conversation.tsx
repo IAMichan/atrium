@@ -23,7 +23,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useCalls } from '@/calls'
 import { callChat } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { Popover } from '@/components/Popover'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useOnline } from '@/hooks/useOnline'
@@ -138,7 +138,7 @@ function FirstRun() {
   return (
     <main className="thread">
       <div className="empty welcome">
-        <Logo size={52} />
+        <AppLogo size={52} />
         <h2>Welcome to Atrium</h2>
         <p>One calm inbox for all your chats. Connect your first account to get started.</p>
         <button className="btn primary" onClick={() => useStore.getState().setView('add-account')}>
@@ -155,7 +155,7 @@ function NothingOpen() {
   return (
     <main className="thread">
       <div className="empty">
-        <Logo size={44} />
+        <AppLogo size={44} />
         <h2>Pick a conversation</h2>
         {phone ? (
           <button className="btn" onClick={() => useStore.getState().closeConversation()}>

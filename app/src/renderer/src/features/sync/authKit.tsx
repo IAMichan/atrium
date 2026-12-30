@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { SyncPairStatus } from '@/api/types'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { td } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { syncError } from './forms'
@@ -29,7 +29,7 @@ export function AuthCard({
         </button>
       )}
       <header>
-        <Logo size={44} />
+        <AppLogo size={44} />
         <h3>{title}</h3>
         {sub && <p>{sub}</p>}
       </header>

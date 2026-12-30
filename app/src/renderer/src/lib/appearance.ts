@@ -1,5 +1,5 @@
 import { deriveAccent } from './accent'
-import { ICON_STYLES, iconHex, paintAppIcon, type IconStyle } from './appIcon'
+import { ICON_STYLES, iconHex, logoVars, paintAppIcon, type IconStyle } from './appIcon'
 import {
   chatPictureUrl,
   isPictureId,
@@ -248,8 +248,12 @@ export function applyAppearance(prefs: Prefs): Look {
     root.style.setProperty('--link', tokens.link)
   }
 
-  if (!before || before.icon !== look.icon || before.iconStyle !== look.iconStyle)
+  if (!before || before.icon !== look.icon || before.iconStyle !== look.iconStyle) {
+    for (const [name, value] of Object.entries(logoVars(look.icon, look.iconStyle)))
+      if (value) root.style.setProperty(name, value)
+      else root.style.removeProperty(name)
     paintAppIcon(look.icon, look.iconStyle)
+  }
 
   if (!before || before.clock !== look.clock) {
     setClockFormat(look.clock)
