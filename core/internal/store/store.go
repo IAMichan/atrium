@@ -276,6 +276,12 @@ CREATE TABLE IF NOT EXISTS deliveries (
 	delivered_at INTEGER NOT NULL,
 	PRIMARY KEY (message_id, person_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS voice_plays (
+	message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+	person_id  TEXT NOT NULL,
+	played_at  INTEGER NOT NULL,
+	PRIMARY KEY (message_id, person_id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS history_ends (
 	chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE
 ) WITHOUT ROWID;

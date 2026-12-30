@@ -120,12 +120,14 @@ export function MetaLine({
   message,
   withState,
   readAt,
+  playedAt,
   seenBy,
   showTime = true,
 }: {
   message: Message
   withState: boolean
   readAt?: number
+  playedAt?: number
   seenBy?: Receipt[]
   showTime?: boolean
 }) {
@@ -134,7 +136,8 @@ export function MetaLine({
     return message.client_txn_id ? <HeldOr message={message} time={showTime ? time : ''} /> : null
   }
   if (message.status === 'failed') return null
-  const state = withState && message.sender.is_me ? message.status : null
+  const state = withState && message.sender.is_me ? (playedAt ? 'read' : message.status) : null
+  const at = playedAt ?? (state === 'read' ? readAt : undefined)
   const group = seenBy && seenBy.length > 0
   return (
     <span className="msg-meta">
@@ -146,8 +149,8 @@ export function MetaLine({
           ) : (
             <CheckCheck size={12} aria-hidden="true" />
           )}
-          {LABEL[state]}
-          {state === 'read' && readAt ? ` ${formatMoment(readAt, Date.now())}` : ''}
+          {playedAt ? 'Played' : LABEL[state]}
+          {at ? ` ${formatMoment(at, Date.now())}` : ''}
         </button>
       )}
       {group && <SeenBy people={seenBy} message={message} />}

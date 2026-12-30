@@ -546,6 +546,14 @@ type MessageRead struct {
 	ReadAt int64 `json:"read_at,omitempty"`
 }
 
+// MessagePlay is the first reported playback of a voice message by one recipient.
+type MessagePlay struct {
+	PersonID  string `json:"person_id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+	PlayedAt  int64  `json:"played_at"`
+}
+
 // MessageDelivery is one person who got a message.
 type MessageDelivery struct {
 	PersonID    string `json:"person_id"`
@@ -706,15 +714,16 @@ type Message struct {
 	Timestamp int64  `json:"timestamp"`
 	// Order tells which of two messages with the same timestamp came first: networks such as
 	// WhatsApp only give whole seconds.
-	Order       int64        `json:"order,omitempty"`
-	Kind        string       `json:"kind"`
-	Text        string       `json:"text"`
-	HTML        string       `json:"html,omitempty"`
-	Attachments []Attachment `json:"attachments"`
-	ReplyTo     *ReplyRef    `json:"reply_to,omitempty"`
-	Reactions   []Reaction   `json:"reactions"`
-	EditedAt    int64        `json:"edited_at,omitempty"`
-	Deleted     bool         `json:"deleted,omitempty"`
+	Order       int64         `json:"order,omitempty"`
+	Kind        string        `json:"kind"`
+	Text        string        `json:"text"`
+	HTML        string        `json:"html,omitempty"`
+	Attachments []Attachment  `json:"attachments"`
+	ReplyTo     *ReplyRef     `json:"reply_to,omitempty"`
+	Reactions   []Reaction    `json:"reactions"`
+	Plays       []MessagePlay `json:"plays,omitempty"`
+	EditedAt    int64         `json:"edited_at,omitempty"`
+	Deleted     bool          `json:"deleted,omitempty"`
 	// Kept is set on a deleted message when this computer still has what it said.
 	Kept bool `json:"kept,omitempty"`
 	// DeletedAt is only filled in where the content of a deleted message is asked for.

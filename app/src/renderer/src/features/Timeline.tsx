@@ -726,6 +726,7 @@ function Item(props: ItemProps) {
           highlighted={highlighted}
           showStatus={showStatus}
           readAt={readAt}
+          playedAt={dm ? item.message.plays?.at(-1)?.played_at : undefined}
           seenBy={seenBy}
           severalDeleted={severalDeleted}
         />

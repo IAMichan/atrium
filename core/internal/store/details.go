@@ -13,12 +13,15 @@ import (
 )
 
 // loadDetails fills in what lives in other tables: reactions, poll votes and the
-// text of voice messages.
+// text and playback times of voice messages.
 func (s *Store) loadDetails(ctx context.Context, db *sql.DB, msgs []*model.Message) error {
 	if err := s.loadReactions(ctx, db, msgs); err != nil {
 		return err
 	}
 	if err := s.loadTranscripts(ctx, db, msgs); err != nil {
+		return err
+	}
+	if err := s.loadPlays(ctx, db, msgs); err != nil {
 		return err
 	}
 	for _, m := range msgs {
@@ -543,6 +546,59 @@ func (s *Store) MessageDeliveries(ctx context.Context, messageID string) (*model
 	heard := txn != "" || len(out.People) > 0
 	out.Complete = isMe && heard && from > 0 && ts >= from && status != model.StatusPending && status != model.StatusFailed
 	return out, nil
+}
+
+// SetPlayed only applies to the voice message named by the receipt. Unlike reading a chat,
+// playing one recording says nothing about earlier ones.
+func (s *Store) SetPlayed(ctx context.Context, messageID, personID string, at int64) error {
+	res, err := s.w.ExecContext(ctx, `
+		INSERT INTO voice_plays (message_id, person_id, played_at)
+		SELECT id, ?, ? FROM messages WHERE id = ? AND is_me = 1 AND deleted = 0
+			AND EXISTS (SELECT 1 FROM json_each(messages.attachments)
+				WHERE json_extract(value, '$.kind') = 'audio' AND json_extract(value, '$.voice') = 1)
+		ON CONFLICT (message_id, person_id) DO UPDATE SET played_at = excluded.played_at
+			WHERE excluded.played_at < voice_plays.played_at`, personID, at, messageID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	_, err = s.emitMessage(ctx, messageID)
+	return err
+}
+
+func (s *Store) loadPlays(ctx context.Context, db *sql.DB, msgs []*model.Message) error {
+	voices := map[string]*model.Message{}
+	var ids []string
+	for _, m := range msgs {
+		if m.Sender.IsMe && slices.ContainsFunc(m.Attachments, func(a model.Attachment) bool { return a.Kind == "audio" && a.Voice }) {
+			voices[m.ID] = m
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT p.message_id, p.person_id, COALESCE(i.name, ''), COALESCE(i.avatar, ''), p.played_at
+		FROM voice_plays p JOIN messages m ON m.id = p.message_id JOIN chats c ON c.id = m.chat_id
+		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = p.person_id
+		WHERE p.message_id IN (`+placeholders(len(ids))+`) ORDER BY p.played_at DESC, p.person_id`, anySlice(ids)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mid, avatar string
+		var p model.MessagePlay
+		if err = rows.Scan(&mid, &p.PersonID, &p.Name, &avatar, &p.PlayedAt); err != nil {
+			return err
+		}
+		p.AvatarURL = model.MediaURL(avatar)
+		voices[mid].Plays = append(voices[mid].Plays, p)
+	}
+	return rows.Err()
 }
 
 // --- unused media ------------------------------------------------------------

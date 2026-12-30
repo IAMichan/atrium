@@ -480,6 +480,13 @@ export interface MessageRead {
   read_at?: number
 }
 
+export interface MessagePlay {
+  person_id: string
+  name: string
+  avatar_url?: string
+  played_at: number
+}
+
 export interface MessageDelivery {
   person_id: string
   name: string
@@ -628,6 +635,8 @@ export interface Message {
     attachment?: Attachment
   }
   reactions: Reaction[]
+  /** First reported playback per recipient of a sent voice message, latest first. */
+  plays?: MessagePlay[]
   edited_at?: number
   deleted?: boolean
   /** Of a deleted or view-once message: what it said can still be read. */
