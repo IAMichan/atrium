@@ -84,6 +84,22 @@ computer come below a line.
 - Rules and AI agents work with the chats of the cloud only, and a closed browser gets notifications
   only from there.
 
+### The chats of more computers
+
+The chats of your other computers can show at the same time, up to four of them, with or without the
+cloud. Turn them on in the map in Settings, Cloud and browser. Each of them needs **Open this computer elsewhere**
+and has to be on; one that is off comes in by itself later, and the rest works meanwhile.
+
+- An account that is on more of them shows once. The cloud goes first, then this computer, then the others.
+- Those others fill in what is missing: chats that the first one does not have, and the messages from before
+  its oldest one. What you deleted inside that history does not come back.
+- A chat that you delete here goes from those computers as well when they are on. One that was off can bring it back.
+- What you do with such an old message or chat, such as a reaction, goes through the computer that has it. You cannot
+  quote an old message that only another computer has.
+- Search finds chats that only another computer has, but not yet the older messages that it fills in.
+- Networks of another computer are connected, signed in to and removed at that computer.
+- Hands-free and AI agents work with the first ones only, and mail does not come from these computers in the app.
+
 ### Keys and settings
 
 While the app shows the chats of the cloud, the keys you save for GIFs and the AI service go there and

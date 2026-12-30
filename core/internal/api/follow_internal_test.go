@@ -22,12 +22,18 @@ type elsewhere struct {
 	answer func(w http.ResponseWriter, r *http.Request)
 	paths  []string
 	list   []webaccess.Source
+	says   []string // the events that Listen gives, all with the number that was asked for
 }
 
 func (e *elsewhere) On() bool                                            { return e.on }
 func (e *elsewhere) Sources(context.Context) ([]webaccess.Source, error) { return e.list, nil }
 func (e *elsewhere) Reach(context.Context) error                         { return e.err }
-func (e *elsewhere) Listen(context.Context, uint64, func(webaccess.Event) error) error {
+func (e *elsewhere) Listen(_ context.Context, since uint64, each func(webaccess.Event) error) error {
+	for _, typ := range e.says {
+		if err := each(webaccess.Event{Type: typ, Seq: since}); err != nil {
+			return err
+		}
+	}
 	return e.err
 }
 func (e *elsewhere) Forward(w http.ResponseWriter, r *http.Request) error {

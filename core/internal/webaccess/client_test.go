@@ -290,3 +290,48 @@ func TestANewNameShowsElsewhere(t *testing.T) {
 		return err == nil && len(list) == 1 && list[0].Name == "Laptop"
 	})
 }
+
+// A computer beside the followed one has a connection of its own, which ends with the choice.
+func TestBeside(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /name", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "server") })
+	_, desk, c, _ := followThat(t, mux, false)
+	there := *desk.eng.Following()
+	if err := desk.eng.SetFollow(nil); err != nil {
+		t.Fatal(err)
+	}
+	others := webaccess.NewBeside(c)
+	get := func() (string, error) {
+		w := httptest.NewRecorder()
+		err := others.At(there.ID).Forward(w, httptest.NewRequest("GET", "/name", nil))
+		return w.Body.String(), err
+	}
+	if _, err := get(); err == nil {
+		t.Error("nobody chose it")
+	}
+	if err := desk.eng.SetBeside([]sync.Follow{there}); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := get(); err != nil || body != "server" {
+		t.Fatalf("%q %v", body, err)
+	}
+	if others.At(there.ID) != others.At(there.ID) {
+		t.Error("a new connection for every request")
+	}
+	if err := desk.eng.SetBeside(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := get(); err == nil {
+		t.Error("still there")
+	}
+	if err := desk.eng.SetBeside([]sync.Follow{there}); err != nil {
+		t.Fatal(err)
+	}
+	if err := desk.eng.SignOut(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(desk.eng.Beside()) != 0 {
+		t.Error("another account would have it")
+	}
+}

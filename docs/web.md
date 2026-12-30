@@ -186,7 +186,8 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   the mail of the cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
 - Under the mailboxes a line says how that goes: that the mail of your computer is there too, that it is off and how many
   mailboxes are only there, or what it still needs. It opens [the map](#what-shows-where).
-- Only one computer at a time stands beside the cloud. Atrium takes the best one; choose another one in the map.
+- The mail of one computer at a time stands beside that of the cloud. Atrium takes the best one; choose another one in the
+  map. The chats of [more computers](#more-computers-at-once) can show at once.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
   mail**, see [below](#notifications).
 
@@ -222,6 +223,14 @@ turn on **Also show the chats of your computer** to see its networks, such as Sn
 The browser uses the connection above for it, so that computer has to be on with **Open this computer
 elsewhere**. Each browser has its own choice. Networks on the computer are connected, signed in to and
 removed only at that computer, as always: a stolen browser cannot do that.
+
+### More computers at once
+
+Turn on the chats of any other computer in [the map](#what-shows-where), also when your chats come from a computer
+instead of the cloud. Everything is in one list, which works the same as
+[in the app](cloud.md#the-chats-of-more-computers). The browser makes a sealed connection of its own to each of them
+and first says what you left out here. One that is off comes in by itself once it is on. **Show only this one**
+goes to that computer alone, as before.
 
 ## What your computer does for the browser
 

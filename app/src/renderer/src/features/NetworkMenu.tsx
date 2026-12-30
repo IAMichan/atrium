@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Popover } from '@/components/Popover'
 import { useRail } from '@/hooks/useRail'
 import { useStore } from '@/store'
-import { asideName } from './sync/elsewhere'
+import { placedName } from './sync/elsewhere'
 import { AccountIcon } from './AccountIcon'
 import { LabelIcon } from './labelIcon'
 
@@ -72,7 +72,7 @@ export function NetworkMenu({ title, all, onAll }: Props) {
                 item(
                   n.account ?? n.id,
                   <AccountIcon accountId={n.accountId} hidden={hidden.includes(n.accountId)} />,
-                  n.aside ? asideName(n.name) : n.name,
+                  placedName(n),
                   networkFilter === n.id && accountFilter === n.account,
                   () => {
                     setLabelFilter(null)

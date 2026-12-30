@@ -352,6 +352,7 @@ func run(o options) error {
 	var moveOut *move.Sender
 	var moveIn *move.Receiver
 	source := &webaccess.Client{Log: log, Engine: syncer}
+	others := webaccess.NewBeside(source)
 	if o.demo {
 		if backend, err = demo.New(ctx, st, md); err != nil {
 			return fmt.Errorf("seed demo: %w", err)
@@ -450,6 +451,7 @@ func run(o options) error {
 		Log: log, Store: st, Media: md, Vault: keys, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Push: pusher, Mail: mails, Calendar: calendars, Handsfree: voice, Triggers: starts, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		WebHost:        bridges.WebHost,
 		Source:         source,
+		Beside:         func(id string) api.Source { return others.At(id) },
 		Move:           moveOut,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})

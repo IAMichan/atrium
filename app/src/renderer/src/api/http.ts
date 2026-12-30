@@ -128,10 +128,17 @@ export interface Transport {
   stream?: (handlers: StreamHandlers) => StreamHandle
 }
 
-/** HTTP to the core. With `here` it is about this computer, also when that follows another Atrium. */
-export function directTransport({ baseUrl, token }: CoreConnection, here = false): Transport {
+/**
+ * HTTP to the core. With `here` it is about this computer, also when that follows another Atrium, and
+ * with the id of another computer about the chats there.
+ */
+export function directTransport(
+  { baseUrl, token }: CoreConnection,
+  of?: 'here' | { computer: string },
+): Transport {
+  const which = of && (of === 'here' ? 'here=1' : `at=${encodeURIComponent(of.computer)}`)
   const at = (path: string): string =>
-    baseUrl + (here ? `${path}${path.includes('?') ? '&' : '?'}here=1` : path)
+    baseUrl + (which ? `${path}${path.includes('?') ? '&' : '?'}${which}` : path)
   const send: Transport['fetch'] = (path, { method, headers, body, signal }) =>
     fetch(at(path), {
       method,
@@ -152,7 +159,10 @@ export function directTransport({ baseUrl, token }: CoreConnection, here = false
     fetch: send,
     // The API token never goes into a URL: each connection gets a ticket that works once.
     listen: async (since) => {
-      const answer = await send('/v1/stream/ticket', { method: 'POST', headers: {} })
+      const answer = await fetch(`${baseUrl}/v1/stream/ticket`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
       if (!answer.ok) throw new Error(`No ticket (${answer.status})`)
       const { ticket } = (await answer.json()) as { ticket: string }
       const path = `/v1/stream?ticket=${encodeURIComponent(ticket)}${since ? `&since=${since}` : ''}`
@@ -706,6 +716,8 @@ export function createHttpClient(
     /** Where the chats come from; an empty id is this computer. Every window starts again. */
     /** With `here` the networks of this computer show as well. */
     syncSetSource: (id: string, here = false) => put<SyncStatus>('/v1/sync/source', { id, here }),
+    /** More computers whose chats show at the same time. Every window starts again. */
+    syncSetBeside: (ids: string[]) => put<SyncStatus>('/v1/sync/beside', { ids }),
     syncMove: () => get<SyncMove>('/v1/sync/move'),
     /** What can go to this always-on Atrium. */
     syncMoveChoices: (to: string) => get<SyncMoveChoice[]>(`/v1/sync/move/choices?to=${enc(to)}`),

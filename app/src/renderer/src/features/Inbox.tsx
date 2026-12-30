@@ -1374,7 +1374,7 @@ function Health() {
                 className="link-btn"
                 onClick={() =>
                   signIn
-                    ? account && signInTo(account.network, account.aside)
+                    ? account && signInTo(account.network, account)
                     : void reconnectAccount(line.accountId).catch(() =>
                         showToast('Could not reconnect', { tone: 'error' }),
                       )

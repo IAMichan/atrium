@@ -5960,9 +5960,7 @@
   "The calendars of the Cloud show instead.": "Les agendas du Cloud s’affichent à la place.",
   "Shows while this computer is on": "Visible tant que cet ordinateur est allumé",
   "On now": "Allumé",
-  "Takes the place of the chats of {0}.": "Remplace les discussions de {0}.",
   "You see what is on this computer.": "Vous voyez ce qui est sur cet ordinateur.",
-  "You see {0} and this computer together.": "Vous voyez {0} et cet ordinateur ensemble.",
   "You see the chats of {0}.": "Vous voyez les discussions de {0}.",
   "The Cloud always works. While this computer is on, its mailboxes stand beside those of the Cloud.": "Le Cloud fonctionne toujours. Tant que cet ordinateur est allumé, ses boîtes s’affichent à côté de celles du Cloud.",
   "You see what is in the Cloud.": "Vous voyez ce qui est dans le Cloud.",
@@ -5987,7 +5985,6 @@
   "1 mailbox is only there. It shows here by itself once that computer is on, with Atrium running.": "1 boîte n’est que là-bas. Elle s’affiche ici toute seule dès que cet ordinateur est allumé, avec Atrium ouvert.",
   "{0} mailboxes are only there. They show here by themselves once that computer is on, with Atrium running.": "{0} boîtes ne sont que là-bas. Elles s’affichent ici toutes seules dès que cet ordinateur est allumé, avec Atrium ouvert.",
   "Ask on that computer": "Demander sur cet ordinateur",
-  "One computer at a time can stand beside the Cloud.": "Un seul ordinateur à la fois peut s’afficher à côté du Cloud.",
   "That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “On your phone”.": "Cet ordinateur n’affiche pas encore le Cloud, donc les deux ne peuvent pas être réunis. Choisissez-y « Les réunir » : Réglages, Cloud et navigateur, « Sur votre téléphone ».",
   "That computer has to allow it first.": "Cet ordinateur doit d’abord l’autoriser.",
   "Atrium on that computer now asks whether mail may be here. After your yes it shows by itself.": "Atrium demande maintenant sur cet ordinateur si les e-mails peuvent être ici. Après votre accord, ils s’affichent tout seuls.",
@@ -6004,5 +6001,12 @@
   "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.": "Cliquez sur un nom pour qu’il n’aille sur aucun téléphone ni navigateur, ou pour l’autoriser à nouveau. Ce que vous connectez plus tard suit tout seul.",
   "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.": "Cliquez sur un nom pour qu’il n’aille sur aucun téléphone ni navigateur, ou pour l’autoriser à nouveau. Ce que vous connectez plus tard suit tout seul. Ce qui s’affiche du Cloud se choisit sur le téléphone ou dans le navigateur même.",
   "Leave out {0}": "Laisser {0} de côté",
-  "Show {0} again": "Afficher à nouveau {0}"
+  "Show {0} again": "Afficher à nouveau {0}",
+  "This old message is only on another computer, so you cannot reply to it here. Send your message without the quote.": "Cet ancien message n’est que sur un autre ordinateur, vous ne pouvez donc pas y répondre ici. Envoyez votre message sans la citation.",
+  "Sign in to this account in the Atrium app on {0}.": "Connectez-vous à ce compte dans l’app Atrium sur {0}.",
+  "What is also elsewhere shows once. Chats and older messages that are only here are added.": "Ce qui est aussi ailleurs s’affiche une fois. Les discussions et les anciens messages qui ne sont qu’ici sont ajoutés.",
+  "Its chats show here by themselves once it is on, with Atrium running.": "Ses discussions s’affichent ici toutes seules dès qu’il est allumé, avec Atrium ouvert.",
+  "You see {0} and {1} together.": "Vous voyez {0} et {1} ensemble.",
+  "Show only this one": "Afficher seulement celui-ci",
+  "The mail of one computer at a time can stand beside that of the Cloud.": "Les mails d’un seul ordinateur à la fois peuvent s’afficher à côté de ceux du Cloud."
 }

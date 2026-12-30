@@ -27,6 +27,7 @@ import { useSubmit } from './authKit'
 import {
   flows,
   isIn,
+  once,
   wires,
   type FlowItem,
   type FlowKind,
@@ -200,7 +201,7 @@ function Device({
       {kinds.map((k) => {
         const { icon: Icon, title } = KINDS[k]
         const on = streams.filter((s) => s.kind === k && flows(s) === 'on')
-        const items = on.flatMap((s) => s.items).filter(isIn)
+        const items = once(on.flatMap((s) => s.items).filter(isIn))
         const marks = items.filter((i) => i.box ?? i.network)
         const rest = marks.length - MARKS
         const plain = marks.length > 0 ? 0 : items.length

@@ -23,6 +23,7 @@ const (
 	metaWebAccess = "web_access"
 	metaWebMail   = "web_mail"
 	metaWebHidden = "web_hidden"
+	metaBeside    = "beside"
 	metaFollow    = "follow"
 )
 
@@ -213,6 +214,74 @@ func (e *Engine) loadFollow() {
 	} else {
 		e.follow.Store(nil)
 	}
+	beside := e.storedBeside()
+	if now := e.follow.Load(); now != nil {
+		beside = slices.DeleteFunc(beside, func(b Follow) bool { return b.ID == now.ID })
+	}
+	e.beside.Store(&beside)
+}
+
+func (e *Engine) storedBeside() []Follow {
+	list := []Follow{}
+	if raw := e.st.meta(metaBeside); raw != "" && json.Unmarshal([]byte(raw), &list) != nil {
+		return []Follow{}
+	}
+	return list
+}
+
+// MaxBeside is how many other computers can show beside the chats of the app at once.
+const MaxBeside = 4
+
+// Beside are the other computers whose chats show as well, next to those that the app shows already
+// (Following, or those of this computer).
+func (e *Engine) Beside() []Follow {
+	if list := e.beside.Load(); list != nil {
+		return *list
+	}
+	return []Follow{}
+}
+
+// SetBeside can also name the one that the app follows now. That one only counts once the app shows
+// another one instead: then it stays in sight.
+func (e *Engine) SetBeside(list []Follow) error {
+	e.fmu.Lock()
+	defer e.fmu.Unlock()
+	raw, err := json.Marshal(append([]Follow{}, list...))
+	if err != nil {
+		return err
+	}
+	if err = e.st.setMeta(metaBeside, string(raw)); err != nil {
+		return err
+	}
+	e.loadFollow()
+	e.publishStatus()
+	return nil
+}
+
+// RenameBeside keeps the name of such a computer current; nothing else about it changes.
+func (e *Engine) RenameBeside(id, name string) error {
+	e.fmu.Lock()
+	defer e.fmu.Unlock()
+	other := func(b Follow) bool { return b.ID == id && b.Name != name }
+	if !slices.ContainsFunc(e.Beside(), other) {
+		return nil
+	}
+	list := e.storedBeside()
+	i := slices.IndexFunc(list, other)
+	if i < 0 {
+		return nil
+	}
+	list[i].Name = name
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	if err = e.st.setMeta(metaBeside, string(raw)); err != nil {
+		return err
+	}
+	e.loadFollow()
+	e.publishStatus()
+	return nil
 }
 
 // SetFollow takes nil to go back to this computer.
@@ -229,6 +298,16 @@ func (e *Engine) setFollow(f *Follow) error {
 	}
 	if err = e.st.setMeta(metaFollow, string(raw)); err != nil {
 		return err
+	}
+	// Its chats show already, and going back to this computer later must not bring them in again.
+	if beside := e.storedBeside(); f != nil && slices.ContainsFunc(beside, func(b Follow) bool { return b.ID == f.ID }) {
+		rest, err := json.Marshal(slices.DeleteFunc(beside, func(b Follow) bool { return b.ID == f.ID }))
+		if err != nil {
+			return err
+		}
+		if err = e.st.setMeta(metaBeside, string(rest)); err != nil {
+			return err
+		}
 	}
 	e.loadFollow()
 	e.publishStatus()

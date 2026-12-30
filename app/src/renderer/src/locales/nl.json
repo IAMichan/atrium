@@ -5960,9 +5960,7 @@
   "The calendars of the Cloud show instead.": "De agenda's van de Cloud staan er in plaats daarvan.",
   "Shows while this computer is on": "Te zien zolang deze computer aanstaat",
   "On now": "Staat nu aan",
-  "Takes the place of the chats of {0}.": "Komt in de plaats van de chats van {0}.",
   "You see what is on this computer.": "Je ziet wat op deze computer staat.",
-  "You see {0} and this computer together.": "Je ziet {0} en deze computer samen.",
   "You see the chats of {0}.": "Je ziet de chats van {0}.",
   "The Cloud always works. While this computer is on, its mailboxes stand beside those of the Cloud.": "De Cloud werkt altijd. Zolang deze computer aanstaat, staan de mailboxen ervan naast die van de Cloud.",
   "You see what is in the Cloud.": "Je ziet wat in de Cloud staat.",
@@ -5987,7 +5985,6 @@
   "1 mailbox is only there. It shows here by itself once that computer is on, with Atrium running.": "1 mailbox staat alleen daar. Die verschijnt hier vanzelf zodra die computer aanstaat, met Atrium open.",
   "{0} mailboxes are only there. They show here by themselves once that computer is on, with Atrium running.": "{0} mailboxen staan alleen daar. Ze verschijnen hier vanzelf zodra die computer aanstaat, met Atrium open.",
   "Ask on that computer": "Vraag het op die computer",
-  "One computer at a time can stand beside the Cloud.": "Er kan één computer tegelijk naast de Cloud staan.",
   "That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “On your phone”.": "Die computer toont de Cloud nog niet, dus de twee kunnen niet samen staan. Kies daar “Samenvoegen”: Instellingen, Cloud en browser, “Op je telefoon”.",
   "That computer has to allow it first.": "Die computer moet het eerst toestaan.",
   "Atrium on that computer now asks whether mail may be here. After your yes it shows by itself.": "Atrium op die computer vraagt nu of de mail hier mag staan. Na je ja verschijnt die vanzelf.",
@@ -6004,5 +6001,12 @@
   "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.": "Klik op een naam om die van al je telefoons en browsers weg te houden of weer toe te laten. Wat je later koppelt, gaat vanzelf mee.",
   "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.": "Klik op een naam om die van al je telefoons en browsers weg te houden of weer toe te laten. Wat je later koppelt, gaat vanzelf mee. Wat je van de Cloud ziet, kies je op de telefoon of in de browser zelf.",
   "Leave out {0}": "{0} weglaten",
-  "Show {0} again": "{0} weer tonen"
+  "Show {0} again": "{0} weer tonen",
+  "This old message is only on another computer, so you cannot reply to it here. Send your message without the quote.": "Dit oude bericht staat alleen op een andere computer, dus je kunt er hier niet op antwoorden. Stuur je bericht zonder het citaat.",
+  "Sign in to this account in the Atrium app on {0}.": "Log in bij dit account in de Atrium-app op {0}.",
+  "What is also elsewhere shows once. Chats and older messages that are only here are added.": "Wat ook ergens anders staat, zie je één keer. Chats en oudere berichten die alleen hier staan, worden aangevuld.",
+  "Its chats show here by themselves once it is on, with Atrium running.": "De chats ervan staan hier vanzelf zodra die aanstaat, met Atrium open.",
+  "You see {0} and {1} together.": "Je ziet {0} en {1} samen.",
+  "Show only this one": "Alleen deze tonen",
+  "The mail of one computer at a time can stand beside that of the Cloud.": "De mail van één computer tegelijk kan naast die van de Cloud staan."
 }

@@ -2,6 +2,8 @@ import type { StreamEvent } from './types'
 import type { StreamHandle, StreamHandlers } from './client'
 
 const BACKOFF = [500, 1000, 2000, 4000]
+/** For a computer that can be off for days, while the rest works without it. */
+export const PATIENT = [500, 1000, 2000, 4000, 8000, 15_000, 30_000]
 
 /** The part of a WebSocket that is used here, so that something else can take its place. */
 export interface StreamSocket {
@@ -17,6 +19,7 @@ export function openReconnectingStream(
   /** The URL, or a connection that was made already. A URL may need a fresh single-use ticket. */
   target: (lastSeq: number | undefined) => string | StreamSocket | Promise<string | StreamSocket>,
   handlers: StreamHandlers,
+  backoff: readonly number[] = BACKOFF,
 ): StreamHandle {
   let socket: StreamSocket | null = null
   let closed = false
@@ -27,7 +30,7 @@ export function openReconnectingStream(
   const retry = (): void => {
     if (closed) return
     handlers.onStatus('closed')
-    const delay = BACKOFF[Math.min(attempt, BACKOFF.length - 1)] ?? 4000
+    const delay = backoff[Math.min(attempt, backoff.length - 1)] ?? 4000
     attempt += 1
     timer = setTimeout(connect, delay)
   }
