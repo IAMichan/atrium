@@ -114,6 +114,10 @@ func main() {
 			os.Exit(code)
 		}
 	}
+	if len(os.Args) > 1 && os.Args[1] == "start-clean" {
+		fmt.Fprintln(os.Stderr, "atriumd start-clean:", startClean(os.Args[2:])) // only returns when it failed
+		os.Exit(1)
+	}
 	if t, ok := http.DefaultTransport.(*http.Transport); ok { // of every client that has none of its own
 		dropDead(t, quietFor, answersIn)
 	}
