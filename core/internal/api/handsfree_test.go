@@ -166,7 +166,8 @@ func (k *talk) arrives(a handsfree.Answer, to string) {
 	}
 }
 
-// states gives the status of the messages of the person in the chats with a title.
+// states gives the status of what the person sent in this test, in the chats with a title. The sample
+// chats have a message of days ago that failed on purpose.
 func (k *talk) states(title string) (states []string) {
 	k.t.Helper()
 	chats, _, err := k.st.ListChats(context.Background(), store.ChatFilter{Filter: "all", Limit: 100})
@@ -182,7 +183,7 @@ func (k *talk) states(title string) (states []string) {
 			k.t.Fatal(err)
 		}
 		for _, m := range msgs {
-			if m.Sender.IsMe {
+			if m.Sender.IsMe && time.Since(time.UnixMilli(m.Timestamp)) < time.Hour {
 				states = append(states, m.Status)
 			}
 		}
