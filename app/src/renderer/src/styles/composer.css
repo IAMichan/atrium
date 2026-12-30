@@ -526,6 +526,27 @@ label:has(> input:disabled) > .tick {
   font-variant-numeric: tabular-nums;
 }
 
+/* The list of the system lies invisible over the icon, so a tap anywhere on it opens it. */
+.rec-mic {
+  position: relative;
+  gap: 1px;
+  width: 42px;
+}
+
+.rec-mic:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.rec-mic select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .rec-preview {
   flex: 1;
   min-width: 0;

@@ -5,13 +5,26 @@ import { chooseMic, chosenMic, type Microphone } from '@/lib/micChoice'
 export function MicSelect({
   list,
   className = '',
+  note,
   onChange,
 }: {
   list: Microphone[]
   className?: string
+  /** Stands above the choices, for what choosing one does. */
+  note?: string
   onChange?: () => void
 }) {
   const [chosen, setChosen] = useState(chosenMic)
+  const options = (
+    <>
+      <option value="">The same as my computer</option>
+      {list.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.name}
+        </option>
+      ))}
+    </>
+  )
   return (
     <select
       className={`input ${className}`}
@@ -24,12 +37,7 @@ export function MicSelect({
         onChange?.()
       }}
     >
-      <option value="">The same as my computer</option>
-      {list.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.name}
-        </option>
-      ))}
+      {note ? <optgroup label={note}>{options}</optgroup> : options}
     </select>
   )
 }

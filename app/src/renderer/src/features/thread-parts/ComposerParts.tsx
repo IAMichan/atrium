@@ -1,6 +1,6 @@
 import { MicSelect } from '@/components/MicSelect'
 import { Tick } from '@/components/Tick'
-import { CalendarClock, Mic, Send, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronDown, Mic, Send, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Scheduled } from '@/api/types'
@@ -179,8 +179,10 @@ export function RecordingBar(props: {
   onCancel: () => void
   onStop: () => void
   onSend: () => void
+  /** Another microphone was chosen while it records. */
+  onMic: () => void
 }) {
-  const { live, recording, onCancel, onStop, onSend } = props
+  const { live, recording, onCancel, onStop, onSend, onMic } = props
   const url = useMemo(() => (recording ? URL.createObjectURL(recording.file) : null), [recording])
   useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
   return (
@@ -205,6 +207,7 @@ export function RecordingBar(props: {
           <span className="rec-time" role="timer" aria-label="Recording time">
             {formatDuration(live.elapsed)}
           </span>
+          <RecordingMic onMic={onMic} />
           <button type="button" className="send" aria-label="Stop recording" onClick={onStop}>
             <Mic size={16} />
             <Tick />
@@ -229,6 +232,23 @@ export function RecordingBar(props: {
         )
       )}
     </div>
+  )
+}
+
+/** Chooses the microphone while it records. With only one there is nothing to choose. */
+function RecordingMic({ onMic }: { onMic: () => void }) {
+  const list = useMicrophones()
+  if (list.length < 2) return null
+  return (
+    <span className="tool-btn rec-mic" title="Choose a microphone">
+      <Mic size={16} aria-hidden="true" />
+      <ChevronDown size={12} aria-hidden="true" />
+      <MicSelect
+        list={list}
+        note="Another microphone starts the recording again"
+        onChange={onMic}
+      />
+    </span>
   )
 }
 
