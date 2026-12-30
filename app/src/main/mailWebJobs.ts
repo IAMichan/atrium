@@ -189,6 +189,8 @@ const MENU_MS = 5000
 const BAR_MS = 3000
 /** A folder that is not in the window to move after this long is not there. */
 const NO_FOLDER_MS = 2500
+/** With less time than this left, a mail that stayed where it was is not moved a second time. */
+const MOVE_AGAIN_MS = 15_000
 /** Gmail has these on its buttons in every language. */
 const GMAIL_ACT = { archive: '7', trash: '10', seen: '1', unread: '2' } as const
 
@@ -450,7 +452,7 @@ export class MailJob {
     }
     await this.toInbox()
     await this.page.call('scroll', this.page.kind, true)
-    const rows = await this.settledRows()
+    const rows = await this.settledRows(undefined, 'inbox')
     const tabs = await this.tabs()
     return tabs && tabs.selected !== 'focused' ? this.openTab(tabs.focused) : rows
   }
@@ -1531,7 +1533,12 @@ export class MailJob {
    * Moves a mail to a folder, by its whole key, or to the inbox or junk. It goes through the
    * window of the page that shows all folders, and only on when exactly that folder is chosen.
    */
-  private async move(key: string, to: Target, near?: MailWebJob['near']): Promise<{ done: true }> {
+  private async move(
+    key: string,
+    to: Target,
+    near?: MailWebNear,
+    again = true,
+  ): Promise<{ done: true }> {
     const { kind } = this.page
     if (kind === 'gmail')
       throw new Error('In Gmail on the web Atrium cannot move mail to a folder.')
@@ -1539,6 +1546,7 @@ export class MailJob {
     if (!(await this.locate(key, near))) throw this.notFound()
     const folder = 'key' in to ? to.key : await this.nameOf(to.place)
     if (!folder) throw new Error(`Atrium did not find that folder in ${this.box.name}.`)
+    const from = await this.placeNow()
     const noButton = new Error(
       `Atrium did not find how to move a mail in the page of ${this.box.name}.`,
     )
@@ -1563,11 +1571,46 @@ export class MailJob {
       await this.page.call('moveButton', COMMANDS.cancel)
       throw noButton
     }
-    return this.confirm(async () => {
+    const gone = async (): Promise<boolean> => {
       const rows = await this.rows()
       if (rows && !rows.some((row) => row.key === key)) return true
       return isNew && !!(await says())
-    })
+    }
+    if (await this.page.poll(gone, this.by(EFFECT_MS))) return { done: true }
+    // Outlook can keep showing a mail that it did move, such as right after an answer went out.
+    const there = 'key' in to || to.place !== 'inbox' ? { path: folder } : {}
+    const went = from || isNew ? await this.wentTo(key, there, from).catch(() => null) : null
+    if (went) return { done: true }
+    if (went === false && from && again && this.until - Date.now() > MOVE_AGAIN_MS) {
+      return this.move(key, to, from, false)
+    }
+    throw this.unsure()
+  }
+
+  /** The folder that is open, as a place to look for a mail. null for what a search found. */
+  private async placeNow(): Promise<MailWebNear | null> {
+    const facts = await this.page.facts()
+    if (!facts || facts.searching) return null
+    if (showsInbox(this.box, facts)) {
+      const tab = inboxTabs(facts)?.selected
+      return tab ? { tab } : {}
+    }
+    const path = foldersOf(this.box, facts).find((folder) => folder.selected)?.key
+    return path ? { path } : null
+  }
+
+  /**
+   * Looks in a new page whether a mail moved. false: it is still where it was. null: not sure. Only
+   * finding it in the new folder is no proof, because a part of the conversation can be there already.
+   */
+  private async wentTo(
+    key: string,
+    there: MailWebNear,
+    from: MailWebNear | null,
+  ): Promise<boolean | null> {
+    this.state.at = 'new'
+    if (from && (await this.locate(key, from))) return false
+    return (await this.locate(key, there)) ? true : null
   }
 
   /**
@@ -1777,7 +1820,11 @@ export class MailJob {
 
   private async confirm(done: () => Promise<boolean>, ms = EFFECT_MS): Promise<{ done: true }> {
     if (await this.page.poll(done, this.by(ms))) return { done: true }
-    throw new Error(
+    throw this.unsure()
+  }
+
+  private unsure(): Error {
+    return new Error(
       `The page of ${this.box.name} did not show that it worked. Look there before you try again.`,
     )
   }
@@ -1838,9 +1885,7 @@ export class MailJob {
       return !!now && !now.here
     }, this.by(EFFECT_MS))
     if (left) return { done: true }
-    throw new Error(
-      `The page of ${this.box.name} did not show that it worked. Look there before you try again.`,
-    )
+    throw this.unsure()
   }
 
   private async withSubject(folder: MailWebPlace, subject: string): Promise<Set<string>> {
