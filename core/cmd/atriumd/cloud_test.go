@@ -415,3 +415,27 @@ func TestCloudPages(t *testing.T) {
 		t.Error("took an address that is not a page")
 	}
 }
+
+// The file for Guard by Infaris is only there for the token of the owner.
+func TestCloudVerify(t *testing.T) {
+	get := func(token, path string) (int, string) {
+		rec := httptest.NewRecorder()
+		(&cloudServer{verify: token}).handler().ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	const path = "/.well-known/guard-verify-abc123.txt"
+	if code, body := get("abc123", path); code != http.StatusOK || body != "guard-verify=abc123\n" {
+		t.Errorf("with the token: %d %q", code, body)
+	}
+	if code, _ := get("other1", path); code != http.StatusNotFound {
+		t.Errorf("with another token: %d", code)
+	}
+	if code, _ := get("", path); code != http.StatusNotFound {
+		t.Errorf("without a token: %d", code)
+	}
+	for _, bad := range []string{"a/b", "guard-verify=abc", "{x}", "a b", strings.Repeat("a", 129)} {
+		if _, err := cloudVerify(bad); err == nil {
+			t.Errorf("took %q", bad)
+		}
+	}
+}
