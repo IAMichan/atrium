@@ -167,7 +167,8 @@ export async function aiChat(secrets: Secrets, params: AiChatParams): Promise<st
           .join('')
       : content
     const answer = typeof text === 'string' ? withoutThinking(text).trim() : ''
-    if (answer) return answer
+    // A suggestion that nobody asked for with a click may be empty: then the model has none.
+    if (answer || (params.soon && typeof text === 'string')) return answer
   } catch {
     // Falls through to the error below.
   }

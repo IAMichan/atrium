@@ -2,6 +2,7 @@ import { AccountAvatar } from '@/components/AccountAvatar'
 import { AccountTag } from '@/components/AccountTag'
 import { accountLabel, otherWays, sharesNetwork, viaName, type OtherWay } from '@/lib/accounts'
 import {
+  ArrowRightToLine,
   Bold,
   Camera,
   Check,
@@ -1266,6 +1267,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={completion.accept}
                     >
+                      {!touch && <ArrowRightToLine size={12} aria-hidden="true" />}
                       {touch ? 'Use' : 'Tab'}
                     </button>
                   </div>

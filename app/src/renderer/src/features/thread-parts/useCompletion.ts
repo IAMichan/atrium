@@ -57,8 +57,6 @@ export function useCompletion({
   input,
 }: Props): Completion {
   const on = useStore((s) => s.prefs.completeMessages)
-  /** An empty field then has its answers above it (WriteHelp.tsx). */
-  const ahead = useStore((s) => s.prefs.repliesAhead)
   const ready = useCanComplete()
   const [found, setFound] = useState<Found | null>(null)
   /** The place and text for which nothing should come: it was hidden, or just taken. */
@@ -67,7 +65,7 @@ export function useCompletion({
   const at = `${chatId}\n${messages.at(-1)?.id ?? ''}\n${replyTo ?? ''}`
   const here = `${at}\n${text}`
   const answer = toAnswer(messages)
-  const answering = !ahead && answer !== null && (!replyTo || replyTo === answer.id)
+  const answering = answer !== null && (!replyTo || replyTo === answer.id)
   const wanted = on && ready && writing && quiet !== here && canComplete(text, answering)
   const fits =
     found !== null &&
