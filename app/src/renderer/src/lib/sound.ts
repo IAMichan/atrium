@@ -1,3 +1,4 @@
+import { holdSound, playAlong } from './audioSession'
 import { isOwnSoundId, loadOwnSounds, ownSounds, toWav, type OwnSoundId } from './ownSounds'
 
 type Tone = 'soft' | 'pop' | 'bell'
@@ -60,6 +61,7 @@ function start(id: SoundId, sound: () => Blob): void {
   const player = players.get(id) ?? new Audio(URL.createObjectURL(sound()))
   players.set(id, player)
   player.currentTime = 0
+  playAlong()
   void player.play().catch(() => undefined)
 }
 
@@ -116,9 +118,11 @@ export function ring(kind: 'in' | 'out'): () => void {
   const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))
   const player = new Audio(url)
   player.loop = true
+  const release = holdSound()
   void player.play().catch(() => undefined)
   return () => {
     player.pause()
+    release()
     URL.revokeObjectURL(url)
   }
 }

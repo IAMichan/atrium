@@ -348,6 +348,8 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   sound of the browser or phone: a website cannot choose that one.
 - **Add your own sound** keeps the file in this browser only, as the app keeps it on that computer. Signing out removes
   it. Without **Stay signed in** it is also gone after you close or reload the tab, and you hear Soft.
+- Music of another app goes on when such a sound plays; Android makes it softer for a moment. On an iPhone or iPad the
+  sound therefore follows the silent switch. A call that rings, a voice message or a video still stops the music.
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,
   how large it is and from which address. Without **Show message text** the text is not sent at all.
