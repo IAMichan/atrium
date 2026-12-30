@@ -216,7 +216,7 @@ func newWACall(m *Manager, call *meowcaller.Call) *waCall {
 	call.OnReady(func() {
 		l.with(func(c *calls.Call) {
 			c.Progress(calls.Active)
-			c.Update(func(i *model.Call) { i.CanAdd = true })
+			c.Update(func(i *model.Call) { i.CanAdd, i.CanRaise = true, i.Group })
 		})
 	})
 	call.OnMuteState(func(muted bool) {
@@ -230,6 +230,7 @@ func newWACall(m *Manager, call *meowcaller.Call) *waCall {
 	}))
 	call.ReceiveVideo(waPicture{l})
 	call.OnParticipantMedia(l.told)
+	call.OnHandRaise(l.raised)
 	call.OnParticipantVideoFrame(l.sees)
 	call.OnInviteFailed(func(jid types.JID) { l.refused(string(waid.MakeUserID(jid))) })
 	call.Play(&l.mic)

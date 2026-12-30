@@ -108,7 +108,10 @@ type echo struct {
 
 func (e *echo) active() {
 	e.c.Progress(calls.Active)
-	e.c.Update(func(c *model.Call) { c.CanAdd = c.Group || c.Network == "whatsapp" })
+	e.c.Update(func(c *model.Call) {
+		c.CanAdd = c.Group || c.Network == "whatsapp"
+		c.CanRaise = c.Group && c.Network == "whatsapp"
+	})
 }
 
 type late struct {
@@ -161,6 +164,20 @@ func (e *echo) Camera(on bool) error {
 		e.mu.Unlock()
 		e.show()
 	}
+	return nil
+}
+
+// Raise raises the hand of the user, and a moment later that of somebody else.
+func (e *echo) Raise(up bool) error {
+	e.c.Update(func(c *model.Call) { c.Hand = up })
+	e.s.after(2*time.Second, func(context.Context) {
+		e.c.Update(func(c *model.Call) {
+			c.People = slices.Clone(c.People)
+			if len(c.People) > 0 {
+				c.People[0].Hand = up
+			}
+		})
+	})
 	return nil
 }
 

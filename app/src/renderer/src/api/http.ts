@@ -297,8 +297,9 @@ export function createHttpClient(
       post<Chat>(account(id, '/groups'), body),
     /** What an invite link leads to. Nobody notices. */
     lookAtInvite: (id: string, link: string) => post<Invite>(account(id, '/invites'), { link }),
-    makeMeeting: (id: string, subject: string) =>
-      post<{ link: string }>(account(id, '/meetings'), { subject }),
+    /** Where a network has calls and no meetings, it is a link to a call, with `video` or without. */
+    makeMeeting: (id: string, subject: string, video?: boolean) =>
+      post<{ link: string }>(account(id, '/meetings'), { subject, video }),
     joinGroup: (id: string, link: string) => post<void>(account(id, '/join'), { link }),
 
     stickerPacks: (id: string) => get<StickerPack[]>(account(id, '/sticker-packs')),
@@ -634,7 +635,7 @@ export function createHttpClient(
     setCall: (
       id: string,
       client: string,
-      body: { muted?: boolean; camera?: boolean; screen?: boolean },
+      body: { muted?: boolean; camera?: boolean; screen?: boolean; hand?: boolean },
     ) => patch<void>(call(id), { client, ...body }),
     /** Waits until there is sound, a picture or a signal. Empty when there was none for a while. */
     callMedia: async (id: string, client: string, acked: number, signal: AbortSignal) =>

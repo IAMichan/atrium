@@ -70,7 +70,10 @@ func (l *waCall) list(c *calls.Call) {
 		l.roster.change(id, func(m *member) { m.person.Muted, m.person.Rotation = i.PeerMuted, i.PeerRotation })
 	}
 	people := l.roster.people()
-	c.Update(func(i *model.Call) { i.Group, i.People, i.PeerVideo, i.PeerMuted = true, people, false, false })
+	c.Update(func(i *model.Call) {
+		i.Group, i.People, i.PeerVideo, i.PeerMuted = true, people, false, false
+		i.CanRaise = i.CanAdd // both once the call is ready
+	})
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.alone != nil {
@@ -113,6 +116,18 @@ func (l *waCall) told(media meowcaller.ParticipantMedia) {
 		}
 	})
 }
+
+// raised hears that somebody, also the user, raised a hand or put it down.
+func (l *waCall) raised(s meowcaller.HandRaiseState) {
+	if l.own(s.Participant) {
+		l.with(func(c *calls.Call) { c.Update(func(i *model.Call) { i.Hand = s.Raised }) })
+		return
+	}
+	l.about(s.Participant, func(m *member) { m.person.Hand = s.Raised })
+}
+
+// Raise raises the hand of the user, or puts it down.
+func (l *waCall) Raise(up bool) error { return l.call.SetHandRaised(up) }
 
 // sees takes a picture of somebody in a group call.
 func (l *waCall) sees(f meowcaller.ParticipantVideoFrame) {

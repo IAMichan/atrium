@@ -48,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
 - Lock one chat with your passcode, from its menu under More. It then leaves your lists, search and files, notifications do not say who wrote, and you find it under **Locked chats** in the filter menu. It is a lock on the screen, not encryption ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Pin a message for everyone in a WhatsApp chat, for 24 hours, 7 days or 30 days. What is pinned stands under the name of the chat, also when somebody else pinned it.
+- Links to a WhatsApp call: make one under **+** in a chat, for a voice or a video call. Somebody who opens it joins in WhatsApp.
+- Raise your hand in a group call on WhatsApp, and see who raised theirs.
 - The Communities page shows the announcements and the latest groups of each community, so you open one at once.
 - Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
 - AI agents can pin a message for everyone in a chat. They ask you as for everything else they send ([docs/ai-agents.md](docs/ai-agents.md)). They do not see chats that you locked.

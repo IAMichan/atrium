@@ -163,6 +163,8 @@ export interface ChatCapabilities {
   video_call?: boolean
   /** A message can be pinned for everyone. */
   pin?: boolean
+  /** `meeting` makes a link to a call, with only the microphone or with the camera. */
+  call_link?: boolean
 }
 
 export interface SharedCounts {
@@ -204,6 +206,9 @@ export interface Call {
   add_members_only?: boolean
   /** An admin turned off the microphone of the user. */
   silenced?: boolean
+  /** The user can raise a hand, and did. */
+  can_raise?: boolean
+  hand?: boolean
 }
 
 /** Somebody else in a group call, or who is asked to join it. */
@@ -214,6 +219,8 @@ export interface CallPerson {
   state: 'ringing' | 'connected'
   muted?: boolean
   video?: boolean
+  /** They raised a hand. */
+  hand?: boolean
   rotation?: number
   /** The number that their pictures have. */
   stream: number

@@ -258,6 +258,7 @@ func (s *Server) answerJoinRequest(w http.ResponseWriter, r *http.Request) (any,
 func (s *Server) makeMeeting(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
 		Subject string `json:"subject"`
+		Video   bool   `json:"video"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -270,7 +271,7 @@ func (s *Server) makeMeeting(w http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	link, err := s.Backend.MakeMeeting(r.Context(), acc.ID, in.Subject)
+	link, err := s.Backend.MakeMeeting(r.Context(), acc.ID, in.Subject, in.Video)
 	if err != nil {
 		return nil, err
 	}

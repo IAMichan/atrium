@@ -7,6 +7,7 @@ import {
   Images,
   KeyRound,
   MapPin,
+  Phone,
   type LucideIcon,
   Video,
 } from 'lucide-react'
@@ -23,7 +24,8 @@ export interface AddActions {
   /** Not in a chat with a program. */
   onSecret?: () => void
   onSchedule: () => void
-  onMeeting: () => void
+  /** `video` counts where the link is to a call. */
+  onMeeting: (video?: boolean) => void
 }
 
 export function AddPanel(
@@ -73,8 +75,26 @@ export function AddPanel(
             onClick={props.onSecret}
           />
         )}
-        {caps.meeting && (
-          <Tile icon={Video} tone="plain" label="Meeting" onClick={props.onMeeting} />
+        {caps.meeting && !caps.call_link && (
+          <Tile icon={Video} tone="plain" label="Meeting" onClick={() => props.onMeeting()} />
+        )}
+        {caps.call_link && (
+          <>
+            <Tile
+              icon={Phone}
+              tone="green"
+              label="Call link"
+              hint="Voice"
+              onClick={() => props.onMeeting(false)}
+            />
+            <Tile
+              icon={Video}
+              tone="green"
+              label="Call link"
+              hint="Video"
+              onClick={() => props.onMeeting(true)}
+            />
+          </>
         )}
         <Tile
           icon={CalendarClock}

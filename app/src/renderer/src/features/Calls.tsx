@@ -1,5 +1,6 @@
 import { Tick } from '@/components/Tick'
 import {
+  Hand,
   Maximize2,
   Mic,
   MicOff,
@@ -192,7 +193,7 @@ function CallPanel() {
   const over = useCalls((s) => s.over)
   const current = useCalls((s) => (s.mine ? s.calls[s.mine.id] : undefined))
   const call = current ?? over
-  const { hangUp, setMuted, setCamera, setScreen, dismissOver } = useCalls.getState()
+  const { hangUp, setMuted, raiseHand, setCamera, setScreen, dismissOver } = useCalls.getState()
   const [large, setLarge] = useState(false)
   const { name, photo, seed } = useWho(
     call ?? { chat_id: starting?.chatId, name: starting?.name ?? '' },
@@ -321,6 +322,14 @@ function CallPanel() {
               onClick={() => void setScreen(!mine?.screen)}
             />
           )}
+          {current?.can_raise && (
+            <Tool
+              icon={Hand}
+              label={current.hand ? 'Lower your hand' : 'Raise your hand'}
+              on={current.hand}
+              onClick={() => raiseHand(!current.hand)}
+            />
+          )}
           {current?.can_add && (
             <Tool
               icon={UserPlus}
@@ -379,7 +388,11 @@ function Tiles({ people, large }: { people: CallPerson[]; large: boolean }) {
 function Tile({ person: p, large }: { person: CallPerson; large: boolean }) {
   const picture = useCalls((s) => (p.video ? s.mine?.pictures[p.stream] : undefined))
   return (
-    <li className="call-tile" data-ringing={p.state === 'ringing' || undefined}>
+    <li
+      className="call-tile"
+      data-ringing={p.state === 'ringing' || undefined}
+      data-hand={p.hand || undefined}
+    >
       {picture instanceof MediaStream ? (
         <Stream stream={picture} rotation={p.rotation} />
       ) : picture ? (
@@ -388,6 +401,7 @@ function Tile({ person: p, large }: { person: CallPerson; large: boolean }) {
         <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={large ? 88 : 40} />
       )}
       <TileName>
+        {p.hand && <Hand size={13} role="img" aria-label="Raised a hand" />}
         {p.muted && p.state === 'connected' && (
           <MicOff size={12} role="img" aria-label="Microphone off" />
         )}

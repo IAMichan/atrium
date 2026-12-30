@@ -109,7 +109,8 @@ type Backend interface {
 	JoinRequests(ctx context.Context, chat *model.Chat) ([]model.Person, error)
 	AnswerJoinRequest(ctx context.Context, chat *model.Chat, personID string, accept bool) error
 	// MakeMeeting makes an online meeting and gives the link to join it.
-	MakeMeeting(ctx context.Context, accountID, subject string) (string, error)
+	// On a network with calls of its own it is a link to one of those, with or without video.
+	MakeMeeting(ctx context.Context, accountID, subject string, video bool) (string, error)
 	// PinMessage pins a message for everyone in the chat, for so long; with 0 it is not pinned any more.
 	PinMessage(ctx context.Context, chat *model.Chat, msg *model.Message, stay time.Duration) error
 	// LookAtInvite tells what a link leads to, without joining.
