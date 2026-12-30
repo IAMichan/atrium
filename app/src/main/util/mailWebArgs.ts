@@ -245,6 +245,13 @@ export function parseJob(value: unknown): MailWebJob | null {
   }
   if (value.quiet === true && (action === 'folders' || action === 'list')) job.quiet = true
   if (action === 'folders' || action === 'recent' || action === 'warm') return job
+  if (action === 'send' && value.draft === true) {
+    // It goes out as it is in the page, so nothing of the mail itself comes along.
+    if (!isKey(value.key) || !isText(value.version, 64) || !/^[0-9a-f]{64}$/.test(value.version)) {
+      return null
+    }
+    return { ...job, key: value.key, draft: true, version: value.version }
+  }
   if (action === 'send' || action === 'draft') {
     if (value.signature) {
       if (!isText(value.signature, 5000)) return null
@@ -348,5 +355,6 @@ export function parseJob(value: unknown): MailWebJob | null {
     ...job,
     key: value.key,
     ...(action === 'read' && value.whole === true && { whole: true }),
+    ...(action === 'read' && value.draft === true && { draft: true }),
   }
 }

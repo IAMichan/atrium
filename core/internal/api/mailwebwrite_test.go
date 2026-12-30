@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
@@ -144,5 +146,46 @@ func TestTheSignatureOfTheEditorFromAWebMailbox(t *testing.T) {
 	}
 	if status, seen = send("<div><br></div>", sign, nil); status != http.StatusBadRequest || len(seen) != 0 {
 		t.Errorf("only a signature: %d %+v", status, seen)
+	}
+}
+
+func TestSendingADraftFromAWebMailbox(t *testing.T) {
+	t.Parallel()
+	ts, _, hub := serveMail(t)
+	box := addWebBox(t, ts, "outlook", "org")
+	answer := map[string]any{"data": map[string]any{"done": true}}
+	jobs := webPage(t, ts, hub, func(j mail.Job) map[string]any {
+		if j.Action != mail.JobSend {
+			return map[string]any{"data": map[string]any{"messages": []any{}, "folders": []any{}}}
+		}
+		return answer
+	})
+	path := "/v1/mail/messages/" + url.PathEscape(mail.WebID(box, "AAQ/b+c==")+"~dddddddddddddddd") + "/send"
+	in := map[string]string{"version": strings.Repeat("a", 64)}
+	sends := func() (out []mail.Job) {
+		for _, j := range jobs() {
+			if j.Action == mail.JobSend {
+				out = append(out, j)
+			}
+		}
+		return out
+	}
+	if status := call(t, ts, "POST", path, in, nil); status != http.StatusNoContent {
+		t.Fatalf("send: %d", status)
+	}
+	if seen := sends(); len(seen) != 1 || seen[0].Key != "AAQ/b+c==" || !seen[0].Draft || seen[0].Version != in["version"] || seen[0].Mail != nil {
+		t.Errorf("jobs: %+v", seen)
+	}
+	answer = map[string]any{"error": "This draft has no recipients. Nothing was sent."}
+	if status, text := failing(t, ts, path, in); status != http.StatusBadRequest || !strings.Contains(text, "no recipients") {
+		t.Errorf("refused: %d %s", status, text)
+	}
+	answer = map[string]any{"error": "It did not show that the mail was sent", "maybe_sent": true}
+	if status, _ := failing(t, ts, path, in); status != http.StatusConflict {
+		t.Errorf("not sure: %d", status)
+	}
+	sends()
+	if status, _ := failing(t, ts, path, map[string]string{}); status != http.StatusBadRequest || len(sends()) != 0 {
+		t.Errorf("without a version: %d", status)
 	}
 }

@@ -738,6 +738,10 @@ img.box-mark {
   flex: 1;
 }
 
+.mail-tools > .btn + .btn {
+  margin-left: 6px;
+}
+
 .mail-tools .icon-btn.star.on:not(:hover) {
   background: none;
 }
@@ -844,6 +848,10 @@ img.box-mark {
   flex-shrink: 0;
   max-width: 60%;
   font-weight: var(--fw-semibold);
+}
+
+.mail-from b:only-child {
+  max-width: 100%;
 }
 
 .mail-from span,
@@ -1815,6 +1823,11 @@ button.mail-file:hover:not(:disabled) {
   margin-inline-start: 6px;
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+.mail-notice.mail-draft-note {
+  margin-top: 12px;
+  padding: 8px 12px;
 }
 
 .mail-notice.ready-note {

@@ -136,6 +136,7 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   - Mail you write keeps its formatting and goes out with the signature that you see under it. Up to 10 files, 25 MB
     together, can go along, and a mail that you forward keeps its files. Nothing is sent when the page does
     not show every file, or addresses an answer to other people than you see.
+  - A draft that you started in Outlook has **Send** above it too. The app sends it as it is there.
   - A folder shows what Atrium has read of it, and its newest 100 conversations are read again when you open
     it. Junk is only read when you open it, which takes a few seconds the first time, and a search
     leaves it out.

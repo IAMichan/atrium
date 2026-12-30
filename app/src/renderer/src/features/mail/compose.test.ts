@@ -9,8 +9,18 @@ vi.stubGlobal('window', globalThis)
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 vi.stubGlobal('document', { hasFocus: () => true })
 const { useStore } = await import('@/store')
-const { answerMail, changePlanned, keepPrepared, planMail, savePlanned, sendMail, takeBack } =
-  await import('./compose')
+const {
+  answerMail,
+  changePlanned,
+  keepPrepared,
+  planMail,
+  savePlanned,
+  sendMail,
+  sendWebDraft,
+  takeBack,
+} = await import('./compose')
+
+const { useWebDrafts } = await import('@/lib/webDrafts')
 
 const get = () => useStore.getState()
 const planned = (patch: Partial<PlannedMail> = {}): PlannedMail => ({
@@ -47,6 +57,7 @@ const api = {
   planned: vi.fn(async () => planned()),
   move: vi.fn(async () => undefined),
   send: vi.fn(async (_mail: OutgoingMail) => undefined),
+  sendDraft: vi.fn(async (_id: string, _version: string) => undefined),
   get: vi.fn(async (id: string): Promise<MailBody> => Promise.reject(new Error(id))),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
@@ -297,5 +308,62 @@ describe('sending', () => {
     sendMail(id)
     await vi.waitFor(() => expect(get().mail.drafts).toEqual([]))
     expect(api.move).toHaveBeenCalledExactlyOnceWith(['d1'], { role: 'trash' })
+  })
+})
+
+describe('a draft of a web mailbox', () => {
+  const id = 'web:b1:k~dddddddddddddddd'
+  const draft = { id, version: 'v1' }
+  const state = () => useWebDrafts.getState()[id]
+  const hold = (undoSend: number) => useStore.setState((s) => ({ prefs: { ...s.prefs, undoSend } }))
+  beforeEach(() => {
+    useWebDrafts.setState({}, true)
+    const row = { id, mailbox_id: 'b1', web: true, subject: 'Offer', from: { email: '' }, date: 1 }
+    useStore.setState((s) => ({
+      mail: { ...s.mail, openId: id, messages: { [id]: row as unknown as MailBody } },
+    }))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('waits a moment, and Undo stops it', () => {
+    vi.useFakeTimers()
+    hold(5)
+    sendWebDraft(draft)
+    expect(state()).toEqual({ state: 'held' })
+    get().toast?.undo?.()
+    vi.advanceTimersByTime(10_000)
+    expect(state()).toBeUndefined()
+    expect(api.sendDraft).not.toHaveBeenCalled()
+  })
+  it('goes out once, as it was read, and leaves the drafts', async () => {
+    vi.useFakeTimers()
+    hold(5)
+    sendWebDraft(draft)
+    sendWebDraft(draft)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.sendDraft.mock.calls).toEqual([[id, 'v1']])
+    expect(state()).toBeUndefined()
+    expect(get().mail.openId).toBeNull()
+    expect(get().toast?.text).toBe('Sent')
+  })
+  it('does nothing before anybody read it', () => {
+    hold(0)
+    sendWebDraft({ id })
+    expect(api.sendDraft).not.toHaveBeenCalled()
+  })
+  it('stays when it does not go, and says why or that nobody knows', async () => {
+    hold(0)
+    for (const [status, code, problem] of [
+      [400, 'bad_request', /^Nothing was sent\.$/],
+      [409, 'maybe_sent', /may have been sent already/],
+    ] as const) {
+      api.sendDraft.mockRejectedValueOnce(new ApiError(status, code, 'Nothing was sent.'))
+      sendWebDraft(draft)
+      await vi.waitFor(() => expect(state()?.state).toBe('failed'))
+      expect(state()?.problem).toMatch(problem)
+      expect(get().mail.openId).toBe(id)
+      expect(api.get).toHaveBeenCalledWith(id)
+      useWebDrafts.setState({}, true)
+    }
   })
 })

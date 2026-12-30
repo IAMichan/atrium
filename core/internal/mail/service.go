@@ -76,6 +76,7 @@ type Service struct {
 	logoTurn chan struct{}
 	jobs     *Jobs
 	talks    webTalks
+	sending  webSending
 	left     webLeft
 
 	// adding is held from the look whether a mailbox is there already until it is.
@@ -850,6 +851,7 @@ func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
 		q.Limit = 50
 	}
 	q.Limit = min(q.Limit, 200)
+	q.BeforeID = strings.TrimSuffix(q.BeforeID, draftMark)
 	if q.Text != "" {
 		q.found = s.found.get(q.Text)
 	}
@@ -875,6 +877,9 @@ func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
 		return page, nil
 	}
 	withWeb(page, web, q.Limit)
+	if err = s.db.markWebDrafts(ctx, q, page.Messages); err != nil {
+		return nil, err
+	}
 	if q.Text == "" {
 		return page, nil
 	}

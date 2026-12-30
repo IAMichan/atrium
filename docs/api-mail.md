@@ -67,6 +67,7 @@ While the app shows the chats of an always-on Atrium that has mailboxes, every r
 | `GET /v1/mail/messages/{id}/edit` | | `{html}`: the mail for an editor, to go on with a draft or to quote it |
 | `GET /v1/mail/messages/{id}/files/{part}` | `token` (media token) | A file |
 | `POST /v1/mail/messages/{id}/pictures` | | The message, with the pictures inside it from the page of its web mailbox, see [web mail](#reading-web-mail) |
+| `POST /v1/mail/messages/{id}/send` | `{version}` | Sends a draft of Outlook on the web as it is there, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/mark` | `{ids, unread?, starred?}` | |
 | `POST /v1/mail/move` | `{ids, role?, folder_id?}` | `role` is `archive`, `trash`, `junk` or `inbox`. For Outlook on the web also a `folder_id`, which is the path of the folder, such as `Inbox > Clients > Ann`. |
 | `POST /v1/mail/send` | `Outgoing`, `reply_all?` | For a web mailbox the app does it in the page, see [web mail](#reading-web-mail) |
@@ -91,6 +92,8 @@ While the app shows the chats of an always-on Atrium that has mailboxes, every r
 Mail of Outlook on the web can be read with the same routes: `GET /messages/{id}`, `/frame`, `/conversation` and `/insight`. The core asks the app for the whole conversation in one `mail.job`. The text is kept in memory only, of the last 60 conversations, and is asked again when newer mail comes in the conversation. Mail of Gmail on the web answers `409 conflict`: that is read in its page.
 
 - The id of the newest message is that of the conversation, `web:<mailbox>:<key>`. The others have `~` and 16 hexadecimal digits after it. `mark` and `move` always change the whole conversation, whichever id is given, at most 25 messages at a time.
+- The page lists conversations, so the draft of an answer has the key of the mail that it answers. In the drafts folder the id therefore ends in `~dddddddddddddddd` and stands for the draft alone. Such a message has everybody who gets it in `to`, `cc` and `bcc`, and a `version` of what it says.
+- `POST /messages/{id}/send` with that `version` sends the draft from the page: people, subject, text, signature and files as they are. It answers `400`, and sends nothing, when the draft is gone, has no recipients or is not the same any more. `409` means that the mail may have been sent. It never tries again after Send was pressed. Not for Gmail on the web.
 - With `peek=1` nothing happens in the page. When the text is not in memory the answer is `409 not_opened`.
 - After `move` the core remembers where a message went, in memory only, so `role: "inbox"` can bring it back.
 - `hidden_pictures` is true when there are pictures inside the mail that are not here. `POST /messages/{id}/pictures` gets them from the page, once for each conversation; they are kept in memory with the text, at most 12 MB, and are then in `/frame`. It stays true for what the page did not show.

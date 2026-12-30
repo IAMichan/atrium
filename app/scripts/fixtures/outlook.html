@@ -190,11 +190,12 @@
       const act = (body) => fetch('/fixture/act', { method: 'POST', body: JSON.stringify(body) })
       const shared = /\/mail\/([^/]+@[^/]+)\//.exec(decodeURIComponent(location.pathname))?.[1]
 
-      /** A page of its own, or an answer below the mail in the reading pane. */
+      /** A page of its own, or an answer below the mail in the reading pane, or a draft from before. */
       function compose(answer) {
         const q = new URLSearchParams(answer ?? location.search)
+        const { stored } = answer ?? {}
         // What it saves is one draft, which goes when the mail is sent or thrown away.
-        const draft = `draft${Math.random()}`
+        const draft = stored?.draft ?? `draft${Math.random()}`
         const pill = (email) => {
           const p = el(
             'div',
@@ -405,7 +406,13 @@
           }
           form.append(over)
         }
-        for (const name of answer?.files ?? []) attach(name, 1, 1500)
+        if (!stored) for (const name of answer?.files ?? []) attach(name, 1, 1500)
+        else {
+          body.innerHTML = stored.form.html
+          for (const [name, size] of stored.form.files ?? []) {
+            chips.append(el('div', { role: 'option', title: name, 'data-size': size }, name))
+          }
+        }
         let timer
         const changed = () => {
           clearTimeout(timer)
@@ -446,6 +453,7 @@
               .forEach((a) => extra.querySelector(`[data-kind=${kind}]`).append(pill(a)))
           }
           subject.value = q.get('subject') ?? ''
+          if (stored) return
           const text = q.get('body') ?? ''
           if (settings.oneLine) body.firstChild.textContent = text.replace(/\n+/g, ' ')
           else body.prepend(...text.split('\n').map((line) => el('div', {}, line || el('br'))))
@@ -1100,13 +1108,16 @@
           )
         }
         function drawPane() {
-          const m = [...Object.keys(STORE), ...Object.keys(state.nested)]
+          // The folder that is open goes first: the draft of an answer has the key of what it answers.
+          const m = [open, ...Object.keys(STORE), ...Object.keys(state.nested)]
             .flatMap(inFolder)
             .find((x) => x.key === reading)
-          if (m && pane.dataset.key !== m.key) {
-            pane.dataset.key = m.key
+          const shows = m && m.key + (m.draft ?? '')
+          if (m && pane.dataset.key !== shows) {
+            pane.dataset.key = shows
             tellTalk(m)
             pane.replaceChildren()
+            if (m.form) return setTimeout(() => drawDraft(m), 300)
             setTimeout(
               () =>
                 pane.replaceChildren(
@@ -1155,6 +1166,27 @@
               300,
             )
           }
+        }
+        // A draft of somebody opens in the form, below the mail that it answers. `closed`: only after
+        // a button. `twice`: the conversation has another one.
+        function drawDraft(m) {
+          const old = state.inbox.find((x) => x.key === m.key)
+          const write = () =>
+            compose({ ...m.form, subject: m.subject, key: m.key, stored: m, pane })
+          const first = () => {
+            read.remove()
+            go.remove()
+            write()
+          }
+          const read = el('div', { id: 'UniqueMessageBody_2', role: 'document' }, m.body)
+          const go = el('button', { onclick: first }, 'Continue editing')
+          pane.replaceChildren(
+            el('div', { role: 'heading', 'aria-level': '2', id: 'CONV_1_SUBJECT' }, m.subject),
+            ...(old ? [el('div', { id: 'UniqueMessageBody_1', role: 'document' }, old.body)] : []),
+            ...(m.form.closed ? [read, go] : []),
+          )
+          if (!m.form.closed) write()
+          if (m.form.twice) write()
         }
         async function load() {
           state = await (await fetch('/fixture/state')).json()

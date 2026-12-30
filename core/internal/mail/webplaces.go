@@ -233,4 +233,5 @@ func (s *Service) ForgetTalk(mailboxID, key string) {
 	s.talks.mu.Lock()
 	defer s.talks.mu.Unlock()
 	s.talks.drop(WebID(mailboxID, key))
+	s.talks.drop(webDraftID(mailboxID, key))
 }
