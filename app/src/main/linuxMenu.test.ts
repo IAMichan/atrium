@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dressMenu } from './linuxMenu'
 
 vi.mock('electron', () => ({ app: { isPackaged: false }, nativeImage: {} }))
@@ -38,34 +38,37 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-it('gives a .deb an entry of the user for each colour, and takes it away again', async () => {
-  const system = '[Desktop Entry]\nExec=/opt/Atrium/atrium-app %U\nIcon=atrium-app\n'
-  put('system/applications/atrium-app.desktop', system)
-  for (const name of ['1.png', '2.png']) {
-    const own = put(name, name)
-    await dressMenu(own)
-    expect(read(entry)).toContain(`\nIcon=${own}\n`)
-    expect(read(themed)).toBe(name)
-  }
-  await dressMenu(null)
-  expect(existsSync(at(entry))).toBe(false)
-  expect(existsSync(at(themed))).toBe(false)
-  expect(read('system/applications/atrium-app.desktop')).toBe(system)
-})
+// The folders of Linux are no full paths on Windows: it would write in the home of whoever tests.
+describe.skipIf(process.platform === 'win32')('dressMenu', () => {
+  it('gives a .deb an entry of the user for each colour, and takes it away again', async () => {
+    const system = '[Desktop Entry]\nExec=/opt/Atrium/atrium-app %U\nIcon=atrium-app\n'
+    put('system/applications/atrium-app.desktop', system)
+    for (const name of ['1.png', '2.png']) {
+      const own = put(name, name)
+      await dressMenu(own)
+      expect(read(entry)).toContain(`\nIcon=${own}\n`)
+      expect(read(themed)).toBe(name)
+    }
+    await dressMenu(null)
+    expect(existsSync(at(entry))).toBe(false)
+    expect(existsSync(at(themed))).toBe(false)
+    expect(read('system/applications/atrium-app.desktop')).toBe(system)
+  })
 
-it('lets the desktop see a new icon for an entry that somebody made', async () => {
-  const mine = '[Desktop Entry]\nExec=mine\nIcon=atrium-app\n'
-  put(entry, mine)
-  put(themed, 'old')
-  const theme = at('home/icons/hicolor')
-  utimesSync(theme, 1, 1)
-  const own = put('1.png', 'new')
-  await dressMenu(own)
-  expect(read(entry)).toBe(mine)
-  expect(read(themed)).toBe('new')
-  expect(statSync(theme).mtimeMs).toBeGreaterThan(1000)
-  // The next start changes nothing.
-  utimesSync(theme, 1, 1)
-  await dressMenu(own)
-  expect(statSync(theme).mtimeMs).toBe(1000)
+  it('lets the desktop see a new icon for an entry that somebody made', async () => {
+    const mine = '[Desktop Entry]\nExec=mine\nIcon=atrium-app\n'
+    put(entry, mine)
+    put(themed, 'old')
+    const theme = at('home/icons/hicolor')
+    utimesSync(theme, 1, 1)
+    const own = put('1.png', 'new')
+    await dressMenu(own)
+    expect(read(entry)).toBe(mine)
+    expect(read(themed)).toBe('new')
+    expect(statSync(theme).mtimeMs).toBeGreaterThan(1000)
+    // The next start changes nothing.
+    utimesSync(theme, 1, 1)
+    await dressMenu(own)
+    expect(statSync(theme).mtimeMs).toBe(1000)
+  })
 })
