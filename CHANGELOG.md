@@ -518,6 +518,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- After you send a draft of an Outlook web mailbox, the mail always shows under Sent. It could stay away until the next look when Atrium was just reading that folder.
 - A forwarded photo on WhatsApp no longer says "Forwarded message" and "edited" below it once its HD version comes in. Messages that already say so are put right, and get back a caption that was lost this way.
 - The keyboard of Atrium on an iPhone types a letter as soon as you lift your finger. Every letter waited for the tick you feel, at least 35 milliseconds and longer when you type fast. The tick stays, but comes less often when you type very fast.
 - The list of chats shows your message or reaction at once, with the chat already in its place. It used to change just after you went back to the list.
