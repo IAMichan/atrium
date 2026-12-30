@@ -220,7 +220,15 @@ func (s *Server) syncSources(_ http.ResponseWriter, r *http.Request) (any, error
 	if s.Source == nil {
 		return []webaccess.Source{}, nil
 	}
+	login, shown := s.Sync.WebLogin(), s.Sync.Following()
 	all, err := s.Source.Sources(r.Context())
+	for _, c := range all {
+		if shown != nil && c.ID == shown.ID && c.Name != shown.Name { // it got another name there
+			if _, err := s.Sync.ChangeFollow(login, shown, &sync.Follow{ID: c.ID, Name: c.Name, Here: shown.Here}); err != nil {
+				s.Log.Warn().Err(err).Msg("Could not keep the new name of the computer that shows")
+			}
+		}
+	}
 	return all, syncErr(err)
 }
 

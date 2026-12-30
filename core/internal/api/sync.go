@@ -517,6 +517,8 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		WebMailDeny bool `json:"web_mail_deny"`
 		// WebHidden are the accounts, mailboxes and calendar accounts that no browser gets.
 		WebHidden *[]string `json:"web_hidden"`
+		// DeviceName is what this computer is called; empty is the name that the system gives it.
+		DeviceName *string `json:"device_name"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -530,6 +532,11 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 			return nil, err
 		}
 		s.Hub.Publish(limitChanged, map[string]string{})
+	}
+	if in.DeviceName != nil {
+		if err := s.Sync.RenameDevice(*in.DeviceName); err != nil {
+			return nil, syncErr(err)
+		}
 	}
 	if in.DeviceSettings != nil {
 		if err := s.Sync.SetDeviceSettings(*in.DeviceSettings); err != nil {

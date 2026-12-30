@@ -87,6 +87,10 @@
   min-width: 0;
 }
 
+.flow-rename {
+  margin-inline-start: auto;
+}
+
 .flow-place h3 {
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);

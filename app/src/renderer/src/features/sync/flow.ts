@@ -59,6 +59,8 @@ export interface FlowPlace {
   note: string
   /** It cannot be reached, or is not turned on. */
   away?: boolean
+  /** Opens the window that gives it another name. */
+  rename?: () => void
   streams: FlowStream[]
 }
 

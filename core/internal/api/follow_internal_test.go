@@ -134,7 +134,7 @@ func TestFollowedAnswersAreChecked(t *testing.T) {
 // A computer that is on can be followed as well, but accounts only move to an always-on Atrium.
 func TestFollowingAComputer(t *testing.T) {
 	list := []webaccess.Source{{ID: "pc", Name: "Desk"}, {ID: "srv", Name: "Cloud", AlwaysOn: true}}
-	s := &Server{Options: Options{Source: &elsewhere{list: list}}}
+	s := &Server{Options: Options{Sync: &sync.Engine{}, Source: &elsewhere{list: list}}}
 	r := httptest.NewRequest("GET", "/v1/sync/sources", nil)
 	got, err := s.syncSources(nil, r)
 	if err != nil || !slices.Equal(got.([]webaccess.Source), list) {

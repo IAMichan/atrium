@@ -141,3 +141,60 @@ func TestRecoveryKeysOfTheAccount(t *testing.T) {
 		t.Errorf("the old password still changes the account: %d", code)
 	}
 }
+
+// A computer can get a name of its own. The other computers show it, and it stays after signing in again.
+func TestRenamingTheComputer(t *testing.T) {
+	t.Parallel()
+	server := syncServer(t)
+	home, work := serveSynced(t, "device-171.home"), serveSynced(t, "work")
+	login := map[string]string{"server": server, "user": "alex", "password": "correct horse battery"}
+	rename := func(name string) (st sync.Status, code int) {
+		t.Helper()
+		code = call(t, home, "PUT", "/v1/sync/options", map[string]any{"device_name": name}, nil)
+		call(t, home, "GET", "/v1/sync/status", nil, &st)
+		return st, code
+	}
+	if _, code := rename("Laptop"); code == http.StatusOK {
+		t.Fatal("renamed without an account")
+	}
+	if code := call(t, home, "POST", "/v1/sync/signup", login, nil); code != http.StatusOK {
+		t.Fatalf("sign up: %d", code)
+	}
+	if code := call(t, work, "POST", "/v1/sync/signin", login, nil); code != http.StatusOK {
+		t.Fatalf("sign in: %d", code)
+	}
+	call(t, home, "POST", "/v1/sync/now", nil, nil)
+
+	seen := func(want string) {
+		t.Helper()
+		call(t, home, "POST", "/v1/sync/now", nil, nil)
+		call(t, work, "POST", "/v1/sync/now", nil, nil)
+		var list []sync.DeviceInfo
+		call(t, work, "GET", "/v1/sync/devices", nil, &list)
+		for _, d := range list {
+			if !d.Current && d.Name != want {
+				t.Errorf("the other computer shows %q, not %q", d.Name, want)
+			}
+		}
+		if len(list) != 2 {
+			t.Errorf("%d computers", len(list))
+		}
+	}
+	seen("device-171.home")
+	if st, code := rename("  My   laptop "); code != http.StatusOK || st.DeviceName != "My laptop" {
+		t.Fatalf("rename: %d %q", code, st.DeviceName)
+	}
+	seen("My laptop")
+	for _, bad := range []string{strings.Repeat("a", 61), "a\x00b"} {
+		if _, code := rename(bad); code != http.StatusBadRequest {
+			t.Errorf("%q: %d", bad, code)
+		}
+	}
+	var st sync.Status
+	if code := call(t, home, "POST", "/v1/sync/signin", login, &st); code != http.StatusOK || st.DeviceName != "My laptop" {
+		t.Errorf("after signing in again: %d %q", code, st.DeviceName)
+	}
+	if st, code := rename(""); code != http.StatusOK || st.DeviceName != "device-171.home" {
+		t.Errorf("back to the name of the system: %d %q", code, st.DeviceName)
+	}
+}
