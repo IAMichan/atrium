@@ -44,6 +44,14 @@ func parseRefused(fileID string) (reason, token string, ok bool) {
 	return "", "", false
 }
 
+// whyRefused is the Why of a file that was refused.
+func (m *Manager) whyRefused(reason string) string {
+	if reason == media.ReasonLowDisk && m.media.OnServer() {
+		return model.WhyServer
+	}
+	return ""
+}
+
 // ErrMediaGone is what a retry says when the download cannot be started again from here.
 var ErrMediaGone = media.ErrGone
 
@@ -229,7 +237,7 @@ func (m *Manager) RetryMedia(ctx context.Context, messageID, ref string) (*model
 	}
 	atts := append([]model.Attachment(nil), msg.Attachments...)
 	a := atts[at]
-	a.ID, a.State, a.RetryRef, a.Size = mid, "", "", n
+	a.ID, a.State, a.Why, a.RetryRef, a.Size = mid, "", "", "", n
 	if a.Mime == "" || a.Mime == "application/octet-stream" {
 		a.Mime = firstNonEmpty(res.MimeType, a.Mime)
 	}

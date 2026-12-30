@@ -435,6 +435,9 @@ const (
 // WhyPhoneSilent is the Why of a failed file when the phone did not answer.
 const WhyPhoneSilent = "phone_silent"
 
+// WhyServer is the Why of a file refused for lack of room when that is the disk of a server.
+const WhyServer = "server"
+
 type Attachment struct {
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
@@ -464,7 +467,7 @@ type Attachment struct {
 	// fetched when someone asks for it. CoverID is where it is stored after that.
 	CoverURL string `json:"cover_url,omitempty"`
 	CoverID  string `json:"cover_id,omitempty"`
-	// Why says more about a failed file: WhyPhoneSilent, or empty.
+	// Why says more about a file that is not here: WhyPhoneSilent, WhyServer, or empty.
 	Why string `json:"why,omitempty"`
 }
 
@@ -977,6 +980,8 @@ type HistoryImport struct {
 	Chat string `json:"chat,omitempty"`
 	// Channels says that the channels of a workspace and the answers in threads count too.
 	Channels bool `json:"channels,omitempty"`
+	// OnServer says that the messages are kept on a server, so "full" is about the disk of that one.
+	OnServer bool `json:"on_server,omitempty"`
 }
 
 // HistoryImports is how far each network is. The one that asks the phone is on the outside too, where

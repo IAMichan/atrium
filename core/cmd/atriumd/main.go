@@ -224,6 +224,7 @@ func run(o options) error {
 	md.SetLimits(megabytes("ATRIUM_MAX_FILE_MB"), uint64(megabytes("ATRIUM_MIN_FREE_MB")))
 	// Optional: the most that all files of this Atrium take together.
 	md.SetRoom(megabytes("ATRIUM_MAX_MEDIA_MB"))
+	md.SetServer(o.alwaysOn)
 
 	// The key for what is kept of deleted messages. The data of the demo is gone afterwards.
 	keys := vault.New(o.dataDir)

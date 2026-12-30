@@ -361,7 +361,7 @@ func (m *Manager) fetchStoryFile(msg *model.Message, ref string) {
 		case err == nil:
 			a.ID, a.Size, a.State, a.RetryRef = mid, size, "", ""
 		case errors.As(err, &refused):
-			a.State = refused.Reason
+			a.State, a.Why = refused.Reason, m.whyRefused(refused.Reason)
 		case errors.Is(err, errStoryGone):
 			a.State, a.RetryRef = model.MediaGone, ""
 		default:

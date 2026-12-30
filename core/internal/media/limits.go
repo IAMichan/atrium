@@ -39,6 +39,7 @@ type Refusal struct {
 	Size   int64 // the size of the file, when known
 	Limit  int64 // the limit that was hit: the largest file, or the free space that is kept
 	Full   bool  // with ReasonLowDisk: Limit is the room for all files of this Atrium together
+	Server bool  // with ReasonLowDisk: it is the disk of a server, not of the person's own computer
 }
 
 func (e *Refusal) Error() string {
@@ -51,6 +52,9 @@ func (e *Refusal) Error() string {
 	default:
 		if e.Full {
 			return fmt.Sprintf("Not stored: this Atrium has room for %s of files, and that is full.", Human(e.Limit))
+		}
+		if e.Server {
+			return fmt.Sprintf("Not stored: the server that Atrium runs on has less than %s of room left.", Human(e.Limit))
 		}
 		return fmt.Sprintf("Not downloaded: less than %s is free on this disk. Free some space and try again.", Human(e.Limit))
 	}
@@ -84,6 +88,12 @@ func (s *Store) SetLimits(maxFile int64, minFree uint64) {
 		s.minFree = minFree
 	}
 }
+
+// SetServer says that Atrium runs on a server, so a full disk is not the one of the person's computer.
+func (s *Store) SetServer(on bool) { s.server = on }
+
+// OnServer says whether the files are on a server.
+func (s *Store) OnServer() bool { return s.server }
 
 // SetRoom sets how much all files may take together (0 is no limit). It is for a disk that is shared
 // with others.
@@ -128,7 +138,7 @@ func (s *Store) checkQuota(incoming int64) error {
 		r.at = time.Now()
 	}
 	if r.used+max(incoming, 0) > r.most {
-		return &Refusal{Reason: ReasonLowDisk, Size: incoming, Limit: r.most, Full: true}
+		return &Refusal{Reason: ReasonLowDisk, Size: incoming, Limit: r.most, Full: true, Server: s.server}
 	}
 	return nil
 }
@@ -176,7 +186,7 @@ func (s *Store) CheckRoom(incoming int64) error {
 		need += uint64(incoming)
 	}
 	if free < need {
-		return &Refusal{Reason: ReasonLowDisk, Size: incoming, Limit: int64(s.minFree)}
+		return &Refusal{Reason: ReasonLowDisk, Size: incoming, Limit: int64(s.minFree), Server: s.server}
 	}
 	return nil
 }

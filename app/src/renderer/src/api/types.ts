@@ -398,8 +398,8 @@ export interface Attachment {
   state?: 'queued' | 'on_demand' | 'failed' | 'gone' | 'too_large' | 'low_disk'
   /** Asks the core for the file. */
   retry_ref?: string
-  /** Why it failed: the phone did not answer. */
-  why?: 'phone_silent'
+  /** Why it failed: the phone did not answer. With low_disk: the disk is the one of a server. */
+  why?: 'phone_silent' | 'server'
   /** A small picture of a story, there before its file is. The core fetches it at the first request. */
   cover_url?: string
 }
@@ -1402,6 +1402,8 @@ export interface HistoryImport {
   chat?: string
   /** The channels of a workspace and the answers in threads count too (Slack). */
   channels?: boolean
+  /** The messages are kept on a server, so full is about the disk of that one. */
+  on_server?: boolean
 }
 
 /** What is on the outside is WhatsApp. An older core has nothing else, and does not name it. */
