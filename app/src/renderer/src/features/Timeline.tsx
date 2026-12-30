@@ -434,6 +434,23 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     return () => window.removeEventListener('atrium:latest', go)
   }, [toBottom])
 
+  // Who starts to write sees the newest message. After that the reader can scroll away again; only a
+  // list that follows the end goes back to it, also when an on-screen keyboard had moved it.
+  useEffect(() => {
+    const writing = (event: Event): void => {
+      const starts = (event as CustomEvent<boolean>).detail
+      if (detachedNow.current) {
+        if (starts) useStore.getState().toLatest()
+        return
+      }
+      if (!starts && !atBottom.current) return
+      opening.current = false
+      toBottom()
+    }
+    window.addEventListener('atrium:writing', writing)
+    return () => window.removeEventListener('atrium:writing', writing)
+  }, [toBottom])
+
   // A first page that does not fill the window never scrolls, so check after each load too.
   const canLoadMore = ready && meta.hasMore && !meta.loadingMore
   useEffect(() => {
