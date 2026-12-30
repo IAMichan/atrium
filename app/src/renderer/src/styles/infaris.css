@@ -83,6 +83,11 @@
   white-space: normal;
 }
 
+:root[data-variant='infaris'] .row-wrap:not(.compact) .row-photo {
+  width: 36px;
+  height: 36px;
+}
+
 :root[data-variant='infaris'] .count {
   font-family: var(--font-mono);
 }

@@ -177,6 +177,9 @@ type MessagePreview struct {
 	Status string `json:"status,omitempty"`
 	// Agent is set when an AI agent wrote the message as itself; Text is without the mark.
 	Agent bool `json:"agent,omitempty"`
+	// MessageID is the message itself, and PhotoURL its first photo when that is here.
+	MessageID string `json:"message_id,omitempty"`
+	PhotoURL  string `json:"photo_url,omitempty"`
 }
 
 // ReactionPreview is the newest reaction in a chat, when that came after the last message.
@@ -187,6 +190,9 @@ type ReactionPreview struct {
 	// Text is the start of the message that was reacted to.
 	Text      string `json:"text"`
 	Timestamp int64  `json:"timestamp"`
+	// MessageID is the message that was reacted to, and PhotoURL its first photo when that is here.
+	MessageID string `json:"message_id,omitempty"`
+	PhotoURL  string `json:"photo_url,omitempty"`
 }
 
 // KindStatus is the kind of the chat that collects the status updates (stories) of everyone on an

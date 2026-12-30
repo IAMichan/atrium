@@ -361,6 +361,29 @@
   font-size: var(--fs-base);
 }
 
+/* The photo that was sent or reacted to last. A press on it, or just beside it, opens it large. */
+.row-photo {
+  position: relative;
+  flex-shrink: 0;
+  width: 19px;
+  height: 19px;
+  cursor: zoom-in;
+}
+
+.row-photo::after {
+  position: absolute;
+  inset: -4px -4px -8px -6px;
+  content: '';
+}
+
+.row-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
 .row-preview.typing {
   color: var(--link);
 }

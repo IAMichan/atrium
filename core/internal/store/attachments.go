@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -24,7 +25,21 @@ func (s *Store) SetAttachments(ctx context.Context, id string, atts []model.Atta
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
 	}
-	return s.emitMessage(ctx, id)
+	return s.emitFiles(ctx, id)
+}
+
+// emitFiles is emitMessage for a message whose files changed. The list of chats shows the photo of the
+// last message, or that somebody reacted to last, so that chat goes out too.
+func (s *Store) emitFiles(ctx context.Context, id string) (*model.Message, error) {
+	m, err := s.emitMessage(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var reacted sql.NullInt64
+	if err := s.w.QueryRowContext(ctx, `SELECT MAX(ts) FROM reactions WHERE message_id = ?`, id).Scan(&reacted); err == nil {
+		s.emitReacted(ctx, m.ChatID, max(m.Timestamp, reacted.Int64))
+	}
+	return m, nil
 }
 
 // FillNotice puts the real content in place of a line that stood in for it, such as "asked your
@@ -306,7 +321,7 @@ func (s *Store) ReplaceAttachment(ctx context.Context, id, ref string, a model.A
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
 	}
-	return s.emitMessage(ctx, id)
+	return s.emitFiles(ctx, id)
 }
 
 // SetAttachmentsQuietly is SetAttachments without telling the app, for work over many old messages.

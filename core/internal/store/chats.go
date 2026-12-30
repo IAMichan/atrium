@@ -31,8 +31,8 @@ SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.ot
 	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only, c.agents, c.community,
 	c.community_id, COALESCE(co.avatar, ''), c.topic,
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
-	COALESCE(NULLIF(li.name, ''), lm.sender_name), lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status,
-	COALESCE(NULLIF(ri.name, ''), lr.sender_name), lr.is_me, lr.key, lr.ts, rm.text, rm.attachments`
+	COALESCE(NULLIF(li.name, ''), lm.sender_name), lm.id, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status,
+	COALESCE(NULLIF(ri.name, ''), lr.sender_name), lr.is_me, lr.key, lr.ts, rm.id, rm.kind, rm.text, rm.attachments`
 
 const chatJoins = `
 LEFT JOIN identities i ON i.network = c.network AND i.remote_id = c.other_remote_id AND c.kind = 'dm'
@@ -54,10 +54,10 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 	var avatar, contactName, contactAvatar string
 	var archived, pinned, low, mentionsOnly, request, blocked, readOnly, agents int
 	var caps, labels, communityID, communityAvatar string
-	var lmSender, lmText, lmKind, lmAtt, lmStatus sql.NullString
+	var lmSender, lmID, lmText, lmKind, lmAtt, lmStatus sql.NullString
 	var lmMe, lmDeleted sql.NullInt64
 	var lmTS sql.NullInt64
-	var lrSender, lrKey, rmText, rmAtt sql.NullString
+	var lrSender, lrKey, rmID, rmKind, rmText, rmAtt sql.NullString
 	var lrMe, lrTS sql.NullInt64
 	err := sc.Scan(&c.ID, &c.RoomID, &c.AccountID, &c.Network, &c.Kind, &c.Title, &avatar, &c.OtherRemoteID,
 		&c.ContactID, &contactName, &contactAvatar,
@@ -65,8 +65,8 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		&c.MutedUntil, &c.SnoozedUntil, &c.DoneAt,
 		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &c.Community,
 		&communityID, &communityAvatar, &c.Topic, &labels,
-		&lmSender, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
-		&lrSender, &lrMe, &lrKey, &lrTS, &rmText, &rmAtt)
+		&lmSender, &lmID, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
+		&lrSender, &lrMe, &lrKey, &lrTS, &rmID, &rmKind, &rmText, &rmAtt)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,10 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		if lmDeleted.Int64 == 1 {
 			text, agent = "Message deleted", false
 		}
-		c.LastMessage = &model.MessagePreview{SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64, Agent: agent}
+		c.LastMessage = &model.MessagePreview{
+			SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64, Agent: agent,
+			MessageID: lmID.String, PhotoURL: listPhoto(lmKind.String, lmAtt.String),
+		}
 		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
 			c.LastMessage.Status = lmStatus.String
 		}
@@ -119,6 +122,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.LastReaction = &model.ReactionPreview{
 			SenderName: lrSender.String, IsMe: lrMe.Int64 == 1, Key: lrKey.String,
 			Text: truncate(text, 200), Timestamp: lrTS.Int64,
+			MessageID: rmID.String, PhotoURL: listPhoto(rmKind.String, rmAtt.String),
 		}
 	}
 	return &c, nil
@@ -132,6 +136,20 @@ func previewText(raw, attachments string) (string, bool) {
 		text = attachmentLabel(attachments)
 	}
 	return text, agent
+}
+
+// listPhoto is the address of the photo that the list of chats shows of a message: the first one that
+// is stored here, or empty. What may be seen once does not belong in a list.
+func listPhoto(kind, attachments string) string {
+	if kind == model.KindViewOnce {
+		return ""
+	}
+	for _, a := range readAttachments(attachments) {
+		if a.Kind == "image" && a.State == "" {
+			return a.URL
+		}
+	}
+	return ""
 }
 
 func attachmentLabel(raw string) string {
