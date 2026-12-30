@@ -1870,6 +1870,10 @@ button.msg-sender:hover {
   border-radius: var(--r-lg);
 }
 
+.meta-pin {
+  flex: none;
+}
+
 /* A message that opens once, on the phone */
 .view-once {
   display: flex;

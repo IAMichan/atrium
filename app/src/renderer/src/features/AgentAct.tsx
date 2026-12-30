@@ -133,6 +133,9 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.kind === 'create_group' && act.people && (
         <Part label="People" text={nameList(act.people)} />
       )}
+      {act.kind === 'pin' && act.seconds ? (
+        <Part label="How long" text={formatSpan(act.seconds * 1000)} />
+      ) : null}
       {act.kind === 'disappearing' && act.seconds ? (
         <Part label="After" text={formatSpan(act.seconds * 1000)} />
       ) : null}

@@ -329,4 +329,21 @@ var moreGroupTools = []tool{
 		params: []param{accountID, need(text("subject", "The name of the meeting, at most 200 characters."))},
 		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject"),
 	},
+	{
+		group: "Messages", name: "list_pinned_messages", title: "List pinned messages", level: LevelRead, reads: true,
+		help:   "The messages that are pinned for everyone in a chat. Not the same as list_saved_messages, which only the user sees.",
+		params: []param{chatID}, run: get("/chats/%s/pins", "chat_id"),
+	},
+	{
+		group: "Messages", name: "pin_message", title: "Pin a message", level: LevelAsk, public: true,
+		help:   "Pins a message on top of a chat for everyone, or takes the pin away. Needs pin in \"can\" of get_chat. To keep a message only for the user take save_message.",
+		params: []param{messageID, whole("days", "1, 7 or 30. Without it 7."), yesNo("unpin", "Take the pin away instead.")},
+		run: func(ctx context.Context, c *client, a args) (any, error) {
+			route := path("/messages/%s/pin", a.str("message_id"))
+			if a.flag("unpin") {
+				return c.call(ctx, "DELETE", route, nil)
+			}
+			return c.call(ctx, "PUT", route, map[string]any{"seconds": a.num("days", 7) * 24 * 3600})
+		},
+	},
 }

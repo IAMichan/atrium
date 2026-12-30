@@ -162,8 +162,10 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 		if mc.BeeperViewLimited != nil {
 			return mx.keepViewOnce(ctx, n, was, mc)
 		}
-		err = mx.insertMessage(ctx, n)
-		return err
+		if err = mx.insertMessage(ctx, n); err != nil {
+			return err
+		}
+		return mx.pinnedBy(ctx, n, mc)
 
 	case event.EventReaction:
 		rc, ok := content.Parsed.(*event.ReactionEventContent)

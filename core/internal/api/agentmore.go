@@ -128,6 +128,15 @@ func (s *Server) describeMore(r *http.Request, call agentCall, body []byte, act 
 		}
 		act.WorkStatus = &status
 		return nil
+	case "pin":
+		in := struct {
+			Seconds int64 `json:"seconds"`
+		}{Seconds: pinTimes[1]}
+		if err := read(&in); err != nil {
+			return err
+		}
+		act.Seconds = in.Seconds
+		return nil
 	}
 	if err := read(&in); err != nil {
 		return err

@@ -1434,6 +1434,61 @@
   color: var(--text);
 }
 
+/* What is pinned for everyone in the chat */
+.pinned-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.pinned-last {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  min-width: 0;
+  color: var(--soft);
+  text-align: left;
+}
+
+.pinned-last:hover {
+  color: var(--text);
+}
+
+.pinned-last svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.pinned-last b {
+  flex: none;
+  font-weight: var(--fw-semibold);
+}
+
+.pinned-item {
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+  padding-block: 6px;
+}
+
+.pinned-item > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pinned-item .truncate + .truncate {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
 .welcome .btn {
   margin-top: 12px;
 }

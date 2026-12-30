@@ -424,6 +424,8 @@ export function createHttpClient(
     /** With `reset` the network makes a new link, and the old one stops working. */
     inviteLink: (id: string, reset = false) =>
       post<{ link: string }>(chat(id, '/invite-link'), { reset }),
+    /** The messages that are pinned in a chat, the last pinned one first. */
+    pins: (id: string) => get<{ messages: Message[] }>(chat(id, '/pins')).then((r) => r.messages),
     setTopic: (id: string, topic: string) => put<Chat>(chat(id, '/topic'), { topic }),
     renameGroup: (id: string, name: string) => post<Chat>(chat(id, '/rename'), { name }),
     setChatAvatar: (id: string, image: Blob) =>
@@ -544,6 +546,9 @@ export function createHttpClient(
     unreact: (id: string, key: string) => del<Message>(message(id, `/reactions/${enc(key)}`)),
     bookmark: (id: string, on: boolean) =>
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
+    /** Pins a message for everyone in the chat, for so many seconds. */
+    pinMessage: (id: string, seconds: number) => put<void>(message(id, '/pin'), { seconds }),
+    unpinMessage: (id: string) => del(message(id, '/pin')),
     /** Gets new Instagram stories; WhatsApp sends its updates by itself. Can take a while. */
     refreshStatuses: () => post<void>('/v1/statuses/refresh'),
     /** Until when the updates of each person were looked at, here or in the app of the network. */
