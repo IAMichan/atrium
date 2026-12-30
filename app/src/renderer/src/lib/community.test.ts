@@ -24,10 +24,25 @@ const all = buildConversations(chats, {}, NOW)
 
 describe('communitiesOf', () => {
   it('counts the groups and what is new in them', () => {
-    expect(communitiesOf(all)).toEqual([
+    expect(communitiesOf(all)).toMatchObject([
       { ...street, groups: 1, unread: 0, lastActivityAt: 400 },
       { ...club, groups: 4, unread: 1, lastActivityAt: 300 },
     ])
+  })
+
+  it('has the announcements first and the archived groups last', () => {
+    const [, card] = communitiesOf(all)
+    expect(card?.chats.map((c) => c.key)).toEqual([
+      'chat:news',
+      'chat:football',
+      'chat:loud',
+      'chat:old',
+    ])
+  })
+
+  it('says nothing of a locked group', () => {
+    const shut = buildConversations([group('secret', { locked: true })], {}, NOW)
+    expect(communitiesOf(shut)).toEqual([])
   })
 })
 

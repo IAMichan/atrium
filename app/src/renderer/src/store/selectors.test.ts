@@ -4,7 +4,7 @@ import { chatList } from '@/lib/chatList'
 import { buildConversations } from '@/lib/merge'
 import { statusChatIds } from '@/lib/status'
 import { applyEvent, applyEvents, emptyData, indexById } from './reducers'
-import { allConversations, conversationByKey } from './selectors'
+import { allConversations, conversationByKey, isShut, isShutKey } from './selectors'
 
 it('reuses the order until a mute or snooze ends, including in a merged chat', () => {
   const state = {
@@ -22,6 +22,31 @@ it('reuses the order until a mute or snooze ends, including in a merged chat', (
   expect(allConversations(state, 25)[0]?.snoozedUntil).toBeNull()
   // The clock used by the inbox can be a tick behind a keyboard shortcut.
   expect(allConversations(state, 15)[0]).toMatchObject({ muted: true, snoozedUntil: 25 })
+})
+
+it('keeps a locked chat away until the passcode was typed', () => {
+  const state = {
+    chats: {
+      a: chat('a', { contact_id: 'p' }),
+      b: chat('b', { contact_id: 'p', locked: true }),
+      c: chat('c'),
+    },
+    contacts: { p: contact('p') },
+    lockedOpen: false,
+  }
+  // One locked account locks the person, also the other account by itself.
+  expect(allConversations(state, 1).map((c) => c.key)).toEqual(['chat:c'])
+  for (const key of ['c:p', 'chat:a', 'chat:b']) {
+    expect(isShutKey(state, key)).toBe(true)
+    expect(conversationByKey(state, key, 1)).toBeNull()
+  }
+  expect(isShut(state, 'a')).toBe(true)
+  expect(isShut(state, 'c')).toBe(false)
+
+  const open = { ...state, lockedOpen: true }
+  expect(allConversations(open, 1)).toHaveLength(2)
+  expect(conversationByKey(open, 'c:p', 1)?.locked).toBe(true)
+  expect(isShut(open, 'a')).toBe(false)
 })
 
 it('updates the order and titles when chats or contacts change', () => {

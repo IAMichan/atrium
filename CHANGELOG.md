@@ -46,6 +46,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
+- Lock one chat with your passcode, from its menu under More. It then leaves your lists, search and files, notifications do not say who wrote, and you find it under **Locked chats** in the filter menu. It is a lock on the screen, not encryption ([docs/privacy.md](docs/privacy.md#on-your-screen)).
+- Pin a message for everyone in a WhatsApp chat, for 24 hours, 7 days or 30 days. What is pinned stands under the name of the chat, also when somebody else pinned it.
+- Events in WhatsApp chats: see when and where, put it in your calendar with one click, and send one yourself under **+**. Saying whether you come is still for your phone.
+- Links to a WhatsApp call: make one under **+** in a chat, for a voice or a video call. Somebody who opens it joins in WhatsApp.
+- Raise your hand in a group call on WhatsApp, and see who raised theirs.
+- The panel of a person shows the groups you are both in. In a WhatsApp group you see the tags of members and choose your own, and an admin chooses who sends messages, changes the group, adds people and lets new members in.
+- The Communities page shows the announcements and the latest groups of each community, so you open one at once.
+- Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
+- The privacy settings of WhatsApp itself, in Settings, Privacy: who sees when you were last seen, that you are online, your photo and your about text, who can add you to groups and call you, read receipts, and the timer for new chats. They change on your phone too.
+- AI agents can send an event, pin a message and read or change the permissions of a group. They ask you as for everything else they send ([docs/ai-agents.md](docs/ai-agents.md)). They do not see chats that you locked.
 - Choose what Atrium shows on this computer: on the map in Settings, Cloud and browser, under **This computer**, you now click a network account, mailbox or calendar to leave it out, also one of the Cloud or of another computer. Your phone, browsers and other computers stay as they are ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
 - Under **Phone and browsers** you now choose on every computer what your phones and browsers get, also of the Cloud and of your other computers. Click a name to keep it off all of them at once. When the same mailbox is in more places, Atrium asks whether you mean all of them. What you leave out there from now on still shows on your other computers. The Cloud, your other computers and the sync server have to be updated for it ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
 - Send a password, key or code that only Atrium can read, on WhatsApp and every other network. Choose **Secret** under **+** in a chat: the network only gets a code, and the other person reads or copies it in Atrium with one click. They allow it once first; in a chat with one person you can write the secret right away, and it goes by itself when they do. In a group you choose who can read it. The app takes a copied secret off the clipboard after a minute ([docs/privacy.md](docs/privacy.md#secrets)).
@@ -508,9 +518,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The list of chats shows your message or reaction at once, with the chat already in its place. It used to change just after you went back to the list.
 - A forwarded photo on WhatsApp no longer says "Forwarded message" and "edited" below it once its HD version comes in. Messages that already say so are put right, and get back a caption that was lost this way.
 - The keyboard of Atrium on an iPhone types a letter as soon as you lift your finger. Every letter waited for the tick you feel, at least 35 milliseconds and longer when you type fast. The tick stays, but comes less often when you type very fast.
+- The list of chats shows your message or reaction at once, with the chat already in its place. It used to change just after you went back to the list.
 - Typing with the keyboard of Atrium on a phone looks calmer. The letter above your finger fades instead of vanishing at once, also after a quick tap, the words above the keys keep their place, and looking for those words waits until your letter is on the screen. The first words you type are no longer held up, and in a long message Safari shows the whole last line instead of half of it.
 - A photo or file that you open right after Atrium starts, while it still looks which files are gone, now keeps loading. It could go back to not downloaded.
 - You make fewer mistakes with the keyboard of Atrium on a phone. As on an iPhone, a tap between two keys now gives the letter that fits the word. What it learned about how far beside the keys you tap was lost as soon as your finger moved a little; now it counts. A tap just below the space bar or at the edge of the screen is no longer lost, and a correction that you erase does not come back when you type the same again ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).

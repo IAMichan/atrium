@@ -46,6 +46,8 @@ export interface Conversation {
   request: boolean
   blocked: boolean
   labels: string[]
+  /** Only opens with the passcode. One locked account locks the person. */
+  locked: boolean
   /** Earliest wake-up time when every live chat is snoozed, otherwise null. */
   snoozedUntil: number | null
 }
@@ -62,6 +64,7 @@ export type InboxTab =
   | 'low'
   | 'requests'
   | 'archived'
+  | 'locked'
 
 export interface InboxFilter {
   tab: InboxTab
@@ -146,6 +149,7 @@ function build(
     request: sorted.every((c) => c.request),
     blocked: sorted.every((c) => c.blocked),
     labels: [...new Set(sorted.flatMap((c) => c.labels))],
+    locked: sorted.some((c) => c.locked),
     muted: live.length > 0 && live.every((c) => isMuted(c, now)),
     snoozedUntil: live.length > 0 && snoozes.length === live.length ? Math.min(...snoozes) : null,
   }
@@ -242,7 +246,9 @@ export function isHidden(c: Conversation, hidden: readonly string[]): boolean {
 
 /** The groups of a community: its announcements first, which have no other name than its own. */
 function groupsOf(conversations: Conversation[], community: string): Conversation[] {
-  const groups = conversations.filter((c) => c.inCommunity?.id === community && !c.request)
+  const groups = conversations.filter(
+    (c) => c.inCommunity?.id === community && !c.request && !c.locked,
+  )
   return groups.sort((a, b) => Number(!!a.community) - Number(!!b.community))
 }
 
@@ -251,10 +257,12 @@ export function filterConversations(
   filter: InboxFilter,
 ): Conversation[] {
   const { tab, network, account, label, community, drafts } = filter
+  if (tab === 'locked') return conversations.filter((c) => c.locked)
   if (community) return groupsOf(conversations, community)
   // Opening one network or label shows everything in it.
   const hidden = network || label ? [] : (filter.hidden ?? [])
   return conversations.filter((c) => {
+    if (c.locked) return false
     if (network && !c.networks.includes(network)) return false
     if (account && !c.accountIds.includes(account)) return false
     if (label && !c.labels.includes(label)) return false

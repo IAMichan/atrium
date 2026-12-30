@@ -1,6 +1,7 @@
 import { Link2, MessageSquare, Search } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import type { Message, NetworkID, SharedKind } from '@/api/types'
+import { getClient } from '@/api/session'
+import type { Message, NetworkID, SharedCounts, SharedKind } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { linksIn } from '@/lib/links'
 import { networkInfo } from '@/lib/networks'
@@ -9,6 +10,7 @@ import type { MediaItem } from '@/store/types'
 import { FileLine } from './FilesPanel'
 import { MediaTile } from './MediaTile'
 import { isVisual } from './viewer/kind'
+import { whole } from './viewer/Fact'
 import { useShared } from './viewer/shared'
 
 const KINDS: { id: SharedKind; label: string }[] = [
@@ -51,6 +53,7 @@ export function AllFiles() {
     return () => clearTimeout(timer)
   }, [text])
   const { found, error, next, retry } = useShared(kind, asked, network)
+  const counts = useCounts(asked, network)
 
   // The next page comes in before the end of this one is in view.
   const end = useRef<HTMLDivElement>(null)
@@ -116,6 +119,7 @@ export function AllFiles() {
               onClick={() => setKind(k.id)}
             >
               {k.label}
+              {counts && <span>{whole.format(counts[k.id])}</span>}
             </button>
           ))}
         </div>
@@ -165,6 +169,24 @@ export function AllFiles() {
       </div>
     </main>
   )
+}
+
+/** How much of each kind there is. Null while it is not known, also with an older core. */
+function useCounts(q: string, network: NetworkID | ''): SharedCounts | null {
+  const [counts, setCounts] = useState<SharedCounts | null>(null)
+  useEffect(() => {
+    let live = true
+    getClient()
+      .sharedCounts({ q, network: network || undefined })
+      .then(
+        (c) => live && setCounts(c),
+        () => live && setCounts(null),
+      )
+    return () => {
+      live = false
+    }
+  }, [q, network])
+  return counts
 }
 
 const chatOf = (m: Message): string => displayName(m.chat_title || m.sender.name)
@@ -222,21 +244,60 @@ const FileList = memo(function FileList({ messages }: { messages: Message[] }) {
       ),
     [messages],
   )
-  return byMonth(items, (i) => i.message.timestamp).map((m) => (
-    <section key={m.label}>
-      <h2 className="section-label">{m.label}</h2>
-      {m.items.map((item) => (
-        <div
-          key={`${item.message.id}:${item.message.attachments.indexOf(item.attachment)}`}
-          className="all-files-line"
-        >
-          <FileLine item={item} items={items} from={chatOf(item.message)} />
-          <ShowInChat message={item.message} />
-        </div>
+  if (items.length === 0) return null
+  return (
+    <div className="file-table" role="table" aria-label="Files">
+      <div className="file-row file-heads" role="row">
+        <span role="columnheader">Document</span>
+        <span role="columnheader">Caption</span>
+        <span role="columnheader">Sent by</span>
+        <span role="columnheader">Chat</span>
+        <span role="columnheader">Date</span>
+        <span role="columnheader" aria-label="Show in chat" />
+      </div>
+      {byMonth(items, (i) => i.message.timestamp).map((m) => (
+        <section key={m.label} role="rowgroup" aria-label={m.label}>
+          <h2 className="section-label">{m.label}</h2>
+          {m.items.map((item) => (
+            <FileRow
+              key={`${item.message.id}:${item.message.attachments.indexOf(item.attachment)}`}
+              item={item}
+              items={items}
+            />
+          ))}
+        </section>
       ))}
-    </section>
-  ))
+    </div>
+  )
 })
+
+/** One file. The columns fold into the line of the file itself when there is no room for them. */
+function FileRow({ item, items }: { item: MediaItem; items: MediaItem[] }) {
+  const { message: m } = item
+  const caption = displayName(m.text.replace(/\s+/g, ' ').trim())
+  return (
+    <div className="all-files-line file-row" role="row">
+      <div role="cell">
+        <FileLine item={item} items={items} from={chatOf(m)} />
+      </div>
+      <span className="file-cell truncate" role="cell" dir="auto" title={caption || undefined}>
+        {caption}
+      </span>
+      <span className="file-cell truncate" role="cell">
+        {m.sender.is_me ? 'You' : <bdi>{displayName(m.sender.name)}</bdi>}
+      </span>
+      <span className="file-cell truncate" role="cell">
+        <bdi>{chatOf(m)}</bdi>
+      </span>
+      <span className="file-cell truncate" role="cell">
+        {day.format(m.timestamp)}
+      </span>
+      <div role="cell">
+        <ShowInChat message={m} />
+      </div>
+    </div>
+  )
+}
 
 const Links = memo(function Links({ messages }: { messages: Message[] }) {
   const items = useMemo(

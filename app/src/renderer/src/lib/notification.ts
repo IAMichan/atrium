@@ -31,6 +31,7 @@ export function summary(message: Message, preview: boolean): string {
   if (message.call) return `📞 ${td(message.text)}`
   if (!preview) return 'New message'
   if (message.poll) return `📊 ${message.poll.question}`
+  if (message.event) return `📅 ${message.event.name}`
   if (message.location) return `📍 ${message.location.name || 'Location'}`
   if (message.contacts?.[0]) return `👤 ${message.contacts[0].name || 'Contact'}`
   if (message.attachments.length > 0) return attachment(message)

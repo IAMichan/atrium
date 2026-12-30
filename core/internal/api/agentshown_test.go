@@ -224,19 +224,22 @@ func TestAnAgentAsksBeforeItChangesAName(t *testing.T) {
 	}
 
 	// The same through the address for one chat, with something next to it that means nothing there.
-	req, err := http.NewRequestWithContext(t.Context(), "PATCH", ts.URL+"/v1/agent/chats/"+id, strings.NewReader(`{"custom_title":"My mother","patch":{}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
-	go func() { asked <- answer(t, ts, "declined") }()
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = res.Body.Close()
-	if r := <-asked; r.Act == nil || r.Act.Name != "My mother" || title() != before {
-		t.Errorf("%+v", r.Act)
+	// Other capitals in the name of the field are no way around the question.
+	for _, body := range []string{`{"custom_title":"My mother","patch":{}}`, `{"Custom_Title":"My mother"}`} {
+		req, err := http.NewRequestWithContext(t.Context(), "PATCH", ts.URL+"/v1/agent/chats/"+id, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
+		go func() { asked <- answer(t, ts, "declined") }()
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if r := <-asked; r.Act == nil || r.Act.Name != "My mother" || title() != before {
+			t.Errorf("%s: %+v", body, r.Act)
+		}
 	}
 
 	go func() { asked <- answer(t, ts, "accepted") }()

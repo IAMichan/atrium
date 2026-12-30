@@ -621,6 +621,11 @@ mark {
   font-size: var(--fs-xs);
 }
 
+.member-tag {
+  flex-shrink: 1;
+  max-width: 110px;
+}
+
 .tag.accent {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--link);

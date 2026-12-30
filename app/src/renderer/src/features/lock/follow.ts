@@ -6,6 +6,7 @@ import { useHands } from '@/lib/handsfree'
 import { isPane } from '@/lib/page'
 import { panesCalling } from '@/lib/split'
 import { isWebVersion } from '@/lib/web'
+import { startLockedChats } from '@/store/lockedChats'
 import { LockScreen } from './LockScreen'
 
 /** Keys and files that must not reach the app behind the lock. */
@@ -55,6 +56,8 @@ export function startLock(): void {
     document.body.append(place)
     createRoot(place).render(createElement(LockScreen))
   }
+
+  startLockedChats()
 
   let talked = false
   const apply = (locked: boolean): void => {

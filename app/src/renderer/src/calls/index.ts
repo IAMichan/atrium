@@ -59,6 +59,7 @@ interface CallsState {
   decline(id: string): Promise<void>
   hangUp(): void
   setMuted(muted: boolean): void
+  raiseHand(up: boolean): void
   setCamera(on: boolean): Promise<void>
   setScreen(on: boolean): Promise<void>
   dismissOver(): void
@@ -382,6 +383,20 @@ export const useCalls = create<CallsState>()((set, get) => {
       void getClient()
         .setCall(mine.id, CLIENT, { muted })
         .catch(() => undefined)
+    },
+
+    raiseHand(up) {
+      const id = get().mine?.id
+      if (!id) return
+      const show = (hand: boolean): void =>
+        set(({ calls }) => (calls[id] ? { calls: { ...calls, [id]: { ...calls[id], hand } } } : {}))
+      show(up)
+      getClient()
+        .setCall(id, CLIENT, { hand: up })
+        .catch(() => {
+          show(!up)
+          toast(up ? 'Could not raise your hand' : 'Could not lower your hand')
+        })
     },
 
     async setCamera(on) {

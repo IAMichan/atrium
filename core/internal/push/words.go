@@ -77,6 +77,15 @@ type news struct {
 // note is what a browser shows. The app writes its own notifications the same way
 // (app/src/renderer/src/lib/notification.ts).
 func (n news) note(preview bool, t words) note {
+	if n.chat.Locked { // who wrote and what stays behind the lock
+		out := note{Title: "Atrium", Chat: n.chat.ID, Body: t.one}
+		if n.msg.Call != nil {
+			out.Body = summary(n.msg, t)
+		} else {
+			out.Message = n.msg.ID
+		}
+		return out
+	}
 	title := clip(n.chat.Title, 50) // short, so that the network after it still shows
 	if n.via != "" {
 		title += " · " + n.via
@@ -115,6 +124,8 @@ func summary(m *model.Message, t words) string {
 		return "📞 " + t.missed
 	case m.Call != nil:
 		return "📞 " + t.call
+	case m.Event != nil:
+		return "📅 " + m.Event.Name
 	case m.Poll != nil:
 		return "📊 " + m.Poll.Question
 	case m.Location != nil:

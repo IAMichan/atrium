@@ -13,6 +13,15 @@ const dayYear = new Intl.DateTimeFormat('en-GB', {
 export const dayText = (at: number): string =>
   (new Date(at).getFullYear() === new Date().getFullYear() ? day : dayYear).format(at)
 
+/** From one moment to another: "Friday 9 January, 19:00 to 22:00". */
+export function spanText(start: number, end = start): string {
+  const from = `${dayText(start)}, ${formatClock(start)}`
+  if (end <= start) return from
+  return startOfDay(start) === startOfDay(end - 1)
+    ? `${from} to ${formatClock(end)}`
+    : `${from} to ${dayText(end)}, ${formatClock(end)}`
+}
+
 /** When an event is, in words. */
 export function eventWhen(e: CalendarItem): string {
   const [start, end] = spanOf(e)
@@ -20,11 +29,7 @@ export function eventWhen(e: CalendarItem): string {
     const last = addDays(end, -1)
     return last > start ? `${dayText(start)} to ${dayText(last)}` : dayText(start)
   }
-  if (startOfDay(start) === startOfDay(Math.max(start, end - 1)))
-    return end > start
-      ? `${dayText(start)}, ${formatClock(start)} to ${formatClock(end)}`
-      : `${dayText(start)}, ${formatClock(start)}`
-  return `${dayText(start)}, ${formatClock(start)} to ${dayText(end)}, ${formatClock(end)}`
+  return spanText(start, end)
 }
 
 /** The same on two lines: the day, and below it the times. Over the night it is one line. */

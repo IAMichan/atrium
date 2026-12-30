@@ -138,6 +138,9 @@ func (c *shownChats) ListChats(ctx context.Context, f store.ChatFilter) ([]*mode
 	cursor := ""
 	for range pagesThere {
 		q := url.Values{"filter": {f.Filter}, "limit": {strconv.Itoa(f.Limit)}}
+		if f.Unlocked {
+			q.Set("locked", "false")
+		}
 		if cursor != "" {
 			q.Set("cursor", cursor)
 		}

@@ -109,7 +109,22 @@ type Backend interface {
 	JoinRequests(ctx context.Context, chat *model.Chat) ([]model.Person, error)
 	AnswerJoinRequest(ctx context.Context, chat *model.Chat, personID string, accept bool) error
 	// MakeMeeting makes an online meeting and gives the link to join it.
-	MakeMeeting(ctx context.Context, accountID, subject string) (string, error)
+	// On a network with calls of its own it is a link to one of those, with or without video.
+	MakeMeeting(ctx context.Context, accountID, subject string, video bool) (string, error)
+	// PinMessage pins a message for everyone in the chat, for so long; with 0 it is not pinned any more.
+	PinMessage(ctx context.Context, chat *model.Chat, msg *model.Message, stay time.Duration) error
+	// SendEvent plans something in a chat.
+	SendEvent(ctx context.Context, chat *model.Chat, e model.ChatEvent) error
+	// SetMemberTag changes what the user says to be in a group; an empty tag takes it away.
+	SetMemberTag(ctx context.Context, chat *model.Chat, tag string) error
+	// Permissions tells what only admins can do in a group.
+	Permissions(ctx context.Context, chat *model.Chat) (*model.GroupPermissions, error)
+	SetPermissions(ctx context.Context, chat *model.Chat, p model.GroupPermissionsPatch) error
+	// GroupsWith lists the groups that somebody is in too, for all the names they have on the networks.
+	GroupsWith(ctx context.Context, people []model.Identity) ([]*model.Chat, error)
+	// Privacy tells who may see what of an account, as the network keeps it for all its devices.
+	Privacy(ctx context.Context, accountID string) (*model.PrivacySettings, error)
+	SetPrivacy(ctx context.Context, accountID string, p model.PrivacyPatch) error
 	// LookAtInvite tells what a link leads to, without joining.
 	LookAtInvite(ctx context.Context, accountID, link string) (*model.Invite, error)
 	// Join joins the group or channel of a link.
@@ -303,6 +318,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("GET /v1/accounts/{id}/sticker-packs", s.stickerPacks)
 	route("POST /v1/accounts/{id}/sticker-packs", s.openStickerPack)
 	route("DELETE /v1/accounts/{id}/sticker-packs", s.forgetStickerPack)
+	route("GET /v1/accounts/{id}/privacy", s.privacy)
+	route("PATCH /v1/accounts/{id}/privacy", s.setPrivacy)
 	route("GET /v1/accounts/{id}/status", s.workStatus)
 	route("PUT /v1/accounts/{id}/status", s.setWorkStatus)
 	route("PUT /v1/chats/{id}/avatar", s.setAvatar)
@@ -312,6 +329,11 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/chats/{id}/block", s.block)
 	route("POST /v1/chats/{id}/disappearing", s.disappearing)
 	route("POST /v1/chats/{id}/polls", s.sendPoll)
+	route("POST /v1/chats/{id}/events", s.sendEvent)
+	route("GET /v1/chats/{id}/pins", s.pins)
+	route("GET /v1/chats/{id}/permissions", s.permissions)
+	route("PATCH /v1/chats/{id}/permissions", s.setPermissions)
+	route("PUT /v1/chats/{id}/tag", s.setTag)
 	route("POST /v1/chats/{id}/location", s.sendLocation)
 	route("GET /v1/places", s.findPlaces)
 	route("POST /v1/chats/{id}/contacts", s.sendContacts)
@@ -347,6 +369,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/messages/{id}/forward", s.forward)
 	route("PUT /v1/messages/{id}/bookmark", s.bookmark)
 	route("DELETE /v1/messages/{id}/bookmark", s.bookmark)
+	route("PUT /v1/messages/{id}/pin", s.pin)
+	route("DELETE /v1/messages/{id}/pin", s.unpin)
 	route("GET /v1/bookmarks", s.bookmarks)
 	route("POST /v1/statuses/refresh", s.refreshStatuses)
 	route("GET /v1/statuses/seen", s.statusSeen)
@@ -356,6 +380,7 @@ func (s *Server) routes() *http.ServeMux {
 	route("DELETE /v1/messages/{id}/reactions/{key}", s.unreact)
 	route("GET /v1/contacts", s.listContacts)
 	route("GET /v1/contacts/{id}", s.getContact)
+	route("GET /v1/contacts/{id}/groups", s.contactGroups)
 	route("POST /v1/contacts/merge", s.mergeContacts)
 	route("POST /v1/contacts/{id}/unmerge", s.unmergeContact)
 	route("PUT /v1/contacts/{id}/photo", s.chooseContactPhoto)
@@ -376,6 +401,7 @@ func (s *Server) routes() *http.ServeMux {
 	route("GET /v1/alert-words", s.alertWords)
 	route("PUT /v1/alert-words", s.setAlertWords)
 	route("GET /v1/shared", s.shared)
+	route("GET /v1/shared/counts", s.sharedCounts)
 	route("GET /v1/reminders", s.listReminders)
 	route("PUT /v1/reminders/{id}", s.putReminder)
 	route("DELETE /v1/reminders/{id}", s.deleteReminder)

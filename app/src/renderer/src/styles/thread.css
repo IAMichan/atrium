@@ -1870,6 +1870,103 @@ button.msg-sender:hover {
   border-radius: var(--r-lg);
 }
 
+/* An event with a time, and the way to your own calendar */
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.event-head {
+  display: flex;
+  gap: 10px;
+}
+
+.event-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  background: var(--field);
+  color: var(--accent);
+  place-items: center;
+}
+
+.event-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.event-text b {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.event-text span,
+.event-line,
+.event-notes {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.event-line {
+  display: flex;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.event-line svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.event-notes {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.event-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.event-card[data-canceled] .event-text b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.event-card[data-canceled] .event-icon {
+  color: var(--muted);
+}
+
+.msg-sender .tag {
+  margin-left: 6px;
+  font-weight: var(--fw-regular);
+}
+
+.meta-pin {
+  flex: none;
+}
+
 /* A message that opens once, on the phone */
 .view-once {
   display: flex;

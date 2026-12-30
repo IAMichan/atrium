@@ -278,6 +278,18 @@ describe('handleEvent', () => {
     })
   })
 
+  it('does not say who wrote in a locked chat, or what', async () => {
+    useStore.setState({ chats: { c1: fullChat('c1', { title: 'Sanne', locked: true }) } })
+    event('message.upserted', message('s1', { text: 'Our secret', timestamp: Date.now() }))
+    event('reaction.added', reaction())
+    await drawn()
+    expect(notify).toHaveBeenCalled()
+    const seen = notify.mock.calls as [{ title: string; body: string }][]
+    const said = seen.map(([n]) => `${n.title} ${n.body}`).join()
+    expect(said).toContain('New message in a locked chat')
+    for (const word of ['Sanne', 'secret', 'Hello', '👍']) expect(said).not.toContain(word)
+  })
+
   it('tells that an edit or a delete did not reach the others', () => {
     const text = (): string | undefined => useStore.getState().toast?.text
     const about = { chat_id: 'c1', message_id: 'm1', reason: 'too old' }

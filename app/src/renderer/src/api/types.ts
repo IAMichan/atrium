@@ -161,6 +161,64 @@ export interface ChatCapabilities {
   /** Atrium can call here. An older core does not say. */
   call?: boolean
   video_call?: boolean
+  /** Admins can say what the other members may do. */
+  permissions?: boolean
+  /** Each member can have a short text beside their name, such as "Captain". */
+  member_tag?: boolean
+  /** A message can be pinned for everyone. */
+  pin?: boolean
+  /** An event with a time can be sent. */
+  events?: boolean
+  /** `meeting` makes a link to a call, with only the microphone or with the camera. */
+  call_link?: boolean
+}
+
+/** What members of a group may do. */
+export interface GroupPermissions {
+  /** Only admins change the name, the photo and the description. */
+  admins_edit: boolean
+  /** Only admins write. */
+  admins_send: boolean
+  /** Only admins add people. */
+  admins_add: boolean
+  /** An admin lets in everyone who wants to join. */
+  approve: boolean
+}
+
+/** `contacts_except` leaves some contacts out; that list can only be changed on the phone. */
+export type SeenBy = 'all' | 'contacts' | 'contacts_except' | 'nobody' | 'last_seen'
+
+/** What others see of an account, as the network itself keeps it. */
+export interface PrivacySettings {
+  last_seen: SeenBy
+  online: SeenBy
+  photo: SeenBy
+  about: SeenBy
+  /** Who can add you to groups. */
+  groups: SeenBy
+  /** Who can call you. */
+  calls: SeenBy
+  read_receipts: boolean
+  /** How long messages in new chats stay, in seconds. Left out while Atrium does not know it. */
+  timer?: number
+}
+
+/** An event that somebody sent in a chat. */
+export interface ChatEvent {
+  name: string
+  notes?: string
+  place?: string
+  /** A link to join a call. */
+  link?: string
+  start: number
+  end?: number
+  canceled?: boolean
+}
+
+export interface SharedCounts {
+  media: number
+  files: number
+  links: number
 }
 
 /** A voice or video call that rings or goes on. */
@@ -196,6 +254,9 @@ export interface Call {
   add_members_only?: boolean
   /** An admin turned off the microphone of the user. */
   silenced?: boolean
+  /** The user can raise a hand, and did. */
+  can_raise?: boolean
+  hand?: boolean
 }
 
 /** Somebody else in a group call, or who is asked to join it. */
@@ -206,6 +267,8 @@ export interface CallPerson {
   state: 'ringing' | 'connected'
   muted?: boolean
   video?: boolean
+  /** They raised a hand. */
+  hand?: boolean
   rotation?: number
   /** The number that their pictures have. */
   stream: number
@@ -287,6 +350,8 @@ export interface Chat {
   mentions_only: boolean
   /** An agent may send with its mark here, from before AgentAccess.as_agent was there for all chats. */
   agents?: boolean
+  /** Only opens with the passcode, and shows nothing in notifications and lists. */
+  locked?: boolean
   /** A stranger the user has not accepted yet. */
   request: boolean
   blocked: boolean
@@ -569,6 +634,8 @@ export interface Person {
   chat_id?: string
   admin?: boolean
   is_me?: boolean
+  /** What stands beside the name in this group. */
+  tag?: string
 }
 
 /** A place with many chats on a network, such as a Discord server. */
@@ -633,7 +700,7 @@ export interface Message {
   chat_id: string
   account_id: string
   network: NetworkID
-  sender: { id: string; name: string; is_me: boolean; avatar_url?: string }
+  sender: { id: string; name: string; is_me: boolean; avatar_url?: string; tag?: string }
   timestamp: number
   /** Which of two messages with the same timestamp came first. An older core does not send it. */
   order?: number
@@ -646,6 +713,7 @@ export interface Message {
     | 'call'
     | 'view_once'
     | 'secret'
+    | 'event'
     | 'notice'
     | 'system'
   text: string
@@ -694,7 +762,10 @@ export interface Message {
   }
   thread_root?: string
   thread_count?: number
+  event?: ChatEvent
   bookmarked_at?: number
+  /** Pinned in the chat, for everyone. */
+  pinned_at?: number
   chat_title?: string
   /** What a rule or a word says about the notification; only on a message that just came in. */
   alert?: MessageAlert
@@ -931,6 +1002,10 @@ export interface AgentAct {
   name?: string
   people?: string[]
   at?: number
+  /** When an event in a chat ends. */
+  until?: number
+  /** What changes for the members of a group. */
+  permissions?: Partial<GroupPermissions>
   seconds?: number
   report?: boolean
   /** It goes out with the mark of an agent. */
@@ -1163,6 +1238,7 @@ export interface ChatPatch {
   done_at?: number | null
   low_priority?: boolean
   mentions_only?: boolean
+  locked?: boolean
   custom_title?: string
 }
 

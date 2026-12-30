@@ -1,4 +1,4 @@
-import { ChevronRight, Eye, Tag, Timer, Volume2 } from 'lucide-react'
+import { ChevronRight, Eye, LockKeyhole, Tag, Timer, Volume2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat } from '@/api/types'
@@ -10,7 +10,7 @@ import { privacyOf } from '@/lib/prefs'
 import { useSounds } from '@/hooks/useSounds'
 import { playSound, type SoundId } from '@/lib/sound'
 import { useStore } from '@/store'
-import { isMentionsOnly } from '../chatActions'
+import { isMentionsOnly, setChatLock } from '../chatActions'
 import { LabelIcon } from '../labelIcon'
 
 function LabelsRow({ conversation }: { conversation: Conversation }) {
@@ -87,6 +87,23 @@ export function ChatPreferences({
             aria-label="Read privately"
             className="switch"
             onClick={() => toggleIncognito(c.key)}
+          >
+            <Tick />
+          </button>
+        </div>
+        <div className="switch-row">
+          <LockKeyhole size={15} aria-hidden="true" />
+          <span className="switch-text">
+            <span>Locked chat</span>
+            <span>Opens with your passcode, and notifications do not say who wrote.</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={c.locked}
+            aria-label="Locked chat"
+            className="switch"
+            onClick={() => setChatLock(c, !c.locked)}
           >
             <Tick />
           </button>

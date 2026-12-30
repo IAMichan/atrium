@@ -128,6 +128,37 @@ func (s *Server) describeMore(r *http.Request, call agentCall, body []byte, act 
 		}
 		act.WorkStatus = &status
 		return nil
+	case "chat_event":
+		var e model.ChatEvent
+		if err := read(&e); err != nil {
+			return err
+		}
+		e, err := checkedEvent(e)
+		if err != nil {
+			return err
+		}
+		act.Name, act.At, act.Until = e.Name, e.Start, e.End
+		act.Text = strings.Join(slices.DeleteFunc([]string{e.Place, e.Notes, e.Link}, func(l string) bool { return l == "" }), "\n")
+		return nil
+	case "pin":
+		in := struct {
+			Seconds int64 `json:"seconds"`
+		}{Seconds: pinTimes[1]}
+		if err := read(&in); err != nil {
+			return err
+		}
+		act.Seconds = in.Seconds
+		return nil
+	case "permissions":
+		var p model.GroupPermissionsPatch
+		if err := read(&p); err != nil {
+			return err
+		}
+		if p == (model.GroupPermissionsPatch{}) {
+			return badRequest("Say what should change")
+		}
+		act.Permissions = &p
+		return nil
 	}
 	if err := read(&in); err != nil {
 		return err

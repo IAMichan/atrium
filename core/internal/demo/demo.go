@@ -47,6 +47,8 @@ type line struct {
 	contact            *model.ContactCard  // a shared contact
 	once               bool                // can be opened once, on the phone
 	call               *model.CallRecord
+	event              *model.ChatEvent // its times count from now
+	pin                bool             // pinned for everyone
 }
 
 type chat struct {
@@ -156,10 +158,14 @@ var chats = []chat{
 		{ago: 18 * min, from: "sl-priya", text: "@alex any last thoughts?"},
 	}, labels: []string{"work"}},
 	{network: "whatsapp", kind: "group", title: "Sunday football", community: "Riverside Sports Club", unread: 11, muted: true, avatar: true, lines: []line{
-		{ago: 7 * hr, from: "wa-tom", text: "Who's in for Sunday 10:00?"},
+		{ago: 7 * hr, from: "wa-tom", text: "Who's in for Sunday 10:00?", pin: true},
 		{ago: 6*hr + 50*min, from: "wa-lisa", text: "Me! And I can bring one extra"},
 		{ago: 6 * hr, text: "In 🙋"},
 		{ago: 1*hr + 10*min, from: "wa-tom", text: "That makes nine, one more and we have two teams"},
+		{ago: 58 * min, from: "wa-tom", event: &model.ChatEvent{
+			Name: "Match against Lakeside", Place: "Riverside clubhouse", Notes: "Be there half an hour early to warm up.",
+			Start: (4*day + 2*hr).Milliseconds(), End: (4*day + 4*hr).Milliseconds(),
+		}},
 		{ago: 55 * min, from: "wa-tom", text: "Drinks after?", poll: &model.Poll{Question: "Drinks after?", MaxChoices: 1, Options: []model.PollOption{
 			{ID: "o1", Text: "Yes, at the clubhouse"}, {ID: "o2", Text: "Yes, in town"}, {ID: "o3", Text: "Next time"},
 		}}, votes: map[string][]string{"wa-tom": {"o1"}, "wa-lisa": {"o2"}, "wa-sanne": {"o1"}}},
@@ -277,6 +283,8 @@ type Sim struct {
 	admins, links sync.Map
 	// statuses has what colleagues see, by account ID.
 	statuses sync.Map
+	// permissions has who can do what, by chat ID; privacy the settings by account ID.
+	permissions, privacy sync.Map
 	// answered has the groups whose request to join was answered.
 	answered sync.Map
 	// packs says which sticker packs were added, by link.
@@ -440,6 +448,11 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 		if l.call != nil {
 			n.SetCall(*l.call)
 		}
+		if l.event != nil {
+			e, from := *l.event, now.Truncate(hr).UnixMilli()
+			e.Start, e.End = from+e.Start, from+e.End
+			n.SetEvent(e)
+		}
 		switch {
 		case l.once:
 			n.Kind, n.Text = model.KindViewOnce, model.ViewOnceText
@@ -484,6 +497,11 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 				return err
 			}
 		}
+		if l.pin {
+			if err = s.store.SetPin(ctx, ids[j], n.Timestamp, now.Add(7*day).UnixMilli(), true); err != nil {
+				return err
+			}
+		}
 		if l.saved {
 			if _, err = s.store.SetBookmark(ctx, ids[j], true); err != nil {
 				return err
@@ -491,6 +509,13 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 		}
 		if l.react != "" {
 			if _, err = s.store.AddReaction(ctx, s.nextID(), ids[j], "someone", "Sanne", l.from != "", l.react, n.Timestamp+30_000); err != nil {
+				return err
+			}
+		}
+	}
+	if c.community != "" && !c.readOnly {
+		for person, tag := range map[string]string{"wa-tom": "Captain", "wa-lisa": "Goalkeeper"} {
+			if _, err = s.store.SetMemberTag(ctx, ch.ID, person, tag, now.UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -846,10 +871,17 @@ func (s *Sim) isAdmin(ch *model.Chat, personID string, first bool) bool {
 	return first
 }
 
-func (s *Sim) Members(_ context.Context, ch *model.Chat) ([]model.Person, error) {
+func (s *Sim) Members(ctx context.Context, ch *model.Chat) ([]model.Person, error) {
+	tags, err := s.store.MemberTags(ctx, ch.ID)
+	if err != nil {
+		return nil, err
+	}
 	out := []model.Person{{ID: "me", Name: "You", IsMe: true, Admin: ch.Capabilities.SetAdmins, AvatarURL: model.MediaURL(s.faces["Alex Morgan"])}}
 	for i, p := range s.members(ch) {
 		out = append(out, model.Person{ID: p.id, Name: p.name, Handle: p.handle, Admin: s.isAdmin(ch, p.id, i == 0), AvatarURL: model.MediaURL(s.faces[p.name])})
+	}
+	for i := range out {
+		out[i].Tag = tags[out[i].ID]
 	}
 	model.SortMembers(out)
 	return out, nil

@@ -13,6 +13,8 @@ import {
   Search,
   Shield,
   ShieldOff,
+  SlidersHorizontal,
+  Tag,
   Unlink,
   UserMinus,
   UserPlus,
@@ -36,6 +38,7 @@ import { openPersonChat, unblock } from './chatActions'
 import { useMembers } from './members'
 import { copyText } from './messageActions'
 import { ChatPreferences } from './thread-parts/ChatPreferences'
+import { CommonGroups } from './thread-parts/CommonGroups'
 import { ContactMail } from './mail/ContactMail'
 import { GroupLink, GroupTopic } from './thread-parts/GroupInfo'
 import { GroupPhoto } from './thread-parts/GroupPhoto'
@@ -173,6 +176,7 @@ export function ContactPanel({
       {dm && contact && <PersonPhoto contact={contact} />}
       {dm && contact && <ContactMail contact={contact} />}
       {dm && contact && suggestion && <Suggestion suggestion={suggestion} contact={contact} />}
+      {dm && conversation.contactId && <CommonGroups contactId={conversation.contactId} />}
       {group && primary && <Members key={primary.id} chat={primary} conversation={conversation} />}
       <SharedMedia chatIds={conversation.chatIds} />
       <ChatNumbers key={conversation.key} conversation={conversation} />
@@ -338,10 +342,10 @@ function Members({ chat, conversation }: { chat: Chat; conversation: Conversatio
   const [all, setAll] = useState(false)
   const caps = chat.capabilities
 
-  // The add dialog changes the group, so look again once it closes.
+  // These dialogs change who is in the group and how, so look again once they close.
   const [wasAdding, setWasAdding] = useState(false)
   useEffect(() => {
-    const adding = dialog?.type === 'add-member'
+    const adding = dialog?.type === 'add-member' || dialog?.type === 'member-tag'
     if (wasAdding && !adding) reload()
     setWasAdding(adding)
   }, [dialog, wasAdding, reload])
@@ -414,6 +418,33 @@ function Members({ chat, conversation }: { chat: Chat; conversation: Conversatio
         )}
       </div>
       {caps.invite_link && (!anyAdmin || me?.admin) && <GroupLink chat={chat} />}
+      {((caps.permissions && me?.admin) || (caps.member_tag && me)) && (
+        <div className="group-link">
+          {caps.permissions && me.admin && (
+            <button
+              className="link-btn"
+              onClick={() =>
+                useStore.getState().openDialog({ type: 'permissions', chatId: chat.id })
+              }
+            >
+              <SlidersHorizontal size={13} aria-hidden="true" /> Permissions
+            </button>
+          )}
+          {caps.member_tag && (
+            <button
+              className="link-btn"
+              onClick={() =>
+                useStore
+                  .getState()
+                  .openDialog({ type: 'member-tag', chatId: chat.id, tag: me.tag ?? '' })
+              }
+            >
+              <Tag size={13} aria-hidden="true" />{' '}
+              {me.tag ? 'Change your tag' : 'Add a tag for you'}
+            </button>
+          )}
+        </div>
+      )}
       {(people?.length ?? 0) > MEMBERS_SEARCH_FROM && (
         <label className="side-field member-search">
           <Search size={14} aria-hidden="true" />
@@ -447,6 +478,11 @@ function Members({ chat, conversation }: { chat: Chat; conversation: Conversatio
           <li key={p.id}>
             <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={32} zoom />
             <MemberName person={p} accountId={chat.account_id} />
+            {p.tag && (
+              <span className="tag member-tag truncate">
+                <bdi>{displayName(p.tag)}</bdi>
+              </span>
+            )}
             {p.is_me && <span className="member-role">You</span>}
             {p.admin && <span className="member-role">Admin</span>}
             {(mayAppoint || mayRemove) && !p.is_me && (

@@ -253,6 +253,12 @@
   accent-color: var(--accent);
 }
 
+.event-times {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
 .dlg-choices {
   display: flex;
   flex-direction: column;

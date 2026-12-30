@@ -676,6 +676,7 @@ func TestSummary(t *testing.T) {
 		"🎤 Spraakbericht (1:05)": att(model.Attachment{Kind: "audio", Voice: true, DurationMS: 65_400}),
 		"📎 offer.pdf":            att(model.Attachment{Kind: "file", Name: "offer.pdf"}),
 		"📍 Locatie":              {Location: &model.Location{}},
+		"📅 Dinner":               {Text: "Dinner", Event: &model.ChatEvent{Name: "Dinner"}},
 		"📊 When?":                {Poll: &model.Poll{Question: "When?"}},
 		"👤 Ann":                  {Contacts: []model.ContactCard{{Name: "Ann"}}},
 		"Nieuw bericht":          {},
@@ -713,6 +714,13 @@ func TestWhoWrote(t *testing.T) {
 		if got := n.note(true, wordsIn("en")).Body; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestALockedChatTellsNothing(t *testing.T) {
+	bob := news{chat: &model.Chat{ID: "c", Title: "Bob", Network: "signal", Locked: true}, msg: &model.Message{ID: "m", Text: "secret", Sender: model.Sender{Name: "Bob"}}}
+	if got := bob.note(true, wordsIn("en")); !reflect.DeepEqual(got, note{Title: "Atrium", Body: "New message", Chat: "c", Message: "m"}) {
+		t.Errorf("got %+v", got)
 	}
 }
 

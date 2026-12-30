@@ -1,4 +1,4 @@
-import { CalendarDays, Mail, Video } from 'lucide-react'
+import { CalendarDays, LockKeyhole, Mail, Video } from 'lucide-react'
 import { useCallback } from 'react'
 import { Avatar } from '@/components/Avatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
@@ -45,7 +45,15 @@ function open(n: Notice): void {
 }
 
 /** Who or what it is from, as the lists of chats and mail show it, with the account it came in on. */
-function Picture({ face, accountId, mail, box, chatId }: Notice) {
+function Picture({ face, locked, accountId, mail, box, chatId }: Notice) {
+  if (locked)
+    return (
+      <span className="notice-face">
+        <span className="toast-icon">
+          <LockKeyhole size={18} aria-hidden="true" />
+        </span>
+      </span>
+    )
   if (face)
     return (
       <span className="notice-face">

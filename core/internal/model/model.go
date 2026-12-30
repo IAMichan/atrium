@@ -155,8 +155,18 @@ type ChatCapabilities struct {
 	DeleteForBoth bool `json:"delete_for_both,omitempty"`
 	// JoinRequests is true when admins can let people in who asked to join.
 	JoinRequests bool `json:"join_requests,omitempty"`
+	// Permissions is true when admins can choose what the members of the group may do.
+	Permissions bool `json:"permissions,omitempty"`
+	// MemberTag is true when members can say in a few words who they are in the group.
+	MemberTag bool `json:"member_tag,omitempty"`
+	// Pin is true when a message can be pinned for everyone in the chat.
+	Pin bool `json:"pin,omitempty"`
+	// Events is true when an event can be sent.
+	Events bool `json:"events,omitempty"`
 	// Meeting is true when a link to a new online meeting can be made here.
 	Meeting bool `json:"meeting,omitempty"`
+	// CallLink is true when that link starts a call of the network itself, with sound only or with video.
+	CallLink bool `json:"call_link,omitempty"`
 	// Call and VideoCall say that Atrium itself can call here: the other person, or the group.
 	Call      bool `json:"call,omitempty"`
 	VideoCall bool `json:"video_call,omitempty"`
@@ -230,9 +240,11 @@ type Chat struct {
 	LastActivityAt int64            `json:"last_activity_at"`
 	Archived       bool             `json:"archived"`
 	Pinned         bool             `json:"pinned"`
-	LowPriority    bool             `json:"low_priority"`
-	MutedUntil     int64            `json:"muted_until,omitempty"`
-	SnoozedUntil   int64            `json:"snoozed_until,omitempty"`
+	// Locked keeps the chat out of the lists until the user opens the locked chats.
+	Locked       bool  `json:"locked,omitempty"`
+	LowPriority  bool  `json:"low_priority"`
+	MutedUntil   int64 `json:"muted_until,omitempty"`
+	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
 	// DoneAt is the time of the last message that needs no answer, because the user said so.
 	DoneAt       int64            `json:"done_at,omitempty"`
 	Capabilities ChatCapabilities `json:"capabilities"`
@@ -390,6 +402,59 @@ type Person struct {
 	ChatID    string `json:"chat_id,omitempty"`
 	Admin     bool   `json:"admin,omitempty"`
 	IsMe      bool   `json:"is_me,omitempty"`
+	// Tag is what the person says to be in this group, such as "Coach".
+	Tag string `json:"tag,omitempty"`
+}
+
+// GroupPermissions says what only the admins of a group may do.
+type GroupPermissions struct {
+	AdminsEdit bool `json:"admins_edit"` // change the name, the photo and the description
+	AdminsSend bool `json:"admins_send"` // write messages
+	AdminsAdd  bool `json:"admins_add"`  // add members
+	Approve    bool `json:"approve"`     // an admin has to let in who joins
+}
+
+// GroupPermissionsPatch changes the ones that are set.
+type GroupPermissionsPatch struct {
+	AdminsEdit *bool `json:"admins_edit"`
+	AdminsSend *bool `json:"admins_send"`
+	AdminsAdd  *bool `json:"admins_add"`
+	Approve    *bool `json:"approve"`
+}
+
+// Who may see something of the user, for PrivacySettings.
+const (
+	SeenByAll      = "all"
+	SeenByContacts = "contacts"
+	SeenByMost     = "contacts_except" // chosen in the network's own app, and only there
+	SeenByNobody   = "nobody"
+	SeenLikeLast   = "last_seen" // the same people as see the last time online
+)
+
+// PrivacySettings are those that a network keeps for an account, for all its devices.
+type PrivacySettings struct {
+	LastSeen     string `json:"last_seen"`
+	Online       string `json:"online"`
+	Photo        string `json:"photo"`
+	About        string `json:"about"`
+	Groups       string `json:"groups"`
+	Calls        string `json:"calls"`
+	ReadReceipts bool   `json:"read_receipts"`
+	// Timer is how long messages stay in new chats, in seconds; 0 is forever. It is left out when
+	// Atrium does not know it, because the network does not tell.
+	Timer *int64 `json:"timer,omitempty"`
+}
+
+// PrivacyPatch changes the ones that are set.
+type PrivacyPatch struct {
+	LastSeen     *string `json:"last_seen"`
+	Online       *string `json:"online"`
+	Photo        *string `json:"photo"`
+	About        *string `json:"about"`
+	Groups       *string `json:"groups"`
+	Calls        *string `json:"calls"`
+	ReadReceipts *bool   `json:"read_receipts"`
+	Timer        *int64  `json:"timer"`
 }
 
 // Space is a place with many chats on a network, such as a Discord server.
@@ -707,6 +772,8 @@ type Sender struct {
 	Name      string `json:"name"`
 	IsMe      bool   `json:"is_me"`
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// Tag is what the sender says to be in this group.
+	Tag string `json:"tag,omitempty"`
 }
 
 type ReplyRef struct {
@@ -756,6 +823,10 @@ type Message struct {
 	Agent bool `json:"agent,omitempty"`
 	// Contacts are the cards of a shared contact message.
 	Contacts []ContactCard `json:"contacts,omitempty"`
+	// Event is the event that the message is.
+	Event *ChatEvent `json:"event,omitempty"`
+	// PinnedAt is when the message was pinned for everyone in the chat, 0 when it is not.
+	PinnedAt int64 `json:"pinned_at,omitempty"`
 	// Buttons are what a bot put under its message.
 	Buttons []Button `json:"buttons,omitempty"`
 	// Invite is the invitation to a group that the message is.
@@ -775,6 +846,20 @@ type Message struct {
 	ReplyToID string `json:"-"`
 	// Alert is what a rule or a word says about the notification, see Alert.
 	Alert *Alert `json:"alert,omitempty"`
+}
+
+// KindEvent is the kind of a message that is an event.
+const KindEvent = "event"
+
+// ChatEvent is an event that somebody sent in a chat. The times are in milliseconds.
+type ChatEvent struct {
+	Name     string `json:"name"`
+	Notes    string `json:"notes,omitempty"`
+	Place    string `json:"place,omitempty"`
+	Link     string `json:"link,omitempty"` // to join a call
+	Start    int64  `json:"start"`
+	End      int64  `json:"end,omitempty"`
+	Canceled bool   `json:"canceled,omitempty"`
 }
 
 // KindCall is the kind of a message that stands for a call.
@@ -1323,6 +1408,9 @@ type Call struct {
 	CanAdd bool `json:"can_add,omitempty"`
 	// AddMembersOnly says that those have to be members of the group.
 	AddMembersOnly bool `json:"add_members_only,omitempty"`
+	// CanRaise says that the user can raise a hand, and Hand that it is up.
+	CanRaise bool `json:"can_raise,omitempty"`
+	Hand     bool `json:"hand,omitempty"`
 	// Silenced says that an admin of the group does not let the user speak.
 	Silenced bool `json:"silenced,omitempty"`
 }
@@ -1337,6 +1425,7 @@ type CallPerson struct {
 	State string `json:"state"`
 	Muted bool   `json:"muted,omitempty"`
 	Video bool   `json:"video,omitempty"`
+	Hand  bool   `json:"hand,omitempty"` // raised
 	// Rotation is like Call.PeerRotation.
 	Rotation int `json:"rotation,omitempty"`
 	// Stream is the number that the pictures of this person have. It is never 0 in a group call.

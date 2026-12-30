@@ -12,6 +12,7 @@ import {
   conversationKeyOfChat,
   mergeTimeline,
   inboxKeys,
+  isShutKey,
   readsHere,
   selectedConversations,
   visibleConversations,
@@ -87,6 +88,7 @@ export function createConversationActions(
   }
 
   function timelineChats(key: string): string[] {
+    if (isShutKey(get(), key)) return []
     if (!key.startsWith('chat:')) return conversationByKey(get(), key, Date.now())?.chatIds ?? []
     const id = key.slice(5)
     return get().chats[id] ? [id] : []
@@ -162,7 +164,8 @@ export function createConversationActions(
         selection: null,
         ...(!reopened && { shownDeleted: NONE_SHOWN }),
         editing: null,
-        dialog: null,
+        // Behind the lock there is nothing to see yet, so ask right away.
+        dialog: isShutKey(get(), key) ? { type: 'unlock-chats' } : null,
         // Files follow you from chat to chat; a search stays while its own hit is opened.
         side:
           get().side?.type === 'files' || (get().side?.type === 'find' && previous === key)
