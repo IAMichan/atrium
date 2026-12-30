@@ -1,7 +1,7 @@
 import type { Gif } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
-import { ownAddress } from './aiProvider'
+import { ownAddress, ownCompleter } from './aiProvider'
 import { previewOf } from './gifs'
 import { downloadGif, gifPreview, hasAi, hasSecret, searchGifs, type Can } from './helper'
 import { readNames } from './voiceNames'
@@ -38,6 +38,7 @@ export async function doForBrowser(
         giphy,
         speech: key || hereReady(),
         hear: key || hereReady(),
+        complete: !!ownCompleter(),
         ai_url: ownAddress() ?? aiUrl,
       } satisfies Can
     }
@@ -45,6 +46,10 @@ export async function doForBrowser(
       const { askAi } = await import('./ai')
       const { instruction, text, soon } = data
       return { text: await askAi(String(instruction ?? ''), String(text ?? ''), soon === true) }
+    }
+    case 'complete': {
+      const { askToComplete } = await import('./ai')
+      return { text: await askToComplete(String(data.instruction ?? ''), String(data.text ?? '')) }
     }
     case 'transcribe': {
       const { textOf } = await import('./voiceText')

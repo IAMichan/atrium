@@ -57,6 +57,8 @@ export const NEVER_SYNCED: ReadonlySet<string> = new Set([
   'claudeModel',
   'claudeFolder',
   'completeMessages',
+  'completeUrl',
+  'completeModel',
   'repliesAhead',
 ])
 

@@ -621,6 +621,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'autocomplete auto completion tab ghost text reply answer ai aanvullen',
   },
   {
+    id: 'complete-model',
+    section: 'extras',
+    title: 'Model for suggestions while you write',
+    words: 'autocomplete own local trained fine-tune ollama lm studio tab eigen aanvullen',
+  },
+  {
     id: 'replies-ahead',
     section: 'extras',
     title: 'Have answers ready',

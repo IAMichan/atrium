@@ -266,6 +266,11 @@ answers are there when you open a chat, on a phone too. You turn it on in each b
 
 A key that you [saved in the Cloud](cloud.md#keys-and-settings) needs no computer: the Cloud does it then.
 
+One thing goes before that key: a **Model for these suggestions** that you chose in the app, under **Suggest the rest
+of your message**. The browser finds the computer that has it, and asks it there, on a phone too: tap **Use** to take
+a suggestion. When that computer is off, the suggestions come from the other AI help, such as your key in the Cloud.
+You turn on **Suggest the rest of your message** in each browser by itself.
+
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
 Atrium draws a PDF itself, the same as in the app: zoom with the buttons, a pinch or Ctrl and the wheel,
 select text, tap a link, and type the password of a file that has one. **Print or search** opens it in the

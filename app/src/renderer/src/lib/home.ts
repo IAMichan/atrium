@@ -49,6 +49,8 @@ interface Home {
   window: string | null
   /** The computer that does the AI help, which can be another one, and where its AI is. */
   helper: { host: string; ai_url: string } | null
+  /** The computer with a model of its own for the rest of a message. */
+  completer: string | null
   /** The calendars come from the Cloud and not from a computer. */
   cloudCalendars: boolean
   /** The mail comes from the Cloud itself and not through a computer. */
@@ -66,6 +68,7 @@ export const useHome = create<Home>(() => ({
   ask: null,
   window: null,
   helper: null,
+  completer: null,
   cloudCalendars: false,
   cloudMail: false,
   canAddMail: false,

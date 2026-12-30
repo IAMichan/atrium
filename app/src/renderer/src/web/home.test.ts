@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const prefs = vi.hoisted(() => ({ completeMessages: false }))
 vi.mock('@/store', () => ({
-  useStore: { getState: () => ({ loadMail: () => undefined, mail: { boxes: [] } }) },
+  useStore: { getState: () => ({ loadMail: () => undefined, mail: { boxes: [] }, prefs }) },
 }))
 const load = vi.fn()
 vi.mock('@/store/calendar', () => ({ useCalendar: { getState: () => ({ load, changed: load }) } }))
@@ -390,6 +391,42 @@ describe('the computer that does the AI help', () => {
     await home.look()
     expect(home.tunnelFor(AI).host).toBe('laptop')
     expect(computers).not.toHaveBeenCalled()
+  })
+
+  describe('with a model only for the rest of a message', () => {
+    const COMPLETE = '/v1/web/window/complete'
+    const says = (host: string, can: object, always_on = false) => ({
+      host,
+      fetch: vi.fn(async (path: string) =>
+        Response.json(
+          path === '/v1/health'
+            ? { always_on }
+            : path === '/v1/web'
+              ? { window: true, mail: true }
+              : can,
+        ),
+      ),
+    })
+    const wants = (completeMessages: boolean): void =>
+      void (prefs.completeMessages = completeMessages)
+    afterEach(() => wants(false))
+
+    it('asks the computer that has it, and leaves the other help where it was', async () => {
+      wants(true)
+      desk.fetch = says('desk', { ai: true, ai_url: 'https://desk', complete: true }).fetch
+      const home = new Home({} as never, says('laptop', { ai: true, ai_url: 'x' }) as never)
+      await home.look()
+      expect(useHome.getState()).toMatchObject({ helper: { host: 'laptop' }, completer: 'desk' })
+      expect(home.tunnelFor(COMPLETE).host).toBe('desk')
+      expect(home.tunnelFor(AI).host).toBe('laptop')
+    })
+
+    it('looks for no other computer while this browser suggests nothing', async () => {
+      const home = new Home({} as never, says('laptop', { ai: true, ai_url: 'x' }) as never)
+      await home.look()
+      expect(computers).not.toHaveBeenCalled()
+      expect(useHome.getState().completer).toBeNull()
+    })
   })
 
   it('is nobody when no computer has one', async () => {
