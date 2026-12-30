@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
@@ -34,6 +35,7 @@ type fakeMicrosoft struct {
 	mu          sync.Mutex
 	challenge   string
 	refresh     string // the one that works now
+	renewed     func() // called when a sign-in was renewed, before the answer
 	access      string
 	renewals    int
 	refuse      string // the error of the token endpoint
@@ -118,6 +120,9 @@ func (f *fakeMicrosoft) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.renewals++
 			f.refresh, f.access = "refresh-"+string(rune('a'+f.renewals)), "access-"+string(rune('a'+f.renewals))
 			claims := base64.RawURLEncoding.EncodeToString([]byte(`{"preferred_username":"` + me + `"}`))
+			if byToken && f.renewed != nil {
+				f.renewed()
+			}
 			answer = map[string]any{"access_token": f.access, "refresh_token": f.refresh, "id_token": "x." + claims + ".y", "expires_in": 3600}
 		}
 		_ = json.NewEncoder(w).Encode(answer)
@@ -242,6 +247,50 @@ func TestMicrosoftMailboxWithoutPassword(t *testing.T) {
 	// After a restart the newest refresh token is used, not the first one.
 	s = open(t, dir)
 	eventually(t, "a connection after a restart", func() bool { b, _ := s.Mailbox(t.Context(), box.ID); return b.State == StateConnected })
+}
+
+// Atrium stops after Microsoft replaced the sign-in, but before it has the answer.
+func TestMicrosoftKeepsASignInRenewedWhileStopping(t *testing.T) {
+	f := startMicrosoft(t)
+	s := open(t, t.TempDir())
+	withClient(t, s)
+	box := f.signIn(s, SignInAsk{Email: me}).Mailbox
+	if box == nil {
+		t.Fatal("no mailbox")
+	}
+	s.stopWorker(box.ID)
+	s.tokens.forget(box.ID)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.mu.Lock()
+	f.renewed = func() {
+		cancel()
+		time.Sleep(50 * time.Millisecond) // the request would be gone by now
+	}
+	f.mu.Unlock()
+	_, _ = s.access(ctx, box, scopeIMAP)
+	f.mu.Lock()
+	f.renewed = nil
+	f.mu.Unlock()
+	s.tokens.forget(box.ID)
+	if _, err := s.access(t.Context(), box, scopeIMAP); err != nil {
+		t.Fatalf("the renewed sign-in is lost: %v", err)
+	}
+}
+
+func TestFinishingEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	late, done := finishing(ctx, 20*time.Millisecond)
+	defer done()
+	cancel()
+	if late.Err() != nil {
+		t.Error("ended at once")
+	}
+	select {
+	case <-late.Done():
+	case <-time.After(10 * time.Second):
+		t.Error("never ended")
+	}
 }
 
 const sharedBox = "info@example.com"

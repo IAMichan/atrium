@@ -497,6 +497,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A Microsoft mailbox no longer asks you to sign in again when Atrium or the Cloud stopped just while its sign-in was being renewed.
 - When the line to the Atrium whose chats you see dies without a word, such as after sleep or on another network, the app no longer sometimes waits 15 seconds and then says that it cannot be reached. It now asks for the new connection over a new line too, and not over an old one that died with it.
 - With mail in the Cloud and on a computer, the browser now picks the computer that has both together, also when another one is on. The mailboxes of a computer come back sooner after it is turned on, and when it goes off the mail of the Cloud stays on the page instead of an error ([docs/web.md](docs/web.md#mail)).
 - Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
