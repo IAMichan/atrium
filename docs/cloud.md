@@ -19,7 +19,8 @@ set it up.
   cloud, nobody but you can read anything.
 - **After the server starts again, one of your devices has to open Atrium.** Until then no messages
   come in and nothing you planned is sent. An open app or browser page gives the key back by itself,
-  within seconds while it shows the chats of the cloud, and otherwise within a few minutes.
+  within seconds while it shows the chats of the cloud, and otherwise within a few minutes. The service of
+  Infaris starts again for an update once a day at most, in the morning, or in between for something urgent.
 - The networks see a new device that connects from a data centre. Some trust that less and may ask
   you to confirm it, or sign you out. The [risks per network](faq.md) are the same as in the app.
 - [T3 Code](t3code.md) works there through T3 Connect, while the computer with your projects is on. The
@@ -169,8 +170,9 @@ of the service. That is what makes the choice show up in the app and the browser
 - `deploy/cloud/Dockerfile` makes a service without Signal, which needs a library that is built apart
   ([signal.md](signal.md)).
 - `deploy/cloud/Dockerfile.upload` is for a server that cannot compile the program itself: `.github/workflows/cloud.yml`
-  builds it, with Signal, and brings every beta that changes the core to the service of Infaris, in daytime.
-- After every restart the accounts wait for one of their devices. Restart it when people are awake.
+  builds it, with Signal, and brings the newest beta to the service of Infaris once a day, when the core changed.
+- After every restart the accounts wait for one of their devices. Restart it when people are awake, and
+  bring updates together in one restart a day.
 - At its first start this version seals the folders of an older one. That needs free space for a
   second copy of the largest database, and the account starts when it is done. When it is interrupted
   it goes on at the next start. A folder that nobody is signed in to cannot be sealed: the log says

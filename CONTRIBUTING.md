@@ -138,7 +138,7 @@ If anything fails, the run stops and the last release stays the latest one.
 
 ### Atrium in the cloud
 
-The Cloud workflow brings every beta that changes the core to [atrium-cloud.infaris.app](docs/cloud.md) as soon as it is out. Between 22:00 and 07:00 in Amsterdam it waits, because after an update the accounts need one of their devices to open Atrium; the run of 09:07 UTC picks up what is left. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
+The Cloud workflow brings the newest beta to [atrium-cloud.infaris.app](docs/cloud.md) once a day, at 09:07 UTC, when the core changed. Not after every beta: after an update the accounts need one of their devices to open Atrium, and until then no messages come in and nothing planned goes out. So the cloud can be a day behind the app and the page in the browser, and both have to work with the core of the day before. Start the workflow by hand for what cannot wait, such as a security fix. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
 
 It needs one thing, once: a deploy token of only that site. This makes one and puts it in the secret `INFARIS_HOSTING_TOKEN`, with the site in the variable `INFARIS_HOSTING_SITE`:
 
