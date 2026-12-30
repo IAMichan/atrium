@@ -125,6 +125,9 @@ func (s *Store) SearchMessages(ctx context.Context, q SearchQuery) ([]*model.Mes
 	}
 	q.Limit = min(q.Limit, 200)
 	where := []string{"m.deleted = 0", "c.hidden = 0", "m.kind <> 'system'", withoutSQL(ctx, "c.account_id")}
+	if len(q.ChatIDs) == 0 {
+		where = append(where, notLocked)
+	}
 	var args []any
 	add := func(cond string, vals ...any) {
 		where = append(where, cond)

@@ -15,6 +15,8 @@ import {
   Eye,
   EyeOff,
   ListChecks,
+  LockKeyhole,
+  LockKeyholeOpen,
   LogOut,
   Mail,
   MailOpen,
@@ -69,6 +71,7 @@ import {
   onlyMentions,
   openBeside,
   openOwnWindow,
+  setChatLock,
   toggleLabel,
   toggleRead,
   unmute,
@@ -317,6 +320,11 @@ export function ChatMenu({
           label={c.lowPriority ? 'Back to the inbox' : 'Low priority'}
           hotkey="low"
           onClick={done(() => s.toggleLowPriority(c.key))}
+        />
+        <Item
+          icon={c.locked ? LockKeyholeOpen : LockKeyhole}
+          label={c.locked ? 'Unlock chat' : 'Lock chat'}
+          onClick={done(() => setChatLock(c, !c.locked))}
         />
         <Item
           icon={Settings2}

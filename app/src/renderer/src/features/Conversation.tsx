@@ -36,7 +36,7 @@ import { joinNames, networkInfo } from '@/lib/networks'
 import { privacyOf } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { chatKey } from '@/store/conversations'
-import { mergeTimeline } from '@/store/selectors'
+import { isShutKey, mergeTimeline } from '@/store/selectors'
 import { useNarrow, usePhone } from '@/hooks/useNarrow'
 import { AgentBar } from './coder/AgentBar'
 import { T3CODE } from './coder/useCoder'
@@ -49,6 +49,7 @@ import { accountLabel, viaName } from '@/lib/accounts'
 import { useMembers } from './members'
 import { AccountIcon } from './AccountIcon'
 import { ChatMenu } from './RowMenu'
+import { LockedAway } from './lock/UnlockChats'
 import { LookAround } from './Sample'
 import { Sheet } from './Sheet'
 import { SidePanelHost } from './SidePanel'
@@ -81,7 +82,18 @@ export function Conversation() {
     if (s.side && s.side.type !== 'find') s.setSide(null)
   }, [narrow, key])
 
-  if (!conversation) return noAccounts ? <FirstRun /> : <NothingOpen />
+  const shut = useStore((s) => !!s.activeKey && isShutKey(s, s.activeKey))
+
+  if (!conversation)
+    return shut ? (
+      <main className="thread">
+        <LockedAway one />
+      </main>
+    ) : noAccounts ? (
+      <FirstRun />
+    ) : (
+      <NothingOpen />
+    )
   const lane =
     picked?.key === conversation.key && conversation.chatIds.includes(picked.chatId)
       ? picked.chatId

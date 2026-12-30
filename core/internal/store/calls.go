@@ -27,7 +27,7 @@ func (s *Store) CallHistory(ctx context.Context, q CallQuery) (msgs []*model.Mes
 	}
 	q.Limit = min(q.Limit, 200)
 	page := messagePage{
-		where: []string{"m." + isCall, "m.deleted = 0", "c.hidden = 0"},
+		where: []string{"m." + isCall, "m.deleted = 0", "c.hidden = 0", notLocked},
 		text:  q.Text, cursor: q.Cursor, limit: q.Limit,
 	}
 	if s.callIndex.Load() {

@@ -90,7 +90,8 @@ export function createUiActions(set: Set, get: Get): UiActions {
       })),
     setTab(tab) {
       set({ tab, communityFilter: null, view: 'inbox', selected: NONE })
-      if (tab === 'archived') void get().loadArchived()
+      if (tab === 'archived' || tab === 'locked') void get().loadArchived()
+      if (tab === 'locked' && !get().lockedOpen) set({ dialog: { type: 'unlock-chats' } })
     },
     loadArchived: () =>
       getClient()

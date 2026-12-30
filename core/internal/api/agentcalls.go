@@ -248,13 +248,21 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		return
 	}
 	target := "/v1/" + strings.TrimPrefix(r.URL.EscapedPath(), "/v1/agent/")
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
+	query := r.URL.Query()
+	if call.pattern == "GET /v1/chats" { // what the person locked is not for an agent either
+		query.Set("locked", "false")
+	}
+	if len(query) > 0 {
+		target += "?" + query.Encode()
 	}
 	// Only the method, the address and the body go on: a header could change what a body means.
 	forward := func(ctx context.Context) (*http.Request, error) {
 		ctx = s.withinCalendars(ctx)
 		return http.NewRequestWithContext(ctx, r.Method, target, bytes.NewReader(body))
+	}
+	if locksChats(call, body) {
+		fail(&apiError{http.StatusForbidden, "not_allowed", "Only the user can lock a chat or take the lock away, in Atrium"})
+		return
 	}
 	if call.notice != "group_photo" && len(body) > 0 {
 		// The checks here and the route have to read the same thing.
@@ -524,20 +532,37 @@ func pausesImport(call agentCall, body []byte) bool {
 	return call.notice == "import_history" && json.Unmarshal(body, &in) == nil && !in.Run
 }
 
+// locksChats says whether a change of chats touches their lock, which is there for the person alone.
+func locksChats(call agentCall, body []byte) bool {
+	type patch struct {
+		Locked json.RawMessage `json:"locked"`
+	}
+	var in struct {
+		patch
+		Patch patch `json:"patch"`
+	}
+	return call.notice == "rename_chat" && json.Unmarshal(body, &in) == nil && (in.Locked != nil || in.Patch.Locked != nil)
+}
+
+// titled is read as a struct, since the route also takes "Custom_Title" for the same field.
+type titled struct {
+	Title json.RawMessage `json:"custom_title"`
+}
+
 // newTitle reads the name that a change of chats gives them; nil when it gives none. It looks at the
 // body as the route of the call does.
 func newTitle(call agentCall, body []byte) (title json.RawMessage, chats []string) {
 	if call.pattern != "PATCH /v1/chats" {
-		var one map[string]json.RawMessage
+		var one titled
 		_ = json.Unmarshal(body, &one) // the route says what is wrong with it
-		return one["custom_title"], nil
+		return one.Title, nil
 	}
 	var many struct {
-		IDs   []string                   `json:"ids"`
-		Patch map[string]json.RawMessage `json:"patch"`
+		IDs   []string `json:"ids"`
+		Patch titled   `json:"patch"`
 	}
 	_ = json.Unmarshal(body, &many)
-	return many.Patch["custom_title"], many.IDs
+	return many.Patch.Title, many.IDs
 }
 
 // keepsNames says whether a change of chats leaves their names alone, or only brings the real one back.

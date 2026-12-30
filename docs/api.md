@@ -224,7 +224,7 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 
 ### Chats
 
-`GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `account_id`, `label_id`, `limit` (default 200, at most 1000) and `cursor`. All filters apply before paging. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
+`GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `account_id`, `label_id`, `limit` (default 200, at most 1000) and `cursor`. `locked=false` leaves out the locked chats. All filters apply before paging. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
 
 With `filter=unread` and an explicit `limit` of 1 to 40, set `messages_per_chat` to 1 to 100 to get each chat's newest unread messages in `messages`, oldest first. This replaces the two previews `last_message` and `last_reaction`. As with `GET /v1/messages`, messages with the same timestamp stay together, even across the limit. Reading this page leaves the unread counts unchanged.
 
@@ -233,7 +233,7 @@ With `filter=unread` and an explicit `limit` of 1 to 40, set `messages_per_chat`
 | Route | Body | Answer |
 | --- | --- | --- |
 | `GET /v1/chats/{id}` | | The `Chat`. |
-| `PATCH /v1/chats/{id}` | Any of `archived`, `pinned`, `low_priority`, `mentions_only`, `agents` (booleans), `muted_until`, `snoozed_until` (ms, `-1` mutes for ever, `null` clears), `done_at` (the time in ms of the last message that needs no answer, `null` clears) and `custom_title` (at most 100 characters, empty clears). `network_title` in the answer is the name on the network, when `custom_title` stands in its place. Unknown fields are refused. With `mirror: true` a change of `pinned` or `muted_until` is repeated on the network, where it can be. | The `Chat`. |
+| `PATCH /v1/chats/{id}` | Any of `archived`, `pinned`, `low_priority`, `mentions_only`, `agents` (booleans), `muted_until`, `snoozed_until` (ms, `-1` mutes for ever, `null` clears), `done_at` (the time in ms of the last message that needs no answer, `null` clears) and `custom_title` (at most 100 characters, empty clears). `network_title` in the answer is the name on the network, when `custom_title` stands in its place. Unknown fields are refused. `locked` keeps the chat out of search, files, calls and saved messages of all chats, and its notifications say nothing about it; the app asks for the passcode before it opens the chat. It is not encryption: whoever has the token of the API can still read the chat. With `mirror: true` a change of `pinned` or `muted_until` is repeated on the network, where it can be. | The `Chat`. |
 | `PATCH /v1/chats` | `{ids, patch}`: up to 5,000 chat IDs and a patch with the same fields as above. | `{results: [{id, ok, error?}]}`. All chats are changed in one transaction, a chat that does not exist gets `error: "not_found"`. The change goes out as `chats.updated` events (500 chats each), not one event per chat. Local state only, unless the patch has `mirror: true` and there are at most 20 chats. |
 | `POST /v1/chats/{id}/read` | optional `{receipt: false}` | The `Chat`. With `receipt: false` the other side is not told you read it. |
 | `POST /v1/chats/{id}/unread` | optional `{mirror: true}` | The `Chat`. |

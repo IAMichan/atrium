@@ -6,6 +6,7 @@ import { formatClock, formatDayLabel } from '@/lib/time'
 import { useNow } from '@/hooks/useNow'
 import { patchPast } from '@/store/reducers'
 import { useStore } from '@/store'
+import { isShut } from '@/store/selectors'
 import { Empty, ErrorLine, Loading, Modal, clip, closeDialog, errorMessage, useAction } from './kit'
 import { Versions } from './Versions'
 import { WhenPicker, describeWhen } from './When'
@@ -73,8 +74,11 @@ function ReminderRow({
   const now = useNow()
   const chatTitle = useStore((s) => s.chats[reminder.chat_id]?.title)
   const [busy, setBusy] = useState(false)
-  const title = reminder.chat_title ?? chatTitle ?? 'Chat'
-  const subject = reminder.note || reminder.text || (reminder.message_id ? 'A message' : 'The chat')
+  const shut = useStore((s) => isShut(s, reminder.chat_id))
+  const title = shut ? 'Locked chat' : (reminder.chat_title ?? chatTitle ?? 'Chat')
+  const subject = shut
+    ? 'Reminder'
+    : reminder.note || reminder.text || (reminder.message_id ? 'A message' : 'The chat')
 
   const remove = async (): Promise<void> => {
     setBusy(true)
@@ -108,7 +112,13 @@ function ReminderRow({
           {reminder.if_no_reply && ' · only if nobody replies'}
         </span>
       </button>
-      <button type="button" className="icon-btn" aria-label="Change reminder" onClick={onEdit}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="Change reminder"
+        disabled={shut}
+        onClick={onEdit}
+      >
         <Pencil size={16} />
       </button>
       <button

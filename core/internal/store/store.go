@@ -263,6 +263,8 @@ func (s *Store) Close() error {
 // compared the code with them (see secrets.go). secret_waiting has the secrets that go when somebody
 // gives their key, sealed, with the message that asked for it.
 //
+// locked_chats are the chats that the user locked (see lockedchats.go).
+//
 // chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
 // the chats where a person took that back. push_devices are the browsers that get notifications.
 const extraTables = `
@@ -359,6 +361,9 @@ CREATE TABLE IF NOT EXISTS secret_waiting (
 	problem    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS secret_waiting_message ON secret_waiting(message_id);
+CREATE TABLE IF NOT EXISTS locked_chats (
+	chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS status_seen (
 	sender_id TEXT PRIMARY KEY,
 	seen_to   INTEGER NOT NULL

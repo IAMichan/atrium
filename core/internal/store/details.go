@@ -250,7 +250,7 @@ func (s *Store) SetBookmark(ctx context.Context, messageID string, on bool) (*mo
 
 // Bookmarks lists saved messages, newest bookmark first.
 func (s *Store) Bookmarks(ctx context.Context) ([]*model.Message, error) {
-	return s.queryMessages(ctx, msgSelect+` WHERE m.bookmarked_at > 0 ORDER BY m.bookmarked_at DESC LIMIT 500`)
+	return s.queryMessages(ctx, msgSelect+` WHERE m.bookmarked_at > 0 AND `+notLocked+` ORDER BY m.bookmarked_at DESC LIMIT 500`)
 }
 
 // Thread returns a thread: its first message and all answers.

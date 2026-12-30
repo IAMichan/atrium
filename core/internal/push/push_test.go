@@ -716,6 +716,13 @@ func TestWhoWrote(t *testing.T) {
 	}
 }
 
+func TestALockedChatTellsNothing(t *testing.T) {
+	bob := news{chat: &model.Chat{ID: "c", Title: "Bob", Network: "signal", Locked: true}, msg: &model.Message{ID: "m", Text: "secret", Sender: model.Sender{Name: "Bob"}}}
+	if got := bob.note(true, wordsIn("en")); !reflect.DeepEqual(got, note{Title: "Atrium", Body: "New message", Chat: "c", Message: "m"}) {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestEachMessageHasItsOwnPlace(t *testing.T) {
 	topics := map[string]bool{}
 	for _, n := range []note{{Chat: "c"}, {Chat: "c", Message: "1"}, {Chat: "c", Message: "2"}, {Mail: "mail:1"}, {Chat: "c", Read: true}} {

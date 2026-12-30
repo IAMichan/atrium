@@ -14,7 +14,7 @@ export interface CommunityRow extends Community {
 export function communitiesOf(conversations: readonly Conversation[]): CommunityRow[] {
   const found = new Map<string, CommunityRow>()
   for (const c of conversations) {
-    if (!c.inCommunity || c.request) continue
+    if (!c.inCommunity || c.request || c.locked) continue
     const row = found.get(c.inCommunity.id) ?? {
       ...c.inCommunity,
       groups: 0,
