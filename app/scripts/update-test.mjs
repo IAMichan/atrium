@@ -201,17 +201,21 @@ try {
   await page.evaluate(`localStorage.setItem('atrium-update-test', ${JSON.stringify(text)})`)
   ok(`version ${before} runs`)
 
+  // In the side bar; versions from before that have it on a card.
+  const button = '.rail-btn[aria-label="Restart to update"], .toast-card .primary'
   // Nobody presses "Check": the automatic check finds and downloads it.
   await page
-    .waitFor(`document.querySelector('.toast-card .primary')`, 90_000)
+    .waitFor(`document.querySelector(${JSON.stringify(button)})`, 90_000)
     .catch(async (error) => {
       const state = await page.evaluate(`window.atrium.getUpdateState()`)
       throw new Error(`${error.message}; state ${JSON.stringify(state)}`)
     })
-  const notice = await page.evaluate(`document.querySelector('.toast-card').innerText`)
-  for (const part of ['A new version is ready', `Version ${next}`])
-    assert(notice.includes(part), `odd notice: ${notice}`)
-  ok(`downloaded ${next}: ${notice.replace(/\s+/g, ' ')}`)
+  const waiting = await page.evaluate(`window.atrium.getUpdateState()`)
+  assert(
+    waiting.status === 'ready' && waiting.version === next,
+    `odd state: ${JSON.stringify(waiting)}`,
+  )
+  ok(`downloaded ${next}`)
   if (downloadOnly) {
     await shots(page, process.env.ATRIUM_UPDATE_SHOTS)
     checkRequests()
@@ -222,7 +226,7 @@ try {
   }
 
   const firstPid = page.pid
-  await page.click('.toast-card .primary', 'Restart to update')
+  await page.click(button)
   const left = await Promise.race([page.exited.then(() => true), sleep(60_000).then(() => false)])
   assert(left, 'the app did not quit for the update')
   ok('the app quit')

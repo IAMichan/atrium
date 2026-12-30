@@ -5,6 +5,7 @@ import {
   Check,
   CircleDashed,
   Columns2,
+  Download,
   Ellipsis,
   Eye,
   EyeOff,
@@ -15,6 +16,7 @@ import {
   Moon,
   PanelLeftClose,
   Plus,
+  RotateCw,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -30,6 +32,7 @@ import { usePhone } from '@/hooks/useNarrow'
 import { PHONE_PAGES, useRailPages } from '@/hooks/usePhoneTabs'
 import type { RailNetwork, useRail } from '@/hooks/useRail'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
+import { useWaitingUpdate } from '@/hooks/useWaitingUpdate'
 import { ALL_INBOXES } from '@/lib/mail'
 import { lockNow, useLock } from '@/lib/appLock'
 import { useCanTalk, useHands } from '@/lib/handsfree'
@@ -208,6 +211,45 @@ type Unread = ReturnType<typeof useRail>['unread']
 
 const unreadOf = ({ id, account }: RailNetwork, unread: Unread): number | undefined =>
   account ? unread.byAccount.get(account) : unread.byNetwork.get(id)
+
+/** Only there while the core starts again. On a phone, without a side bar, a banner says it. */
+function CoreButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
+  const ready = useStore((s) => s.coreStatus === 'ready')
+  if (ready) return null
+  const text = 'The core stopped and is starting again. Your messages are safe.'
+  return (
+    <>
+      <span className="sr-only" role="status">
+        {text}
+      </span>
+      {/* A touch screen has no tooltip, so a press says it too. */}
+      <RailButton label={text} onClick={() => useStore.getState().showToast(text)} onTip={onTip}>
+        <span className="rail-new">
+          <span className="spinner" />
+        </span>
+      </RailButton>
+    </>
+  )
+}
+
+/** Only there while a new version waits. The main page has it, not every page beside it. */
+function UpdateButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
+  const update = useWaitingUpdate()
+  if (!update || isExtra) return null
+  const Icon = update.download ? Download : RotateCw
+  return (
+    <RailButton
+      label={update.action}
+      tip={`${update.action}\n${update.detail}`}
+      onClick={() => !update.busy && update.run()}
+      onTip={onTip}
+    >
+      <span className="rail-new">
+        {update.busy ? <span className="spinner" /> : <Icon size={16} />}
+      </span>
+    </RailButton>
+  )
+}
 
 /** What you need now and then, so the side bar is about your chats. */
 function MoreButton(props: {
@@ -574,6 +616,8 @@ function SideRail() {
         ))}
       </div>
       <div className="rail-foot">
+        <CoreButton onTip={setTip} />
+        <UpdateButton onTip={setTip} />
         <MoreButton
           pages={others}
           current={current}

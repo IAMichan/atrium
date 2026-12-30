@@ -92,7 +92,8 @@ export function Shell() {
   ]
   return (
     <>
-      {status !== 'ready' && (
+      {/* Beside the chats the side bar says it (Rail.tsx). */}
+      {phone && status !== 'ready' && (
         <div className="banner" role="status">
           <span className="spinner" /> The core stopped and is starting again. Your messages are
           safe.
