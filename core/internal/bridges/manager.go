@@ -156,6 +156,7 @@ type Manager struct {
 
 	// repairs limits background scans of the shared message store across networks.
 	repairs chan struct{}
+	asked   askedFiles // see askPage
 
 	// waiters holds a waiter per event ID, see act.
 	waiters sync.Map

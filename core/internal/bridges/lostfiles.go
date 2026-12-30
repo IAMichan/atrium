@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"go.mau.fi/mautrix-whatsapp/pkg/msgconv"
@@ -378,7 +379,7 @@ func (m *Manager) foundMark(_ string, a *model.Attachment) bool {
 func (m *Manager) lostMark(network string, a *model.Attachment) bool {
 	switch {
 	case m.foundMark(network, a):
-	case (isPage(a.RetryRef) || isSpared(a.RetryRef)) && a.State == model.MediaQueued:
+	case (isPage(a.RetryRef) || isSpared(a.RetryRef)) && a.State == model.MediaQueued && !m.asked.has(a.RetryRef):
 		a.State = model.MediaOnDemand // Atrium stopped while it was being fetched
 	case a.ID == "" || a.State != "" || !m.media.Lost(a.ID):
 		return false
@@ -400,11 +401,41 @@ func (m *Manager) askPage(ctx context.Context, msg *model.Message, a model.Attac
 		return nil, err
 	}
 	a.State, a.Why = model.MediaQueued, ""
+	m.asked.add(a.RetryRef, 1)
 	out, err := m.store.ReplaceAttachment(ctx, msg.ID, a.RetryRef, a)
-	if err == nil {
-		go m.fetchPage(m.ctx, nb, msg.ID, a.RetryRef)
+	if err != nil {
+		m.asked.add(a.RetryRef, -1)
+		return out, err
 	}
-	return out, err
+	go func() {
+		defer m.asked.add(a.RetryRef, -1)
+		m.fetchPage(m.ctx, nb, msg.ID, a.RetryRef)
+	}()
+	return out, nil
+}
+
+// askedFiles are the files that are being fetched now, by address. It tells them from those that were
+// on their way when Atrium stopped: the repairs at the start can still run when a person asks for one.
+type askedFiles struct {
+	mu   sync.Mutex
+	refs map[string]int
+}
+
+func (f *askedFiles) add(ref string, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.refs == nil {
+		f.refs = map[string]int{}
+	}
+	if f.refs[ref] += n; f.refs[ref] <= 0 {
+		delete(f.refs, ref)
+	}
+}
+
+func (f *askedFiles) has(ref string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.refs[ref] > 0
 }
 
 // isAsked finds the file that someone asked for, as long as it is on its way.

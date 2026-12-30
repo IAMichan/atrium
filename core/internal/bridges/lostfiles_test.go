@@ -260,6 +260,48 @@ func (c *pagingClient) FetchMessages(_ context.Context, p bridgev2.FetchMessages
 	return c.page(p)
 }
 
+// The repairs at the start can come by while a file is being fetched.
+func TestAFileThatIsAskedForStaysOnItsWay(t *testing.T) {
+	old := pagePause
+	pagePause = time.Millisecond
+	pageNetworks["signal"] = true
+	t.Cleanup(func() { pagePause = old; delete(pageNetworks, "signal") })
+	m, nb, client, id, photo := withPhoto(t)
+	ctx := context.Background()
+	asked, answer := make(chan struct{}), make(chan struct{})
+	client.login.Client = &pagingClient{fakeClient: client, page: func(bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
+		close(asked)
+		<-answer
+		return nil, errors.New("no internet")
+	}}
+	stored(t, m, "something else")
+	remove(t, m, photo)
+	m.markLostFiles(ctx, nb)
+	if _, err := m.RetryMedia(ctx, id, pagePrefix+photo); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	m.markLostFiles(ctx, nb)
+	if _, a := attachmentOf(t, m, id); a.State != model.MediaQueued {
+		t.Errorf("while it is fetched: %+v", a)
+	}
+	close(answer)
+	eventually(t, "the end", func() (bool, bool) {
+		_, a := attachmentOf(t, m, id)
+		return true, a.State == model.MediaFailed && !m.asked.has(a.RetryRef)
+	})
+	// Atrium stopped halfway the last time.
+	_, a := attachmentOf(t, m, id)
+	a.State = model.MediaQueued
+	if _, err := m.store.SetAttachments(ctx, id, []model.Attachment{a}); err != nil {
+		t.Fatal(err)
+	}
+	m.markLostFiles(ctx, nb)
+	if _, a = attachmentOf(t, m, id); a.State != model.MediaOnDemand {
+		t.Errorf("after a stop: %+v", a)
+	}
+}
+
 func TestALostFileComesBackWithItsPageOfHistory(t *testing.T) {
 	old := pagePause
 	pagePause = time.Millisecond
