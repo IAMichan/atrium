@@ -239,6 +239,16 @@ function senderIn(body) {
   look(form)
   return [...out]
 }
+/** Whether an address is still plain text in the field: the page did not make a person of it yet. */
+function isTyped(field) {
+  const walk = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) {
+    if (!(walk.currentNode.data || '').match(EMAIL)) continue
+    const inside = walk.currentNode.parentElement.closest('[contenteditable=false],button,[role]')
+    if (!inside || inside === field || !field.contains(inside)) return true
+  }
+  return false
+}
 function recipients(kind) {
   const input = recipientInput(kind)
   // Gmail keeps the people in an element or hidden fields with the name of the field.
@@ -246,7 +256,7 @@ function recipients(kind) {
   if (input && !roots.includes(input)) roots.push(input.isContentEditable ? input : input.closest('[role=region],tr') || input)
   const emails = [...new Set(roots.flatMap((root) => emailsIn(root)))]
   const people = input && input.isContentEditable ? all('[contenteditable=false]', input).filter((el) => !el.parentElement.closest('[contenteditable=false]')).length : emails.length
-  return { found: !!input, emails, people }
+  return { found: !!input, emails, people, typed: !!input && input.isContentEditable && isTyped(input) }
 }
 
 // Messages
@@ -927,6 +937,22 @@ return {
     sendKey(field, 'Enter', 13)
     return true
   },
+  /** Has the page make people of the addresses that are typed in a field, in one of the ways a person does. */
+  takePeople(kind, how) {
+    const field = recipientInput(kind)
+    if (!field || !field.isContentEditable) return false
+    field.focus()
+    getSelection().selectAllChildren(field)
+    getSelection().collapseToEnd()
+    if (how === 'enter') sendKey(field, 'Enter', 13)
+    else if (how === 'next') document.execCommand('insertText', false, ';')
+    else {
+      sendKey(field, 'Tab', 9)
+      const subject = subjectField()
+      if (subject) subject.focus()
+    }
+    return true
+  },
   /** Presses Send once. The caller has checked the mail and never calls this twice. */
   send(pattern) {
     const byId = all('[data-testid=ComposeSendButton]').flatMap((el) => (el.tagName === 'BUTTON' ? [el] : all('button', el)))
@@ -1010,6 +1036,7 @@ export type MailCall =
   | 'addFormatted'
   | 'sizePicture'
   | 'addPeople'
+  | 'takePeople'
   | 'send'
   | 'questions'
   | 'answer'

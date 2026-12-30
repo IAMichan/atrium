@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,search,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory,together to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,search,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,drafts,files,signs,silent,refuse,lost,memory,together to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -2360,6 +2360,113 @@ const testSure = jobPart(
   },
 )
 
+/**
+ * What a page does with its drafts: it saves them while Atrium writes, keeps them after it was told
+ * to throw them away, and saves one that is open again. None of Atrium may stay, and no other may go.
+ */
+const testDrafts = jobPart(
+  'drafts',
+  9374,
+  {
+    late: { people: 'late', keeps: true },
+    never: { people: 'never', keeps: true },
+    blinks: { blinks: true, keeps: true },
+    forgets: { forgets: true, keeps: true },
+    heap: {},
+  },
+  [],
+  async ({ page, server, step, last }) => {
+    const draft = (n, more = {}) => ({
+      ...{ key: `AAQkADheap${String(n).padStart(14, '0')}`, from: 'Me', email: 'me@example.com' },
+      ...{ subject: `Heap ${n}`, snippet: `Words ${n}`, body: `Words ${n}`, unread: false },
+      ...{ at: 'Tue 12/22/2026 10:33', ...more },
+    })
+    // Adding a file takes long enough for the page to change something meanwhile.
+    const plan = { name: 'plan.txt', type: 'text/plain', data: 'aGk=' }
+    /** Sends two mails after each other, and looks at what is left with the drafts. */
+    const sendTwo = async (who, seconds, more) => {
+      const { drafts } = server.user(who)
+      // Somebody left the same mail there: it is not the one that Atrium writes.
+      const { subject, text } = mail(51).mail
+      drafts.unshift(draft(0, { subject, snippet: text.replace(/\s+/g, ' '), body: text }))
+      const before = drafts.map((d) => d.key)
+      const from = Date.now()
+      for (const n of [51, 52]) {
+        const sent = server.sends.length
+        const answer = await page.run(who, 'send', mail(n, more))
+        same(answer?.done, true, JSON.stringify(answer))
+        same(server.sends.length, sent + 1, 'sent')
+        same([last().subject, last().to], [`Plan & <b> ${n}`, ['jan@example.com']], 'mail')
+        asWritten(last().body)
+      }
+      const took = (Date.now() - from) / 1000
+      await sleep(1500)
+      same(
+        drafts.map((d) => d.key),
+        before,
+        'drafts',
+      )
+      assert(took < seconds, `it took ${took} s`)
+      return `${took} s for two`
+    }
+    await step('an address that the page takes late goes along at once', () => sendTwo('late', 12))
+    await step('one that it never takes leaves no draft without anybody in To', () =>
+      sendTwo('never', 60),
+    )
+    await step('people that are gone for a moment do not stop a mail', () =>
+      sendTwo('blinks', 30, { files: [plan] }),
+    )
+    await step(
+      'a mail that does not stay as it was says what changed, and leaves no draft',
+      async () => {
+        const before = server.sends.length
+        const { drafts } = server.user('forgets')
+        const were = drafts.map((d) => d.key)
+        await page.refused(
+          page.run('forgets', 'send', mail(53, { files: [plan] })),
+          /changed meanwhile \(the subject\)\. Nothing was sent/,
+        )
+        await sleep(1500)
+        same(server.sends.length, before, 'sent')
+        same(
+          drafts.map((d) => d.key),
+          were,
+          'drafts',
+        )
+      },
+    )
+    await step('a heap of drafts goes to the trash, also when one of them does not', async () => {
+      const { drafts, trash } = server.user('heap')
+      const all = Array.from({ length: 12 }, (_, n) => draft(n + 1, { stuck: n === 4 }))
+      drafts.unshift(...all)
+      const near = { folder: 'drafts' }
+      const keys = all.map(({ key }) => ({ key, near }))
+      const from = Date.now()
+      const { done, left, failed, error } = await page.run('heap', 'trash', { keys })
+      const stuck = [all[4].key]
+      same([done.length, left, failed], [11, stuck, stuck], error)
+      assert(/did not show that it worked/.test(error), `odd error: ${error}`)
+      same(trash.length, 11, 'thrown away')
+      return `${(Date.now() - from) / 1000} s`
+    })
+    await step('a draft that is open goes to the trash too', async () => {
+      const { drafts, trash } = server.user('heap')
+      const [one, two] = [draft(21), draft(22)]
+      drafts.unshift(one, two)
+      const near = { folder: 'drafts' }
+      await page.run('heap', 'read', { key: one.key, near })
+      const keys = [one, two].map(({ key }) => ({ key, near }))
+      const { done, error } = await page.run('heap', 'trash', { keys })
+      same([done.length, error ?? ''], [2, ''], 'done')
+      same(
+        [one, two].map(({ key }) => trash.some((m) => m.key === key)),
+        [true, true],
+        'thrown away',
+      )
+    })
+  },
+)
+
 /** A page that does not send, and one that does but never shows it: neither may count as sent. */
 const testUnseen = (name, port, sent, tries) =>
   jobPart(name, port, { [name]: { sent } }, [], async ({ page, server, step }) => {
@@ -2507,7 +2614,7 @@ const only = process.env.ATRIUM_ONLY?.split(',')
 const parts = Object.entries({
   ...(only?.includes('speed') && { speed: testSpeed }),
   pictures: testPictures,
-  ...{ memory: testMemory, silent: testSilent, send: testSend, sure: testSure },
+  ...{ memory: testMemory, silent: testSilent, send: testSend, sure: testSure, drafts: testDrafts },
   ...{ files: testFiles, signs: testSigns },
   ...{
     pages: testPages,

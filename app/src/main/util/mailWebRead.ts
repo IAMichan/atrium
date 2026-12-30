@@ -88,6 +88,8 @@ export interface FieldFact {
   emails: string[]
   /** How many people are in it; the page may show only their names. */
   people: number
+  /** An address in it is still plain text, which the page can drop again. */
+  typed?: boolean
 }
 
 export interface ComposeFacts {
@@ -378,6 +380,16 @@ export function sentFolder(facts: PageFacts): MailWebFolder | null {
   const matches = placed(facts).filter(
     ({ folder, row }) =>
       folder.depth === 0 && (SENT_ITEMS.test(folder.name) || SENT_ITEMS.test(row.name)),
+  )
+  return matches.length === 1 ? matches[0]!.folder : null
+}
+
+const DRAFTS = /^(drafts|concepten|entwürfe|brouillons|borradores|bozze|rascunhos)$/i
+
+/** The folder with drafts, when it is sure which one that is. */
+export function draftsFolder(facts: PageFacts): MailWebFolder | null {
+  const matches = placed(facts).filter(
+    ({ folder, row }) => folder.depth === 0 && (DRAFTS.test(folder.name) || DRAFTS.test(row.name)),
   )
   return matches.length === 1 ? matches[0]!.folder : null
 }
@@ -937,12 +949,55 @@ export function isSentIn(
   })
 }
 
-/** What on the page is not yet as asked. Nothing is sent while this is not empty. */
-export function notAsAsked(
+/**
+ * The drafts that can be the mail Atrium was writing, the surest first. Without anybody in To the page
+ * shows the subject where the sender is, so the words count and not their place. The page can have lost
+ * the subject, and then the text alone has to tell.
+ */
+export function draftsOf<T extends Pick<MailRow, 'from' | 'subject' | 'snippet' | 'date'>>(
+  rows: T[],
+  { subject, text, since }: Pick<Wanted, 'subject' | 'text' | 'since'>,
+): T[] {
+  const start = bareText(text).slice(0, 24)
+  if (!start) return []
+  const has = (row: T, words: string): boolean =>
+    bareText(row.from + row.subject + row.snippet).includes(words)
+  const fresh = rows.filter((row) => minuteOf(row.date) >= minuteOf(since) && has(row, start))
+  const whole = fresh.filter((row) => has(row, bareText(subject) + start))
+  // A few words could be the start of any mail.
+  const rest = start.length < 12 ? [] : fresh.filter((row) => !whole.includes(row))
+  return [...whole, ...rest]
+}
+
+export type MailPiece = 'to' | 'cc' | 'bcc' | 'subject' | 'body'
+const PIECES: Record<MailPiece, string> = {
+  ...{ to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'the subject', body: 'the text' },
+}
+/** Parts of a mail by name, for in an error. The window translates each of them. */
+export const namesOf = (pieces: MailPiece[]): string => pieces.map((p) => PIECES[p]).join(', ')
+
+/** The fields with an address that the page did not make a person of yet. */
+export const typedIn = (page: ComposeFacts, mail: Pick<Mail, 'to' | 'cc' | 'bcc'>) =>
+  (['to', 'cc', 'bcc'] as const).filter(
+    (kind) => page[kind].typed && page[kind].people < mail[kind].length,
+  )
+
+/** What of an answer is not as asked: who gets it, or its text. */
+export function answerNotAsAsked(
   page: ComposeFacts,
   mail: Mail,
-): ('to' | 'cc' | 'bcc' | 'subject' | 'body')[] {
-  const wrong: ('to' | 'cc' | 'bcc' | 'subject' | 'body')[] = []
+  holds: (body: string) => boolean,
+): MailPiece[] {
+  const people = notAsAsked(page, mail).filter((p) => p === 'to' || p === 'cc' || p === 'bcc')
+  return [
+    ...(goesTo(page, mail) ? [] : people.length > 0 ? people : ['to' as const]),
+    ...(holds(page.body) ? [] : ['body' as const]),
+  ]
+}
+
+/** What on the page is not yet as asked. Nothing is sent while this is not empty. */
+export function notAsAsked(page: ComposeFacts, mail: Mail): MailPiece[] {
+  const wrong: MailPiece[] = []
   for (const kind of ['to', 'cc', 'bcc'] as const) {
     if (missingPeople(page[kind], mail[kind])) wrong.push(kind)
   }

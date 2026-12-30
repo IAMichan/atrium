@@ -123,6 +123,11 @@ export async function startMailServer(options = {}) {
 
   const act = (box, { op, key: id, mail, to }) => {
     const found = box.inbox.find((m) => m.key === id)
+    const at = box.drafts.findIndex((m) => (mail ? m.draft === mail.draft : m.key === id))
+    if (op === 'trash' && at >= 0 && !box.drafts[at].stuck) {
+      box.trash.unshift(...box.drafts.splice(at, 1))
+    }
+    if ((op === 'discard' || op === 'send') && mail.draft && at >= 0) box.drafts.splice(at, 1)
     if (op === 'move') {
       const places = [...Object.values(box).filter(Array.isArray), ...Object.values(box.nested)]
       const from = places.find((list) => list.some((m) => m.key === id))
@@ -147,6 +152,10 @@ export async function startMailServer(options = {}) {
           from: 'Me',
           email: 'me@example.com',
         },
+        ...(op === 'draft' && {
+          ...{ draft: mail.draft, to: mail.to },
+          ...(mail.draft && at >= 0 && { key: box.drafts[at].key }),
+        }),
         ...{
           subject: mail.subject,
           snippet: mail.body.slice(0, 40),
@@ -159,7 +168,8 @@ export async function startMailServer(options = {}) {
         ...{ unread: false, at: stamp(new Date()) },
       }
       if (op === 'send') sends.push(mail)
-      if (!mail.lost) box[op === 'send' ? 'sent' : 'drafts'].unshift(made)
+      if (op === 'draft' && mail.draft && at >= 0) box.drafts.splice(at, 1)
+      if (op === 'draft' || !mail.lost) box[op === 'send' ? 'sent' : 'drafts'].unshift(made)
     }
   }
 

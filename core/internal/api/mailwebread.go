@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -73,7 +74,8 @@ func (s *Server) changeWeb(ctx context.Context, ids []string, change mail.Job) e
 	return badRequest(fmt.Sprintf("%d of %d are done, the rest is not. %s", done, total, strings.Join(said, ". ")))
 }
 
-// changeInBox changes messages of one mailbox and says how many are done.
+// changeInBox changes messages of one mailbox and says how many are done. One that does not work does
+// not keep the page from the others; the error is about the first of those.
 func (s *Server) changeInBox(ctx context.Context, box string, keys []string, change mail.Job) (int, error) {
 	change.MailboxID, change.Told = box, s.Mail.WebTold(box)
 	// What was done in the page has to be known here, also when nobody waits for the answer any more.
@@ -90,9 +92,10 @@ func (s *Server) changeInBox(ctx context.Context, box string, keys []string, cha
 		return 1, s.Mail.WebDone(keep, box, keys[0], change)
 	}
 	left, done := keys, 0
+	var problem error
 	for len(left) > 0 {
 		if ctx.Err() != nil {
-			return done, noTime
+			return done, cmp.Or(problem, noTime)
 		}
 		j := change
 		for _, key := range left {
@@ -100,11 +103,12 @@ func (s *Server) changeInBox(ctx context.Context, box string, keys []string, cha
 		}
 		raw, err := s.Mail.Jobs().Run(ctx, j)
 		if err != nil {
-			return done, err
+			return done, cmp.Or(problem, err)
 		}
 		var out struct {
-			Done  []string `json:"done"`
-			Error string   `json:"error"`
+			Done   []string `json:"done"`
+			Failed []string `json:"failed"`
+			Error  string   `json:"error"`
 		}
 		if err = json.Unmarshal(raw, &out); err != nil {
 			return done, badRequest("The page gave an answer that Atrium does not understand")
@@ -113,7 +117,9 @@ func (s *Server) changeInBox(ctx context.Context, box string, keys []string, cha
 		var rest []string
 		for _, key := range left {
 			if !slices.Contains(out.Done, key) {
-				rest = append(rest, key)
+				if !slices.Contains(out.Failed, key) {
+					rest = append(rest, key)
+				}
 				continue
 			}
 			if err = s.Mail.WebDone(keep, box, key, change); err != nil {
@@ -122,14 +128,17 @@ func (s *Server) changeInBox(ctx context.Context, box string, keys []string, cha
 			done++
 		}
 		left = rest
+		if out.Error != "" && problem == nil {
+			problem = badRequest(out.Error)
+		}
 		switch {
-		case out.Error != "":
-			return done, badRequest(out.Error)
+		case out.Error != "" && len(out.Failed) == 0:
+			return done, problem
 		case len(left) == before:
-			return done, badRequest("The page did not get to it. Try again")
+			return done, cmp.Or(problem, badRequest("The page did not get to it. Try again"))
 		}
 	}
-	return done, nil
+	return done, problem
 }
 
 // maxAgentText is what an agent gets of the text of a mail, or of a whole conversation.

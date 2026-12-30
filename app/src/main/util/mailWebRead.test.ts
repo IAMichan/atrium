@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { MailWebBox } from '../../shared/ipc'
 import {
   COMMANDS,
+  answerNotAsAsked,
   bodyHas,
   countIn,
+  draftsFolder,
+  draftsOf,
   goesOnWith,
   inboxKey,
   inboxTabs,
@@ -11,6 +14,7 @@ import {
   isSentIn,
   inSentItems,
   missingIn,
+  namesOf,
   notAsAsked,
   parseRow,
   readFacts,
@@ -18,6 +22,7 @@ import {
   saysSent,
   sentFolder,
   showsInbox,
+  typedIn,
   unreadIn,
   unreadRows,
   wholeInbox,
@@ -373,6 +378,64 @@ describe('before sending', () => {
     expect(bodyHas('Hello you', 'Hello\nyou')).toBe(false)
     expect(bodyHas('Hello\u00a0 there\r\n\r\nyou', 'Hello there\nyou')).toBe(true)
     expect(notAsAsked({ ...page, subject: null }, mail)).toEqual(['subject'])
+  })
+})
+
+describe('a mail that is not as asked', () => {
+  const field = (emails: string[], people: number, typed = false) => ({
+    ...{ found: true, emails, people, typed },
+  })
+  const page: ComposeFacts = {
+    ...{ open: true, to: field(['a@example.com'], 1), cc: field([], 0), bcc: field([], 0) },
+    ...{ subject: 'Re: Hi', body: 'Hello', emails: [] },
+  }
+  const mail = { to: [{ email: 'a@example.com' }], cc: [], bcc: [], subject: '', text: 'Hello' }
+  const holds = (body: string): boolean => body === 'Hello'
+
+  it('sees an address that is still plain text', () => {
+    expect(typedIn(page, mail)).toEqual([])
+    expect(typedIn({ ...page, to: field(['a@example.com'], 0, true) }, mail)).toEqual(['to'])
+    // Everybody is there already: then it is only a name that looks like an address.
+    expect(typedIn({ ...page, to: field(['a@example.com'], 1, true) }, mail)).toEqual([])
+  })
+  it('says which part of an answer changed', () => {
+    expect(answerNotAsAsked(page, mail, holds)).toEqual([])
+    expect(answerNotAsAsked({ ...page, body: '' }, mail, holds)).toEqual(['body'])
+    const other = { ...page, to: field(['x@example.com'], 1) }
+    expect(namesOf(answerNotAsAsked({ ...other, body: '' }, mail, holds))).toBe('To, the text')
+  })
+})
+
+describe('the draft of a mail that did not go', () => {
+  const since = Date.UTC(2026, 11, 28, 12, 0, 30)
+  const minute = since - 30_000
+  const mail = { subject: 'Plan', text: 'Hello Jan,\n\nsee you at the station', since }
+  const row = (from: string, subject: string, snippet: string, date = minute) => ({
+    ...{ from, subject, snippet, date },
+  })
+  const text = 'Hello Jan, see you at the station'
+
+  it('is known with and without anybody in To', () => {
+    const rows = [row('Jan', 'Plan', text), row('Plan', text, ''), row('Jan', 'Other', 'Words')]
+    expect(draftsOf(rows, mail)).toEqual(rows.slice(0, 2))
+  })
+  it('is never an older one, or one with other words', () => {
+    const old = row('Jan', 'Plan', text, minute - 60_000)
+    const undated = row('Jan', 'Plan', text, 0)
+    expect(draftsOf([old, undated, row('Jan', 'Plan', 'Something else')], mail)).toEqual([])
+    expect(draftsOf([row('Jan', 'Plan', '')], { ...mail, text: '' })).toEqual([])
+  })
+  it('can have lost its subject, but a whole one comes first', () => {
+    const lost = row('Jan', '(No subject)', text)
+    const whole = row('Jan', 'Plan', text)
+    expect(draftsOf([lost, whole], mail)).toEqual([whole, lost])
+    expect(draftsOf([row('Jan', 'Other', 'Hi')], { ...mail, text: 'Hi' })).toEqual([])
+  })
+  it('is in the folder with drafts, in the language of the page', () => {
+    const drafts = folder({ title: 'Concepten - 3 items (0 ongelezen)', selected: true })
+    const inbox = folder({ title: 'Postvak IN - 8 items (3 ongelezen)' })
+    expect(draftsFolder(facts({ folders: [inbox, drafts] }))).toMatchObject({ total: 3 })
+    expect(draftsFolder(facts({ folders: [inbox] }))).toBeNull()
   })
 })
 

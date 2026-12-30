@@ -71,6 +71,9 @@ describe('texts from the core', () => {
     ).toBe(
       'Er ging iets mis met Signal. Open Signal zelf en druk daarna hier op Opnieuw verbinden.',
     )
+    expect(td('The mail in Work changed meanwhile (To, the subject). Nothing was sent.')).toBe(
+      'De mail in Work is intussen gewijzigd (Aan, het onderwerp). Er is niets verstuurd.',
+    )
     expect(td('There is no folder “x” in Gmail. Nothing was moved.')).toBe(
       'Er is geen map “x” in Gmail. Er is niets verplaatst.',
     )

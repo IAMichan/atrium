@@ -363,10 +363,14 @@ export interface MailWebFile {
   data: string
 }
 
-/** The answer to a job that changes several mails. `left` without an error: there was no time. */
+/**
+ * The answer to a job that changes several mails. `left` without an error: there was no time. `failed`
+ * are those of `left` that did not work while the others can still go on; `error` is about the first.
+ */
 export interface MailWebChanged {
   done: string[]
   left: string[]
+  failed?: string[]
   error?: string
 }
 

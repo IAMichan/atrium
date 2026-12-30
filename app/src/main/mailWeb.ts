@@ -843,17 +843,26 @@ export class MailWeb {
     const first = change
       ? await this.inAwake(box, until, true, (work) => work.quickAll(keys, change))
       : null
-    if (first?.error || first?.left.length === 0) return first
-    const done = first?.done ?? []
-    const left = keys.filter(({ key }) => !done.includes(key))
+    if (first?.error && !first.failed) return first
+    const { done = [], failed = [], error } = first ?? {}
+    const left = keys.filter(({ key }) => !done.includes(key) && !failed.includes(key))
+    if (first && left.length === 0) return first
+    const names = left.map(({ key }) => key)
     try {
       const rest = (await this.runHidden(box, { ...job, keys: left }, until)) as MailWebChanged
-      return { ...rest, done: [...done, ...rest.done] }
+      // Without the ones that failed there, nothing more can go on.
+      const goesOn = !rest.error || !!rest.failed
+      return {
+        ...{ done: [...done, ...rest.done], left: [...failed, ...rest.left] },
+        ...((error ?? rest.error) && { error: error ?? rest.error }),
+        ...((error ?? rest.error) && goesOn && { failed: [...failed, ...(rest.failed ?? [])] }),
+      }
     } catch (e) {
       // Only out of time: the rest can go in a next job.
       const late = done.length > 0 && Date.now() > until - HIDDEN_NEEDS_MS
-      const error = e instanceof Error ? e.message : String(e)
-      return { done, left: left.map(({ key }) => key), ...(!late && { error }) }
+      const why = error ?? (e instanceof Error ? e.message : String(e))
+      if (late) return { done, left: [...failed, ...names], ...(error && { error, failed }) }
+      return { done, left: [...failed, ...names], error: why }
     }
   }
 
@@ -1108,9 +1117,12 @@ export class MailWeb {
       if (Date.now() > until - HIDDEN_NEEDS_MS) {
         throw new Error('Atrium was busy with other mail. Nothing was done; try again in a moment.')
       }
+      // Both tries write the same mail, so what was there before the first one counts.
+      let drafts: Helper['drafts']
       for (let careful = false; ; careful = true) {
         const helper = await this.openHelper(box)
         Object.assign(helper, { pressedSend: false, isOut: false, looksOut: undefined, careful })
+        helper.drafts = drafts
         let ok = false
         try {
           const result = await new MailJob(box, helper, until).run(job)
@@ -1131,6 +1143,7 @@ export class MailWeb {
           // Before Send nothing can go out twice, and in a new page it mostly works.
           const again = job.action === 'send' && !careful && !(error instanceof Final)
           if (!again || !net.isOnline() || until - Date.now() < AGAIN_NEEDS_MS) throw error
+          drafts = helper.drafts
         } finally {
           this.restHelper(helper, ok)
         }
