@@ -71,13 +71,16 @@ func (s *Service) tellMail(boxID string) {
 		topic = "mail:" + w.list[0].ID
 	}
 	ids = w.unread()
-	s.tellsMail(topic, ids)
+	batch := s.tellsMail(topic, ids)
 	if len(w.list) == 1 {
 		ids = nil // it is in the topic
 	}
 	s.toAll(ctx, devices, func(d Device) []note {
 		n := w.note(d.Preview, wordsIn(d.Lang))
 		n.Mail, n.IDs = topic, ids
+		if d.Reads && !d.takesReads() {
+			n.Batch = batch
+		}
 		return []note{n}
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 )
 
 func TestReadingTakesTheNotificationAway(t *testing.T) {
@@ -195,4 +196,39 @@ func TestTheIdsOfMailGoBeforeItsText(t *testing.T) {
 	if err != nil || len(plain) > maxPlain || strings.Contains(string(plain), "aaa") || !strings.Contains(string(plain), "Ann, Bob") {
 		t.Errorf("%d bytes: %s, %v", len(plain), plain, err)
 	}
+}
+
+// An iPhone may get no message that shows nothing, so mail that was read goes with the next one.
+func TestAnIPhoneHearsOfReadMailWithTheNext(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		read := map[string]bool{}
+		w.Unread = unreadBut(read)
+		d := w.phone.device("phone", true)
+		d.Endpoint, d.Mail, d.Reads = "https://web.push.apple.com/a", true, true
+		w.add(d)
+		mail := func(id string, count int) note {
+			t.Helper()
+			w.Mail("b1", "", []Letter{{ID: id, From: "Ann", Subject: "Plan", Unread: true}})
+			time.Sleep(time.Minute)
+			synctest.Wait()
+			got := w.phone.notes()
+			if len(got) != count {
+				t.Fatalf("got %d messages, not %d: %+v", len(got), count, got)
+			}
+			return got[count-1]
+		}
+		a := mail("a", 1)
+		b := mail("b", 2)
+		if a.Batch == 0 || a.Batch == b.Batch || len(b.Cleared) > 0 {
+			t.Errorf("nothing was read yet: %+v, %+v", a, b)
+		}
+		read["a"] = true
+		w.MailChanged()
+		time.Sleep(time.Minute)
+		// Only the one that was read, and nothing came by itself.
+		if c := mail("c", 3); !slices.Equal(c.Cleared, []int64{a.Batch}) {
+			t.Errorf("cleared %v, not %d", c.Cleared, a.Batch)
+		}
+	})
 }

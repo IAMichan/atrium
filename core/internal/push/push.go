@@ -124,7 +124,8 @@ type note struct {
 	Photo string `json:"photo,omitempty"`
 	// Read takes the notifications of the chat or mail away; there is nothing to show then.
 	Read bool `json:"read,omitempty"`
-	// Batch stays the same for all messages of a chat until it is read.
+	// Batch stays the same for all messages of a chat until it is read. One of mail has its own, for a
+	// browser that hears of it with Cleared.
 	Batch int64 `json:"batch,omitempty"`
 	// Cleared tells browsers that cannot take a read on its own which batches can go.
 	Cleared []int64 `json:"cleared,omitempty"`
@@ -679,7 +680,7 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 	if !n.Read && d.Reads {
 		withReads := !d.takesReads()
 		s.mu.Lock()
-		read := n.Batch != 0 && s.told[n.Chat] != n.Batch
+		read := n.Batch != 0 && n.Chat != "" && s.told[n.Chat] != n.Batch
 		if withReads {
 			n.Cleared = slices.Clone(s.cleared)
 		}
