@@ -322,7 +322,7 @@ func (m *Manager) markLostFiles(ctx context.Context, nb *netBridge) {
 	marked := 0
 	// WhatsApp can send any file again, see reviveLostFiles.
 	if nb.network != "whatsapp" {
-		marked, err = m.changeFiles(ctx, nb.network, m.lostMark, m.store.SetAttachmentsQuietly)
+		marked, err = m.changeFiles(ctx, nb.network, m.lostMark(nb.mx.later), m.store.SetAttachmentsQuietly)
 		if err != nil {
 			m.log.Warn().Err(err).Msg("Could not look for lost files")
 		}
@@ -374,20 +374,23 @@ func (m *Manager) foundMark(_ string, a *model.Attachment) bool {
 	return true
 }
 
-// lostMark brings the mark of one file up to date, at the start.
-func (m *Manager) lostMark(network string, a *model.Attachment) bool {
-	switch {
-	case m.foundMark(network, a):
-	case (isPage(a.RetryRef) || isSpared(a.RetryRef)) && a.State == model.MediaQueued:
-		a.State = model.MediaOnDemand // Atrium stopped while it was being fetched
-	case a.ID == "" || a.State != "" || !m.media.Lost(a.ID):
-		return false
-	case pageNetworks[network]:
-		a.State, a.RetryRef = model.MediaOnDemand, pagePrefix+a.ID
-	default:
-		a.State = model.MediaGone
+// lostMark brings the mark of one file up to date, at the start. Someone may ask for a file meanwhile:
+// that one is on its way and stays so.
+func (m *Manager) lostMark(q *laterQueue) func(string, *model.Attachment) bool {
+	return func(network string, a *model.Attachment) bool {
+		switch {
+		case m.foundMark(network, a):
+		case (isPage(a.RetryRef) || isSpared(a.RetryRef)) && a.State == model.MediaQueued && !q.wasAsked(a.RetryRef):
+			a.State = model.MediaOnDemand // Atrium stopped while it was being fetched
+		case a.ID == "" || a.State != "" || !m.media.Lost(a.ID):
+			return false
+		case pageNetworks[network]:
+			a.State, a.RetryRef = model.MediaOnDemand, pagePrefix+a.ID
+		default:
+			a.State = model.MediaGone
+		}
+		return true
 	}
-	return true
 }
 
 // askPage fetches a lost file, or one that waits (see sparing.go), because a person looks at it.
@@ -399,6 +402,7 @@ func (m *Manager) askPage(ctx context.Context, msg *model.Message, a model.Attac
 	if err != nil {
 		return nil, err
 	}
+	nb.mx.later.ask(a.RetryRef)
 	a.State, a.Why = model.MediaQueued, ""
 	out, err := m.store.ReplaceAttachment(ctx, msg.ID, a.RetryRef, a)
 	if err == nil {

@@ -102,6 +102,7 @@ type laterQueue struct {
 	first []string        // message IDs a person asked for
 	tries map[string]int  // by address
 	again map[string]bool // failed before, and a person asked once more
+	asked map[string]bool // files of a page of history that a person asked for since the start
 
 	listening atomic.Bool // for a phone that did not answer, see whenPhoneIsBack
 	missed    atomic.Bool // it did not answer once more after that
@@ -113,7 +114,7 @@ type laterQueue struct {
 }
 
 func newLaterQueue() *laterQueue {
-	return &laterQueue{wake: make(chan struct{}, 1), tries: map[string]int{}, again: map[string]bool{}, better: make(chan struct{}, laterAtOnce)}
+	return &laterQueue{wake: make(chan struct{}, 1), tries: map[string]int{}, again: map[string]bool{}, asked: map[string]bool{}, better: make(chan struct{}, laterAtOnce)}
 }
 
 func (q *laterQueue) kick(messageID string) {
@@ -126,6 +127,19 @@ func (q *laterQueue) kick(messageID string) {
 	case q.wake <- struct{}{}:
 	default:
 	}
+}
+
+// ask notes that a person asked for a file of a page of history, before the file says so itself.
+func (q *laterQueue) ask(ref string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.asked[ref] = true
+}
+
+func (q *laterQueue) wasAsked(ref string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.asked[ref]
 }
 
 func (q *laterQueue) takeFirst() []string {
