@@ -50,6 +50,11 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 	wa.Client.AddEventHandler(c.m.noteFile)
 	c.m.hearWhatsAppCalls(login, wa)
 	wa.Client.AddEventHandler(func(evt any) {
+		if msg, ok := evt.(*events.Message); ok {
+			c.m.hearPin(login, wa, msg)
+		}
+	})
+	wa.Client.AddEventHandler(func(evt any) {
 		r, ok := evt.(*events.Receipt)
 		if !ok {
 			return

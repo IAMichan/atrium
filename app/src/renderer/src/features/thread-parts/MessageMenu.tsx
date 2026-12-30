@@ -18,6 +18,8 @@ import {
   MessagesSquare,
   MoreHorizontal,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   Reply,
   RotateCcw,
@@ -34,14 +36,22 @@ import { removePast } from '@/store/reducers'
 import { useStore } from '@/store'
 import { favouritesIn } from '@/lib/prefs'
 import { canReplyPrivately, replyPrivately, useAiReady } from '../chatActions'
-import { allows, copyMessage, isSettled, runAction } from '../messageActions'
+import {
+  allows,
+  canPin,
+  copyMessage,
+  isSettled,
+  PIN_TIMES,
+  pinMessage,
+  runAction,
+} from '../messageActions'
 import { Floating, type Anchor } from './Floating'
 import { MenuPreview } from './MenuPreview'
 import { mailMessage } from '../mail/share'
 import { copyPicture, isPicture, saveAttachments } from './save'
 import { isViewOnce } from './ViewOnce'
 
-export type MenuMode = 'menu' | 'more' | 'react'
+export type MenuMode = 'menu' | 'more' | 'react' | 'pin'
 
 export interface MenuState {
   anchor: Anchor
@@ -234,6 +244,24 @@ export function MessageMenu({
     })
   }
 
+  if (canPin(message, caps)) {
+    if (message.pinned_at)
+      add('unpin', <PinOff size={15} />, 'Unpin in this chat', () => void pinMessage(message))
+    else
+      items.push(
+        <button
+          key="pin"
+          type="button"
+          role="menuitem"
+          className="menu-item"
+          onClick={() => onMode('pin')}
+        >
+          <Pin size={15} /> <span className="truncate">Pin in this chat</span>
+          <ChevronRight size={14} className="menu-more" aria-hidden="true" />
+        </button>,
+      )
+  }
+
   if (privately && settled) {
     addMore(
       'privately',
@@ -311,10 +339,11 @@ export function MessageMenu({
     )
   }
 
-  if (state.mode === 'more') {
+  if (state.mode === 'more' || state.mode === 'pin') {
+    const pin = state.mode === 'pin'
     return (
       <Floating
-        key="more"
+        key={state.mode}
         anchor={state.anchor}
         label="Message actions"
         className="float-menu"
@@ -328,9 +357,19 @@ export function MessageMenu({
             className="menu-item menu-back"
             onClick={() => onMode('menu')}
           >
-            <ChevronLeft size={15} aria-hidden="true" /> <span>More</span>
+            <ChevronLeft size={15} aria-hidden="true" />{' '}
+            <span>{pin ? 'Pin in this chat' : 'More'}</span>
           </button>
-          {rest}
+          {pin
+            ? PIN_TIMES.map(({ seconds, label }) =>
+                button(
+                  `pin-${seconds}`,
+                  <Pin size={15} />,
+                  label,
+                  () => void pinMessage(message, seconds),
+                ),
+              )
+            : rest}
         </div>
       </Floating>
     )

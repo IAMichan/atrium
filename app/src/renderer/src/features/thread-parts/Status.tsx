@@ -1,4 +1,4 @@
-import { Check, CheckCheck, CircleAlert, Clock } from 'lucide-react'
+import { Check, CheckCheck, CircleAlert, Clock, Pin } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
 import type { Message, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -141,6 +141,9 @@ export function MetaLine({
   const group = seenBy && seenBy.length > 0
   return (
     <span className="msg-meta">
+      {message.pinned_at && (
+        <Pin size={11} className="meta-pin" role="img" aria-label="Pinned in this chat" />
+      )}
       {showTime && <span className="meta-time">{time}</span>}
       {state && !group && (
         <button type="button" className={`state ${state}`} onClick={() => showInfo(message)}>

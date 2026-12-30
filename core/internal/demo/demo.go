@@ -47,6 +47,7 @@ type line struct {
 	contact            *model.ContactCard  // a shared contact
 	once               bool                // can be opened once, on the phone
 	call               *model.CallRecord
+	pin                bool // pinned for everyone
 }
 
 type chat struct {
@@ -156,7 +157,7 @@ var chats = []chat{
 		{ago: 18 * min, from: "sl-priya", text: "@alex any last thoughts?"},
 	}, labels: []string{"work"}},
 	{network: "whatsapp", kind: "group", title: "Sunday football", community: "Riverside Sports Club", unread: 11, muted: true, avatar: true, lines: []line{
-		{ago: 7 * hr, from: "wa-tom", text: "Who's in for Sunday 10:00?"},
+		{ago: 7 * hr, from: "wa-tom", text: "Who's in for Sunday 10:00?", pin: true},
 		{ago: 6*hr + 50*min, from: "wa-lisa", text: "Me! And I can bring one extra"},
 		{ago: 6 * hr, text: "In 🙋"},
 		{ago: 1*hr + 10*min, from: "wa-tom", text: "That makes nine, one more and we have two teams"},
@@ -481,6 +482,11 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 		}
 		if l.was != "" {
 			if _, err = s.store.EditMessage(ctx, ids[j], l.text, "", n.Timestamp+90_000); err != nil {
+				return err
+			}
+		}
+		if l.pin {
+			if err = s.store.SetPin(ctx, ids[j], n.Timestamp, now.Add(7*day).UnixMilli(), true); err != nil {
 				return err
 			}
 		}

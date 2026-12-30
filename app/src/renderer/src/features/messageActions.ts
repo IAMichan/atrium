@@ -12,8 +12,10 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { Attachment, ChatCapabilities, Message } from '@/api/types'
+import { getClient } from '@/api/session'
 import { T3Icon } from '@/components/T3Icon'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
+import { bridgeError } from '@/lib/ai'
 import type { HotkeyId } from '@/lib/hotkeys'
 import type { MessageAction } from '@/lib/quick'
 import { useStore } from '@/store'
@@ -83,6 +85,32 @@ export function allows(
       return me && !!caps?.delete && !tooLate(m, caps.delete_seconds)
     case 't3':
       return !!where.t3 && !once
+  }
+}
+
+/** Whether it can be pinned for everyone in the chat, or a pin taken away. */
+export const canPin = (m: Message, caps: ChatCapabilities | undefined): boolean =>
+  !!caps?.pin && !m.deleted && isSettled(m) && !m.call && m.kind !== 'notice' && !isSecret(m)
+
+const DAY = 86_400
+/** How long a pin can stay, as WhatsApp has it. */
+export const PIN_TIMES: { seconds: number; label: string }[] = [
+  { seconds: DAY, label: 'For 24 hours' },
+  { seconds: 7 * DAY, label: 'For 7 days' },
+  { seconds: 30 * DAY, label: 'For 30 days' },
+]
+
+/** Pins a message for everyone in its chat; without a time the pin goes away. */
+export async function pinMessage(m: Message, seconds?: number): Promise<void> {
+  const { showToast } = useStore.getState()
+  try {
+    if (seconds) await getClient().pinMessage(m.id, seconds)
+    else await getClient().unpinMessage(m.id)
+    showToast(seconds ? 'Pinned for everyone in this chat' : 'No longer pinned', { tone: 'done' })
+  } catch (e) {
+    showToast(bridgeError(e, seconds ? 'Could not pin this message' : 'Could not unpin it'), {
+      tone: 'error',
+    })
   }
 }
 

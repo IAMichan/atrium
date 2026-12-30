@@ -50,6 +50,7 @@ import { useMembers } from './members'
 import { AccountIcon } from './AccountIcon'
 import { ChatMenu } from './RowMenu'
 import { LockedAway } from './lock/UnlockChats'
+import { PinnedBar } from './thread-parts/PinnedBar'
 import { LookAround } from './Sample'
 import { Sheet } from './Sheet'
 import { SidePanelHost } from './SidePanel'
@@ -258,6 +259,7 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
         />
       )}
       <Notices accountId={target?.account_id} />
+      <PinnedBar chats={shown.chats} />
       <div className="thread-body">
         <div className="thread-messages" ref={setStage}>
           <Timeline

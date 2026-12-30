@@ -161,6 +161,8 @@ export interface ChatCapabilities {
   /** Atrium can call here. An older core does not say. */
   call?: boolean
   video_call?: boolean
+  /** A message can be pinned for everyone. */
+  pin?: boolean
 }
 
 export interface SharedCounts {
@@ -703,6 +705,8 @@ export interface Message {
   thread_root?: string
   thread_count?: number
   bookmarked_at?: number
+  /** Pinned in the chat, for everyone. */
+  pinned_at?: number
   chat_title?: string
   /** What a rule or a word says about the notification; only on a message that just came in. */
   alert?: MessageAlert

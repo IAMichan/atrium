@@ -431,7 +431,8 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   ]
   const who = me ? 'You' : m.sender.name
   const timeUnder = lastInGroup && timeBelow
-  const showMeta = timeUnder || !!m.bookmarked_at || (seenBy?.length ?? 0) > 0 || showStatus
+  const showMeta =
+    timeUnder || !!m.pinned_at || !!m.bookmarked_at || (seenBy?.length ?? 0) > 0 || showStatus
 
   return (
     <div

@@ -155,6 +155,8 @@ type ChatCapabilities struct {
 	DeleteForBoth bool `json:"delete_for_both,omitempty"`
 	// JoinRequests is true when admins can let people in who asked to join.
 	JoinRequests bool `json:"join_requests,omitempty"`
+	// Pin is true when a message can be pinned for everyone in the chat.
+	Pin bool `json:"pin,omitempty"`
 	// Meeting is true when a link to a new online meeting can be made here.
 	Meeting bool `json:"meeting,omitempty"`
 	// Call and VideoCall say that Atrium itself can call here: the other person, or the group.
@@ -758,6 +760,8 @@ type Message struct {
 	Agent bool `json:"agent,omitempty"`
 	// Contacts are the cards of a shared contact message.
 	Contacts []ContactCard `json:"contacts,omitempty"`
+	// PinnedAt is when the message was pinned for everyone in the chat, 0 when it is not.
+	PinnedAt int64 `json:"pinned_at,omitempty"`
 	// Buttons are what a bot put under its message.
 	Buttons []Button `json:"buttons,omitempty"`
 	// Invite is the invitation to a group that the message is.

@@ -110,6 +110,8 @@ type Backend interface {
 	AnswerJoinRequest(ctx context.Context, chat *model.Chat, personID string, accept bool) error
 	// MakeMeeting makes an online meeting and gives the link to join it.
 	MakeMeeting(ctx context.Context, accountID, subject string) (string, error)
+	// PinMessage pins a message for everyone in the chat, for so long; with 0 it is not pinned any more.
+	PinMessage(ctx context.Context, chat *model.Chat, msg *model.Message, stay time.Duration) error
 	// LookAtInvite tells what a link leads to, without joining.
 	LookAtInvite(ctx context.Context, accountID, link string) (*model.Invite, error)
 	// Join joins the group or channel of a link.
@@ -312,6 +314,7 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/chats/{id}/block", s.block)
 	route("POST /v1/chats/{id}/disappearing", s.disappearing)
 	route("POST /v1/chats/{id}/polls", s.sendPoll)
+	route("GET /v1/chats/{id}/pins", s.pins)
 	route("POST /v1/chats/{id}/location", s.sendLocation)
 	route("GET /v1/places", s.findPlaces)
 	route("POST /v1/chats/{id}/contacts", s.sendContacts)
@@ -347,6 +350,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/messages/{id}/forward", s.forward)
 	route("PUT /v1/messages/{id}/bookmark", s.bookmark)
 	route("DELETE /v1/messages/{id}/bookmark", s.bookmark)
+	route("PUT /v1/messages/{id}/pin", s.pin)
+	route("DELETE /v1/messages/{id}/pin", s.unpin)
 	route("GET /v1/bookmarks", s.bookmarks)
 	route("POST /v1/statuses/refresh", s.refreshStatuses)
 	route("GET /v1/statuses/seen", s.statusSeen)
