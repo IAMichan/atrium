@@ -21,6 +21,9 @@ const (
 	maxSecretLine = 200
 	// maxSecretPeople is how many people of a group the app gets. Those who can get secrets come first.
 	maxSecretPeople = 200
+
+	sealedLine = "Secret message. Only Atrium can open it."
+	askLine    = "I want to share a secret with you. Open this chat in Atrium to allow it."
 )
 
 func (s *Server) secretRoutes(all func(string, handlerFunc)) {
@@ -35,6 +38,9 @@ func (s *Server) secretRoutes(all func(string, handlerFunc)) {
 	route("GET /v1/chats/{id}/secrets", s.chatSecrets)
 	route("POST /v1/chats/{id}/secrets", s.sendSecret)
 	route("POST /v1/chats/{id}/secrets/key", s.sendSecretKey)
+	route("POST /v1/chats/{id}/secrets/waiting", s.waitSecret)
+	route("POST /v1/messages/{id}/secret/waiting", s.retryWaitingSecrets)
+	route("DELETE /v1/messages/{id}/secret/waiting", s.cancelWaitingSecrets)
 	route("PUT /v1/chats/{id}/secrets/people/{person}", s.trustSecretKey)
 	route("POST /v1/messages/{id}/secret", s.openSecret)
 }
@@ -164,8 +170,11 @@ func (s *Server) chatSecrets(_ http.ResponseWriter, r *http.Request) (any, error
 			ready++
 		}
 	}
+	if secretCanWait(chat) {
+		ready = 2 // also for who has no key yet
+	}
 	room := secret.Room(textLimit(chat, maxSecretLine+1), min(ready, secret.MaxPeople))
-	return model.ChatSecrets{People: people, Shared: shared, Room: room}, nil
+	return model.ChatSecrets{People: people, Shared: shared, Room: room, CanWait: secretCanWait(chat)}, nil
 }
 
 // textLimit is how many characters a message can have besides so many others, 0 for no limit.
@@ -234,7 +243,7 @@ func (s *Server) sendSecret(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 		to = append(to, key)
 	}
-	line, err := secretLine(in.Line, "Secret message. Only Atrium can open it.")
+	line, err := secretLine(in.Line, sealedLine)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +254,7 @@ func (s *Server) sendSecret(w http.ResponseWriter, r *http.Request) (any, error)
 	return s.sendSealed(r, chat, in.outgoing, line+"\n"+sealed)
 }
 
-func (s *Server) sendSealed(r *http.Request, chat *model.Chat, in outgoing, text string) (any, error) {
+func (s *Server) sendSealed(r *http.Request, chat *model.Chat, in outgoing, text string) (*model.Message, error) {
 	in.Agent, in.LinkCard, in.Mentions = false, false, nil
 	out, err := s.check(r, chat, in, text)
 	if err != nil {
@@ -277,7 +286,7 @@ func (s *Server) sendSecretKey(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	otherwise := "You can send me secrets with Atrium now."
 	if in.Ask {
-		otherwise = "I want to share a secret with you. Open this chat in Atrium to allow it."
+		otherwise = askLine
 	}
 	line, err := secretLine(in.Line, otherwise)
 	if err != nil {

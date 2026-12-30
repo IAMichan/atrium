@@ -61,6 +61,8 @@ type Store struct {
 	stats   yearCache
 	stories storyCache
 	keep    Keep // see deleted.go
+	// secretNews has something when a waiting secret may be able to go, see SecretNews.
+	secretNews chan struct{}
 
 	// judge holds the rules and words for new messages, nil when they have to be read again.
 	judge   atomic.Pointer[judging]
@@ -181,7 +183,7 @@ func OpenSealed(ctx context.Context, path string, hub *events.Hub, v *atrest.Vau
 	const readers = 4
 	r.SetMaxOpenConns(readers)
 	r.SetMaxIdleConns(readers)
-	s := &Store{w: w, r: r, hub: hub, path: path, v: v, journal: journal}
+	s := &Store{w: w, r: r, hub: hub, path: path, v: v, journal: journal, secretNews: make(chan struct{}, 1)}
 	// A message that was being sent when the program ended may or may not have gone out.
 	// It is never sent again by itself; the person decides (see ScheduledInterrupted).
 	_, _ = w.ExecContext(ctx, `UPDATE scheduled SET error = ? WHERE error = ?`, ScheduledInterrupted, ScheduledSending)
@@ -258,7 +260,8 @@ func (s *Store) Close() error {
 // is until when the status updates of each person were looked at (see statuses.go).
 //
 // secret_people has the public keys of people for secrets, when they sent them and whether the user
-// compared the code with them (see secrets.go).
+// compared the code with them (see secrets.go). secret_waiting has the secrets that go when somebody
+// gives their key, sealed, with the message that asked for it.
 //
 // chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
 // the chats where a person took that back. push_devices are the browsers that get notifications.
@@ -348,6 +351,14 @@ CREATE TABLE IF NOT EXISTS secret_people (
 	verified  INTEGER NOT NULL,
 	PRIMARY KEY (network, person_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS secret_waiting (
+	n          INTEGER PRIMARY KEY,
+	id         TEXT NOT NULL UNIQUE,
+	message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+	sealed     BLOB NOT NULL,
+	problem    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS secret_waiting_message ON secret_waiting(message_id);
 CREATE TABLE IF NOT EXISTS status_seen (
 	sender_id TEXT PRIMARY KEY,
 	seen_to   INTEGER NOT NULL

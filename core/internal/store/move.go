@@ -406,6 +406,7 @@ func dropIndexes(ctx context.Context, tx *sql.Tx) (done func(progress func(float
 var ErrTaken = errors.New("this network is connected there already")
 
 // MarkMoved says at the accounts of the networks that they work elsewhere now. Their chats stay.
+// Secrets that wait for a key are gone: they do not move along, and nothing is sent from here any more.
 func (s *Store) MarkMoved(ctx context.Context, networks []string, message string) error {
 	accounts, err := s.ListAccounts(ctx)
 	if err != nil {
@@ -414,6 +415,9 @@ func (s *Store) MarkMoved(ctx context.Context, networks []string, message string
 	for _, a := range accounts {
 		for _, n := range networks {
 			if a.Network == n {
+				if err = s.dropWaitingSecrets(ctx, a.ID); err != nil {
+					return err
+				}
 				if _, err = s.UpsertAccount(ctx, a.ID, AccountPatch{Network: n, State: model.StateLoggedOut, StateMessage: &message}); err != nil {
 					return err
 				}

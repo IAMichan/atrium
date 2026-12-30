@@ -50,7 +50,7 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 	bumps := map[string]*bump{}
 	var stored []NewMessage
 	var away []string // the files of messages that do not come in
-	total := 0
+	total, keys := 0, false
 	for _, n := range batch {
 		n.takeSecret()
 		if bumps[n.ChatID] == nil {
@@ -87,6 +87,7 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 			continue
 		}
 		total++
+		keys = keys || n.bringsKey()
 		b := bumps[n.ChatID]
 		b.activity = max(b.activity, n.Timestamp)
 		if n.Timestamp >= b.newest {
@@ -129,6 +130,9 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 	}
 	if err = tx.Commit(); err != nil {
 		return 0, err
+	}
+	if keys {
+		s.tellSecretNews()
 	}
 	if len(away) > 0 {
 		s.dropped(away)

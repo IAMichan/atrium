@@ -575,6 +575,9 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 	// The message is stored now, and storing it again does nothing. So whatever goes wrong from here
 	// on, the app has to hear of it.
 	ctx = context.WithoutCancel(ctx)
+	if n.bringsKey() {
+		s.tellSecretNews()
+	}
 	var undone error
 	if n.CountUnread && !n.IsMe && n.Kind != "system" {
 		undone = errors.Join(s.cancelOnReply(ctx, n.ChatID), s.cancelRemindersOnReply(ctx, n.ChatID))

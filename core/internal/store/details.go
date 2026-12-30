@@ -24,6 +24,9 @@ func (s *Store) loadDetails(ctx context.Context, db *sql.DB, msgs []*model.Messa
 	if err := s.loadPlays(ctx, db, msgs); err != nil {
 		return err
 	}
+	if err := s.loadWaitingSecrets(ctx, db, msgs); err != nil {
+		return err
+	}
 	for _, m := range msgs {
 		if m.Poll != nil {
 			if err := s.loadVotes(ctx, db, m); err != nil {

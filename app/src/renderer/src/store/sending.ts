@@ -20,6 +20,7 @@ type SendingActions = Pick<
   | 'sendContacts'
   | 'sendSecret'
   | 'sendSecretKey'
+  | 'waitSecret'
   | 'forward'
   | 'vote'
   | 'retrySend'
@@ -302,6 +303,15 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       const sent = await inOrder(chatId, () => getClient().sendSecret(chatId, body))
       followSend(chatId)
       accept(sent)
+    },
+
+    async waitSecret(chatId, text, ask, out = {}) {
+      const line = t('Secret message. Only Atrium can open it.')
+      const ask_line = t('I want to share a secret with you. Open this chat in Atrium to allow it.')
+      const body = { ...out, text, line, ask, ask_line, client_txn_id: newTxnId() }
+      const question = await inOrder(chatId, () => getClient().waitSecret(chatId, body))
+      if (ask) followSend(chatId)
+      accept(question)
     },
 
     async sendSecretKey(chatId, ask) {
