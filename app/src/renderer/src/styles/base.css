@@ -373,6 +373,20 @@ textarea::placeholder {
   border: 0;
 }
 
+/* As large as a logo, so that the capsule is as wide as with three. */
+.more-networks {
+  display: grid;
+  place-items: center;
+  width: calc(var(--badge) * var(--logo-scale, 1));
+  height: calc(var(--badge) * var(--logo-scale, 1));
+  color: var(--soft);
+  font-size: calc(var(--badge) * 0.78 * var(--logo-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+
 .net-badge {
   background: var(--tile);
   display: inline-flex;

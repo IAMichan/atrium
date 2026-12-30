@@ -1,5 +1,5 @@
 import { UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { NetworkID } from '@/api/types'
 import { getClient } from '@/api/session'
 import { avatarColor, initials } from '@/lib/colors'
@@ -81,7 +81,10 @@ export function usePhoto(
 
 export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: Props) {
   const { src, onError } = usePhoto(url, size)
-  const shown = networks?.slice(0, 3) ?? []
+  const all = networks ?? []
+  // There is room for three: from four on the last place says how many more there are.
+  const shown = all.length > 3 ? all.slice(0, 2) : all
+  const more = all.length - shown.length
   const shared = shown.length > 1
   const content = (
     <>
@@ -118,6 +121,14 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: P
               size={shared ? sharedBadgeSize(size) : badgeSize(size)}
             />
           ))}
+          {more > 0 && (
+            <span
+              className="more-networks"
+              style={{ '--badge': `${sharedBadgeSize(size)}px` } as CSSProperties}
+            >
+              +{more}
+            </span>
+          )}
         </span>
       )}
     </>
