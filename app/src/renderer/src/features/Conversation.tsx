@@ -18,7 +18,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCalls } from '@/calls'
 import { callChat } from '@/calls/text'
@@ -34,6 +40,7 @@ import { defaultChatId, photoOf, type Conversation as Convo } from '@/lib/merge'
 import { movedTo } from '@/lib/moved'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { privacyOf } from '@/lib/prefs'
+import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import { chatKey } from '@/store/conversations'
 import { isShutKey, mergeTimeline } from '@/store/selectors'
@@ -184,6 +191,18 @@ function NothingOpen() {
   )
 }
 
+/**
+ * A tap on the messages closes the on-screen keyboard: an iPhone leaves the focus in the field.
+ * With `onClick`, because without one Safari sends no click for a tap on plain text.
+ */
+function closeKeyboard(event: ReactMouseEvent<HTMLElement>): void {
+  const messages = event.currentTarget
+  const field = document.activeElement
+  // A menu of a message is elsewhere on the page, and a field between the messages keeps its focus.
+  if (!isTouch() || !messages.contains(event.target as Node) || messages.contains(field)) return
+  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) field.blur()
+}
+
 interface ThreadProps {
   conversation: Convo
   /** Chat shown on its own, or null for the merged timeline. */
@@ -261,7 +280,7 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
       <Notices accountId={target?.account_id} />
       <PinnedBar chats={shown.chats} />
       <div className="thread-body">
-        <div className="thread-messages" ref={setStage}>
+        <div className="thread-messages" ref={setStage} onClick={closeKeyboard}>
           <Timeline
             key={`${lane ?? 'all'}:${jumps}`}
             conversation={shown}
