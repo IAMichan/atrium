@@ -57,6 +57,7 @@ import type {
   Scheduled,
   SearchResult,
   SendMessageBody,
+  SharedCounts,
   SharedQuery,
   Space,
   Stats,
@@ -571,6 +572,9 @@ export function createHttpClient(
     /** Photos and videos, files or links of all chats, newest first. */
     shared: (query: SharedQuery) =>
       get<{ messages: Message[]; next_cursor: string }>('/v1/shared', { ...query }),
+    /** How much of each kind there is. */
+    sharedCounts: (query: Pick<SharedQuery, 'q' | 'network' | 'chat_ids'>) =>
+      get<SharedCounts>('/v1/shared/counts', { ...query }),
     pushKey: () => get<{ key: string }>('/v1/push').then((r) => r.key),
     pushDevice: (endpoint: string) =>
       post<{

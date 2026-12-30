@@ -1778,6 +1778,57 @@ details.sgroup > .srows {
   min-width: 0;
 }
 
+/* Files as a table where there is room, and otherwise one line each */
+.file-table {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container-type: inline-size;
+}
+
+.file-row > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-heads,
+.file-cell {
+  display: none;
+}
+
+@container (min-width: 720px) {
+  .file-row {
+    display: grid;
+    align-items: center;
+    gap: 16px;
+    grid-template-columns:
+      minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr)
+      88px 32px;
+  }
+
+  .file-heads {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  /* As far in as the files under it. */
+  .file-heads > :first-child {
+    padding-left: 4px;
+  }
+
+  .file-cell {
+    display: block;
+    color: var(--soft);
+    font-size: var(--fs-base);
+  }
+
+  .file-row :is(.files-from, .files-day) {
+    display: none;
+  }
+}
+
 .all-files-end {
   display: flex;
   align-items: center;

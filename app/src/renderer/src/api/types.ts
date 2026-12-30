@@ -163,6 +163,12 @@ export interface ChatCapabilities {
   video_call?: boolean
 }
 
+export interface SharedCounts {
+  media: number
+  files: number
+  links: number
+}
+
 /** A voice or video call that rings or goes on. */
 export interface Call {
   id: string

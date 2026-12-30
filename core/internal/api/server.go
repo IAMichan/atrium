@@ -376,6 +376,7 @@ func (s *Server) routes() *http.ServeMux {
 	route("GET /v1/alert-words", s.alertWords)
 	route("PUT /v1/alert-words", s.setAlertWords)
 	route("GET /v1/shared", s.shared)
+	route("GET /v1/shared/counts", s.sharedCounts)
 	route("GET /v1/reminders", s.listReminders)
 	route("PUT /v1/reminders/{id}", s.putReminder)
 	route("DELETE /v1/reminders/{id}", s.deleteReminder)

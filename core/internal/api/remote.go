@@ -158,6 +158,7 @@ var remoteRoutes = map[string]bool{
 	"GET /v1/alert-words":                        true,
 	"PUT /v1/alert-words":                        true,
 	"GET /v1/shared":                             true,
+	"GET /v1/shared/counts":                      true,
 	"GET /v1/push":                               true,
 	"PUT /v1/push/devices":                       true,
 	"POST /v1/push/devices/find":                 true,
