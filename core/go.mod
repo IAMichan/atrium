@@ -13,6 +13,7 @@ require (
 	github.com/imroc/req/v3 v3.57.0
 	github.com/purpshell/meowcaller v0.0.0-00010101000000-000000000000
 	github.com/rs/zerolog v1.35.1
+	github.com/slack-go/slack v0.24.0
 	github.com/teambition/rrule-go v1.8.2
 	github.com/zalando/go-keyring v0.2.9
 	go.mau.fi/mautrix-bluesky v0.2510.1-0.20261205211552-36d9fa307712
@@ -185,7 +186,6 @@ require (
 	github.com/rs/xid v1.6.0 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
-	github.com/slack-go/slack v0.24.0 // indirect
 	github.com/spaolacci/murmur3 v1.1.0 // indirect
 	github.com/tidwall/gjson v1.21.3 // indirect
 	github.com/tidwall/match v1.2.0 // indirect

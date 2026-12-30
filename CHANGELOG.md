@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **All your messages** on the Numbers page now gets everything from Slack: also the channels you are in and the answers in threads, which stayed out before. When Slack was complete already, press **Get them** once more. A free Slack workspace hides messages after 90 days, so what is older cannot come in.
 - Settings, Cloud and browser now starts with a map: what is in the Cloud and on each computer, with a line to your screen for everything that shows there. You switch chats and mail on and off in it, choose which computer stands beside the Cloud, see what is still needed, and in the app drag a mailbox or network to the Cloud. A line under your mailboxes in the browser says whether the mail of your computer is there too ([docs/web.md](docs/web.md#what-shows-where)).
 - WhatsApp voice messages you send now show when the other person played them. In groups, open Message info to see who listened and when.
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -140,7 +141,7 @@ func (m *Manager) historyStatus(ctx context.Context, h *historyImport) (model.Hi
 }
 
 func (m *Manager) countHistory(ctx context.Context, h *historyImport) (model.HistoryImport, error) {
-	st := model.HistoryImport{Network: h.conn.Network, Source: h.conn.historySource()}
+	st := model.HistoryImport{Network: h.conn.Network, Source: h.conn.historySource(), Channels: h.conn.HistoryChannels}
 	open, total, err := m.openChats(ctx, h)
 	if err != nil || total == 0 {
 		return st, err
@@ -156,7 +157,8 @@ func (m *Manager) countHistory(ctx context.Context, h *historyImport) (model.His
 // unfinishedChat is a chat that may have older messages than the ones here.
 type unfinishedChat struct {
 	store.HistoryChat
-	waiting int // how many are on this computer already, see waitingHere
+	waiting int  // how many are on this computer already, see waitingHere
+	channel bool // see isServerChannel
 }
 
 // openChats lists those of a network. total counts the complete ones too, and that is also a chat with
@@ -182,15 +184,19 @@ func (m *Manager) openChats(ctx context.Context, h *historyImport) (open []unfin
 	}
 	for _, chat := range chats {
 		room := rooms[chat.RoomID]
-		if room.channel {
+		if room.channel && !h.conn.HistoryChannels {
 			continue
 		}
 		total++
-		if n := waiting[chat.RoomID]; !chat.Ended && (room.asks || n > 0) {
-			open = append(open, unfinishedChat{chat, n})
+		n := waiting[chat.RoomID]
+		if older := !chat.Ended && (room.asks || n > 0); older || (h.conn.Threads != nil && !chat.Threads) {
+			open = append(open, unfinishedChat{chat, n, room.channel})
 		}
 	}
-	return open, total, nil
+	// The chats with people first: a channel can take days.
+	people := slices.DeleteFunc(slices.Clone(open), func(c unfinishedChat) bool { return c.channel })
+	channels := slices.DeleteFunc(open, func(c unfinishedChat) bool { return !c.channel })
+	return append(people, channels...), total, nil
 }
 
 type historyRoom struct {

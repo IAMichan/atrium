@@ -975,6 +975,8 @@ type HistoryImport struct {
 	AskPhone bool `json:"ask_phone,omitempty"`
 	// Chat is the title of the chat that is being read.
 	Chat string `json:"chat,omitempty"`
+	// Channels says that the channels of a workspace and the answers in threads count too.
+	Channels bool `json:"channels,omitempty"`
 }
 
 // HistoryImports is how far each network is. The one that asks the phone is on the outside too, where

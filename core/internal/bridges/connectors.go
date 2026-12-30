@@ -93,7 +93,7 @@ thread_backfill: {batch_count: 100, batch_delay: 3s, max_concurrent: 1}
 		New:   configured(func() bridgev2.NetworkConnector { return &messenger.MetaConnector{} }, "marketplace_space: false\ndisable_view_once: true\ne2ee_backfill: true\n"),
 	})
 	Register(Connector{
-		Network: "slack", Pace: workPace, HistoryPause: 3 * time.Second,
+		Network: "slack", Pace: workPace, HistoryPause: 3 * time.Second, HistoryChannels: true, Threads: slackThreads,
 		// The website first: with only an email address Slack often asks for a captcha.
 		Flows: []string{slack.LoginFlowIDAuthToken, slack.LoginFlowIDEmail},
 		New:   configured(func() bridgev2.NetworkConnector { return &slack.SlackConnector{} }, ""),

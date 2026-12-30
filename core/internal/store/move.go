@@ -82,6 +82,7 @@ func copyNetworks(ctx context.Context, tx *sql.Tx, networks []string, progress f
 		{table: "typed", where: ofChats, without: "id"},
 		{table: "looks", where: ofChats},
 		{table: "history_ends", where: ofChats},
+		{table: "thread_ends", where: ofChats},
 		{table: "removed_chats", where: ofChats},
 		{table: "chat_labels", where: ofChats},
 		{table: "reminders", where: ofChats, keep: true},
