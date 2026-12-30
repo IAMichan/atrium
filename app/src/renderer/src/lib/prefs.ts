@@ -73,7 +73,8 @@ export type CornerStyle = 'soft' | 'square'
 export type ChatBackground = 'none' | 'dots' | 'lines' | `photo-${string}`
 export type FontChoice = 'inter' | 'system' | 'readable'
 export type LogoSize = 'small' | 'normal' | 'large'
-export type LogoTone = 'quiet' | 'color'
+/** `letters` shows no logo of anybody: a letter for each network. */
+export type LogoTone = 'quiet' | 'color' | 'letters'
 export type ClockFormat = 'system' | '12' | '24'
 export type PanelSide = 'right' | 'left'
 

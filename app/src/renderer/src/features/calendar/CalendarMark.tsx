@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import type { Calendar, CalendarLogo } from '@/api/calendar'
 import type { CalendarService } from '@/lib/calendarSources'
 import { CALENDAR_LOGOS } from '@/lib/logos'
+import { useStore } from '@/store'
 import { LogoPicture } from '../mail/BoxMark'
 import { useCalendarColor } from './colors'
 
@@ -19,8 +20,9 @@ export function CalendarMark({
   service?: CalendarService
 }) {
   const color = useCalendarColor(calendar)
+  const letters = useStore((s) => s.prefs.logoTone === 'letters')
   if (logo) return <LogoPicture logo={logo.logo} dark={logo.logo_dark} size={SIZE} />
-  if (service) {
+  if (service && !letters) {
     const { tile, scale, paths } = CALENDAR_LOGOS[service]
     return (
       <span

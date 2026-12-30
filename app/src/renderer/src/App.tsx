@@ -40,6 +40,7 @@ import { ExtraPage } from './features/ExtraPage'
 import { Split } from './features/Split'
 import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
+import { isPhoneApp, tellPhone } from '@/web/phone'
 
 const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
 
@@ -233,6 +234,14 @@ function SystemHooks(): null {
     if (isWebVersion) {
       // On the icon of a page that was put on the home screen or in the taskbar.
       void navigator.setAppBadge?.(unread).catch(() => undefined)
+      tellPhone('badge', { count: unread })
+      if (!isPhoneApp()) return
+      // The app counts on by itself while the page sleeps, so it starts from what is right.
+      const leave = (): void => {
+        if (document.hidden && useStore.getState().streamOpen) tellPhone('badge', { count: unread })
+      }
+      document.addEventListener('visibilitychange', leave)
+      return () => document.removeEventListener('visibilitychange', leave)
     } else window.atrium?.setBadgeCount(unread)
   }, [unread, main])
 

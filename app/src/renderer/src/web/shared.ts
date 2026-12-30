@@ -1,10 +1,11 @@
 import { openShared, whenLoaded } from '@/lib/sharedIn'
 import { useStore } from '@/store'
+import { followPhone, isPhoneApp, takePhoneShared, tellPhone } from './phone'
 
 // What a person shares to Atrium in the browser. Installed on Android or with Edge on Windows it is
 // in the share menu (share_target in vite.browser.config.mts): sw.js keeps what came in until the
 // page takes it here. An iPhone has no such thing for web apps, so there a shortcut copies it and
-// opens the page with #paste.
+// opens the page with #paste. The app for iPhone and iPad is in the share menu, and gives it here.
 
 /** sw.js knows this name too. */
 const SHARED = 'atrium-shared'
@@ -53,6 +54,11 @@ async function take(): Promise<void> {
   openShared({ files, text })
 }
 
+async function takeFromPhone(): Promise<void> {
+  const shared = await takePhoneShared()
+  if (shared) openShared(shared)
+}
+
 function paste(): void {
   if (location.hash !== PASTE) return
   history.replaceState(history.state, '', location.pathname)
@@ -61,14 +67,22 @@ function paste(): void {
 
 export function followShared(): () => void {
   take().catch(() => undefined)
+  const fromPhone = (): void => void takeFromPhone().catch(() => undefined)
+  const stopPhone = followPhone({ shared: fromPhone })
+  if (isPhoneApp()) fromPhone()
   paste()
   window.addEventListener('hashchange', paste)
-  return () => window.removeEventListener('hashchange', paste)
+  return () => {
+    stopPhone()
+    window.removeEventListener('hashchange', paste)
+  }
 }
 
 /** For who signs out before choosing a chat. */
-export const forgetShared = (): Promise<unknown> =>
-  'caches' in window ? caches.delete(SHARED).catch(() => false) : Promise.resolve()
+export const forgetShared = (): Promise<unknown> => {
+  tellPhone('shared-drop')
+  return 'caches' in window ? caches.delete(SHARED).catch(() => false) : Promise.resolve()
+}
 
 /** What is on the clipboard. Has to follow a click: the browser asks the person. */
 export async function readClipboard(): Promise<{ files: File[]; text: string }> {

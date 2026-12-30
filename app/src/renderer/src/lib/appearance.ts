@@ -129,7 +129,7 @@ export function lookOf(prefs: Partial<Prefs>): Look {
     emojiStyle: pick(prefs.emojiStyle, EMOJI_CHOICES, 'system'),
     avatars: prefs.showAvatars !== false,
     logos: pick(prefs.logoSize, ['small', 'normal', 'large'], 'normal'),
-    logoTone: pick(prefs.logoTone, ['quiet', 'color'], 'color'),
+    logoTone: pick(prefs.logoTone, ['quiet', 'color', 'letters'], 'color'),
     clock: pick(prefs.clock, ['system', '12', '24'], 'system'),
     inboxWidth: Number.isFinite(width)
       ? Math.min(INBOX_WIDTH.max, Math.max(INBOX_WIDTH.min, Math.round(width)))

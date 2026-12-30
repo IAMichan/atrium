@@ -32,6 +32,7 @@ jobs:
       app: ${{ steps.diff.outputs.app }}
       smoke: ${{ steps.diff.outputs.smoke }}
       image: ${{ steps.diff.outputs.image }}
+      ios: ${{ steps.diff.outputs.ios }}
       installers: ${{ steps.diff.outputs.installers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -393,10 +394,40 @@ jobs:
           docker stop sync
           test "$(docker inspect -f '{{.State.ExitCode}}' sync)" = 0
 
+  # The app for iPhone and iPad (docs/ios.md). Nothing is signed or uploaded here.
+  ios:
+    name: iPhone and iPad
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the project
+        run: |
+          brew install xcodegen
+          xcodegen
+      - name: Test it in a simulator
+        run: |
+          phone="$(xcrun simctl list devices available -j | jq -r \
+            '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')"
+          xcodebuild test -project Atrium.xcodeproj -scheme Atrium \
+            -destination "platform=iOS Simulator,id=$phone" CODE_SIGN_IDENTITY=-
+      # The store takes this one: without the parts that are only there to try things.
+      - name: Build it as for the store
+        run: |
+          xcodebuild build -project Atrium.xcodeproj -scheme Atrium -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, workflows, core, cross, app, smoke, image, installers]
+    needs: [changes, workflows, core, cross, app, smoke, image, ios, installers]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

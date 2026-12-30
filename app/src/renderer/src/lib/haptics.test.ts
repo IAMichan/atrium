@@ -74,3 +74,19 @@ describe('haptics', () => {
     expect(stopped({})).toBe(false)
   })
 })
+
+it('lets the app for iPhone tick', () => {
+  const postMessage = vi.fn(() => Promise.resolve(null))
+  device({ userAgent: 'iPhone' }, true)
+  vi.stubGlobal('window', {
+    atriumPhone: { permission: 'default' },
+    webkit: { messageHandlers: { atrium: { postMessage } } },
+  })
+  haptic()
+  hapticError()
+  hapticOnRelease()
+  expect(postMessage.mock.calls).toEqual([
+    [{ ask: 'haptic', error: false }],
+    [{ ask: 'haptic', error: true }],
+  ])
+})

@@ -44,7 +44,12 @@ export function openNotifiedChat(id: string): void {
   const open = (): void => {
     const s = useStore.getState()
     // Somebody who opened another chat in the meantime stays there.
-    if (s.activeKey === before) s.openChat(id)
+    if (s.activeKey !== before) return
+    // What lies over the chat goes, but not a window that somebody may have written in.
+    s.setPaletteOpen(false)
+    s.setLightbox(null)
+    if (s.dialog?.type === 'new-chat') s.closeDialog()
+    s.openChat(id)
   }
   const failed = (): void =>
     useStore.getState().showToast('Could not open this chat', { tone: 'error' })

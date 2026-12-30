@@ -1,12 +1,13 @@
 import { isWebVersion } from '@/lib/web'
 import { isAppleTouch } from '@/web/installed'
+import { isPhoneApp } from '@/web/phone'
 import { PASTE } from '@/web/shared'
 import { copyText } from '../messageActions'
 import { Group, Row } from './kit'
 
 /** How Atrium gets in the share menu of this phone or computer. */
 export function ShareSettings() {
-  if (isWebVersion && isAppleTouch()) return <IPhone />
+  if (isWebVersion && isAppleTouch() && !isPhoneApp()) return <IPhone />
   const hint = hintHere()
   if (!hint) return null
   return (
@@ -17,6 +18,8 @@ export function ShareSettings() {
 }
 
 function hintHere(): string | null {
+  if (isPhoneApp())
+    return 'Press Share and choose Atrium. Not there? Press More at the end of the row with apps and turn it on.'
   if (isWebVersion)
     return 'Install Atrium from the menu of your browser. It is then in the share menu, on Android with Chrome and on Windows with Edge.'
   if (window.atrium?.platform === 'darwin')

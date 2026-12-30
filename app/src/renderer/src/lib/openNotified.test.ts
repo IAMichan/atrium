@@ -22,6 +22,9 @@ const set = (patch: object): void => {
 }
 const openChat = vi.fn()
 const showToast = vi.fn()
+const closeDialog = vi.fn()
+const setPaletteOpen = vi.fn()
+const setLightbox = vi.fn()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -35,6 +38,9 @@ beforeEach(() => {
     copied: null,
     openChat,
     showToast,
+    closeDialog,
+    setPaletteOpen,
+    setLightbox,
     adoptChats: (list: { id: string }[]) =>
       set({
         chats: {
@@ -51,6 +57,17 @@ describe('the chat of a notification', () => {
     openNotifiedChat('here')
     expect(openChat).toHaveBeenCalledExactlyOnceWith('here')
     expect(chat).not.toHaveBeenCalled()
+  })
+
+  it('does not open behind the search or a new chat, and keeps a window with something in it', () => {
+    set({ dialog: { type: 'new-chat' } })
+    openNotifiedChat('here')
+    expect(setPaletteOpen).toHaveBeenCalledWith(false)
+    expect(setLightbox).toHaveBeenCalledWith(null)
+    expect(closeDialog).toHaveBeenCalledOnce()
+    set({ dialog: { type: 'schedule' } })
+    openNotifiedChat('here')
+    expect(closeDialog).toHaveBeenCalledOnce()
   })
 
   it('is fetched when the window does not have it', async () => {

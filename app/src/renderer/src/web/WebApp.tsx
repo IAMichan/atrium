@@ -54,6 +54,9 @@ import {
 } from './session'
 import { Tunnel } from './tunnel'
 import { followTheme, isInstalled } from './installed'
+import { isPhoneApp } from './phone'
+import { followBar } from './phoneBar'
+import { followRecents, forgetRecents } from './phoneRecents'
 import { followKeyboard } from './viewport'
 
 /** Only for who is not signed in, so nobody else waits for it. Without it there is still a way in. */
@@ -89,15 +92,18 @@ export function WebApp() {
   }, [offer])
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
+  useEffect(followBar, [])
   useEffect(forgetOldShared, [])
   useEffect(() => (isPane ? undefined : solo ? followMainWindow() : watchWebUpdate()), [solo])
   useEffect(() => (main ? followBackButton() : undefined), [main])
   useEffect(() => (main ? followNotifications() : undefined), [main])
   useEffect(() => (main ? followShared() : undefined), [main])
+  useEffect(() => (main ? followRecents() : undefined), [main])
   useEffect(() => (main ? followAhead() : undefined), [main])
   useEffect(() => (main ? followMoved(picked.current) : undefined), [main])
   useEffect(() => {
     if (session) leaveDoor()
+    else forgetRecents()
   }, [session])
   if (ready) return <App />
   if (!session && !signingIn && !solo)
@@ -119,7 +125,7 @@ export function WebApp() {
       <main className={arcade ? 'web-gate split' : 'web-gate'}>
         <div className="web-pane scroll">
           <h1 className="web-brand">
-            {session ? (
+            {session || isPhoneApp() ? (
               <>
                 <AppLogo size={32} />
                 Atrium
@@ -246,6 +252,9 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
           instead={passkey}
           onEmail={info.method === 'infaris' ? () => setEmail(true) : undefined}
         />
+      )}
+      {isPhoneApp() && (
+        <p className="auth-switch">No account yet? You make one in Atrium on your computer.</p>
       )}
       {info.moved && <OtherAddress {...info.moved} />}
     </>

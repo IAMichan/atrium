@@ -307,7 +307,12 @@ const APP: Record<AppName, Setting<any>> = {
   },
   showAvatars: onOff('Show pictures of people.'),
   logoSize: oneOf('Size of the network logos.', 'small', 'normal', 'large'),
-  logoTone: oneOf('Network logos in quiet or their own colours.', 'quiet', 'color'),
+  logoTone: oneOf(
+    'Network logos in quiet or their own colours, or letters instead of logos.',
+    'quiet',
+    'color',
+    'letters',
+  ),
   accountPhotos: onOff(
     'With several accounts on a network, show the profile photo of each in the side bar instead of a letter.',
   ),

@@ -3,6 +3,7 @@ import type { LoginStep } from '@/api/types'
 import { td } from '@/lib/i18n'
 import { friendlyError } from '@/lib/loginError'
 import { networkInfo } from '@/lib/networks'
+import { isPhoneApp } from '@/web/phone'
 import type { Get, Set } from './slice'
 import type { Actions, LoginState } from './types'
 
@@ -70,6 +71,8 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
 
   return {
     async startLogin(network, flowId, accountId, aside) {
+      // The App Store has rules for an app that takes the sign-in of a network, so ours does not (docs/ios.md).
+      if (isPhoneApp()) return get().setView('add-account')
       set({
         login: {
           step: null,

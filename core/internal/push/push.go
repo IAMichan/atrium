@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/sync/proto"
 )
 
 const (
@@ -83,13 +85,35 @@ var services = []string{
 	".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com",
 }
 
+// appleApp is the address of the app for iPhone and iPad (ios/): "apple:" with the name that the sync
+// server gave it. That server is the only place it goes to.
+const appleApp = "apple:"
+
+var appleID = regexp.MustCompile(`^[\w-]{16,64}$`)
+
+// app gives that name, for a device that is the app and no browser.
+func (d Device) app() (string, bool) { return strings.CutPrefix(d.Endpoint, appleApp) }
+
+// most is how long a message for this device can be before it is sealed.
+func (d Device) most() int {
+	if _, ok := d.app(); ok {
+		return proto.MaxAppleMessage - sealing
+	}
+	return maxPlain
+}
+
 func (d Device) check() (*url.URL, error) {
 	u, err := url.Parse(d.Endpoint)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || len(d.Endpoint) > 2000 {
+	if err != nil {
 		return nil, ErrDevice
 	}
-	host := strings.ToLower(u.Hostname())
-	if !slices.ContainsFunc(services, func(s string) bool {
+	if id, ok := d.app(); ok {
+		if !appleID.MatchString(id) {
+			return nil, ErrDevice
+		}
+	} else if u.Scheme != "https" || u.User != nil || u.Port() != "" || len(d.Endpoint) > 2000 {
+		return nil, ErrDevice
+	} else if host := strings.ToLower(u.Hostname()); !slices.ContainsFunc(services, func(s string) bool {
 		return host == s || strings.HasPrefix(s, ".") && strings.HasSuffix(host, s)
 	}) {
 		return nil, ErrDevice
@@ -157,7 +181,7 @@ func (n note) topic() string {
 
 // plain is what goes to the browser. Text that takes too much room loses its end: a notification
 // that is too long would not come at all.
-func (n note) plain() ([]byte, error) {
+func (n note) plain(most int) ([]byte, error) {
 	for {
 		var out bytes.Buffer
 		enc := json.NewEncoder(&out)
@@ -167,7 +191,7 @@ func (n note) plain() ([]byte, error) {
 		}
 		size := utf8.RuneCountInString(n.Body)
 		switch {
-		case out.Len() <= maxPlain || n.Icon == "" && len(n.Cleared) == 0 && n.IDs == nil && size < 20:
+		case out.Len() <= most || n.Icon == "" && len(n.Cleared) == 0 && n.IDs == nil && size < 20:
 			return out.Bytes(), nil
 		case n.Icon != "":
 			n.Icon = ""
@@ -202,6 +226,9 @@ type Service struct {
 	// Leave puts a sealed photo where a browser can get it and gives its name there; nil is no photos
 	// of messages.
 	Leave func(ctx context.Context, sealed []byte) (string, error)
+	// Apple brings a sealed message to the app on an iPhone or iPad, by way of the sync server, and gives
+	// the status of its answer; nil is no such app.
+	Apple func(ctx context.Context, id string, m proto.AppleMessage) (int, error)
 	// HTTP is a variable for the tests.
 	HTTP *http.Client
 
@@ -620,8 +647,8 @@ func (s *Service) show(ctx, pictures context.Context, chat *model.Chat, via stri
 		if d.Preview && d.showsPictures() {
 			n.Photo = sent()
 		}
-		if plain, err := n.plain(); err == nil && photo != nil {
-			n.Icon = media.Face(photo, maxPlain-len(plain)-len(`,"icon":""`))
+		if plain, err := n.plain(d.most()); err == nil && photo != nil {
+			n.Icon = media.Face(photo, d.most()-len(plain)-len(`,"icon":""`))
 		}
 		return &n
 	}
@@ -760,7 +787,8 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 		return err
 	}
 	if !n.Read && d.Reads {
-		withReads := !d.takesReads()
+		_, app := d.app()
+		withReads := app || !d.takesReads() // Apple may hold back what shows nothing
 		s.mu.Lock()
 		read := n.Batch != 0 && n.Chat != "" && s.told[n.Chat] != n.Batch
 		if withReads {
@@ -771,7 +799,7 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 			return nil // read while preparing the notification
 		}
 	}
-	plain, err := n.plain()
+	plain, err := n.plain(d.most())
 	if err != nil {
 		return err
 	}
@@ -789,7 +817,7 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 		ttl = max(0, min(keep, time.Until(n.until)))
 	}
 	for try := 0; ; try++ {
-		status, again, err := s.post(ctx, to, key, body, b64.EncodeToString(name[:24]), ttl)
+		status, again, err := s.pass(ctx, d, to, key, body, b64.EncodeToString(name[:24]), ttl, n.Read)
 		switch {
 		case err == nil && status >= 200 && status < 300:
 			return nil
@@ -808,6 +836,19 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 		case <-time.After(again):
 		}
 	}
+}
+
+// pass gives a sealed message to who brings it to the device.
+func (s *Service) pass(ctx context.Context, d Device, to *url.URL, key *signer, body []byte, topic string, ttl time.Duration, quiet bool) (status int, again time.Duration, err error) {
+	id, ok := d.app()
+	if !ok {
+		return s.post(ctx, to, key, body, topic, ttl)
+	}
+	if s.Apple == nil {
+		return 0, 0, errors.New("no way to the app")
+	}
+	status, err = s.Apple(ctx, id, proto.AppleMessage{Data: body, Topic: topic, TTL: int(ttl.Seconds()), Quiet: quiet})
+	return status, 5 * time.Second, err
 }
 
 func (s *Service) post(ctx context.Context, to *url.URL, key *signer, body []byte, topic string, ttl time.Duration) (status int, again time.Duration, err error) {

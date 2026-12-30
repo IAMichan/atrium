@@ -391,6 +391,9 @@ Environment:
 | `ATRIUM_SYNC_PAGE_KEYS` | | The public keys that those versions have to be signed with, comma separated |
 | `ATRIUM_SYNC_PUBLIC` | | The one address whose front page [search engines may list](web.md#search-engines), such as `https://atrium.example.org`. Empty: nothing is listed |
 | `ATRIUM_SYNC_CLOUD` | | Address of [the Cloud](cloud.md) for the accounts of this server. Empty: not offered |
+| `ATRIUM_SYNC_APPLE_APP` | | The [app for iPhone and iPad](ios.md) that belongs to this server: the team and the bundle ID, such as `ABCDE12345.com.example.atrium`. Passkeys then work in the app. Empty: no app |
+| `ATRIUM_SYNC_APPLE_KEY_ID` | | The ten characters of the key of Apple for notifications in that app |
+| `ATRIUM_SYNC_APPLE_KEY` | | That key: the content of the `.p8` file, with `\n` for each new line or the whole file as base64. A secret |
 | `ATRIUM_SYNC_MOVED` | | The old and the new address of the page in the browser, with a space between them. The old one then offers to [move browsers along](web.md#moving-to-another-address) |
 
 Limits that always apply: wrong passwords and wrong recovery keys are delayed

@@ -8,6 +8,9 @@ server. It talks to the Atrium app on your computer, through the [sync server](s
 connection that is encrypted from the browser to the computer. So **that computer has to be on,
 with Atrium running**.
 
+For an iPhone or iPad there is also [an app](ios.md) with the same screens. What that one does in another way is
+there, such as that it does not connect networks; the rest of this page counts for it too.
+
 ## Turning it on
 
 1. In the Atrium app on your computer, sign in under Settings, Account and sync.
@@ -526,6 +529,8 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Swipe a message to the right to answer it.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Notifications, **Swipe notifications away** also has to a side, or both.
+- The camera button takes a photo. On an iPhone and iPad it films too; on Android it takes photos only, because the browser would
+  otherwise ask where to get the file from instead of opening the camera. A video goes through the plus button there.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
   or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
   a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a

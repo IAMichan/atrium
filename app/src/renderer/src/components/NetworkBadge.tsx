@@ -15,7 +15,7 @@ const scaled = (px: number): string => `calc(${px}px * var(--logo-scale, 1))`
 /**
  * The mark of a network, in its own colours unless Appearance asks for quiet ones (one colour, that
  * of the text). `brand` always shows the colours, for where you choose a network. See data-logo-tone
- * in tokens.css.
+ * in tokens.css. With letters there is no logo anywhere.
  */
 export function NetworkBadge({
   id,
@@ -27,7 +27,8 @@ export function NetworkBadge({
   brand?: boolean
 }) {
   const info = useNetwork(id)
-  const logo = LOGOS[id]
+  const letters = useStore((s) => s.prefs.logoTone === 'letters')
+  const logo = letters ? undefined : LOGOS[id]
   const mark = Math.round(size * (logo?.scale ?? 0) * 2) / 2
   const style = {
     width: scaled(size),

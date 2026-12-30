@@ -6,6 +6,7 @@ import { useHands } from '@/lib/handsfree'
 import { isPane } from '@/lib/page'
 import { panesCalling } from '@/lib/split'
 import { isWebVersion } from '@/lib/web'
+import { tellPhone } from '@/web/phone'
 import { LockScreen } from './LockScreen'
 
 /** Keys and files that must not reach the app behind the lock. */
@@ -21,12 +22,16 @@ const HELD = [
   'drop',
 ] as const
 
-/** sw.js reads this: with a passcode, what a phone shows while Atrium is closed names nobody. */
+/** What a phone shows while Atrium is closed names nobody when there is a passcode. */
+const QUIET = 'Unlock to see what is new'
+
+/** sw.js reads this, or the app for iPhone and iPad does. */
 async function tellWorker(on: boolean): Promise<void> {
+  if (isWebVersion) tellPhone('quiet', { text: on ? QUIET : null })
   if (!isWebVersion || typeof caches === 'undefined') return
   if (!on) return void (await caches.delete('atrium-lock'))
   const cache = await caches.open('atrium-lock')
-  await cache.put('/lock', new Response('Unlock to see what is new'))
+  await cache.put('/lock', new Response(QUIET))
 }
 
 /**

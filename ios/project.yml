@@ -1,0 +1,200 @@
+# The app for iPhone and iPad. XcodeGen makes the project of this: `xcodegen` in this folder.
+# See docs/ios.md.
+name: Atrium
+options:
+  bundleIdPrefix: com.infaris
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  postGenCommand: ""
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The ten characters of the developer account: ATRIUM_APPLE_TEAM=… xcodegen
+    DEVELOPMENT_TEAM: ${ATRIUM_APPLE_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    ATRIUM_HOST: atrium.infaris.app
+    ATRIUM_GROUP: group.com.infaris.atrium
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+  configs:
+    Debug:
+      APS_ENVIRONMENT: development
+      # An Atrium on this computer, for trying things: the launch argument -address http://localhost:8790
+      ATRIUM_TEST_HOST: localhost
+    Release:
+      APS_ENVIRONMENT: production
+      ATRIUM_TEST_HOST: $(ATRIUM_HOST)
+
+targets:
+  Atrium:
+    type: application
+    platform: iOS
+    sources:
+      - path: Atrium
+      - path: Shared
+    dependencies:
+      - target: Notify
+      - target: Share
+      - target: Widget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.infaris.atrium
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Accent
+    entitlements:
+      path: Atrium/Atrium.entitlements
+      properties:
+        aps-environment: $(APS_ENVIRONMENT)
+        com.apple.developer.associated-domains: ["webcredentials:$(ATRIUM_HOST)"]
+        com.apple.developer.usernotifications.communication: true
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups: [$(ATRIUM_GROUP)]
+    info:
+      path: Atrium/Atrium.Info.plist
+      properties:
+        CFBundleDisplayName: Atrium
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, nl, de, fr, es]
+        LSApplicationCategoryType: public.app-category.social-networking
+        LSRequiresIPhoneOS: true
+        AtriumHost: $(ATRIUM_HOST)
+        AtriumGroup: $(ATRIUM_GROUP)
+        # The page may only be this one, and in return it gets a service worker.
+        WKAppBoundDomains: [$(ATRIUM_HOST), $(ATRIUM_TEST_HOST)]
+        # Sound of a call goes on with the screen off; a read on another device takes notifications away.
+        UIBackgroundModes: [audio, remote-notification]
+        NSUserActivityTypes: [INSendMessageIntent]
+        NSCameraUsageDescription: Atrium uses the camera for photos and videos that you send, and for video calls.
+        NSMicrophoneUsageDescription: Atrium uses the microphone for voice messages, calls and videos, and when you speak a text.
+        NSLocationWhenInUseUsageDescription: Atrium uses your location only when you send it in a chat.
+        NSLocalNetworkUsageDescription: Atrium connects calls straight to your own computer when it is on the same network.
+        NSPhotoLibraryAddUsageDescription: Atrium adds the photos and videos that you save to your library.
+        NSSpeechRecognitionUsageDescription: Atrium turns what you say into text when you choose to speak a message. Apple can process the recording.
+        UILaunchScreen:
+          UIColorName: Launch
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    scheme:
+      testTargets: [AtriumTests]
+
+  # Opens a sealed notification before it is shown.
+  Notify:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Notify
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.infaris.atrium.notify
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: Notify/Notify.entitlements
+      properties:
+        com.apple.developer.usernotifications.communication: true
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups: [$(ATRIUM_GROUP)]
+    info:
+      path: Notify/Notify.Info.plist
+      properties:
+        CFBundleDisplayName: Atrium
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AtriumHost: $(ATRIUM_HOST)
+        AtriumGroup: $(ATRIUM_GROUP)
+        NSUserActivityTypes: [INSendMessageIntent]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+
+  # Atrium in the share menu.
+  Share:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.infaris.atrium.share
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [$(ATRIUM_GROUP)]
+    info:
+      path: Share/Share.Info.plist
+      properties:
+        CFBundleDisplayName: Atrium
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, nl, de, fr, es]
+        AtriumHost: $(ATRIUM_HOST)
+        AtriumGroup: $(ATRIUM_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 30
+              NSExtensionActivationSupportsMovieWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 30
+
+  # The latest chats on the home screen and the lock screen.
+  Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.infaris.atrium.widget
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Accent
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [$(ATRIUM_GROUP)]
+    info:
+      path: Widget/Widget.Info.plist
+      properties:
+        CFBundleDisplayName: Atrium
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, nl, de, fr, es]
+        AtriumHost: $(ATRIUM_HOST)
+        AtriumGroup: $(ATRIUM_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  AtriumTests:
+    type: bundle.unit-test
+    platform: iOS
+    # The extension has no app around it to test it in, so its code comes along.
+    sources: [Tests, Shared, Notify/NotificationService.swift]
+    dependencies:
+      - target: Atrium
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.infaris.atrium.tests
+        GENERATE_INFOPLIST_FILE: YES

@@ -64,6 +64,20 @@ export function AboutSettings() {
           title="Licence"
           hint={`Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`}
         />
+        <Row
+          id="privacy-policy"
+          title="Privacy policy"
+          hint="What Atrium keeps, what leaves your device and how you remove it."
+        >
+          <a
+            className="btn"
+            href={`${REPO_URL}/blob/main/docs/privacy.md`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Read it
+          </a>
+        </Row>
         <Row id="source" title="Source code" hint="Read it, change it, share it.">
           <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer">
             Open on GitHub

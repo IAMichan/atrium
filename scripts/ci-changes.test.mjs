@@ -50,6 +50,8 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('app/package-lock.json'), 'workflows app smoke')
   assert.equal(jobs('THIRD-PARTY-LICENSES.txt'), 'workflows')
   assert.equal(jobs('.github/workflows/beta.yml'), 'workflows')
+  assert.equal(jobs('ios/project.yml', 'ios/Atrium/Push.swift'), 'ios')
+  assert.equal(jobs('ios/store/review.md', 'ios/store/screenshots/en/1.png'), '')
 })
 test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('app/electron-builder.yml'), 'app smoke installers')
@@ -76,7 +78,7 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('core/scripts/build-signal.sh'), 'core smoke installers')
 })
 test('everything runs when CI itself changes or the changes are unknown', () => {
-  const all = 'workflows core app smoke image'
+  const all = 'workflows core app smoke image ios'
   assert.equal(jobs('.github/workflows/ci.yml', 'README.md'), all)
   assert.equal(jobs('scripts/ci-changes.mjs'), all)
   assert.equal(jobs('scripts/together.mjs'), all + ' installers')

@@ -1,0 +1,6 @@
+"NSCameraUsageDescription" = "Atrium nutzt die Kamera für Fotos und Videos, die du sendest, und für Videoanrufe.";
+"NSMicrophoneUsageDescription" = "Atrium nutzt das Mikrofon für Sprachnachrichten, Anrufe und Videos und wenn du einen Text diktierst.";
+"NSLocationWhenInUseUsageDescription" = "Atrium nutzt deinen Standort nur, wenn du ihn in einem Chat sendest.";
+"NSPhotoLibraryAddUsageDescription" = "Atrium legt die Fotos und Videos, die du sicherst, in deiner Mediathek ab.";
+"NSSpeechRecognitionUsageDescription" = "Atrium wandelt Gesprochenes in Text um, wenn du eine Nachricht diktierst. Apple kann die Aufnahme verarbeiten.";
+"NSLocalNetworkUsageDescription" = "Atrium verbindet Anrufe direkt mit deinem eigenen Computer, wenn er im selben Netzwerk ist.";

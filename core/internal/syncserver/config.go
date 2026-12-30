@@ -55,6 +55,9 @@ type Config struct {
 	CloudURL string
 	// Moved is the old and the new address of the page in the browser. Both keep working.
 	Moved *proto.Moved
+	// Apple is the app for iPhone and iPad that may use the passkeys of this address and gets
+	// notifications through this server (apple.go). Nil: there is none.
+	Apple *AppleApp
 	Log   *slog.Logger
 	// TestKDF lets tests use cheap Argon2 parameters on the fake salt path.
 }
@@ -84,6 +87,9 @@ func isOrigin(v string) bool {
 //	ATRIUM_SYNC_PUBLIC                address whose front page search engines may list (default none: nothing is listed)
 //	ATRIUM_SYNC_CLOUD                 address of Atrium in the cloud for these accounts (default none: off)
 //	ATRIUM_SYNC_MOVED                 old and new address of the page, for browsers to move along (default none)
+//	ATRIUM_SYNC_APPLE_APP             team and bundle of the app for iPhone, such as ABCDE12345.com.example.atrium (default none)
+//	ATRIUM_SYNC_APPLE_KEY_ID          the key of Apple that sends its notifications (default none: no notifications in that app)
+//	ATRIUM_SYNC_APPLE_KEY             the content of the .p8 file of that key
 //	INFARIS_AUTH_URL                  sign in with a code by email, through this Infaris Auth project
 //	INFARIS_AUTH_KEY                  its publishable key. Both also work with NEXT_PUBLIC_ in front, as Hosting sets them
 func ConfigFromEnv(get func(string) string) (Config, error) {
@@ -142,6 +148,10 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 			return c, errors.New("ATRIUM_SYNC_MOVED must be the old and the new address, such as https://old.example.org https://new.example.org")
 		}
 		c.Moved = &proto.Moved{From: v[0], To: v[1]}
+	}
+	var err error
+	if c.Apple, err = appleFromEnv(get); err != nil {
+		return c, err
 	}
 	either := func(name string) string {
 		if v := get(name); v != "" {

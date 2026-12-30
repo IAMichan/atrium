@@ -233,7 +233,7 @@ const ENTRIES: SettingEntry[] = [
     id: 'logo-tone',
     section: 'appearance',
     title: 'Logo colours',
-    words: 'badges icons quiet grey monochrome brand',
+    words: 'badges icons quiet grey monochrome brand letters plain',
   },
   {
     id: 'account-photos',
@@ -732,6 +732,7 @@ const ENTRIES: SettingEntry[] = [
     words: 'changelog changes release notes',
   },
   { id: 'licence', section: 'about', title: 'Licence', words: 'agpl open source' },
+  { id: 'privacy-policy', section: 'about', title: 'Privacy policy', words: 'data gdpr delete' },
   {
     id: 'notices',
     section: 'about',

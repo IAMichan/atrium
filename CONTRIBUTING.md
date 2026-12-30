@@ -9,6 +9,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report se
 ```
 core/      Go daemon `atriumd`: bridges, localmx, store, API
 app/       Electron + React + TypeScript desktop app
+ios/       The app for iPhone and iPad, in Swift
 docs/      Architecture, API, privacy, FAQ, guides
 .github/   CI, release and security workflows, templates
 ```
@@ -21,6 +22,7 @@ Key paths:
 - `core/internal/bridges/localmx.go`: the in-process Matrix connector that feeds the Atrium data model.
 - `core/cmd/atrium-sync` and `core/internal/sync*`: the optional sync server and client ([docs/sync.md](docs/sync.md)).
 - `app/`: UI code. It talks to the core only through the local API in [docs/api.md](docs/api.md).
+- `ios/`: a small program around the page of `app/`, see [docs/ios.md](docs/ios.md).
 
 ## Where to start
 

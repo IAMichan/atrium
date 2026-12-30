@@ -167,12 +167,16 @@ func run(o options) error {
 		}
 		o.dataDir = filepath.Join(base, "Atrium", "core")
 	}
+	home := o.dataDir // of the sign-in to the account
 	if o.demo {
 		// The demo never touches real data and starts fresh every time.
 		if o.dataDir, err = os.MkdirTemp("", "atrium-demo-"); err != nil {
 			return err
 		}
 		defer func() { _ = os.RemoveAll(o.dataDir) }()
+		if !o.alwaysOn {
+			home = o.dataDir
+		}
 	}
 	if err = os.MkdirAll(o.dataDir, 0o700); err != nil {
 		return err
@@ -200,6 +204,11 @@ func run(o options) error {
 	}
 
 	if o.demo {
+		if o.alwaysOn {
+			if err = nothingReal(ctx, home); err != nil {
+				return err
+			}
+		}
 		if err = demo.Preload(ctx, o.dataDir); err != nil {
 			return err
 		}
@@ -277,14 +286,14 @@ func run(o options) error {
 	}
 
 	// Optional account and sync; it does nothing until the person signs in.
-	syncer, err := openSync(o.dataDir, "", log, st, hub, syncedMail, secrets, o.vault)
+	syncer, err := openSync(home, "", log, st, hub, syncedMail, secrets, o.vault)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = syncer.Close() }()
 	if o.alwaysOn {
 		// Before any network connects: a server that was signed out may not go on.
-		if err = checkSignedIn(ctx, syncer, o.dataDir); err != nil {
+		if err = checkSignedIn(ctx, syncer, home); err != nil {
 			return err
 		}
 	}
@@ -300,6 +309,7 @@ func run(o options) error {
 		},
 		Photo: md.Read,
 		Leave: syncer.LeavePicture,
+		Apple: syncer.SendApple,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
 			list, err := syncer.Devices(ctx)
 			for _, d := range list {

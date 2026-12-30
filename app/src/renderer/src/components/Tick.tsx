@@ -10,7 +10,7 @@ export function Tick() {
   const on = useSyncExternalStore(watchAllowed, hapticsAllowed)
   const by = on ? hapticsBy() : null
   if (!by) return null
-  if (by === 'vibrate') return <span className="tick" hidden />
+  if (by !== 'switch') return <span className="tick" hidden />
   return <label className="tick" htmlFor={hapticSwitch()} aria-hidden="true" onClick={passOn} />
 }
 

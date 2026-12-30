@@ -1070,7 +1070,7 @@ export function AppearanceSettings() {
         <Row
           id="logo-tone"
           title="Logo colours"
-          hint="Quiet shows them in one colour, so names and faces stand out."
+          hint="Quiet shows them in one colour, so names and faces stand out. Letters shows a letter instead of a logo."
         >
           <Segmented
             label="Logo colours"
@@ -1078,6 +1078,7 @@ export function AppearanceSettings() {
             options={[
               { value: 'color', label: 'In colour' },
               { value: 'quiet', label: 'Quiet' },
+              { value: 'letters', label: 'Letters' },
             ]}
             onChange={set('logoTone')}
           />

@@ -80,6 +80,7 @@ func runAlwaysOn(name string, args []string) error {
 	check, sealed, confined := new(bool), false, false
 	switch name {
 	case "serve":
+		f.BoolVar(&o.demo, "demo", false, "show fictional sample data and connect to nothing, for somebody who has to try the app")
 		f.BoolVar(&o.withParent, "with-parent", false, "exit when stdin closes (used by atriumd cloud)")
 		f.BoolVar(&sealed, "sealed", false, "the first line of stdin is the key of the folder (used by atriumd cloud)")
 		f.BoolVar(&confined, "confined", false, "it is kept to its folder already (used by atriumd itself)")
@@ -201,6 +202,21 @@ func checkSignedIn(ctx context.Context, e *sync.Engine, dir string) error {
 		return errSignedOut
 	}
 	return e.SetWebAccess(true)
+}
+
+// nothingReal keeps the sample data away from a folder with networks: labels and settings of the
+// sample go to the account that is signed in there.
+func nothingReal(ctx context.Context, dir string) error {
+	st, _, err := openStore(ctx, dir, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	all, err := st.ListAccounts(ctx)
+	if err == nil && len(all) > 0 {
+		err = errors.New("networks are connected in this folder. Use a new folder and an Atrium account of its own for the demo")
+	}
+	return err
 }
 
 // watchSignedIn stops the server once the account signed it out or got a new key: nobody can

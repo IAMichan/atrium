@@ -11,7 +11,7 @@ vi.mock('@/lib/openNotified', () => ({}))
 vi.mock('@/lib/noticeIcon', () => ({}))
 vi.mock('./installed', () => ({ isAppleTouch: () => at.iphone, isInstalled: () => at.iphone }))
 vi.mock('./session', () => ({
-  loadSession: () => ({ deviceId: 'phone' }),
+  loadSession: () => ({ deviceId: 'phone', token: 'secret' }),
   staysSignedIn: () => true,
 }))
 const { pushOn, pushSupport } = await import('./push')
@@ -88,4 +88,28 @@ it('tells where to allow it, which is another place on an iPhone', () => {
   expect(pushSupport()).toBe('blocked-ios')
   at.iphone = false
   expect(pushSupport()).toBe('blocked')
+})
+
+it('makes the address in the app, which asks the person itself', async () => {
+  const phone = { permission: 'default' }
+  const answers: Record<string, unknown> = {
+    'push-make': { token: 'abcd', test: false, p256dh: 'P', auth: 'A' },
+  }
+  const postMessage = vi.fn(({ ask }: { ask: string }) => Promise.resolve(answers[ask] ?? null))
+  vi.stubGlobal('window', {
+    atriumPhone: phone,
+    webkit: { messageHandlers: { atrium: { postMessage } } },
+  })
+  const answer = { ok: true, json: () => Promise.resolve({ id: '0123' }) }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer))
+  vi.stubGlobal('navigator', {})
+  expect(pushSupport()).toBe('ok')
+  await pushOn(want)
+  expect(notification.requestPermission).not.toHaveBeenCalled()
+  expect(setPushDevice).toHaveBeenCalledWith(
+    expect.objectContaining({ endpoint: 'apple:0123', keys: { p256dh: 'P', auth: 'A' } }),
+  )
+  phone.permission = 'denied'
+  expect(pushSupport()).toBe('blocked-ios')
+  await expect(pushOn(want)).rejects.toThrow('does not allow notifications')
 })

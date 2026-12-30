@@ -2,6 +2,7 @@ import { logOut } from './account'
 import { flushMailDrafts } from '@/lib/mailDrafts'
 import { startAgain } from '@/lib/page'
 import { flushDrafts } from '@/lib/prefs'
+import { tellPhone } from './phone'
 import { closeChatWindows } from './ownWindow'
 import { pushOff } from './push'
 import { forgetShared } from './shared'
@@ -11,6 +12,7 @@ function forget(notice?: string): void {
   // What still waits to be written would come back in the storage while the page reloads.
   flushDrafts()
   flushMailDrafts()
+  tellPhone('recents', { chats: [] })
   void forgetEverything(notice)
 }
 
