@@ -64,6 +64,8 @@ type Client struct {
 
 	target func() *sync.Follow // where to, when that is not what the app follows (Line)
 
+	died atomic.Bool // the last connection died without a word
+
 	mu     gosync.Mutex
 	chats  *dialing
 	files  *dialing
@@ -130,7 +132,7 @@ func (c *Client) Sources(ctx context.Context) ([]Source, error) {
 		return nil, errors.New("Sign in to your Atrium account first")
 	}
 	var hosts []proto.RelayHost
-	if err := ask(ctx, login, "GET", "/v1/relay/hosts", nil, &hosts); err != nil {
+	if err := ask(ctx, sync.WebHTTP(), login, "GET", "/v1/relay/hosts", nil, &hosts); err != nil {
 		return nil, err
 	}
 	out := []Source{}
@@ -147,7 +149,7 @@ func (c *Client) Sources(ctx context.Context) ([]Source, error) {
 	return out, nil
 }
 
-func ask(ctx context.Context, login *sync.WebLogin, method, path string, in, out any) error {
+func ask(ctx context.Context, web *http.Client, login *sync.WebLogin, method, path string, in, out any) error {
 	ctx, stop := context.WithTimeout(ctx, helloTime)
 	defer stop()
 	var body io.Reader
@@ -164,7 +166,7 @@ func ask(ctx context.Context, login *sync.WebLogin, method, path string, in, out
 	}
 	req.Header.Set("Authorization", "Bearer "+login.Token)
 	req.Header.Set("Content-Type", "application/json")
-	res, err := sync.WebHTTP().Do(req) // #nosec G704 -- the server the person signed in to
+	res, err := web.Do(req) // #nosec G704 -- the server the person signed in to
 	if err != nil {
 		return ErrOffline
 	}
@@ -209,19 +211,38 @@ func (c *Client) link(ctx context.Context, files bool) (*link, error) {
 	}
 }
 
+// freshHTTP is WebHTTP with connections of its own. When one died without a word, the others that wait
+// to be used again are mostly dead too, and asking over one of those takes until helloTime to fail.
+func freshHTTP() (web *http.Client, done func()) {
+	web = sync.WebHTTP()
+	t, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return web, func() {}
+	}
+	own := t.Clone()
+	web.Transport = own
+	return web, own.CloseIdleConnections
+}
+
 func (c *Client) dial(files bool) (*link, error) {
 	login, to := c.Engine.WebLogin(), c.following()
 	if login == nil || to == nil {
 		return nil, ErrOffline
 	}
+	web := sync.WebHTTP()
+	if c.died.Load() {
+		var done func()
+		web, done = freshHTTP()
+		defer done()
+	}
 	var ticket proto.RelayTicketResponse
-	if err := ask(context.Background(), login, "POST", "/v1/relay/ticket", proto.RelayTicketRequest{Host: to.ID}, &ticket); err != nil {
+	if err := ask(context.Background(), web, login, "POST", "/v1/relay/ticket", proto.RelayTicketRequest{Host: to.ID}, &ticket); err != nil {
 		return nil, err
 	}
 	l := &link{c: c, login: login, host: to.ID, files: files, open: map[uint32]chan frame{}}
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	dead := time.AfterFunc(silence, l.cancel)
-	conn, _, err := dial(l.ctx, login, "/v1/relay/client?ticket="+url.QueryEscape(ticket.Ticket), nil, func() { dead.Reset(silence); l.hear() })
+	conn, _, err := dial(l.ctx, web, login, "/v1/relay/client?ticket="+url.QueryEscape(ticket.Ticket), nil, func() { dead.Reset(silence); l.hear() })
 	if err != nil {
 		l.cancel()
 		return nil, ErrOffline
@@ -232,6 +253,7 @@ func (c *Client) dial(files bool) (*link, error) {
 		_ = conn.CloseNow()
 		return nil, err
 	}
+	c.died.Store(false)
 	l.hear()
 	go l.watch()
 	go l.keepAlive()
@@ -331,6 +353,7 @@ func (l *link) keepAlive() {
 		err := l.conn.Ping(ctx)
 		stop()
 		if err != nil {
+			l.c.died.Store(true)
 			l.cancel()
 			return
 		}

@@ -491,6 +491,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- When the line to the Atrium whose chats you see dies without a word, such as after sleep or on another network, the app no longer sometimes waits 15 seconds and then says that it cannot be reached. It now asks for the new connection over a new line too, and not over an old one that died with it.
 - With mail in the Cloud and on a computer, the browser now picks the computer that has both together, also when another one is on. The mailboxes of a computer come back sooner after it is turned on, and when it goes off the mail of the Cloud stays on the page instead of an error ([docs/web.md](docs/web.md#mail)).
 - Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
 - Sending from an Outlook web mailbox works more often at the first try. Atrium waits until Outlook has taken the people in To, and gives something that changes for a moment the time to come back. A mail that does not go leaves no draft behind, and the error says what Outlook changed, such as the subject. Throwing away several drafts goes on when one of them does not work ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
