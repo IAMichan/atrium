@@ -359,7 +359,7 @@ var readTools = []tool{
 	},
 	{
 		group: "Reading", name: "set_history_import", title: "Get all older messages of a network", level: LevelAsk,
-		help: "Starts or pauses the import of all older messages of a network, for all its direct and group chats. It runs in the background, slowly on purpose, and goes on after a restart; it can take hours or days. Follow it with get_history_import. Start it only when the user asked for everything: a network can limit an account that asks for a lot. For one chat use load_history.",
+		help: "Starts or pauses the import of all older messages of a network, for all its direct and group chats, and for Slack also the channels the user is in and the answers in threads. It runs in the background, slowly on purpose, and goes on after a restart; it can take hours or days. Follow it with get_history_import. Start it only when the user asked for everything: a network can limit an account that asks for a lot. For one chat use load_history.",
 		params: []param{
 			need(text("network", "The network id from get_history_import, such as \"telegram\".")),
 			need(yesNo("run", "true starts it, false pauses it.")),

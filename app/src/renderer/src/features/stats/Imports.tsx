@@ -64,7 +64,9 @@ function ImportRow({ history: h }: { history: HistoryImport }) {
             type: 'confirm',
             title: t('Get all your messages from {0}?', name),
             text: t(
-              'Atrium asks {0} for the older messages of your direct and group chats, a little at a time. That can take days, and you can pause it here. Large files come when you look at them. {0} did not make Atrium, and can limit or lock an account that asks for a lot.',
+              h.channels
+                ? 'Atrium asks {0} for the older messages of your chats, the channels you are in and the answers in threads, a little at a time. That can take days, and you can pause it here. Large files come when you look at them. {0} did not make Atrium, and can limit or lock an account that asks for a lot.'
+                : 'Atrium asks {0} for the older messages of your direct and group chats, a little at a time. That can take days, and you can pause it here. Large files come when you look at them. {0} did not make Atrium, and can limit or lock an account that asks for a lot.',
               name,
             ),
             action: 'Get them',

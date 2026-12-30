@@ -1400,6 +1400,8 @@ export interface HistoryImport {
   /** The running import asks the phone too. */
   ask_phone?: boolean
   chat?: string
+  /** The channels of a workspace and the answers in threads count too (Slack). */
+  channels?: boolean
 }
 
 /** What is on the outside is WhatsApp. An older core has nothing else, and does not name it. */

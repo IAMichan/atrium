@@ -30,7 +30,8 @@ const (
 )
 
 // isServerChannel tells the channels of a server or a workspace from the chats of the user. The import
-// leaves them out: they can have millions of messages, from people the user does not know.
+// leaves them out: they can have millions of messages, from people the user does not know. Not where the
+// chats are the ones the user joined to work in (Connector.HistoryChannels); there they come last.
 func isServerChannel(network string, portalID networkid.PortalID, kind database.RoomType) bool {
 	switch network {
 	case "discord", "slack":
@@ -56,7 +57,11 @@ func (m *Manager) importOneByOne(ctx context.Context, h *historyImport, nb *netB
 			m.restHistory(ctx, h, model.HistoryOffline, historyBack)
 		}
 		for _, chat := range now {
-			if !m.readBack(ctx, h, nb, chat) {
+			done, whole := m.readBack(ctx, h, nb, chat)
+			if done && whole && h.conn.Threads != nil {
+				done = m.readThreads(ctx, h, nb, chat)
+			}
+			if !done {
 				break // the account is not connected any more, or away: look again at what can be done
 			}
 			h.doneWith(chat.ID)
@@ -65,9 +70,13 @@ func (m *Manager) importOneByOne(ctx context.Context, h *historyImport, nb *netB
 	return false, nil
 }
 
-// readBack gets the messages of one chat until its start. It is true when this run is done with the
-// chat, and that is also after two questions in a row without an answer: it may be about this chat only.
-func (m *Manager) readBack(ctx context.Context, h *historyImport, nb *netBridge, chat *model.Chat) bool {
+// readBack gets the messages of one chat until its start. done says that this run is done with the chat,
+// and that is also after two questions in a row without an answer: it may be about this chat only. whole
+// says that it came to the start.
+func (m *Manager) readBack(ctx context.Context, h *historyImport, nb *netBridge, chat *model.Chat) (done, whole bool) {
+	if ended, err := m.store.HistoryEnded(ctx, chat.ID); err == nil && ended {
+		return true, true // only its threads are left, and this is no question to the network
+	}
 	defer nb.mx.spare(chat.RoomID, false)
 	slow, misses, at := 0, 0, nb.historyAt(ctx, chat)
 	for pause(ctx, time.Until(h.next)) && m.letOwnGoFirst(ctx, chat.Network) {
@@ -84,12 +93,12 @@ func (m *Manager) readBack(ctx context.Context, h *historyImport, nb *netBridge,
 		at = nb.historyAt(ctx, chat)
 		switch {
 		case ctx.Err() != nil || errors.Is(err, errNotConnected) || m.isAway(chat.Network):
-			return false
+			return false, false
 		case errors.Is(err, store.ErrNotFound):
-			return true
+			return true, false
 		case err == nil && !more:
 			h.answer(true)
-			return true
+			return true, true
 		case err == nil && at != before:
 			slow, misses = 0, 0
 			h.answer(true)
@@ -99,13 +108,13 @@ func (m *Manager) readBack(ctx context.Context, h *historyImport, nb *netBridge,
 		default: // also when it gave the same page again
 			if misses++; misses > 1 {
 				m.log.Warn().Err(err).Str("network", chat.Network).Msg("The older messages of a chat do not come in")
-				return true
+				return true, false
 			}
 			m.log.Debug().Err(err).Str("network", chat.Network).Msg("The import of older messages has to wait")
 			m.restHistory(ctx, h, model.HistoryPhone, h.longerRest())
 		}
 	}
-	return false
+	return false, false
 }
 
 // between is how long to wait before the next page. It is never the same twice.

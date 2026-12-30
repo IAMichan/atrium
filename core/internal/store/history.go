@@ -22,9 +22,18 @@ func (s *Store) EndHistory(ctx context.Context, chatID string) error {
 	return err
 }
 
-// ReopenHistory forgets that for all chats of an account, when the network has more than before.
+// EndThreads remembers that the answers in the threads of a chat are here too.
+func (s *Store) EndThreads(ctx context.Context, chatID string) error {
+	_, err := s.w.ExecContext(ctx, `INSERT OR IGNORE INTO thread_ends (chat_id) SELECT id FROM chats WHERE id = ?`, chatID)
+	return err
+}
+
+// ReopenHistory forgets both for all chats of an account, when the network has more than before.
 func (s *Store) ReopenHistory(ctx context.Context, accountID string) error {
 	_, err := s.w.ExecContext(ctx, `DELETE FROM history_ends WHERE chat_id IN (SELECT id FROM chats WHERE account_id = ?)`, accountID)
+	if err == nil {
+		_, err = s.w.ExecContext(ctx, `DELETE FROM thread_ends WHERE chat_id IN (SELECT id FROM chats WHERE account_id = ?)`, accountID)
+	}
 	return err
 }
 
@@ -33,12 +42,15 @@ type HistoryChat struct {
 	ID, RoomID string
 	// Ended says that the very first message is here.
 	Ended bool
+	// Threads says that the answers in its threads are here, see EndThreads.
+	Threads bool
 }
 
 // HistoryChats lists the chats of a network: people before groups, and what was used last first.
 func (s *Store) HistoryChats(ctx context.Context, network string) ([]HistoryChat, error) {
 	rows, err := s.r.QueryContext(ctx, `
-		SELECT c.id, c.room_id, h.chat_id IS NOT NULL FROM chats c LEFT JOIN history_ends h ON h.chat_id = c.id
+		SELECT c.id, c.room_id, h.chat_id IS NOT NULL, t.chat_id IS NOT NULL
+		FROM chats c LEFT JOIN history_ends h ON h.chat_id = c.id LEFT JOIN thread_ends t ON t.chat_id = c.id
 		WHERE c.network = ? AND c.kind IN ('dm', 'group') AND c.id NOT IN (SELECT chat_id FROM removed_chats)
 		ORDER BY c.kind = 'group', c.last_activity_at DESC`, network)
 	if err != nil {
@@ -47,7 +59,7 @@ func (s *Store) HistoryChats(ctx context.Context, network string) ([]HistoryChat
 	var out []HistoryChat
 	for rows.Next() {
 		var c HistoryChat
-		if err = rows.Scan(&c.ID, &c.RoomID, &c.Ended); err != nil {
+		if err = rows.Scan(&c.ID, &c.RoomID, &c.Ended, &c.Threads); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}

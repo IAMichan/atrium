@@ -74,6 +74,10 @@ type Connector struct {
 	// HistoryPause is set when the network has the older messages itself: how long the import of all of
 	// them waits between two pages, see slowhistory.go.
 	HistoryPause time.Duration
+	// HistoryChannels is set when that import also gets the channels of a workspace, see isServerChannel.
+	HistoryChannels bool
+	// Threads is set when the history of a chat leaves out the answers in threads, see threads.go.
+	Threads threadLister
 	// TypingNeedsViewer is set when the network only tells who is typing while the user has a chat
 	// open, see viewing.go.
 	TypingNeedsViewer bool
