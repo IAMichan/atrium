@@ -8,6 +8,7 @@ import {
   Lock,
   Mail,
   MessageCircle,
+  Pencil,
   type LucideIcon,
 } from 'lucide-react'
 import {
@@ -285,6 +286,17 @@ function Place({
             {takes ? 'Drop it here to move it to the Cloud' : place.note}
           </span>
         </div>
+        {place.rename && (
+          <button
+            type="button"
+            className="icon-btn flow-rename"
+            title={`Rename ${place.name}`}
+            aria-label={`Rename ${place.name}`}
+            onClick={place.rename}
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </button>
+        )}
       </header>
       {shown.length === 0 && (
         <div className="flow-stream">

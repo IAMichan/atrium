@@ -13,6 +13,7 @@ import {
   ChangePasswordDialog,
   DeleteAccountDialog,
   NewKeyDialog,
+  RenameComputerDialog,
   RevokeDialog,
   SignOutDialog,
 } from './AccountDialogs'
@@ -490,6 +491,7 @@ function Devices({
     return () => clearInterval(t)
   }, [])
   const [asking, setAsking] = useState<SyncDevice | null>(null)
+  const [renaming, setRenaming] = useState<SyncDevice | null>(null)
   return (
     <Group title="Your computers">
       {list?.map((d) => (
@@ -504,15 +506,26 @@ function Devices({
               {d.os ? `${d.os}. ` : ''}Last seen {d.current ? 'now' : ago(d.last_seen, now)}.
             </span>
           </div>
-          {!d.current && (
-            <div className="srow-actions">
+          <div className="srow-actions">
+            {d.current ? (
+              <button className="btn" type="button" onClick={() => setRenaming(d)}>
+                Rename
+              </button>
+            ) : (
               <button className="btn" type="button" onClick={() => setAsking(d)}>
                 Sign out
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       ))}
+      {renaming && (
+        <RenameComputerDialog
+          name={renaming.name}
+          onClose={() => setRenaming(null)}
+          onDone={load}
+        />
+      )}
       {asking && (
         <RevokeDialog
           device={asking}

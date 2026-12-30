@@ -331,6 +331,63 @@ export function DeleteAccountDialog({ user, onClose }: { user: string; onClose: 
   )
 }
 
+/** Only for this computer: each one says itself what it is called. */
+export function RenameComputerDialog({
+  name,
+  onClose,
+  onDone,
+}: {
+  name: string
+  onClose: () => void
+  onDone?: () => void
+}) {
+  const [text, setText] = useState(name)
+  const { busy, error, run } = useAction()
+  const submit = (): void =>
+    void run(async () => {
+      await getClient().syncOptions({ device_name: text.trim() })
+      await refreshSyncStatus()
+      useStore.getState().showToast('Name changed', { tone: 'done' })
+      onDone?.()
+      onClose()
+    })
+  return (
+    <Modal
+      label="Rename this computer"
+      title="Rename this computer"
+      sub="You see this name on your other computers, on your phone and in your browsers. The name in the settings of your system stays as it is."
+      onClose={onClose}
+      onSubmit={submit}
+      busy={busy}
+      error={error}
+      foot={
+        <>
+          <button className="btn" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" type="submit" disabled={busy}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <label className="dlg-label">
+        Name
+        <input
+          className="input"
+          value={text}
+          maxLength={60}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => setText(e.target.value)}
+          data-autofocus
+        />
+        <span className="dlg-hint">Leave it empty to use the name of your system again.</span>
+      </label>
+    </Modal>
+  )
+}
+
 export function RevokeDialog({
   device,
   passwordless,

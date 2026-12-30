@@ -745,6 +745,8 @@ export function createHttpClient(
     syncRemoveBackground: (id: string) => del(`/v1/sync/backgrounds/${enc(id)}`),
     syncChatKeys: () => get<Record<string, string>>('/v1/sync/chat-keys'),
     syncOptions: (options: {
+      /** What this computer is called. Empty is the name that the system gives it. */
+      device_name?: string
       device_settings?: boolean
       connect_skipped?: boolean
       mail_passwords?: boolean

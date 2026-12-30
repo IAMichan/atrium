@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -160,10 +161,13 @@ func (e *Engine) Relogin(ctx context.Context, password string) error {
 }
 
 func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Session, dataKey []byte, kdf proto.KDF) error {
+	sameAccount := e.creds != nil && e.creds.UserID == sess.UserID && e.creds.Server == base
+	if deviceName == "" && sameAccount {
+		deviceName = e.creds.DeviceName // the person may have chosen it
+	}
 	if deviceName == "" {
 		deviceName = e.DeviceName
 	}
-	sameAccount := e.creds != nil && e.creds.UserID == sess.UserID && e.creds.Server == base
 	if sameAccount {
 		kdf = maxKDF(kdf, e.creds.KDF)
 	}
@@ -626,6 +630,43 @@ func (e *Engine) Devices(ctx context.Context) ([]DeviceInfo, error) {
 		out = append(out, di)
 	}
 	return out, nil
+}
+
+// maxDeviceName is in characters. The sync server takes a sealed name of at most 2048 bytes.
+const maxDeviceName = 60
+
+// RenameDevice gives this computer another name in the account. An empty one brings back the name
+// that the system gives it.
+func (e *Engine) RenameDevice(name string) error {
+	name = strings.Join(strings.Fields(name), " ")
+	if utf8.RuneCountInString(name) > maxDeviceName {
+		return errors.New("That name is too long")
+	}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return errors.New("That name has characters that cannot be used")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	c, err := e.signedInOnly()
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = e.DeviceName
+	}
+	if name == c.DeviceName {
+		return nil
+	}
+	next := *c
+	next.DeviceName = name
+	if err := e.keep.save(&next); err != nil {
+		return err
+	}
+	e.creds = &next
+	e.shareLogin() // the line for browsers starts again, with the new name
+	e.publishStatus()
+	e.Kick()
+	return nil
 }
 
 // Passkeys are those that open the account in a browser.

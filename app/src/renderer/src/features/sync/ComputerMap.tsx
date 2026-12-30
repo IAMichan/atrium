@@ -13,6 +13,7 @@ import { Segmented } from '../settings-parts/kit'
 import { FlowMap, type FlowScreen } from './FlowMap'
 import type { FlowItem, FlowPlace, FlowStream } from './flow'
 import { useLeftOut } from './leftOut'
+import { RenameComputerDialog } from './AccountDialogs'
 import { MoveDialog } from './Move'
 import { refreshSyncStatus } from './syncState'
 
@@ -76,6 +77,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   const around = useAround()
   const [at, setAt] = useState<'here' | 'phone'>('here')
   const [moving, setMoving] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
   const accounts = useStore((s) => s.accounts)
   const boxes = useStore((s) => s.mail.boxes)
   const agenda = useCalendar((s) => s.overview)
@@ -257,6 +259,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
       name: status.device_name || own,
       cloud: false,
       note: phone ? 'Shows while this computer is on' : 'This computer',
+      rename: () => setRenaming(true),
       streams: [chats, mail, calendars],
     })
 
@@ -348,6 +351,9 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           ]}
         />
       </FlowMap>
+      {renaming && (
+        <RenameComputerDialog name={status.device_name ?? ''} onClose={() => setRenaming(false)} />
+      )}
       {moving && host && <MoveDialog to={host} only={moving} onClose={() => setMoving(null)} />}
     </>
   )

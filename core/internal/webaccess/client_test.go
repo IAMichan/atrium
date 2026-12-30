@@ -277,3 +277,16 @@ func TestFollowingChanges(t *testing.T) {
 		t.Fatal("still following")
 	}
 }
+
+// Who looks for the computers of the account sees a new name right away.
+func TestANewNameShowsElsewhere(t *testing.T) {
+	t.Parallel()
+	pc, _, c, _ := followThat(t, testAPI(), false)
+	if err := pc.eng.RenameDevice("Laptop"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "the new name shows", func() bool {
+		list, err := c.Sources(context.Background())
+		return err == nil && len(list) == 1 && list[0].Name == "Laptop"
+	})
+}

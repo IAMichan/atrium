@@ -81,6 +81,10 @@ show. An orange one needs something from you, and says what.
 - **In the app** it shows this computer, or with **On your phone** what your phone and browsers get from it. There you
   allow chats and mail of this computer. When it does not show the cloud yet, **Put them together** does that, so
   that both can be on your phone.
+- **Renaming a computer** is only in the app on that computer: click the pencil beside its name, or **Rename** under
+  Settings, Account and sync, **Your computers**. A browser cannot do it, because it cannot change the settings of the
+  account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
+  at that moment connect again.
 - **Moving something to the cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
   network onto the cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
 
