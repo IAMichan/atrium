@@ -46,7 +46,7 @@ export ATRIUM_DATA=/var/lib/atrium
 ```
 
 `login` asks for your account name, or for your email address and the code you get by email. Then
-it shows six digits. Open Atrium on your computer, go to Settings, Account and sync, and type them
+it shows six digits. Open Atrium on your computer, go to Settings, Devices, and type them
 there. When your computer says that the code is right, answer `yes` to the question of `login`. Your password and your recovery key are never typed on the server.
 
 | Command | |
@@ -68,7 +68,7 @@ the folder: stop the container before `login` or `erase`.
 
 - **In the browser**: sign in on the address of your sync server. The always-on Atrium is at the
   top of the list. Add account connects a network there.
-- **In the app**: Settings, Cloud and browser, **Main place for your chats**. Choose the always-on
+- **In the app**: Settings, Devices, **Main place for your chats**. Choose the always-on
   Atrium and every window shows its chats. Choose This computer to go back; nothing is lost or
   copied either way. A computer without networks of its own shows it by itself after you sign in,
   when it is the only one and has accounts.
@@ -101,7 +101,7 @@ What they may do, and the questions they ask you, stay on the computer: see
 
 ## Stopping
 
-Sign the server out in the app, under **Your computers**. It ends its connections right away, stops
+Sign the server out in the app, in Settings, Devices. It ends its connections right away, stops
 and does not connect any network again, also not after a restart. The data stays on the server
 until you run `atriumd erase` there. A server that was switched off when you signed it out finds out
 before it connects anything, provided that it can reach the sync server.

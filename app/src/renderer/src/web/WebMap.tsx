@@ -17,6 +17,7 @@ import { useHome } from '@/lib/home'
 import { movedTo } from '@/lib/moved'
 import { placeInText, placeTitle } from '@/lib/places'
 import { startAgain } from '@/lib/page'
+import { keepPlace } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import { hiddenHere, NO_DESK } from './desk'
 import { theHome, type Surveyed } from './home'
@@ -26,8 +27,15 @@ const LOOK_AGAIN = 30_000
 
 const same = (a: Surveyed['accounts'][number]): string => `${a.network}:${a.handle || a.id}`
 
-/** The map in a browser: the Cloud and the computers that are on, and what of them shows here. */
-export function WebMap() {
+export interface WebView {
+  places: FlowPlace[]
+  screen: FlowScreen
+  /** None of the computers could be asked. */
+  failed: boolean
+}
+
+/** What the list and the map of a browser show. Its places are empty until they are known. */
+export function useWebView(): WebView {
   const [found, setFound] = useState<Surveyed[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [leftOut, setLeftOut] = useState(() => hiddenHere() ?? [])
@@ -82,6 +90,7 @@ export function WebMap() {
 
     const showChats = async (c: { id: string; name: string }, on: boolean): Promise<void> => {
       setBeside(c, on)
+      keepPlace()
       // The one with the mail can also have come along with that.
       if (!on && desk?.id === c.id && both.on) return both.set(false)
       useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
@@ -109,6 +118,8 @@ export function WebMap() {
         id: a.id,
         name: accountLabel(a),
         network: a.network,
+        handle: a.handle,
+        account: a,
       }))
       const calendars = p.calendars.map((c) => ({ id: c.id, name: c.name }))
       const showsCalendars = main.alwaysOn ? cloudCalendars === p.alwaysOn && inUse : p.main
@@ -122,6 +133,7 @@ export function WebMap() {
           kind: 'chats',
           state: chats.length === 0 ? 'none' : withMain ? 'on' : 'off',
           items: inUse || withMain ? choices(chats) : chats,
+          kept: !!p.kept?.chats && (inUse || withMain),
           why:
             (inUse || withMain ? keptText(p.kept?.chats, true) : undefined) ??
             (!p.main && withMain && chats.length > 0 ? FILLS_IN : undefined),
@@ -131,6 +143,7 @@ export function WebMap() {
           kind: 'mail',
           items: choices(p.boxes.map((box) => ({ id: box.id, name: box.name, box }))),
           why: keptText(p.kept?.mail, true),
+          kept: !!p.kept?.mail,
           ...mailOf(p.main && state === 'other' ? 'with' : state, p, {
             // Without mail in the Cloud there is nothing else to show.
             canHide: beside && cloud.hasMail,
@@ -143,7 +156,10 @@ export function WebMap() {
           kind: 'calendars',
           state: calendars.length === 0 ? 'none' : showsCalendars ? 'on' : 'off',
           items: showsCalendars ? choices(calendars) : calendars,
-          ...(showsCalendars && { why: keptText(p.kept?.calendars, true) }),
+          ...(showsCalendars && {
+            why: keptText(p.kept?.calendars, true),
+            kept: !!p.kept?.calendars,
+          }),
           ...(beside &&
             cloudCalendars &&
             calendars.length > 0 && { why: 'The calendars of the Cloud show instead.' }),
@@ -159,6 +175,7 @@ export function WebMap() {
               setBeside(p, false)
               for (const c of chosen) setBeside(c, false)
               switchComputer(p.id)
+              keepPlace()
               startAgain()
             },
           },
@@ -239,19 +256,23 @@ export function WebMap() {
     }
   }, [phone, main, desk, chosen])
 
-  if (failed && !found)
+  return { places, screen, failed: failed && !found }
+}
+
+/** The map in a browser: the Cloud and the computers that are on, and what of them shows here. */
+export function WebMap({ view }: { view: WebView }) {
+  if (view.failed)
     return <Problem text="Your computers could not be asked. Atrium tries again by itself." />
-  if (!found)
+  if (view.places.length === 0)
     return (
       <div className="flow-wait">
         <span className="spinner" role="status" aria-label="Looking at your computers" />
       </div>
     )
-  if (!main) return null
   return (
     <FlowMap
-      places={places}
-      screen={screen}
+      places={view.places}
+      screen={view.screen}
       hint="Press a name to leave it out here, or to bring it back. What is added later shows by itself."
     />
   )
@@ -293,7 +314,7 @@ function mailOf(
     case 'apart':
       return {
         state: 'ask',
-        why: 'That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “Phone and browsers”.',
+        why: 'That computer does not show the Cloud yet, so the two cannot be together. Turn the mailbox on under “Phone and browsers” there: Settings, Accounts.',
       }
     case 'ask':
       return {
@@ -309,12 +330,12 @@ function mailOf(
     case 'denied':
       return {
         state: 'ask',
-        why: 'That computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Cloud and browser.',
+        why: 'That computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Devices.',
       }
     case 'switch':
       return {
         state: 'ask',
-        why: 'Turn it on in Atrium on that computer: Settings, Cloud and browser.',
+        why: 'Turn it on in Atrium on that computer: Settings, Devices.',
       }
     case 'old':
       return { state: 'ask', why: 'Update Atrium on that computer to see its mail here.' }

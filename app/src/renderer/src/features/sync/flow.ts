@@ -1,7 +1,8 @@
 import type { Mailbox } from '@/api/mail'
+import type { Account } from '@/api/types'
 import type { Desk, MailAsk, MailState } from '@/lib/home'
 
-/** What the map in Settings, Cloud and browser draws: what is where, and what of it shows on a screen. */
+/** What the map and the list in Settings, Accounts show: what is where, and what of it is on a screen. */
 
 export type FlowKind = 'chats' | 'mail' | 'calendars'
 
@@ -22,12 +23,18 @@ export interface FlowItem {
   /** The name on that network, which is the same on every computer. */
   handle?: string
   box?: Mailbox
+  account?: Account
   /** Why it cannot go to the Cloud. */
   stays?: string
   /** Opens the window that moves it to the Cloud. */
   move?: () => void
   /** The person chooses whether it shows on that screen. */
-  pick?: { on: boolean; set: (on: boolean) => Promise<void> }
+  pick?: {
+    on: boolean
+    set: (on: boolean) => Promise<void>
+    /** The same for this place alone, without a question about the others. */
+    only?: (on: boolean) => Promise<void>
+  }
 }
 
 /** It is not left out. */
@@ -72,6 +79,10 @@ export interface FlowStream {
   why?: string
   /** A switch. Without it the state follows from something else. */
   onChange?: (on: boolean) => Promise<void> | void
+  /** Turns it on for the list, which first leaves out what would come along. */
+  open?: (first: () => Promise<void>) => Promise<void>
+  /** Some of it goes to no phone or browser, which `why` says. */
+  kept?: boolean
   act?: { label: string; run: () => Promise<void> | void }
 }
 
@@ -87,7 +98,7 @@ interface Place {
   off: readonly string[]
 }
 
-const sameThing = (item: FlowItem): string =>
+export const sameThing = (item: FlowItem): string =>
   item.box
     ? `mail:${item.box.email.toLowerCase()}`
     : item.network

@@ -796,7 +796,7 @@ func (c *cloudServer) unlock(r *http.Request, token string) (proto.CloudStatus, 
 		return now, err // nothing to unlock
 	}
 	if now.Paused && !in.Asked {
-		return none, &cloudError{http.StatusConflict, "locked", "The Cloud was locked. Unlock it in Settings, Cloud and browser."}
+		return none, &cloudError{http.StatusConflict, "locked", "The Cloud was locked. Unlock it in Settings, Devices."}
 	}
 	f, err := readFolderKey(c.keyFile(id))
 	if err != nil {

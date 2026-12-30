@@ -25,7 +25,7 @@ import { PrivacySettings } from './settings-parts/Privacy'
 import { RuleSettings } from './settings-parts/RuleSettings'
 import { ShortcutSettings } from './settings-parts/Shortcuts'
 import { SystemSettings } from './settings-parts/System'
-import { CloudPage, SyncSettings } from './sync'
+import { DevicesPage, SyncSettings } from './sync'
 import { WritingSettings } from './settings-parts/Writing'
 import {
   SECTION_HINTS,
@@ -39,7 +39,7 @@ import { searchSettings } from './settings-parts/search'
 const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   accounts: () => <AccountsSettings />,
   sync: () => <SyncSettings />,
-  cloud: () => <CloudPage />,
+  devices: () => <DevicesPage />,
   appearance: () => <AppearanceSettings />,
   privacy: () => <PrivacySettings />,
   notifications: () => <NotificationSettings />,
@@ -57,11 +57,11 @@ const MENU: { title: string; plain?: boolean; sections: SettingsSection[] }[] = 
   {
     title: 'General',
     plain: true,
-    sections: ['accounts', 'notifications', 'privacy', 'appearance'],
+    sections: ['accounts', 'devices', 'notifications', 'privacy', 'appearance'],
   },
   { title: 'Chats', sections: ['writing', 'rules', 'shortcuts'] },
   { title: 'Help from AI', sections: ['extras', 'handsfree'] },
-  { title: 'App', sections: ['sync', 'cloud', 'system', 'about'] },
+  { title: 'Atrium', sections: ['sync', 'system', 'about'] },
 ]
 
 export function Settings() {
@@ -285,7 +285,11 @@ export function Settings() {
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>
               <PageBoundary resetKey={section}>
-                {sample && (section === 'sync' || section === 'cloud') ? <SampleOnly /> : page?.()}
+                {sample && (section === 'sync' || section === 'devices') ? (
+                  <SampleOnly />
+                ) : (
+                  page?.()
+                )}
               </PageBoundary>
             </>
           )}

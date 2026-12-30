@@ -78,7 +78,7 @@ function Request({ onClose }: { onClose: () => void }) {
       <p>
         Every browser that is signed in to this account can then read and send the mail of this
         computer. Whoever gets into such a browser can too, with the codes and links that reset
-        passwords. You turn it off in Settings, Cloud and browser.
+        passwords. You turn it off in Settings, Devices.
       </p>
     </Modal>
   )

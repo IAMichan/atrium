@@ -45,7 +45,7 @@ function OnlyInCloud() {
         <button
           type="button"
           className="btn"
-          onClick={() => useStore.getState().openSettings('cloud')}
+          onClick={() => useStore.getState().openSettings('devices', 'cloud')}
         >
           About the Cloud
         </button>

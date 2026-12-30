@@ -1,4 +1,4 @@
-# Account and sync
+# Your Atrium account and sync
 
 An Atrium account is optional. Without one, Atrium works fully on one computer.
 With one, a second computer you sign in on looks the same: settings, labels,
@@ -19,7 +19,7 @@ and chats as well, while that computer is on. To have them when it is off, run a
 Atrium uses `https://atrium-sync.infaris.app` unless you name another one. Infaris runs
 it, anyone can make an account on it, and you sign in with a code by email. To use your
 own (see [Running the server](#running-the-server)), press **Change** below the sign-in
-form in Settings, Account and sync. The encryption is the same either way: whoever runs
+form in Settings, Your Atrium account. The encryption is the same either way: whoever runs
 the server cannot read your data. Opening that page while signed out asks the server
 which way of signing in it uses; nothing else is sent until you sign in.
 
@@ -79,7 +79,7 @@ Sign in to your Atrium account on a new computer and your mailboxes are there, i
 same order. What is left to do differs per kind.
 
 **Gmail and IMAP.** The mailbox asks for its password once on each computer, unless you
-turn on **Also sync mail passwords** (Settings, Account and sync; off by default). Then:
+turn on **Also sync mail passwords** (Settings, Your Atrium account; off by default). Then:
 
 - The passwords of the mailboxes on that computer go into the account, encrypted like
   everything else. The other computers put them in their keychain. A computer with a
@@ -536,7 +536,7 @@ the message history in clear and the network sessions (`core/bridges`), which th
 app opens by itself, so the
 networks and the local messages are exposed too, and sync is the smaller part of
 it. What to do if it happens: from another computer remove the lost one with the
-password ("Your computers", Sign out, which replaces the key so the copy cannot read
+password (Settings, Devices, Sign out, which replaces the key so the copy cannot read
 what is written after), change the password, and on each network sign out the
 linked devices (Signal, WhatsApp and so on) because Atrium cannot do that for
 you. What the thief already copied stays copied. Full disk encryption and a

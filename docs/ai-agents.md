@@ -65,7 +65,7 @@ What an agent reads goes to the company behind its model, unless the model runs 
 
 ## With the Cloud
 
-Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), the Cloud or another computer in Settings, Cloud and browser, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
+Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), the Cloud or another computer in Settings, Devices, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
 
 - Starting an agent by itself on a new message (`save_trigger`) and moving accounts only work with the chats of the computer itself.
 - Adding and removing an account, and cleaning up files, work with an always-on Atrium, not with another computer.

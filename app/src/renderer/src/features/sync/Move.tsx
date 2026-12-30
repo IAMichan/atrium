@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
 import type { SyncMove, SyncMoveChoice, SyncSource } from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
@@ -53,7 +53,11 @@ export function moveLine(m: SyncMove): { title: string; hint: string; percent?: 
 }
 
 /** Takes the accounts of this computer to the Cloud. Only in the desktop app. */
-export function MoveAccounts() {
+export function MoveAccounts({
+  children,
+}: {
+  /** The rows for mail and calendars. */ children?: ReactNode
+}) {
   const [move, setMove] = useState<SyncMove | null>(null)
   const [hosts, setHosts] = useState<SyncSource[]>([])
   const [to, setTo] = useState<SyncSource | null>(null)
@@ -88,7 +92,7 @@ export function MoveAccounts() {
   if (!move || (hosts.length === 0 && !active && !move.error)) return null
   const line = move.state ? moveLine(move) : null
   return (
-    <Group title="Move your accounts">
+    <Group title="Move to the Cloud">
       {line ? (
         <Row
           title={line.title}
@@ -149,6 +153,7 @@ export function MoveAccounts() {
           <CircleCheck size={16} aria-hidden="true" />
         </Row>
       )}
+      {!line && children}
       {to && (
         <MoveDialog
           to={to}
@@ -286,7 +291,7 @@ export function MoveDialog({
           </li>
           <li>
             The accounts stop on this computer. The chats of until now stay here. Your mailboxes
-            move apart from this, under Accounts.
+            move apart from this, under Devices.
           </li>
         </ul>
       )}
