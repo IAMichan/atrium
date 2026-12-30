@@ -386,10 +386,20 @@ func TestTheServerSaysWhichBrowserItIs(t *testing.T) {
 func TestAnOlderComputerHearsNothingNew(t *testing.T) {
 	t.Parallel()
 	c, login := connected(t)
+	hosts := func(n int) func() bool {
+		return func() bool {
+			var list []proto.RelayHost
+			return call(t, login, "GET", "/v1/relay/hosts", nil, &list) == 200 && len(list) == n
+		}
+	}
+	// The server notices later than the computer that it came or went, and could then send the browser
+	// to the connection of before.
+	until(t, "the server knows the computer", hosts(1))
 	if err := c.eng.SetWebAccess(false); err != nil {
 		t.Fatal(err)
 	}
 	until(t, "the computer is off", c.state("", 0))
+	until(t, "the server knows that it is off", hosts(0))
 	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
 	auth := http.Header{"Authorization": {"Bearer " + login.Token}}
@@ -399,10 +409,7 @@ func TestAnOlderComputerHearsNothingNew(t *testing.T) {
 	}
 	defer func() { _ = line.CloseNow() }()
 	var conn *websocket.Conn
-	until(t, "the computer is there", func() bool {
-		var hosts []proto.RelayHost
-		return call(t, login, "GET", "/v1/relay/hosts", nil, &hosts) == 200 && len(hosts) == 1
-	})
+	until(t, "the computer is there", hosts(1))
 	browser := join(t, login.Server, login.Token, login.DeviceID)
 	if err = browser.Write(ctx, websocket.MessageBinary, []byte("hello")); err != nil {
 		t.Fatal(err)
