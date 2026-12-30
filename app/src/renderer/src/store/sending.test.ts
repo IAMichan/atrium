@@ -745,6 +745,16 @@ describe('edit, delete, react, bookmark, typing', () => {
     expect(toasts()).toEqual(['Could not send the reaction', 'Could not change the bookmark'])
   })
 
+  it('shows a reaction in the list of chats at once, and not when it failed', async () => {
+    client.react?.mockResolvedValueOnce(message('m1'))
+    const sending = actions.toggleReaction(message('m1', { text: 'Hi' }), '👍')
+    expect(state.chats.c1?.last_reaction).toMatchObject({ is_me: true, key: '👍', text: 'Hi' })
+    await sending
+    client.react?.mockRejectedValueOnce(new Error('x'))
+    await actions.toggleReaction(message('m1'), '❤️')
+    expect(state.chats.c1?.last_reaction?.key).toBe('👍')
+  })
+
   it('bookmark toggles by the current state', async () => {
     client.bookmark?.mockResolvedValue(message('m1', { bookmarked_at: 9 }))
     await actions.toggleBookmark(message('m1'))
