@@ -676,6 +676,7 @@ func TestSummary(t *testing.T) {
 		"🎤 Spraakbericht (1:05)": att(model.Attachment{Kind: "audio", Voice: true, DurationMS: 65_400}),
 		"📎 offer.pdf":            att(model.Attachment{Kind: "file", Name: "offer.pdf"}),
 		"📍 Locatie":              {Location: &model.Location{}},
+		"📅 Dinner":               {Text: "Dinner", Event: &model.ChatEvent{Name: "Dinner"}},
 		"📊 When?":                {Poll: &model.Poll{Question: "When?"}},
 		"👤 Ann":                  {Contacts: []model.ContactCard{{Name: "Ann"}}},
 		"Nieuw bericht":          {},

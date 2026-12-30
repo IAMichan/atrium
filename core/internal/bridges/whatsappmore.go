@@ -2,6 +2,7 @@ package bridges
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"time"
 
@@ -23,8 +24,8 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
-// This file has what WhatsApp can and the bridge library has no words for: pinned messages and links
-// to a call.
+// This file has what WhatsApp can and the bridge library has no words for: pinned messages, events
+// and links to a call.
 
 // pinUsual is how long a pin stays when the message about it does not say so. It is what the app of
 // WhatsApp suggests.
@@ -32,14 +33,15 @@ const pinUsual = 7 * 24 * time.Hour
 
 var errNotInChat = errors.New("this is not possible in this chat")
 
-// waChat says whether messages can be pinned in a chat: in every one with people, so not in a channel or
-// among the updates.
-func (mx *localMX) waChat(ul *bridgev2.UserLogin, portal *bridgev2.Portal) bool {
+// waChat says whether messages can be pinned in a chat and whether it can have events: in every one
+// with people, so not in a channel or among the updates.
+func (mx *localMX) waChat(ul *bridgev2.UserLogin, portal *bridgev2.Portal) (pin, events bool) {
 	if wa, ok := ul.Client.(*whatsapp.WhatsAppClient); !ok || wa.Client == nil {
-		return false
+		return false, false
 	}
 	jid, err := waid.ParsePortalID(portal.ID)
-	return err == nil && withPeople(jid)
+	ok := err == nil && withPeople(jid)
+	return ok, ok
 }
 
 func withPeople(jid types.JID) bool {
@@ -190,6 +192,44 @@ func (m *Manager) namesOf(wa *whatsapp.WhatsAppClient, jid types.JID) []types.JI
 		}
 	}
 	return []types.JID{jid}
+}
+
+// --- events -------------------------------------------------------------------------
+
+// SendEvent plans something in a chat. The people there can say in WhatsApp whether they come.
+func (m *Manager) SendEvent(ctx context.Context, chat *model.Chat, e model.ChatEvent) error {
+	_, cli, jid, err := m.whatsAppChat(ctx, chat)
+	if err != nil {
+		return err
+	}
+	out, err := waEventOf(e)
+	if err != nil {
+		return err
+	}
+	return sendRaw(ctx, cli, jid, out)
+}
+
+func waEventOf(e model.ChatEvent) (*waE2E.Message, error) {
+	secret := make([]byte, 32) // what the answers are encrypted with
+	if _, err := rand.Read(secret); err != nil {
+		return nil, err
+	}
+	msg := &waE2E.EventMessage{
+		Name: &e.Name, StartTime: proto.Int64(e.Start / 1000), IsCanceled: proto.Bool(false), ExtraGuestsAllowed: proto.Bool(false),
+	}
+	if e.Notes != "" {
+		msg.Description = &e.Notes
+	}
+	if e.Place != "" {
+		msg.Location = &waE2E.LocationMessage{Name: &e.Place}
+	}
+	if e.Link != "" {
+		msg.JoinLink = &e.Link
+	}
+	if e.End > 0 {
+		msg.EndTime = proto.Int64(e.End / 1000)
+	}
+	return &waE2E.Message{EventMessage: msg, MessageContextInfo: &waE2E.MessageContextInfo{MessageSecret: secret}}, nil
 }
 
 // --- links to a call --------------------------------------------------------------------

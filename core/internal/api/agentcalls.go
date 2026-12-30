@@ -155,6 +155,7 @@ var agentCalls = []agentCall{
 	{"POST /v1/chats/{id}/read", agent.LevelAsk, "read_receipt"},
 	{"POST /v1/chats/{id}/messages", agent.LevelAsk, "send"},
 	{"POST /v1/chats/{id}/polls", agent.LevelAsk, "poll"},
+	{"POST /v1/chats/{id}/events", agent.LevelAsk, "chat_event"},
 	{"PUT /v1/messages/{id}/pin", agent.LevelAsk, "pin"},
 	{"DELETE /v1/messages/{id}/pin", agent.LevelAsk, "unpin"},
 	{"POST /v1/chats/{id}/location", agent.LevelAsk, "location"},

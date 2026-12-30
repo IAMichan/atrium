@@ -157,6 +157,8 @@ type ChatCapabilities struct {
 	JoinRequests bool `json:"join_requests,omitempty"`
 	// Pin is true when a message can be pinned for everyone in the chat.
 	Pin bool `json:"pin,omitempty"`
+	// Events is true when an event can be sent.
+	Events bool `json:"events,omitempty"`
 	// Meeting is true when a link to a new online meeting can be made here.
 	Meeting bool `json:"meeting,omitempty"`
 	// CallLink is true when that link starts a call of the network itself, with sound only or with video.
@@ -762,6 +764,8 @@ type Message struct {
 	Agent bool `json:"agent,omitempty"`
 	// Contacts are the cards of a shared contact message.
 	Contacts []ContactCard `json:"contacts,omitempty"`
+	// Event is the event that the message is.
+	Event *ChatEvent `json:"event,omitempty"`
 	// PinnedAt is when the message was pinned for everyone in the chat, 0 when it is not.
 	PinnedAt int64 `json:"pinned_at,omitempty"`
 	// Buttons are what a bot put under its message.
@@ -783,6 +787,20 @@ type Message struct {
 	ReplyToID string `json:"-"`
 	// Alert is what a rule or a word says about the notification, see Alert.
 	Alert *Alert `json:"alert,omitempty"`
+}
+
+// KindEvent is the kind of a message that is an event.
+const KindEvent = "event"
+
+// ChatEvent is an event that somebody sent in a chat. The times are in milliseconds.
+type ChatEvent struct {
+	Name     string `json:"name"`
+	Notes    string `json:"notes,omitempty"`
+	Place    string `json:"place,omitempty"`
+	Link     string `json:"link,omitempty"` // to join a call
+	Start    int64  `json:"start"`
+	End      int64  `json:"end,omitempty"`
+	Canceled bool   `json:"canceled,omitempty"`
 }
 
 // KindCall is the kind of a message that stands for a call.

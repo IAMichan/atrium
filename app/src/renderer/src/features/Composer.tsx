@@ -9,6 +9,7 @@ import {
   Code,
   EyeOff,
   CalendarClock,
+  CalendarDays,
   Phone,
   Image as ImageIcon,
   ImagePlus,
@@ -1016,6 +1017,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         close()
         void addMeeting(video)
       },
+      onEvent: then(() => openDialog({ type: 'event', chatId: chat.id })),
     }
   }
   const quoted = editing ?? replyTo
@@ -1558,6 +1560,11 @@ function PlusMenu(props: AddActions & { chat: Chat; canSchedule: boolean }) {
         <button type="button" className="menu-item" onClick={props.onSecret}>
           <KeyRound size={15} /> Secret
           <span className="hint">Only in Atrium</span>
+        </button>
+      )}
+      {chat.capabilities.events && (
+        <button type="button" className="menu-item" onClick={props.onEvent}>
+          <CalendarDays size={15} /> Event
         </button>
       )}
       {chat.capabilities.meeting && !chat.capabilities.call_link && (

@@ -46,6 +46,8 @@ export function actCopy(act: AgentAct): ActCopy {
       }
     case 'poll':
       return { title: `Start this poll in ${chat}?`, button: 'Send' }
+    case 'chat_event':
+      return { title: `Send this event to ${chat}?`, button: 'Send' }
     case 'pin':
       return { title: `Pin this message for everyone in ${chat}?`, button: 'Pin' }
     case 'unpin':

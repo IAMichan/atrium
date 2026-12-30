@@ -71,14 +71,14 @@ export function allows(
     case 'thread':
       return !!caps?.threads && !where.panel
     case 'forward':
-      return !m.poll && !once
+      return !m.poll && !m.event && !once
     case 'copy':
       return hasText || m.secret?.kind === 'secret'
     case 'bookmark':
     case 'remind':
       return true
     case 'edit':
-      return me && !!caps?.edit && hasText && !m.poll && !tooLate(m, caps.edit_seconds)
+      return me && !!caps?.edit && hasText && !m.poll && !m.event && !tooLate(m, caps.edit_seconds)
     case 'select':
       return !where.panel && !once
     case 'delete':

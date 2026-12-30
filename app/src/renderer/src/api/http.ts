@@ -16,6 +16,7 @@ import type {
   Call,
   CallQuery,
   Chat,
+  ChatEvent,
   ChatFilter,
   ChatPatch,
   ChatRule,
@@ -496,6 +497,10 @@ export function createHttpClient(
       chatId: string,
       body: Outgoing & { question: string; options: string[]; multiple: boolean },
     ) => post<Message>(chat(chatId, '/polls'), body),
+    sendEvent: (
+      chatId: string,
+      event: Pick<ChatEvent, 'name' | 'start' | 'end' | 'place' | 'notes' | 'link'>,
+    ) => post<Chat>(chat(chatId, '/events'), event),
     sendLocation: (chatId: string, body: Outgoing & { lat: number; lng: number; name?: string }) =>
       post<Message>(chat(chatId, '/location'), body),
     /** Looks up an address or the name of a place. Only for a person who presses Search. */

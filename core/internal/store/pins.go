@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -40,4 +41,22 @@ func (s *Store) afterPin(ctx context.Context, messageID string, res sql.Result, 
 func (s *Store) Pins(ctx context.Context, chatID string) ([]*model.Message, error) {
 	return s.queryMessages(ctx, msgSelect+` JOIN message_pins mp ON mp.message_id = m.id
 		WHERE mp.chat_id = ? AND mp.until > ? AND m.deleted = 0 ORDER BY mp.at DESC, m.rowid DESC LIMIT 50`, chatID, now())
+}
+
+// SetEvent replaces the event in a message, for when who sent it changed or canceled it.
+func (s *Store) SetEvent(ctx context.Context, messageID string, e model.ChatEvent) error {
+	extra := NewMessage{Event: &e}.extraJSON()
+	// json_patch would keep what is gone from the event, such as its place.
+	res, err := s.w.ExecContext(ctx, `
+		UPDATE messages SET kind = 'event', text = ?2, html = '', extra = CASE WHEN extra = '' THEN ?3
+			ELSE json_set(extra, '$.event', json_extract(?3, '$.event')) END
+		WHERE id = ?1 AND deleted = 0`, messageID, e.Name, extra)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	_, err = s.emitMessage(ctx, messageID)
+	return err
 }

@@ -36,6 +36,13 @@ describe('what can be done to a message', () => {
     expect(allows(at(1e6), 'edit', capabilities)).toBe(true)
   })
 
+  it('does not edit or forward an event', () => {
+    const event = { name: 'Match', start: 1 }
+    const m = message('1', { text: 'Match', status: 'sent', sender: me, event })
+    expect(allows(m, 'edit', capabilities)).toBe(false)
+    expect(allows(m, 'forward', capabilities)).toBe(false)
+  })
+
   it('pins what was sent, where the network can', () => {
     const caps = { ...capabilities, pin: true }
     const m = message('1', { status: 'sent' })

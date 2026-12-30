@@ -347,4 +347,13 @@ var moreGroupTools = []tool{
 			return c.call(ctx, "PUT", route, map[string]any{"seconds": a.num("days", 7) * 24 * 3600})
 		},
 	},
+	{
+		group: "Messages", name: "send_event", title: "Plan an event in a chat", level: LevelAsk, public: true,
+		help: "Sends an event to a chat, where people can say whether they come. It does not go in the calendar of the user: that is create_event. Needs events in \"can\" of get_chat.",
+		params: []param{
+			chatID, need(text("name", "At most 100 characters.")), need(moment("start", "When it starts.")), moment("end", "Optional: when it ends."),
+			text("place", "Optional: where it is."), text("notes", "Optional: more about it."), text("link", "Optional: a web address to join, such as from create_meeting."),
+		},
+		run: simple("POST", "/chats/%s/events", []string{"chat_id"}, "name", "start", "end", "place", "notes", "link"),
+	},
 }

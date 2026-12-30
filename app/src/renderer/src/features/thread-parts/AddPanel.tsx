@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  CalendarDays,
   Camera,
   ChartBarBig,
   CircleUserRound,
@@ -26,6 +27,7 @@ export interface AddActions {
   onSchedule: () => void
   /** `video` counts where the link is to a call. */
   onMeeting: (video?: boolean) => void
+  onEvent: () => void
 }
 
 export function AddPanel(
@@ -74,6 +76,9 @@ export function AddPanel(
             hint="Only in Atrium"
             onClick={props.onSecret}
           />
+        )}
+        {caps.events && (
+          <Tile icon={CalendarDays} tone="red" label="Event" onClick={props.onEvent} />
         )}
         {caps.meeting && !caps.call_link && (
           <Tile icon={Video} tone="plain" label="Meeting" onClick={() => props.onMeeting()} />

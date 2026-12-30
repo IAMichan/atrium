@@ -13,6 +13,8 @@ describe('notificationText', () => {
     expect(notificationText(from('Sanne'), group, true)).toBe('Sanne: On my way')
     const poll = from('Sanne', { text: '', poll: { question: 'When?' } as Message['poll'] })
     expect(notificationText(poll, group, true)).toBe('Sanne: 📊 When?')
+    const event = from('Sanne', { text: '', event: { name: 'Match', start: 1 } })
+    expect(notificationText(event, group, true)).toBe('Sanne: 📅 Match')
   })
 
   it('keeps the text out when previews are off, but still says who', () => {

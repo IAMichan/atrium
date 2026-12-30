@@ -6,8 +6,39 @@ import (
 
 	"maunium.net/go/mautrix/event"
 
+	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 )
+
+func TestEventsOfWhatsApp(t *testing.T) {
+	const times = `<p>Start time: <time datetime="2027-03-01T19:00:00+01:00">Mon, 01 Mar 2027 19:00:00 CET</time>`
+	start := time.Date(2027, 3, 1, 18, 0, 0, 0, time.UTC).UnixMilli()
+	for html, want := range map[string]*model.ChatEvent{
+		`<h4>Dinner</h4>` + times + `</p>`: {Name: "Dinner", Start: start},
+		`<h4>Tom &amp; Jo<span> (Canceled)</span></h4>` + times + `<br>End time: <time datetime="2027-03-01T21:00:00+01:00">x</time></p>` +
+			`<p>Location: Caf&#233; &lt;1&gt;</p><p>Bring <strong>food</strong><br>and drinks</p><p>Join link: <a href="https://example.com/a?b=1&amp;c=2">x</a></p>`: {
+			Name: "Tom & Jo", Canceled: true, Start: start, End: start + 2*3600_000, Place: "Café <1>", Notes: "Bring **food**\nand drinks", Link: "https://example.com/a?b=1&c=2",
+		},
+		`<h4>x</h4>` + times + `</p><p>Join link: <a href="javascript:alert(1)">x</a></p>`: {Name: "x", Start: start},
+		`<h4>A title</h4><p>that somebody wrote</p>`:                                       nil,
+		`Dinner`: nil,
+	} {
+		got := newLocalMX(&Manager{}, "whatsapp").eventOf(&event.MessageEventContent{Format: event.FormatHTML, FormattedBody: html})
+		if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("%s\ngot  %+v\nwant %+v", html, got, want)
+		}
+	}
+	mc := &event.MessageEventContent{Format: event.FormatHTML, FormattedBody: `<h4>Dinner</h4>` + times + `</p>`}
+	if newLocalMX(&Manager{}, "telegram").eventOf(mc) != nil {
+		t.Error("another network has no events like this")
+	}
+
+	sent, err := waEventOf(model.ChatEvent{Name: "Dinner", Place: "Home", Start: start, End: start + 1000})
+	if e := sent.GetEventMessage(); err != nil || e.GetName() != "Dinner" || e.GetLocation().GetName() != "Home" || e.GetStartTime() != start/1000 ||
+		e.GetEndTime() != start/1000+1 || e.Description != nil || len(sent.GetMessageContextInfo().GetMessageSecret()) != 32 {
+		t.Errorf("%v %+v", err, sent)
+	}
+}
 
 func TestPinsFromTheNetwork(t *testing.T) {
 	m, st, client, _ := startFake(t)

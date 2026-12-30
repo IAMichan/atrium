@@ -68,5 +68,7 @@ describe('gist', () => {
     const photo = { id: 'a', kind: 'image', mime: 'image/jpeg', name: 'x.jpg', url: '/x' } as const
     expect(gist(message('1', { text: '', attachments: [photo, photo] }))).toBe('Photo and 1 more')
     expect(gist(message('1', { deleted: true }))).toBe('Message deleted')
+    const event = { name: 'Match', start: 1 }
+    expect(gist(message('1', { text: '', event }))).toBe('Event: Match')
   })
 })

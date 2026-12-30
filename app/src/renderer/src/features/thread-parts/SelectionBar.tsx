@@ -30,7 +30,7 @@ export function SelectionBar({ messages }: { messages: Message[] }) {
   const chosen = new Set(selection)
   const list = messages.filter((m) => chosen.has(m.id) && !m.deleted)
   const files = list.flatMap((m) => m.attachments.filter((a) => !a.state))
-  const forwardable = list.filter((m) => !m.poll)
+  const forwardable = list.filter((m) => !m.poll && !m.event)
   const deletable =
     list.length > 0 && list.every((m) => m.sender.is_me && chats[m.chat_id]?.capabilities.delete)
   const done = (): void => setSelection(null)
