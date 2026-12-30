@@ -321,6 +321,7 @@ var mailRoutes = map[string]bool{
 var webWindow = map[string]time.Duration{
 	"can":         appWait,
 	"ai":          2 * time.Minute,
+	"complete":    time.Minute,      // the rest of a message, from the model chosen for that
 	"transcribe":  5 * time.Minute,  // a long voice message, on this computer itself
 	"hear":        40 * time.Second, // what was just said to hands-free; the speech model may have to load first
 	"gifs":        appWait,

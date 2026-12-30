@@ -146,6 +146,61 @@ export function LocalModel({ children }: { children: ReactNode }) {
   )
 }
 
+/** A model only for the rest of a message, such as one that was trained on how you write. */
+export function CompleteModel() {
+  const url = useStore((s) => s.prefs.completeUrl)
+  const model = useStore((s) => s.prefs.completeModel)
+  const local = useStore((s) => s.prefs.aiLocalUrl)
+  const [programs, setPrograms] = useState<Program[] | null>(null)
+
+  useEffect(() => {
+    let live = true
+    const urls = [...new Set([...PROGRAMS.map((p) => p.url), local, url])]
+    // A program that is not there just has nothing to choose from.
+    void Promise.all(
+      urls.map(async (at) => ({
+        url: at,
+        models: (await window.atrium?.aiModels(at).catch(() => [])) ?? [],
+      })),
+    ).then((found) => live && setPrograms(found))
+    return () => {
+      live = false
+    }
+  }, [url, local])
+
+  const options = (programs ?? []).flatMap((p) => p.models.map((name) => ({ url: p.url, name })))
+  const chosen = options.findIndex((o) => o.url === url && o.name === model)
+  if (options.length === 0 && !model) return null
+
+  return (
+    <Row
+      id="complete-model"
+      title="Model for these suggestions"
+      hint="A model of Ollama or LM Studio only for this, such as one that knows how you write. The other AI help stays as it is. Your phone and browser use it too while this computer is on."
+    >
+      <select
+        className="select"
+        aria-label="Model for these suggestions"
+        value={model ? chosen : 'same'}
+        onChange={(e) => {
+          const next = options[Number(e.target.value)]
+          const { setPref } = useStore.getState()
+          if (next) setPref('completeUrl', next.url)
+          setPref('completeModel', next?.name ?? '')
+        }}
+      >
+        <option value="same">Same as the other AI help</option>
+        {model && chosen < 0 && <option value={-1}>{model}</option>}
+        {options.map((o, i) => (
+          <option key={`${o.url} ${o.name}`} value={i}>
+            {`${o.name} (${programOf(o.url)})`}
+          </option>
+        ))}
+      </select>
+    </Row>
+  )
+}
+
 const MODEL_NAMES = { haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' }
 
 /** The Claude Code that the person installed and signed in to. Atrium only asks it questions. */

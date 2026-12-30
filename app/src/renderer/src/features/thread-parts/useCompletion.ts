@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type { Message } from '@/api/types'
 import { canComplete, completeDraft } from '@/lib/complete'
 import { toAnswer } from '@/lib/chatAi'
+import { useCanComplete } from '@/lib/helper'
 import { useStore } from '@/store'
-import { useAiReady } from '../chatActions'
 import { errorMessage } from '../dialogs/kit'
 import { insertText } from './typing'
 
@@ -59,7 +59,7 @@ export function useCompletion({
   const on = useStore((s) => s.prefs.completeMessages)
   /** An empty field then has its answers above it (WriteHelp.tsx). */
   const ahead = useStore((s) => s.prefs.repliesAhead)
-  const ready = useAiReady()
+  const ready = useCanComplete()
   const [found, setFound] = useState<Found | null>(null)
   /** The place and text for which nothing should come: it was hidden, or just taken. */
   const [quiet, setQuiet] = useState('')

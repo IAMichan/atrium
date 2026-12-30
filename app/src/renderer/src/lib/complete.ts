@@ -1,5 +1,5 @@
 import type { Message } from '@/api/types'
-import { askAi } from './ai'
+import { askToComplete } from './ai'
 import { chatAsText, DATA, inTags } from './chatAi'
 import { NO_ANSWER, withoutTags } from './mailAnswers'
 
@@ -60,10 +60,9 @@ export const completeDraft = async (
   messages: readonly Message[],
 ): Promise<string | null> =>
   restOf(
-    await askAi(
+    await askToComplete(
       INSTRUCTION,
       `${inTags('chat', chatAsText(messages))}\n\n${inTags('draft', draft)}`,
-      true,
     ),
     draft,
   )

@@ -25,6 +25,13 @@ export function ownHelper(): 'local' | 'claude' | null {
   return aiProvider === 'local' || aiProvider === 'claude' ? aiProvider : null
 }
 
+/** The model on this computer that was chosen only for the rest of a message, or null. */
+export function ownCompleter(): { url: string; model: string } | null {
+  const { completeUrl, completeModel } = useStore.getState().prefs
+  if (isWebVersion || !window.atrium || !completeModel) return null
+  return { url: completeUrl, model: completeModel }
+}
+
 /** Where the text goes with that, to tell the person. */
 export function ownAddress(): string | null {
   const own = ownHelper()

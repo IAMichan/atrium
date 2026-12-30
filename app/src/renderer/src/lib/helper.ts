@@ -2,7 +2,7 @@ import type { Gif, SecretName } from '@shared/ipc'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
-import { ownAddress, ownHelper, ownReady, useClaude } from './aiProvider'
+import { ownAddress, ownCompleter, ownHelper, ownReady, useClaude } from './aiProvider'
 import { isLocalService } from './ask'
 import { inCloud, useCloudKeys } from './cloudKeys'
 import { useHome, type MailState } from './home'
@@ -22,6 +22,8 @@ export interface Can {
   speech: boolean
   /** The same for what is said to hands-free. Not there in an older Atrium. */
   hear?: boolean
+  /** A model of its own for the rest of a message. Not there in an older Atrium. */
+  complete?: boolean
   /** The address of the AI service. */
   ai_url: string
 }
@@ -54,6 +56,7 @@ function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true, about = ''
   const home = useHome((s) => s.window)
   const cloud = useCloudKeys((s) => s.keys)
   const helper = useHome((s) => s.helper)
+  const completer = useHome((s) => s.completer)
   const [answer, setAnswer] = useState<T | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -67,7 +70,7 @@ function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true, about = ''
     }
     // `ask` is the same question on every render, about the same settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [home, cloud, helper, enabled, about])
+  }, [home, cloud, helper, completer, enabled, about])
   return answer
 }
 
@@ -87,7 +90,9 @@ export async function hasAi(): Promise<boolean> {
 /** What the answers above and below depend on. */
 function useAiChoice(): string {
   const chosen = useStore(({ prefs: p }) =>
-    [p.aiProvider, p.aiUrl, p.aiLocalUrl, p.aiLocalModel, p.claudeFolder].join('\n'),
+    [p.aiProvider, p.aiUrl, p.aiLocalUrl, p.aiLocalModel, p.claudeFolder, p.completeModel].join(
+      '\n',
+    ),
   )
   const signedIn = useClaude((s) => s.state?.signedIn)
   return `${chosen}\n${signedIn}`
@@ -95,6 +100,14 @@ function useAiChoice(): string {
 
 /** Null until it is known. */
 export const useHasAi = (): boolean | null => useAnswer(hasAi, false, true, useAiChoice())
+
+/** Whether something can suggest the rest of a message: a model only for that, or the AI help. */
+const hasCompleter = async (): Promise<boolean> =>
+  !!ownCompleter() || (isWebVersion && !!useHome.getState().completer) || hasAi()
+
+/** False until it is known. */
+export const useCanComplete = (): boolean =>
+  useAnswer(hasCompleter, false, true, useAiChoice()) ?? false
 
 /** True once speech can be turned into text for a click. */
 export const useSpeech = (enabled: boolean): boolean =>
