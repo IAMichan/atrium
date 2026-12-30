@@ -6,6 +6,7 @@ import {
   pushState,
   pushSupport,
   testPush,
+  watchPushSupport,
   type PushState,
   type PushSupport,
 } from '@/web/push'
@@ -18,6 +19,8 @@ const WHY: Record<Exclude<PushSupport, 'ok'>, string> = {
   stay: 'Sign out and in again with “Stay signed in” first. Without it this browser forgets you when the tab closes.',
   blocked:
     'This browser blocks notifications of Atrium. Allow them in the settings of the browser for this page.',
+  'blocked-ios':
+    'This device blocks notifications of Atrium. Open the Settings app, choose Notifications, then Atrium, and turn on Allow Notifications.',
   none: 'This browser cannot show notifications while Atrium is closed.',
 }
 
@@ -27,6 +30,7 @@ export function PushSettings() {
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useEffect(() => watchPushSupport(() => setSupport(pushSupport())), [])
   useEffect(() => {
     if (support !== 'ok') return
     let live = true
@@ -66,7 +70,11 @@ export function PushSettings() {
       <Switch
         id="push"
         title="Notifications on this device"
-        hint="Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer."
+        hint={
+          busy && !now.on
+            ? 'Turning on. On some phones this takes a while; leave Atrium open.'
+            : 'Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer.'
+        }
         checked={now.on}
         disabled={busy || !state}
         onChange={(on) => change(() => (on ? pushOn(now) : pushOff()), { ...now, on })}

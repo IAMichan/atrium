@@ -302,6 +302,8 @@ once. To allow it for good:
 Settings, Notifications, **Notifications on this device** turns them on for the browser or phone
 you are using, also while Atrium is not open in it. Sign in with **Stay signed in** first. On an
 iPhone or iPad they only work from the home screen: Share, **Add to Home Screen**, and sign in there.
+Did you say no before? A browser has this in its settings for the page, an iPhone or iPad in Settings,
+Notifications, Atrium. Come back to Atrium after it and the switch is there again.
 
 - The Atrium you are connected to sends them, so that one has to be on. With an always-on Atrium or
   Atrium in the cloud your computers can be off.
