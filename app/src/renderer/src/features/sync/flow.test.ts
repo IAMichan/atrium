@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Desk } from '@/lib/home'
-import { flows, once, toggled, webMailState, wires } from './flow'
+import { flows, keptText, once, toggled, webMailState, wires } from './flow'
 
 describe('the mail of a computer in a browser', () => {
   const cloud = { id: 'cloud', hasMail: true }
@@ -94,4 +94,13 @@ it('counts an account that comes from more places once', () => {
     { id: '4', name: 'Work' },
   ]
   expect(once(items).map((i) => i.id)).toEqual(['1', '3', '4'])
+})
+
+describe('what no browser gets', () => {
+  it('says where that was chosen', () => {
+    expect(keptText(0, true)).toBeUndefined()
+    expect(keptText(undefined, false)).toBeUndefined()
+    expect(keptText(1, false)).toBe('1 stays on that computer. You chose that there.')
+    expect(keptText(2, true)).toContain('in Atrium on a computer')
+  })
 })

@@ -3,6 +3,7 @@ package webaccess_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -333,5 +334,64 @@ func TestBeside(t *testing.T) {
 	}
 	if len(desk.eng.Beside()) != 0 {
 		t.Error("another account would have it")
+	}
+}
+
+// The other side hears what does not show here, and says what it keeps off browsers. Through the sync
+// server it knows that this is a computer.
+func TestAgree(t *testing.T) {
+	t.Parallel()
+	var hidden, puts atomic.Value
+	hidden.Store(`[]`)
+	puts.Store(0)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/web", func(w http.ResponseWriter, r *http.Request) {
+		if !webaccess.FromComputer(r.Context()) {
+			t.Error("it looks like a browser")
+		}
+		_, _ = fmt.Fprintf(w, `{"hidden":{"can":true,"ids":%s},"keeps":["box"]}`, hidden.Load())
+	})
+	mux.HandleFunc("PUT /v1/web/hidden", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ IDs json.RawMessage }
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		hidden.Store(string(in.IDs))
+		puts.Store(puts.Load().(int) + 1)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	_, desk, c, _ := follow(t, mux)
+	heard := 0
+	c.Kept = func() { heard++ }
+	for _, want := range []string{`["a","b"]`, `[]`} {
+		var ids []string
+		_ = json.Unmarshal([]byte(want), &ids)
+		if err := desk.eng.SetAppHidden(ids); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 { // the second time there is nothing to say
+			if err := c.Agree(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if hidden.Load() != want {
+			t.Errorf("it heard %v, not %s", hidden.Load(), want)
+		}
+	}
+	if puts.Load() != 2 {
+		t.Errorf("said %v times", puts.Load())
+	}
+	if got := desk.eng.CloudKept(desk.eng.Following().ID); len(got) != 1 || got[0] != "box" || heard != 1 {
+		t.Errorf("it keeps %v, heard %d times", got, heard)
+	}
+	if desk.eng.CloudKept("another") != nil {
+		t.Error("that is of another Atrium")
+	}
+	if err := desk.eng.SetAppHidden([]string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := desk.eng.SignOut(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if ids, ever := desk.eng.AppHidden(); len(ids) > 0 || ever {
+		t.Errorf("another account would leave out %v", ids)
 	}
 }

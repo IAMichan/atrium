@@ -330,7 +330,7 @@ func (s *Server) relayConnect(ctx context.Context, u *user, h *relayHost, conn *
 	s.relay.mu.Unlock()
 	if spare != nil {
 		h.askSpare(ctx) // for the browser after this one
-		s.relayPipe(ctx, u.ID, sessions, h.limit, conn, spare)
+		s.relayPipe(ctx, u, sessions, h.limit, conn, spare)
 		close(spare.done)
 		return
 	}
@@ -353,7 +353,7 @@ func (s *Server) relayConnect(ctx context.Context, u *user, h *relayHost, conn *
 		select {
 		case a := <-wait.answer:
 			stopWaiting()
-			s.relayPipe(ctx, u.ID, sessions, h.limit, conn, a)
+			s.relayPipe(ctx, u, sessions, h.limit, conn, a)
 			close(a.done)
 			return
 		case <-wctx.Done():
@@ -462,12 +462,12 @@ func (s *Server) relayAccept(u *user, w http.ResponseWriter, r *http.Request) (a
 func asksVisitor(r *http.Request) bool { return r.Header.Get(proto.RelayVisitorHeader) != "" }
 
 // relayPipe passes messages on until one side stops. The first of sessions is the one of the browser.
-func (s *Server) relayPipe(ctx context.Context, userID string, sessions []string, limit *rate.Limiter, browser *websocket.Conn, computer *relayAnswer) {
+func (s *Server) relayPipe(ctx context.Context, u *user, sessions []string, limit *rate.Limiter, browser *websocket.Conn, computer *relayAnswer) {
 	a, b := browser, computer.conn
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if computer.asks {
-		visitor, _ := json.Marshal(proto.RelayVisitor{Session: sessions[0]})
+		visitor, _ := json.Marshal(proto.RelayVisitor{Session: sessions[0], Kind: u.Kind.visitor()})
 		wctx, stop := context.WithTimeout(ctx, relayAnswerTime)
 		err := b.Write(wctx, websocket.MessageText, visitor)
 		stop()
@@ -511,7 +511,7 @@ func (s *Server) relayPipe(ctx context.Context, userID string, sessions []string
 	wg.Add(2)
 	go pass(a, b, nil)
 	go pass(b, a, computer.first)
-	s.relayWatch(ctx, userID, sessions, a, b)
+	s.relayWatch(ctx, u.ID, sessions, a, b)
 	cancel()
 	wg.Wait()
 	for _, c := range []*websocket.Conn{a, b} {

@@ -26,6 +26,8 @@ type Source interface {
 	On() bool
 	Sources(ctx context.Context) ([]webaccess.Source, error)
 	Reach(ctx context.Context) error
+	// Agree tells it what the app here does not show, and hears what it gives to no browser.
+	Agree(ctx context.Context) error
 	Forward(w http.ResponseWriter, r *http.Request) error
 	Listen(ctx context.Context, since uint64, emit func(webaccess.Event) error) error
 }
@@ -56,7 +58,7 @@ func (s *Server) followed(mux *http.ServeMux) http.Handler {
 				return
 			}
 		}
-		mux.ServeHTTP(w, r)
+		s.shownHere(mux).ServeHTTP(w, r)
 	})
 	return s.withBeside(mux, next)
 }
@@ -175,7 +177,13 @@ func (s *Server) followStream(w http.ResponseWriter, r *http.Request) {
 			case <-ctx.Done():
 				return
 			case e, open := <-own:
-				if !open || localEvent(e.Type) && local(e.Type, e.Data) != nil {
+				if !open {
+					return
+				}
+				if !localEvent(e.Type) && e.Type != limitChanged {
+					continue
+				}
+				if data, ok := s.eventHere(ctx, e.Type, e.Data); ok && local(e.Type, data) != nil {
 					return
 				}
 			case <-ping.C:
@@ -204,6 +212,13 @@ func (s *Server) followStream(w http.ResponseWriter, r *http.Request) {
 		}
 		if localEvent(e.Type) && e.Type != sourceChanged { // that one: accounts moved to it
 			return nil // about the other computer
+		}
+		if e.Type == limitChanged {
+			go func() { // it may keep something else off browsers now; it asks there, as above
+				if err := s.Source.Agree(ctx); err != nil {
+					s.Log.Debug().Err(err).Msg("Could not hear what the Cloud keeps off browsers")
+				}
+			}()
 		}
 		s.newsFromThere(e)
 		s.mailFromThere(e)

@@ -226,6 +226,33 @@ button.flow-item:not([draggable]) {
   opacity: 0.5;
 }
 
+/* Beside a name that you can leave out: moving it, or why it has to stay. */
+.flow-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.flow-move,
+.flow-stays {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  color: var(--muted);
+}
+
+.flow-stays {
+  width: 20px;
+}
+
+.flow-move:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .flow-hint {
   align-self: center;
   max-width: 62ch;
@@ -241,7 +268,7 @@ button.flow-item:hover {
   color: var(--text);
 }
 
-button.flow-item[draggable] {
+button.flow-item[draggable]:not(.pick) {
   cursor: grab;
 }
 
@@ -591,6 +618,11 @@ small.flow-marks,
 @media (pointer: coarse) {
   button.flow-item {
     min-height: 36px;
+  }
+
+  .flow-move {
+    width: 36px;
+    height: 36px;
   }
 }
 

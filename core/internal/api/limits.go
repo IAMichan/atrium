@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/calendar"
@@ -19,19 +20,23 @@ import (
 	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
-// The person can choose which accounts, mailboxes and calendars may go to a browser. There are two
+// The person can choose which accounts, mailboxes and calendars may go to a browser. There are three
 // choices, and what is in one of them stays away:
 //
 //   - of this computer, for every browser and other computer (Engine.WebHidden). It is only made in the
 //     app here, so whoever gets into a browser cannot undo it.
-//   - of one browser, about its own screen (PUT /v1/web/hidden).
+//   - of an always-on Atrium, for every browser but not for the computers of the person (PUT /v1/web/kept).
+//     Only the app on a computer can make it.
+//   - of one browser, about its own screen (PUT /v1/web/hidden). The app on another computer does the same
+//     for what it does not show. What it has itself it leaves out in limitshere.go.
 //
-// Both are kept here and not in the page, so that search, counts and notifications follow them too.
+// They are kept here and not in the page, so that search, counts and notifications follow them too.
 // A request passes three checks: what it asks for (forbidden), where the services look
 // (mail.Within, calendar.Within, store.Without), and what the answer has in it (prune).
 
 const (
 	browserLimits = "web_hidden" // in the core state: what each browser leaves out
+	cloudKept     = "web_kept"   // the same: what an always-on Atrium gives to no browser
 	maxHidden     = 500
 	maxBrowsers   = 50
 	// limitChanged tells the browsers to load again.
@@ -47,6 +52,9 @@ type limitBox struct {
 	mu   sync.Mutex
 	read bool
 	by   map[string]browserLimit // by the sign-in of the browser
+
+	kept   atomic.Pointer[[]string] // cloudKept, once it was read
+	agreed atomic.Pointer[string]   // the Atrium that was asked what it keeps, see hearKept
 }
 
 // limit has the ids of accounts, mailboxes and calendar accounts that a browser does not get.
@@ -90,11 +98,57 @@ func (s *Server) hiddenBy(ctx context.Context, session string) ([]string, error)
 	return by[session].IDs, err
 }
 
-func (s *Server) keptHere() []string {
-	if s.Sync == nil || s.AlwaysOn {
-		return nil
+// ownKept is what this Atrium gives to nobody, or an always-on one to no browser.
+func (s *Server) ownKept(ctx context.Context) ([]string, error) {
+	switch {
+	case s.AlwaysOn && webaccess.FromComputer(ctx):
+		return nil, nil
+	case s.AlwaysOn:
+		return s.cloudKept(ctx)
+	case s.Sync == nil:
+		return nil, nil
 	}
-	return s.Sync.WebHidden()
+	return s.Sync.WebHidden(), nil
+}
+
+// keptHere is ownKept with what the Cloud gives to no browser: its mail also shows through this computer.
+func (s *Server) keptHere(ctx context.Context) ([]string, error) {
+	ids, err := s.ownKept(ctx)
+	if err == nil && !s.AlwaysOn && s.Sync != nil && !webaccess.FromComputer(ctx) {
+		ids = slices.Concat(ids, s.Sync.CloudKept(s.shown()))
+	}
+	return ids, err
+}
+
+func (s *Server) cloudKept(ctx context.Context) ([]string, error) {
+	if ids := s.limits.kept.Load(); ids != nil {
+		return *ids, nil
+	}
+	if s.Store == nil {
+		return nil, nil
+	}
+	raw, err := s.Store.CoreState(ctx, cloudKept)
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &ids)
+	}
+	s.limits.kept.CompareAndSwap(nil, &ids)
+	return *s.limits.kept.Load(), nil
+}
+
+// hearKept asks the Cloud once what it keeps off browsers, before one sees its mail through here. Later it
+// is heard with every new connection and when it changes.
+func (s *Server) hearKept(ctx context.Context) {
+	host := s.shown()
+	if was := s.limits.agreed.Load(); host == "" || was != nil && *was == host {
+		return
+	}
+	if err := s.Source.Agree(ctx); err == nil {
+		s.limits.agreed.Store(&host)
+	}
 }
 
 func setOf(ids []string) map[string]bool {
@@ -111,7 +165,11 @@ func (s *Server) limitFor(ctx context.Context, session string) (*limit, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &limit{all: setOf(own), kept: setOf(s.keptHere())}
+	kept, err := s.keptHere(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l := &limit{all: setOf(own), kept: setOf(kept)}
 	maps.Copy(l.all, l.kept)
 	if len(l.all) == 0 {
 		return nil, nil
@@ -157,13 +215,18 @@ func (s *Server) within(ctx context.Context, path string, ids map[string]bool) c
 // limited is next for a browser, with only what that one may have.
 func (s *Server) limited(next http.Handler, pattern string, w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if !s.AlwaysOn && mailRoutes[pattern] {
+		s.hearKept(ctx)
+	}
 	l, err := s.limitFor(ctx, webaccess.Visitor(ctx))
 	if err != nil {
 		s.Log.Warn().Err(err).Msg("Could not see what a browser may have")
 		writeError(w, http.StatusServiceUnavailable, "offline", webaccess.ErrOffline.Error())
 		return
 	}
-	if l == nil || webRoutes[pattern] {
+	// A computer shows the mail here with its own, also to browsers that made another choice, so it
+	// leaves out itself what it does not want.
+	if l == nil || webRoutes[pattern] || pattern == mailThere && webaccess.FromComputer(ctx) {
 		next.ServeHTTP(w, r)
 		return
 	}
@@ -172,6 +235,12 @@ func (s *Server) limited(next http.Handler, pattern string, w http.ResponseWrite
 		writeError(w, http.StatusForbidden, "only_on_computer", "This only works in the Atrium app on your computer")
 		return
 	}
+	s.limitTo(l, next, pattern, w, r)
+}
+
+// limitTo is next with only what l leaves over.
+func (s *Server) limitTo(l *limit, next http.Handler, pattern string, w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	if s.forbidden(ctx, l, pattern, r) {
 		writeError(w, http.StatusNotFound, "not_found", "Not found")
 		return
@@ -373,6 +442,9 @@ func (s *Server) EventFor(ctx context.Context, session, typ string, data any) (a
 	if l == nil {
 		return data, true
 	}
+	if s.AlwaysOn && strings.HasPrefix(typ, "mail.") && webaccess.FromComputer(ctx) {
+		return data, true // as with mailThere
+	}
 	// Pictures of who wrote, which do not say in which mailbox.
 	if (typ == "mail.logo" || typ == "mail.photo") && len(l.kept) > 0 && mail.Limited(s.within(ctx, "/v1/mail", l.kept)) {
 		return nil, false
@@ -416,6 +488,9 @@ func (s *Server) setHidden(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if maps.Equal(setOf(now[session].IDs), setOf(in.IDs)) {
+		return nil, nil // the windows do not have to load again
+	}
 	next := maps.Clone(now)
 	if len(in.IDs) == 0 {
 		delete(next, session)
@@ -443,6 +518,38 @@ func (s *Server) setHidden(w http.ResponseWriter, r *http.Request) (any, error) 
 	return nil, nil
 }
 
+// setKept chooses what of an always-on Atrium no phone or browser gets.
+func (s *Server) setKept(w http.ResponseWriter, r *http.Request) (any, error) {
+	if !s.AlwaysOn || s.Store == nil {
+		return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}
+	}
+	if !webaccess.FromComputer(r.Context()) {
+		return nil, &apiError{http.StatusForbidden, "only_on_computer", "This only works in the Atrium app on your computer"}
+	}
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if err := checkHidden(in.IDs); err != nil {
+		return nil, err
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(in.IDs)))
+	raw, err := json.Marshal(append([]string{}, ids...))
+	if err != nil {
+		return nil, err
+	}
+	s.limits.mu.Lock()
+	defer s.limits.mu.Unlock()
+	if err = s.Store.SetCoreState(r.Context(), cloudKept, string(raw)); err != nil {
+		return nil, err
+	}
+	s.limits.kept.Store(&ids)
+	s.Hub.Publish(limitChanged, map[string]string{})
+	return nil, nil
+}
+
 // browserChoice says what this browser leaves out here, so that it can take it back, and how much this
 // computer keeps to itself. Of that it only gets the number.
 func (s *Server) browserChoice(ctx context.Context) (map[string]any, error) {
@@ -451,12 +558,20 @@ func (s *Server) browserChoice(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	kept, hidden := setOf(s.keptHere()), setOf(own)
+	mine, err := s.ownKept(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.keptHere(ctx)
+	if err != nil {
+		return nil, err
+	}
+	here, kept, hidden := setOf(mine), setOf(all), setOf(own)
 	accounts, boxes, calendars := []*model.Account{}, []mail.Mailbox{}, []calendar.Account{}
 	count := map[string]int{"chats": 0, "mail": 0, "calendars": 0}
 	if len(kept)+len(hidden) > 0 {
 		sort := func(kind, id string) bool {
-			if kept[id] {
+			if here[id] {
 				count[kind]++
 			}
 			return hidden[id] && !kept[id]

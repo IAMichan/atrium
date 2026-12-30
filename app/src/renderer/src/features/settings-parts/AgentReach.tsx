@@ -30,7 +30,7 @@ const TEXTS = {
 
 const load = {
   mailboxes: async (): Promise<Place[]> =>
-    (await getClient().mail.mailboxes()).map((m) => ({ id: m.id, name: m.name, of: m.email })),
+    (await getClient().mail.allMailboxes()).map((m) => ({ id: m.id, name: m.name, of: m.email })),
   calendars: async (): Promise<Place[]> => {
     const { accounts, calendars } = await getClient().calendar.overview()
     return calendars.map((c) => ({

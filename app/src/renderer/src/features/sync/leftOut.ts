@@ -1,15 +1,16 @@
-import { useCallback, useRef, useState } from 'react'
-import { getClient } from '@/api/session'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { toggled } from './flow'
-import { refreshSyncStatus } from './syncState'
 
 const NOTHING: readonly string[] = []
 
 /**
- * What this computer keeps off every phone and browser. The choice shows at once, and quick choices
- * after each other are kept in the same order.
+ * A list of what is left out, that the person changes one name at a time. The choice shows at once, and
+ * quick choices after each other are kept in the same order.
  */
-export function useLeftOut(saved: readonly string[] = NOTHING) {
+export function useLeftOut(
+  saved: readonly string[] = NOTHING,
+  save: (ids: readonly string[]) => Promise<void>,
+) {
   const [wish, setWish] = useState<readonly string[] | null>(null)
   const last = useRef<readonly string[] | null>(null)
   const line = useRef<Promise<void>>(Promise.resolve())
@@ -21,8 +22,7 @@ export function useLeftOut(saved: readonly string[] = NOTHING) {
       const done = line.current.then(async () => {
         if (last.current !== next) return // a later choice has this one in it
         try {
-          await getClient().syncOptions({ web_hidden: next })
-          await refreshSyncStatus()
+          await save(next)
         } finally {
           if (last.current === next) {
             last.current = null
@@ -33,7 +33,8 @@ export function useLeftOut(saved: readonly string[] = NOTHING) {
       line.current = done.catch(() => undefined)
       return done
     },
-    [saved],
+    [saved, save],
   )
-  return { ids: wish ?? saved, set }
+  const ids = wish ?? saved
+  return useMemo(() => ({ ids, set }), [ids, set])
 }

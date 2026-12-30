@@ -21,7 +21,7 @@ While the app shows the chats of an always-on Atrium that has mailboxes, every r
 
 | Route | Body or query | Answer |
 | --- | --- | --- |
-| `GET /v1/mail/mailboxes` | | A list of `Mailbox`, in the order of the person |
+| `GET /v1/mail/mailboxes` | | A list of `Mailbox`, in the order of the person. With `?hidden=1` the app also gets those that it does not show (`PUT /v1/sync/shown`), with `hidden`: the pages of web mailboxes keep going. |
 | `POST /v1/mail/mailboxes` | `{provider, email, name?, sender?, username?, password?, imap?, smtp?, url?, session_of?, cloud?}` | `Mailbox`. For `gmail` and `imap` it signs in first. With `cloud` it then moves to the always-on Atrium that the app shows; when that did not work, `stays` says why and it is on this computer. |
 | `GET /v1/mail/microsoft` | | `{client_id, own}`: the registration people sign in with. Empty when there is none. |
 | `PUT /v1/mail/microsoft` | `{client_id}` | The same. Uses a registration of your own; empty is the one of Atrium again. |

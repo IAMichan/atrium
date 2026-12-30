@@ -15,3 +15,16 @@ func Visitor(ctx context.Context) string {
 	session, _ := ctx.Value(visitorKey{}).(string)
 	return session
 }
+
+type computerKey struct{}
+
+// WithComputer remembers that those requests come from the app on another computer, and not from a browser.
+func WithComputer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, computerKey{}, true)
+}
+
+// FromComputer is false for a browser, and also with a sync server that is too old to say it.
+func FromComputer(ctx context.Context) bool {
+	yes, _ := ctx.Value(computerKey{}).(bool)
+	return yes
+}

@@ -41,7 +41,11 @@ func serveBrowsers(t *testing.T) (*httptest.Server, *api.Server) {
 	srv := newDemo(t, nil, func(o *api.Options) { o.Hub, o.Mail, o.Calendar, o.AlwaysOn = hub, m, c, true })
 	remote := srv.Remote()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		remote.ServeHTTP(w, r.WithContext(webaccess.WithVisitor(r.Context(), r.Header.Get("X-Browser"))))
+		ctx := webaccess.WithVisitor(r.Context(), r.Header.Get("X-Browser"))
+		if r.Header.Get("X-Browser") == "laptop" {
+			ctx = webaccess.WithComputer(ctx)
+		}
+		remote.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(func() { ts.Close(); _ = m.Close(); _ = c.Close() })
 	return ts, srv
@@ -258,5 +262,55 @@ func TestABrowserGetsNothingOfWhatIsLeftOut(t *testing.T) {
 	}
 	if code, _ := asBrowser(t, ts, "", "PUT", "/v1/web/hidden", map[string]any{"ids": []string{account}}); code != 404 {
 		t.Errorf("without a sign-in: %d", code)
+	}
+}
+
+// Of the Cloud the app on a computer chooses what no phone or browser gets.
+func TestTheCloudKeepsThingsOffBrowsers(t *testing.T) {
+	t.Parallel()
+	ts, srv := serveBrowsers(t)
+	const box = "mdemo-home"
+	accounts := read[[]model.Account](t, ts, "/v1/accounts")
+	kept := map[string]any{"ids": []string{accounts[0].ID, box}}
+	computer := webaccess.WithComputer(webaccess.WithVisitor(t.Context(), "laptop"))
+
+	if code, _ := asBrowser(t, ts, "phone", "PUT", "/v1/web/kept", kept); code != http.StatusForbidden {
+		t.Errorf("a browser may choose it: %d", code)
+	}
+	if _, out := asBrowser(t, ts, "phone", "GET", "/v1/web", nil); strings.Contains(out, `"keeps"`) {
+		t.Errorf("a browser hears what it is: %s", out)
+	}
+	if code, out := asBrowser(t, ts, "laptop", "PUT", "/v1/web/kept", kept); code != http.StatusNoContent {
+		t.Fatalf("%d %s", code, out)
+	}
+	for who, gets := range map[string]bool{"phone": false, "": false, "laptop": true} {
+		if _, out := asBrowser(t, ts, who, "GET", "/v1/accounts", nil); strings.Contains(out, `"`+accounts[0].ID+`"`) != gets {
+			t.Errorf("%q and the account: %s", who, out)
+		}
+		if _, out := asBrowser(t, ts, who, "GET", "/v1/mail/mailboxes", nil); strings.Contains(out, `"`+box+`"`) != gets {
+			t.Errorf("%q and the mailbox: %s", who, out)
+		}
+	}
+	if _, ok := srv.EventFor(t.Context(), "phone", "mail.mailbox", mail.Mailbox{ID: box}); ok {
+		t.Error("a browser hears of the mailbox")
+	}
+	if _, ok := srv.EventFor(computer, "laptop", "mail.mailbox", mail.Mailbox{ID: box}); !ok {
+		t.Error("the computer does not")
+	}
+	var web struct {
+		Hidden struct{ Kept map[string]int }
+		Keeps  []string
+	}
+	_, out := asBrowser(t, ts, "phone", "GET", "/v1/web", nil)
+	if json.Unmarshal([]byte(out), &web) != nil || web.Hidden.Kept["chats"] != 1 || web.Hidden.Kept["mail"] != 1 || strings.Contains(out, accounts[0].ID) {
+		t.Errorf("the phone hears %s", out)
+	}
+	_, out = asBrowser(t, ts, "laptop", "GET", "/v1/web", nil)
+	if json.Unmarshal([]byte(out), &web) != nil || len(web.Keeps) != 2 {
+		t.Errorf("the computer hears %s", out)
+	}
+	asBrowser(t, ts, "laptop", "PUT", "/v1/web/kept", map[string]any{"ids": []string{}})
+	if again := read[[]model.Account](t, ts, "/v1/accounts"); len(again) != len(accounts) {
+		t.Errorf("%d of %d accounts came back", len(again), len(accounts))
 	}
 }

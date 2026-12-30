@@ -6082,5 +6082,10 @@
   "This secret is damaged. Ask for it again.": "Dieses Geheimnis ist beschädigt. Bitte noch einmal darum.",
   "This is too long for a secret": "Das ist zu lang für ein Geheimnis",
   "Choose who may read it": "Wähle, wer es lesen darf",
-  "Asked": "Gefragt"
+  "Asked": "Gefragt",
+  "Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.": "Klicke auf einen Namen, um ihn in Atrium auf diesem Computer wegzulassen oder zurückzuholen. Deine Handys, Browser und anderen Computer bleiben, wie sie sind.",
+  "What of it may show there, you choose on that computer.": "Was davon dort zu sehen sein darf, wählst du auf diesem Computer.",
+  "Shows while that computer is on": "Zu sehen, solange dieser Computer an ist",
+  "1 stays off all phones and browsers. You chose that in Atrium on a computer.": "1 bleibt allen Handys und Browsern fern. Das hast du in Atrium auf einem Computer gewählt.",
+  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} bleiben allen Handys und Browsern fern. Das hast du in Atrium auf einem Computer gewählt."
 }

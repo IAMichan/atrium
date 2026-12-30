@@ -48,6 +48,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, evt := range backlog {
+		var ok bool
+		if evt.Data, ok = s.eventHere(ctx, evt.Type, evt.Data); !ok {
+			continue
+		}
 		if send(ctx, conn, evt) != nil {
 			return
 		}
@@ -64,7 +68,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 				_ = conn.Close(websocket.StatusTryAgainLater, "too slow")
 				return
 			}
-			if send(ctx, conn, evt) != nil {
+			var ok bool
+			if evt.Data, ok = s.eventHere(ctx, evt.Type, evt.Data); ok && send(ctx, conn, evt) != nil {
 				return
 			}
 		case <-ping.C:

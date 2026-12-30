@@ -85,7 +85,7 @@ func (s *Server) computerReach(mux *http.ServeMux) handsfree.Reach {
 	chats := &shownChats{s: s}
 	return handsfree.Reach{
 		Do: func(ctx context.Context, method, path string, body, out any) error {
-			return chats.do(ctx, mux, method, path, body, out)
+			return chats.do(ctx, s.shownHere(mux), method, path, body, out)
 		},
 		AI: func(ctx context.Context, instruction, text string) (string, error) {
 			return s.askText(ctx, "voice.ai", map[string]string{"instruction": instruction, "text": text})

@@ -72,6 +72,7 @@ import type {
   SyncMoveChoice,
   SyncPairStatus,
   SyncPasskey,
+  SyncShown,
   SyncSource,
   SyncStatus,
   SyncStepSecret,
@@ -735,6 +736,12 @@ export function createHttpClient(
     syncSetSource: (id: string, here = false) => put<SyncStatus>('/v1/sync/source', { id, here }),
     /** More computers whose chats show at the same time. Every window starts again. */
     syncSetBeside: (ids: string[]) => put<SyncStatus>('/v1/sync/beside', { ids }),
+    /** What there is on this computer and on the others that show here, with what does not show. */
+    syncShown: () => get<SyncShown>('/v1/sync/shown'),
+    /** All that the app on this computer does not show. Its windows load again. */
+    syncSetShown: (ids: readonly string[]) => put<void>('/v1/sync/shown', { ids }),
+    /** All of the Cloud that no phone or browser gets. */
+    syncSetKept: (ids: readonly string[]) => put<void>('/v1/sync/kept', { ids }),
     syncMove: () => get<SyncMove>('/v1/sync/move'),
     /** What can go to this always-on Atrium. */
     syncMoveChoices: (to: string) => get<SyncMoveChoice[]>(`/v1/sync/move/choices?to=${enc(to)}`),

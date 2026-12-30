@@ -6082,5 +6082,10 @@
   "This secret is damaged. Ask for it again.": "Dit geheim is beschadigd. Vraag het opnieuw.",
   "This is too long for a secret": "Dit is te lang voor een geheim",
   "Choose who may read it": "Kies wie het mag lezen",
-  "Asked": "Gevraagd"
+  "Asked": "Gevraagd",
+  "Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.": "Klik op een naam om die weg te laten uit Atrium op deze computer, of terug te halen. Je telefoons, browsers en andere computers blijven zoals ze zijn.",
+  "What of it may show there, you choose on that computer.": "Wat daar van te zien mag zijn, kies je op die computer.",
+  "Shows while that computer is on": "Te zien zolang die computer aan staat",
+  "1 stays off all phones and browsers. You chose that in Atrium on a computer.": "1 blijft weg van alle telefoons en browsers. Dat heb je gekozen in Atrium op een computer.",
+  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} blijven weg van alle telefoons en browsers. Dat heb je gekozen in Atrium op een computer."
 }

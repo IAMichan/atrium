@@ -64,7 +64,11 @@ type Client struct {
 
 	target func() *sync.Follow // where to, when that is not what the app follows (Line)
 
-	died atomic.Bool // the last connection died without a word
+	// Kept is called when the Cloud keeps something else off every phone and browser than before.
+	Kept func()
+
+	died     atomic.Bool // the last connection died without a word
+	agreeing gosync.Mutex
 
 	mu     gosync.Mutex
 	chats  *dialing
@@ -261,6 +265,12 @@ func (c *Client) dial(files bool) (*link, error) {
 		defer dead.Stop()
 		l.read(func() { dead.Reset(silence); l.hear() })
 	}()
+	if _, chosen := c.Engine.AppHidden(); !files && (chosen || c.Engine.WebMail()) {
+		// Before anything of it shows.
+		if err := c.agree(l.ctx, l); err != nil {
+			c.Log.Warn().Err(err).Msg("Could not say what to leave out")
+		}
+	}
 	return l, nil
 }
 

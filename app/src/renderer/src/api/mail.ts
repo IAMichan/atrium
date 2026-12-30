@@ -43,6 +43,8 @@ export interface Mailbox {
   secret_in?: 'keychain' | 'file'
   /** It is on the always-on Atrium and not on this computer. */
   in_cloud?: boolean
+  /** Only in a list with those as well: the person left it out of this app. */
+  hidden?: boolean
   /** The cloud has the group but has not confirmed activation yet. */
   move_pending?: boolean
   /** Only in the answer to adding it: why it is on this computer and not in the Cloud, as was asked. */
@@ -614,6 +616,8 @@ export function mailClient(http: Http) {
   const file = (id: string, part: string): string => message(id, `/files/${enc(part)}`)
   return {
     mailboxes: () => get<Mailbox[]>('/v1/mail/mailboxes'),
+    /** With those that the person left out of the app on this computer. */
+    allMailboxes: () => get<Mailbox[]>('/v1/mail/mailboxes?hidden=1'),
     /** Signs in first for an IMAP mailbox, so this can take a while. */
     add: (body: NewMailbox) => post<Mailbox>('/v1/mail/mailboxes', body),
     change: (id: string, body: MailboxPatch) => patch<Mailbox>(box(id), body),
