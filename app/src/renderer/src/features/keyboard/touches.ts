@@ -68,7 +68,7 @@ interface Tools {
   writer: Writer
   options: () => KeyboardOptions
   onReturn: () => void
-  /** Text that changes while the finger is down would take the tick away: an iPhone. */
+  /** Delete that erases while the finger is down would take the tick away: an iPhone. */
   ticksOnLift: () => boolean
   /** A key goes down: for its sound. */
   onPress: () => void
@@ -100,11 +100,6 @@ export class Touches {
   }
   get movesCursor(): boolean {
     return this.live.some((f) => f.mode === 'cursor')
-  }
-  /** Is this one finger on a key, that types when it goes up? */
-  isTap(id: number): boolean {
-    const finger = this.fingers.get(id)
-    return this.fingers.size === 1 && !!finger && !finger.done && finger.mode === 'tap'
   }
   private get live(): Finger[] {
     return [...this.fingers.values()].filter((f) => !f.done)
