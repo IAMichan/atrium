@@ -283,3 +283,40 @@ func TestAnAskedFileGoesFirst(t *testing.T) {
 		wait(fmt.Sprintf("file%d", i), "")
 	}
 }
+
+// The HD version of a forwarded photo has the header of the connector again.
+func TestTheHDPhotoOfAForwardedOneHasNoHeader(t *testing.T) {
+	for _, caption := range []string{"", "On the beach"} {
+		m, st, client, _ := startFake(t)
+		client.say("small", caption+" for now")
+		msg := onlyMessage(t, st, "the message", func(m *model.Message) bool { return m.Text == caption+" for now" })
+		if _, err := st.EditMessage(context.Background(), msg.ID, caption, "", 1); err != nil {
+			t.Fatal(err)
+		}
+		nb, _ := m.net("signal")
+		photo := &event.MessageEventContent{MsgType: event.MsgImage, Body: "image.jpg", FileName: "image.jpg"}
+		if caption != "" {
+			photo.Body = caption
+		}
+		wrapped := (&event.MSC4553Forwarded{Content: photo}).WrapInContent()
+		if err := nb.mx.applyEdit(context.Background(), msg.ID, event.EventMessage, wrapped, 9, true); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := st.GetMessage(context.Background(), msg.ID); got.Text != caption || got.EditedAt != 1 {
+			t.Errorf("%q: got %+v", caption, got)
+		}
+	}
+}
+
+func TestAForwardedTextThatComesInLaterIsForwarded(t *testing.T) {
+	_, st, client, _ := startFake(t)
+	client.notice("late", undecryptable)
+	onlyMessage(t, st, "the line", func(m *model.Message) bool { return m.Kind == "notice" })
+	client.replace("late", func(context.Context, bridgev2.MatrixAPI) *event.MessageEventContent {
+		return (&event.MSC4553Forwarded{Content: &event.MessageEventContent{MsgType: event.MsgText, Body: "Dinner?"}}).WrapInContent()
+	})
+	m := onlyMessage(t, st, "the text", func(m *model.Message) bool { return m.Kind == "text" })
+	if m.Text != "Dinner?" || m.HTML != "" || m.Forwarded == nil || m.EditedAt != 0 {
+		t.Errorf("got %+v", m)
+	}
+}

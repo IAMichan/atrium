@@ -507,6 +507,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A forwarded photo on WhatsApp no longer says "Forwarded message" and "edited" below it once its HD version comes in. Messages that already say so are put right, and get back a caption that was lost this way.
 - Typing with the keyboard of Atrium on a phone looks calmer. The letter above your finger fades instead of vanishing at once, also after a quick tap, the words above the keys keep their place, and looking for those words waits until your letter is on the screen. The first words you type are no longer held up, and in a long message Safari shows the whole last line instead of half of it.
 - You make fewer mistakes with the keyboard of Atrium on a phone. As on an iPhone, a tap between two keys now gives the letter that fits the word. What it learned about how far beside the keys you tap was lost as soon as your finger moved a little; now it counts. A tap just below the space bar or at the edge of the screen is no longer lost, and a correction that you erase does not come back when you type the same again ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
 - The picture of the other person in a WhatsApp video call is no longer upside down when they hold their phone upright.
