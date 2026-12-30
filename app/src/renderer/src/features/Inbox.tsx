@@ -100,6 +100,7 @@ import { InboxMailRow } from './mail/InboxMailRow'
 import { MailMenu } from './mail/MailMenu'
 import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
+import { openReactedPhoto, RowPhoto } from './RowPhoto'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
@@ -935,6 +936,9 @@ function PreviewLine({ preview, draft }: { preview: Preview; draft: string | und
   )
 }
 
+const onPhoto = (event: MouseEvent): boolean =>
+  event.target instanceof Element && !!event.target.closest('.row-photo')
+
 interface RowProps {
   conversation: Conversation
   tabbable: boolean
@@ -964,6 +968,8 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const labels = useMemo(() => labelsOf(c.labels, labelsById), [c.labels, labelsById])
   const preview = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
+  // It stands with the line about the reaction, not with a draft or who is typing.
+  const photo = draftText || typing ? undefined : c.lastReaction?.photo_url
   const title = c.title || 'Unnamed chat'
   // On a phone the community has a line of its own, in the place of the second line of the message.
   // Elsewhere it takes what the name of the group leaves.
@@ -995,6 +1001,14 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
       !hasMod(event)
     )
       return s.openCommunity(c.inCommunity.id)
+    if (
+      onPhoto(event) &&
+      c.lastReaction &&
+      s.selected.length === 0 &&
+      !event.shiftKey &&
+      !hasMod(event)
+    )
+      return void openReactedPhoto(c.lastReaction)
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
     if (event.shiftKey || hasMod(event) || s.selected.length > 0) {
       haptic()
@@ -1110,7 +1124,9 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
             useStore.getState().preloadTimeline(c.key)
         }}
         onClick={onClick}
-        onDoubleClick={() => gesture(useStore.getState().prefs.rowDoubleClick)}
+        onDoubleClick={(event) => {
+          if (!onPhoto(event)) gesture(useStore.getState().prefs.rowDoubleClick)
+        }}
         onKeyDown={onKeyDown}
       >
         <span className="row-face">
@@ -1151,6 +1167,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
               </span>
             )}
             <AccountTags accountIds={c.accountIds} compact={compact} />
+            {compact && photo && <RowPhoto key={photo} url={photo} />}
             {compact && (
               <span className="row-preview truncate">
                 <PreviewLine preview={preview} draft={draftText} />
@@ -1178,6 +1195,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           </span>
           {!compact && (
             <span className="row-line">
+              {photo && <RowPhoto key={photo} url={photo} />}
               <span className={`row-preview truncate ${typing ? 'typing' : ''}`}>
                 <PreviewLine preview={preview} draft={draftText} />
               </span>

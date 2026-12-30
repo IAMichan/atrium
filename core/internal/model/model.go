@@ -187,6 +187,9 @@ type ReactionPreview struct {
 	// Text is the start of the message that was reacted to.
 	Text      string `json:"text"`
 	Timestamp int64  `json:"timestamp"`
+	// MessageID is the message that was reacted to, and PhotoURL its first photo when that is here.
+	MessageID string `json:"message_id,omitempty"`
+	PhotoURL  string `json:"photo_url,omitempty"`
 }
 
 // KindStatus is the kind of the chat that collects the status updates (stories) of everyone on an

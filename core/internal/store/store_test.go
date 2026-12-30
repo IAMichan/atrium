@@ -402,6 +402,37 @@ func TestTheListShowsAReactionAfterTheLastMessage(t *testing.T) {
 	}
 }
 
+func TestTheListShowsThePhotoThatWasReactedTo(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	last := func() model.ReactionPreview {
+		t.Helper()
+		r := must[*model.Chat](t)(s.GetChat(ctx, c.ID)).LastReaction
+		if r == nil {
+			t.Fatal("no reaction")
+		}
+		return *r
+	}
+	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, IsMe: true, Timestamp: 1000, Kind: "media", Attachments: []model.Attachment{
+		{ID: "v", Kind: "video"}, {ID: "p", Kind: "image", State: model.MediaQueued, RetryRef: "ref"},
+	}})
+	must[*model.Message](t)(s.AddReaction(ctx, "e1", "m1", "bob", "Bob", false, "👍", 2000))
+	if r := last(); r.MessageID != "m1" || r.PhotoURL != "" {
+		t.Errorf("before the photo is here: %+v", r)
+	}
+	_, _, ch, cancel := s.hub.Subscribe(s.hub.Seq())
+	defer cancel()
+	must[*model.Message](t)(s.ReplaceAttachment(ctx, "m1", "ref", model.Attachment{ID: "p", Kind: "image"}))
+	if told := waitFor(t, ch, "chat.updated").Data.(*model.Chat); told.LastReaction == nil || told.LastReaction.PhotoURL != model.MediaURL("p") {
+		t.Errorf("told about %+v", told.LastReaction)
+	}
+	add(t, s, NewMessage{ID: "m2", ChatID: c.ID, IsMe: true, Timestamp: 3000, Kind: model.KindViewOnce, Attachments: []model.Attachment{{ID: "once", Kind: "image"}}})
+	must[*model.Message](t)(s.AddReaction(ctx, "e2", "m2", "bob", "Bob", false, "👍", 4000))
+	if r := last(); r.MessageID != "m2" || r.PhotoURL != "" {
+		t.Errorf("a photo to see once: %+v", r)
+	}
+}
+
 func TestANewReactionToYourMessageIsTold(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")

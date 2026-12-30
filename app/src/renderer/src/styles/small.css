@@ -377,8 +377,23 @@
     -webkit-line-clamp: 1;
   }
 
+  /* As high as the message beside it. */
+  :root .inbox-chats .row-wrap:not(.compact) .row-photo {
+    width: calc(2 * var(--line));
+    height: calc(2 * var(--line));
+  }
+
+  :root .inbox-chats .row-wrap:not(.compact) .in-community .row-photo {
+    width: var(--line);
+    height: var(--line);
+  }
+
   /* The signs stand beside the first line, below the time. */
-  :root .inbox-chats .row-wrap:not(.compact) .row-line:last-child > :not(.row-preview, .count) {
+  :root
+    .inbox-chats
+    .row-wrap:not(.compact)
+    .row-line:last-child
+    > :not(.row-preview, .row-photo, .count) {
     margin-top: calc((var(--line) - 12px) / 2);
   }
 

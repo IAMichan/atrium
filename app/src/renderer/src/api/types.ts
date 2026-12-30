@@ -227,6 +227,10 @@ export interface ReactionPreview {
   /** The start of the message that was reacted to. */
   text: string
   timestamp: number
+  /** The message that was reacted to. An older core does not say it. */
+  message_id?: string
+  /** Its first photo, when that is here. */
+  photo_url?: string
 }
 
 /** 'status' collects the updates of everyone on an account; it is not a conversation. */
