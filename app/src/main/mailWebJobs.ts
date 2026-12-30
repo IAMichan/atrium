@@ -979,31 +979,42 @@ export class MailJob {
     let before = ''
     let emptySince = 0
     let sawWaiting = false
-    const rows = await this.page.poll(async () => {
-      this.goOn()
-      const now = await this.rows()
-      if (!now) return null
-      if (now.length === 0) {
-        before = ''
-        const waiting = await this.page.call<boolean>('waiting')
-        if (waiting !== false) {
-          if (waiting) sawWaiting = true
-          emptySince = 0
-          return null
+    const rows = await this.page.poll(
+      async () => {
+        this.goOn()
+        const now = await this.rows()
+        if (!now) return null
+        if (now.length === 0) {
+          before = ''
+          const waiting = await this.page.call<boolean>('waiting')
+          if (waiting !== false) {
+            if (waiting) {
+              sawWaiting = true
+              await this.page.call('waitForSearch', this.page.kind, NO_RESULTS)
+            }
+            emptySince = 0
+            return null
+          }
+          // After widening the search the old empty notice may still be on screen.
+          if (sawWaiting && (await this.page.call<boolean>('says', NO_RESULTS))) return now
+          emptySince ||= Date.now()
+          return emptySince && Date.now() - emptySince > NONE_MS ? now : null
         }
-        // After widening the search the old empty notice may still be on screen.
-        if (sawWaiting && (await this.page.call<boolean>('says', NO_RESULTS))) return now
-        emptySince ||= Date.now()
-        return emptySince && Date.now() - emptySince > NONE_MS ? now : null
-      }
-      emptySince = 0
-      // Rows of before must never pass for results.
-      if (!(await this.page.call<boolean>('renewed', this.page.kind))) return null
-      const keys = now.map((row) => row.key).join()
-      const same = keys === before
-      before = keys
-      return same ? now : null
-    }, this.by(SEARCH_MS))
+        emptySince = 0
+        // Rows of before must never pass for results.
+        if (!(await this.page.call<boolean>('renewed', this.page.kind))) return null
+        const keys = now.map((row) => row.key).join()
+        const same = keys === before
+        before = keys
+        if (same) return now
+        // After an explicit loading state the next poll can check the new rows promptly.
+        // Keep the longer settling time when the page gave no such signal.
+        if (!sawWaiting || (await this.page.call('busy')) !== false) await wait(150)
+        return null
+      },
+      this.by(SEARCH_MS),
+      TALK_STEP_MS,
+    )
     if (rows) return rows
     throw new Error(`The page of ${this.box.name} took too long to search. Try again in a moment.`)
   }

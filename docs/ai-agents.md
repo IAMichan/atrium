@@ -91,7 +91,7 @@ An agent only sees the tools of the level you chose. When you change the level, 
 
 Reading never marks a chat as read. `mark_read` tells nobody, unless the agent asks for it with `tell_sender`. Not every network can do everything: `get_chat` says what is possible in a chat.
 
-Use `account_id` and `label_id` with `list_chats` to narrow the list before Atrium picks the first page. For several mails at once, `read_mails` returns them in the order you asked for and opens each distinct message only once per call.
+Use `account_id` and `label_id` with `list_chats` to narrow the list before Atrium picks the first page. `unread_messages` can get the newest messages from up to 40 chats in one request. `find_people` skips the network search when the address book already fills all 50 places. For several mails at once, `read_mails` returns them in the order you asked for and opens each distinct message only once per call.
 
 ## Calendar
 

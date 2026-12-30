@@ -265,6 +265,44 @@ func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64
 	return out, hasMore, err
 }
 
+// UnreadMessages gets the same newest window as ListMessages for each unread chat.
+// Each branch seeks by (chat_id, ts), including ties at the cutoff. Load the
+// details for the whole page together, without reading the rest of each history.
+func (s *Store) UnreadMessages(ctx context.Context, chats []*model.Chat, perChat int) (map[string][]*model.Message, error) {
+	byChat := make(map[string][]*model.Message, len(chats))
+	if len(chats) == 0 {
+		return byChat, nil
+	}
+	if len(chats) == 1 {
+		c := chats[0]
+		list, _, err := s.ListMessages(ctx, []string{c.ID}, 0, max(1, min(c.UnreadCount, perChat)))
+		byChat[c.ID] = list
+		return byChat, err
+	}
+	var windows []string
+	var args []any
+	for _, chat := range chats {
+		byChat[chat.ID] = []*model.Message{}
+		windows = append(windows, `(?, COALESCE(
+			(SELECT ts FROM messages WHERE chat_id = ? AND ts < ? ORDER BY ts DESC LIMIT 1 OFFSET ?), ?))`)
+		args = append(args, chat.ID, chat.ID, int64(math.MaxInt64),
+			max(1, min(chat.UnreadCount, perChat))-1, int64(math.MinInt64))
+	}
+	q := `WITH windows(id, oldest) AS MATERIALIZED (VALUES ` + strings.Join(windows, ",") + `) ` +
+		msgSelect + ` WHERE m.rowid IN (
+			SELECT x.rowid FROM windows w CROSS JOIN messages x
+			WHERE x.chat_id = w.id AND x.ts >= w.oldest AND x.ts < ?
+		) ORDER BY m.ts, m.rowid`
+	list, err := s.queryMessages(ctx, q, append(args, int64(math.MaxInt64))...)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range list {
+		byChat[m.ChatID] = append(byChat[m.ChatID], m)
+	}
+	return byChat, nil
+}
+
 // ListMessagesAfter returns about limit messages newer than after from one or
 // more chats, oldest first, and whether there are newer ones still. Like a page
 // back, it is extended with every message that shares the timestamp of its

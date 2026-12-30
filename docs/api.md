@@ -211,7 +211,7 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/accounts/{id}/people` | | List of `Person`: `{id, name, handle?, avatar_url?, contact_id?, chat_id?, admin?, is_me?}`. People this account knows. |
+| `GET /v1/accounts/{id}/people` | optional query `q` | List of `Person`: `{id, name, handle?, avatar_url?, contact_id?, chat_id?, admin?, is_me?}`. People this account knows. `q` matches part of the name or handle, ignoring case. |
 | `POST /v1/accounts/{id}/people/find` | `{identifier}` | One `Person`. `identifier` is a phone number, username or email address, 1 to 200 characters. `404` when nobody is found. |
 | `GET /v1/accounts/{id}/people/search` | query `q`, at least two letters | List of `Person` found by name on the network itself, beyond the address book. Empty on a network that cannot search. |
 | `POST /v1/accounts/{id}/chats` | `{person_id}` | The `Chat` (existing or new) with that person. |
@@ -225,6 +225,8 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 ### Chats
 
 `GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `account_id`, `label_id`, `limit` (default 200, at most 1000) and `cursor`. All filters apply before paging. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
+
+With `filter=unread` and an explicit `limit` of 1 to 40, set `messages_per_chat` to 1 to 100 to get each chat's newest unread messages in `messages`, oldest first. This replaces the two previews `last_message` and `last_reaction`. As with `GET /v1/messages`, messages with the same timestamp stay together, even across the limit. Reading this page leaves the unread counts unchanged.
 
 `Chat.kind` is `dm`, `group` or `status`. A `status` chat holds the status updates (stories) of everyone on an account, one message per update; show it apart from the conversations. `POST /v1/chats/{id}/read` with `receipt: false` looks at them without telling the people who posted them.
 

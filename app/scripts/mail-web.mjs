@@ -684,7 +684,7 @@ const jobPart = (name, port, users, more, test) => async (display) => {
       await page.until(id, 'ready')
     }
     await page.evaluate('window.atrium.mailWebHide()')
-    await test({ ...app, page, last: () => app.server.sends.at(-1) })
+    await test({ ...app, page, port, last: () => app.server.sends.at(-1) })
   } finally {
     await page.close()
     app.server.stop()
@@ -733,9 +733,13 @@ const testSpeed = jobPart(
 const testSearch = jobPart(
   'search',
   9368,
-  { work: { lang: 'nl', count: 120, data: true } },
+  {
+    slow: { lang: 'de', count: 12, slowSearch: 2200 },
+    fast: { lang: 'en', count: 12, slowSearch: 160 },
+    work: { lang: 'nl', count: 120, data: true },
+  },
   [],
-  async ({ page, server, step }) => {
+  async ({ page, server, step, port }) => {
     const { inbox } = server.user('work')
     const keys = (rows) => rows.map((m) => m.key)
     const search = async (text, expected) => {
@@ -751,6 +755,34 @@ const testSearch = jobPart(
     })
     await step('no results in any folder', () => search('no such words', []))
     await step('results beyond the first screen', () => search('Subject', inbox.slice(0, 100)))
+    await step('overlapping searches share work and the next search is fresh', async () => {
+      const count = async () => {
+        const pages = await targets(port)
+        const calls = await Promise.all(pages.map((p) => inTarget(p, 'window.searchCount ?? 0')))
+        return calls.reduce((a, b) => a + b, 0)
+      }
+      const before = await count()
+      const one = () => search(inbox[7].subject, [inbox[7]])
+      await Promise.all([one(), one(), one()])
+      same(await count(), before + 1, 'one search for three callers')
+      await one()
+      same(await count(), before + 2, 'searched again after completion')
+    })
+    await step('concurrent searches with different limits keep their own results', async () => {
+      await Promise.all(
+        [1, 50].map(async (limit) => {
+          const found = await page.run('work', 'search', { text: 'Subject', limit })
+          same(keys(found.messages), keys(inbox.slice(0, limit)), 'limit')
+        }),
+      )
+    })
+    for (const id of ['fast', 'slow']) {
+      await step(`a ${id} search returns the matching row`, async () => {
+        const row = server.user(id).inbox[3]
+        const found = await page.run(id, 'search', { text: row.subject, limit: 100 })
+        same(keys(found.messages), [row.key], 'only the matching row')
+      })
+    }
   },
 )
 

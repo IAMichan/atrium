@@ -153,6 +153,35 @@ func BenchmarkListChatsUnread(b *testing.B) {
 	}
 }
 
+func BenchmarkUnreadWindows(b *testing.B) {
+	e := newEnv(b)
+	chats, _, err := e.st.ListChats(b.Context(), store.ChatFilter{Filter: "all", Limit: 40})
+	if err != nil || len(chats) < 40 {
+		b.Fatalf("need 40 chats: %d, %v", len(chats), err)
+	}
+	for i, chat := range chats {
+		chat.UnreadCount = 1 + i%5
+	}
+	for _, n := range []int{1, 12, 40} {
+		b.Run(fmt.Sprintf("%d/separate", n), func(b *testing.B) {
+			for b.Loop() {
+				for _, c := range chats[:n] {
+					if _, _, err := e.st.ListMessages(b.Context(), []string{c.ID}, 0, c.UnreadCount); err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+		})
+		b.Run(fmt.Sprintf("%d/together", n), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := e.st.UnreadMessages(b.Context(), chats[:n], 15); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkListChatsArchived(b *testing.B) {
 	e := newEnv(b)
 	for b.Loop() {

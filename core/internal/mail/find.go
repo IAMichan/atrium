@@ -417,18 +417,40 @@ func (s *Service) searchMailbox(ctx context.Context, id string, folders []Folder
 		return invalid("%s", cmp.Or(problem, sentence(ErrOffline))) // waiting for it would hold up the rest
 	}
 	var first error
-	for _, f := range folders {
-		var ids []string
-		err := w.do(ctx, func() (err error) { ids, err = w.search(ctx, f, search, searchMost); return err })
-		s.found.add(text, ids)
+	for len(folders) > 0 {
+		// A separate job per folder lets the worker select INBOX and restart IDLE
+		// between every two searches. Yield to other jobs after a short burst.
+		err := w.do(ctx, func() error {
+			start := time.Now()
+			for range min(len(folders), 8) {
+				if ctx.Err() != nil {
+					return errTooSlow
+				}
+				f := folders[0]
+				folders = folders[1:]
+				ids, err := w.search(ctx, f, search, searchMost)
+				s.found.add(text, ids)
+				if err != nil {
+					if first == nil {
+						first = err
+					}
+					select {
+					case <-w.c.Closed():
+						return first
+					default:
+					}
+				}
+				if time.Since(start) >= time.Second {
+					break
+				}
+			}
+			return nil
+		})
 		if ctx.Err() != nil {
 			return errTooSlow
 		}
-		if err != nil && first == nil {
-			first = err
-		}
-		if state, _ := w.status(); err != nil && state != StateConnected {
-			break
+		if err != nil {
+			return err
 		}
 	}
 	return first

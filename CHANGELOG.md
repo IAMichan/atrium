@@ -338,7 +338,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- AI agents can get unread messages, message details, planned mail, mail rules, templates and calendar events faster. They can also find chats by account or label without going through every page of chats ([docs/ai-agents.md](docs/ai-agents.md)).
+- AI agents can read unread messages from up to 40 chats in one request. Looking up people and listing mail with attachments also takes less work. Simultaneous searches for the same mail in a web mailbox can share the result, and IMAP searches make fewer trips back to the inbox between folders.
+- AI agents can get message details, planned mail, mail rules, templates and calendar events faster. They can also find chats by account or label without going through every page of chats ([docs/ai-agents.md](docs/ai-agents.md)).
 - **Also search on the server** and AI agents' mail searches are faster, especially with many IMAP folders. Outlook on the web no longer mixes unrelated inbox messages into a short list of search results ([docs/mail.md](docs/mail.md#search)).
 - Video messages of WhatsApp and Telegram, the ones of at most a minute that you record in the chat, are now small and round, as in those apps. They play in the chat itself, with sound, and a press pauses them. WhatsApp ones that you already had become round too.
 - Somebody you talk to on more than one network now has the logos beside each other in one neat capsule on their photo, each one whole, instead of logos that cover one another. From four networks on it shows two logos and how many more there are.

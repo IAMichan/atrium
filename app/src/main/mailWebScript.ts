@@ -469,6 +469,24 @@ return {
   busy: () => all('[role=progressbar],[aria-busy=true]').some(shown),
   /** Whether a search is still on its way. Asked while there are no messages in the list. */
   waiting: () => all('[role=progressbar],[aria-busy=true]').some(shown) || waitingTexts().some(({ text }) => !waitedBefore.has(text)),
+  /** While the search is busy, wake the caller when rows arrive or the empty notice appears. */
+  waitForSearch(kind, pattern) {
+    const empty = new RegExp(pattern, 'i')
+    return new Promise((resolve) => {
+      const done = () => {
+        observer.disconnect()
+        clearTimeout(timer)
+        resolve(true)
+      }
+      const check = () => {
+        if (rowElements(kind).length || pieces().some(({ text }) => empty.test(text))) done()
+      }
+      const observer = new MutationObserver(check)
+      const timer = setTimeout(done, 800)
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+      check()
+    })
+  },
   /** Whether the list is a folder. What a search found belongs to none. null when there is no tree. */
   inFolder() {
     const items = all('[role=treeitem]')
@@ -947,6 +965,7 @@ export type MailCall =
   | 'rows'
   | 'busy'
   | 'waiting'
+  | 'waitForSearch'
   | 'inFolder'
   | 'says'
   | 'atTop'

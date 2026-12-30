@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 func (s *Server) members(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -19,7 +21,18 @@ func (s *Server) accountPeople(_ http.ResponseWriter, r *http.Request) (any, err
 	if err != nil {
 		return nil, err
 	}
-	return s.Backend.AccountPeople(r.Context(), acc.ID)
+	people, err := s.Backend.AccountPeople(r.Context(), acc.ID)
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	if err != nil || q == "" {
+		return people, err
+	}
+	found := []model.Person{}
+	for _, p := range people {
+		if strings.Contains(strings.ToLower(p.Name+" "+p.Handle), q) {
+			found = append(found, p)
+		}
+	}
+	return found, nil
 }
 
 func (s *Server) findPerson(w http.ResponseWriter, r *http.Request) (any, error) {

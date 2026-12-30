@@ -84,15 +84,12 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	inbox := ` WHERE x.folder_id IN (SELECT id FROM folders WHERE role = 'inbox') AND x.snoozed = 0` + withinSQL(ctx, `x.mailbox_id`)
 	within := withinSQL(ctx, `mailbox_id`)
 	// Without the name of the index SQLite reads all mail of the inboxes for the first one.
-	rows, err := s.db.r.QueryContext(ctx, `SELECT `+messageCols+` FROM messages x INDEXED BY messages_unread`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key = '' ORDER BY x.sort DESC, x.id DESC LIMIT 15`)
+	rows, err := s.db.r.QueryContext(ctx, `SELECT `+summaryCols+` FROM messages x INDEXED BY messages_unread`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key = '' ORDER BY x.sort DESC, x.id DESC LIMIT 15`)
 	if err != nil {
 		return nil, err
 	}
 	if out.Unread.Messages, err = scanMessages(rows); err != nil {
 		return nil, err
-	}
-	for i := range out.Unread.Messages {
-		out.Unread.Messages[i].Attachments = nil
 	}
 	web, err := s.db.webList(ctx, Query{Unread: true, Limit: 15})
 	if err != nil {

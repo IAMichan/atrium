@@ -173,10 +173,10 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 	q.publish(j)
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	// At startup the CLI can ask before the window subscribes. Repeat only list events.
+	// At startup the CLI can ask before the window subscribes. Repeat only list and search events.
 	// The window recognises the same ID and runs the job once, even on a slow page.
 	var delays []time.Duration
-	if !j.Quiet && (j.Action == JobList || j.Action == JobRecent) && time.Since(q.started) < 30*time.Second {
+	if !j.Quiet && (j.Action == JobList || j.Action == JobRecent || j.Action == JobSearch) && time.Since(q.started) < 30*time.Second {
 		delays = []time.Duration{time.Second, 3 * time.Second, 9 * time.Second}
 	}
 	var untaken <-chan time.Time

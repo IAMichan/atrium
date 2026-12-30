@@ -503,29 +503,38 @@ func listChats(ctx context.Context, c *client, a args) (any, error) {
 
 func unreadMessages(ctx context.Context, c *client, a args) (any, error) {
 	most, each := min(max(a.num("chats", 15), 1), 40), min(max(a.num("per_chat", 15), 1), 100)
-	out, err := c.call(ctx, "GET", query("/chats", "filter", "unread", "network", a.str("network"), "limit", fmt.Sprint(most)), nil)
+	out, err := c.call(ctx, "GET", query("/chats", "filter", "unread", "network", a.str("network"),
+		"limit", fmt.Sprint(most), "messages_per_chat", fmt.Sprint(each)), nil)
 	if err != nil {
 		return nil, err
 	}
 	page, _ := out.(map[string]any)
 	chats, _ := page["chats"].([]any)
 	pages := make([]struct{ Messages []any }, len(chats))
-	parts := make([]read, len(chats))
+	var parts []read
 	for i, v := range chats {
 		chat, _ := v.(map[string]any)
+		delete(chat, "last_message")
+		delete(chat, "last_reaction")
+		if _, ok := chat["messages"]; ok {
+			continue
+		}
+		// Older cores ignore messages_per_chat and need a request per chat.
 		n, _ := chat["unread_count"].(json.Number)
 		unread, _ := n.Int64()
 		limit := min(max(unread, 1), int64(each))
-		parts[i] = read{query("/messages", "chat_ids", asString(chat["id"]), "limit", fmt.Sprint(limit)), &pages[i]}
+		parts = append(parts, read{query("/messages", "chat_ids", asString(chat["id"]), "limit", fmt.Sprint(limit)), &pages[i]})
 	}
-	if err := c.readAll(ctx, parts...); err != nil {
-		return nil, err
-	}
-	for i, v := range chats {
-		chat, _ := v.(map[string]any)
-		chat["messages"] = pages[i].Messages
-		delete(chat, "last_message")
-		delete(chat, "last_reaction")
+	if len(parts) != 0 {
+		if err := c.readAll(ctx, parts...); err != nil {
+			return nil, err
+		}
+		for i, v := range chats {
+			chat, _ := v.(map[string]any)
+			if _, ok := chat["messages"]; !ok {
+				chat["messages"] = pages[i].Messages
+			}
+		}
 	}
 	return map[string]any{"chats": chats, "more": page["next_cursor"] != nil}, nil
 }
@@ -539,25 +548,30 @@ func findPeople(ctx context.Context, c *client, a args) (any, error) {
 		}
 		return map[string]any{"people": []any{one}}, nil
 	}
-	known, err := c.call(ctx, "GET", route, nil)
+	known, err := c.call(ctx, "GET", query(route, "q", q), nil)
 	if err != nil {
 		return nil, err
 	}
 	found, seen := []any{}, map[string]bool{}
+	const limit = 50
+	needle := strings.ToLower(q)
 	add := func(list any, all bool) {
 		people, _ := list.([]any)
 		for _, v := range people {
 			p, _ := v.(map[string]any)
 			id := asString(p["id"])
-			match := strings.Contains(strings.ToLower(asString(p["name"])+" "+asString(p["handle"])), strings.ToLower(q))
-			if (all || match) && !seen[id] && len(found) < 50 {
+			// Older cores return the whole address book.
+			if !seen[id] && (all || strings.Contains(strings.ToLower(asString(p["name"])+" "+asString(p["handle"])), needle)) {
 				seen[id] = true
 				found = append(found, p)
+				if len(found) == limit {
+					return
+				}
 			}
 		}
 	}
 	add(known, false)
-	if len([]rune(q)) >= 2 {
+	if len(found) < limit && len([]rune(q)) >= 2 {
 		// Not every network can search; what is in the address book is an answer then.
 		if more, err := c.call(ctx, "GET", query(route+"/search", "q", q), nil); err == nil {
 			add(more, true)
