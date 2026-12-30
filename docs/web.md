@@ -288,6 +288,8 @@ A key that you [saved in the Cloud](cloud.md#keys-and-settings) needs no compute
 One thing goes before that key: a **Model for these suggestions** that you chose in the app, under **Suggest the rest
 of your message**. The browser finds the computer that has it, and asks it there, on a phone too: tap **Use** to take
 a suggestion. When that computer is off, the suggestions come from the other AI help, such as your key in the Cloud.
+The browser asks that computer one question at a time. The app stops a question once you typed something else, but a
+browser waits for it, because an older app on that computer cannot stop one.
 You turn on **Suggest the rest of your message** in each browser by itself.
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.

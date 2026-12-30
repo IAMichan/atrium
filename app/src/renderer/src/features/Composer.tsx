@@ -384,6 +384,20 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
+  // A field that gets its text from a draft has the cursor before it, so typing on would go in front.
+  // A tap says itself where it goes, and in Safari this would give the field the focus.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (el && !isTouch()) el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+  // Only a key or a click says where the cursor is, not a text that comes from elsewhere.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el) return
+    setCaret(el.selectionStart)
+    setMarked(el.selectionStart !== el.selectionEnd)
+  }, [text])
+
   // A conversation that opens puts the cursor in the field. Not after a shortcut such as archive,
   // so the next one keeps working (picking a chat with Enter does, see writeNext), and with a
   // finger the on-screen keyboard would cover what you came to read.

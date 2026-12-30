@@ -11,6 +11,8 @@ export interface HttpOptions {
   session?: Session
   /** Gives a redirect back as the answer, with its `location`, instead of failing. */
   reportRedirect?: boolean
+  /** Stops the request, so that a program on the computer stops working on it too. */
+  signal?: AbortSignal
 }
 
 export interface HttpResult {
@@ -22,7 +24,7 @@ export interface HttpResult {
 export class HttpError extends Error {
   constructor(
     message: string,
-    readonly kind: 'timeout' | 'network' | 'too-large',
+    readonly kind: 'timeout' | 'network' | 'too-large' | 'stopped',
   ) {
     super(message)
   }
@@ -40,6 +42,9 @@ export function setProxyCredentials(value: typeof proxyCredentials): void {
  */
 export function httpRequest(options: HttpOptions): Promise<HttpResult> {
   return new Promise((resolve, reject) => {
+    const { signal } = options
+    const stopped = (): HttpError => new HttpError('The request was stopped.', 'stopped')
+    if (signal?.aborted) return reject(stopped())
     const request = net.request({
       url: options.url,
       method: options.method ?? 'GET',
@@ -54,6 +59,7 @@ export function httpRequest(options: HttpOptions): Promise<HttpResult> {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
       if (error) {
         request.abort()
         reject(error)
@@ -63,6 +69,8 @@ export function httpRequest(options: HttpOptions): Promise<HttpResult> {
       () => done(new HttpError('The request took too long.', 'timeout')),
       options.timeoutMs,
     )
+    const stop = (): void => done(stopped())
+    signal?.addEventListener('abort', stop)
 
     request.on('login', (authInfo, callback) => {
       if (authInfo.isProxy && proxyCredentials && authInfo.host === proxyCredentials.host) {

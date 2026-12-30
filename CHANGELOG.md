@@ -363,6 +363,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Suggestions while you write come about twice as fast from a model on your own computer. Atrium asks sooner after a key, sends that model at most 12 messages of the chat, gets it ready when the cursor is in the field, and stops a question once you typed something else. Answers that are made ready wait for it. Settings, AI and speech, says how the last suggestion went.
 - The settings for your accounts and devices are simpler, in the app and in the browser. **Accounts** has every chat account, mailbox and calendar once, says when it works, such as “Always works” or “Works while Laptop is on”, and has a switch for each place where you can see it. **Map** above the list still shows the same with lines, and Atrium keeps your choice. **Devices** has the Cloud, your computers, and your phones and browsers, and **Your Atrium account** has signing in and what syncs. They take the place of Cloud and browser, and Account and sync ([docs/web.md](docs/web.md#what-shows-where)).
 - The names in the settings are the same everywhere: it is always the Cloud, also in messages and errors, and no longer “Atrium in the cloud” or “an always-on Atrium”. The page says at once whether the Cloud is on. **Which chats this app shows** is now **Main place for your chats** and says what that means, in the browser too, the settings have **This computer** and **Phone and browsers**, and the menu names the computer whose chats it adds ([docs/web.md](docs/web.md#what-shows-where)).
 - A new version now shows as a button at the bottom of the side bar, in the app and in the browser, instead of on a card over your chats. On a phone and with a split screen the card stays.
@@ -519,7 +520,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Suggestions while you write also show in an empty field with **Have answers ready** on, and no longer stop for a minute after the model had nothing to add.
+- The cursor stands after your draft when you come back to a chat, or from Settings. It stood before it, so what you typed went in front of it and suggestions while you write stayed away.
+- Suggestions while you write also show in an empty field with **Have answers ready** on, and no longer stop for a minute after the model had nothing to add. They stay when you type the same with other capitals, and also come when the model writes your text without its typing mistakes.
 - After you send a draft of an Outlook web mailbox, the mail always shows under Sent. It could stay away until the next look when Atrium was just reading that folder.
 - A forwarded photo on WhatsApp no longer says "Forwarded message" and "edited" below it once its HD version comes in. Messages that already say so are put right, and get back a caption that was lost this way.
 - The keyboard of Atrium on an iPhone types a letter as soon as you lift your finger. Every letter waited for the tick you feel, at least 35 milliseconds and longer when you type fast. The tick stays, but comes less often when you type very fast.
