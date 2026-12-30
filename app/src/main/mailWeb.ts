@@ -762,6 +762,8 @@ export class MailWeb {
   /** First in the page that is awake, and what cannot be done there in the hidden one. */
   private async answerTo(box: MailWebBox, job: MailWebJob, until: number): Promise<unknown> {
     if (job.keys) return this.changeAll(box, job, job.keys, until)
+    // Its folder has to open for it, and the draft too: never in a page that somebody works in.
+    if (job.draft) return this.runHidden(box, job, until)
     if (job.action === 'list' && !job.path && (!job.folder || job.folder === 'inbox')) {
       const page = this.awake.get(box.id)
       if (page && (await this.isFree(page))) {

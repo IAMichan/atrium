@@ -275,6 +275,10 @@ export interface MailWebJob {
   keys?: { key: string; near?: MailWebNear }[]
   /** Reads the whole conversation of `key`, with the text as the sender made it. */
   whole?: boolean
+  /** It is about the draft in the conversation of `key`: to read it, or to send it as it is there. */
+  draft?: boolean
+  /** To send a draft: the `version` that somebody read. Another one does not go out. */
+  version?: string
   limit?: number
   /** Of a list in Gmail, to go on where the last one ended. */
   page?: number
@@ -332,6 +336,9 @@ export interface MailWebPart {
   from: { name: string; email: string }
   to: { name: string; email: string }[]
   cc: { name: string; email: string }[]
+  /** Only of a draft, as is `version`: what is in it, to see later whether it is still the same. */
+  bcc?: { name: string; email: string }[]
+  version?: string
   /** 0 when it is not known. */
   date: number
   subject: string

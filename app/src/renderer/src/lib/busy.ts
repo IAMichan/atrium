@@ -3,6 +3,7 @@ import { useCalls } from '@/calls'
 import { useStore } from '@/store'
 import { useHands } from './handsfree'
 import { panesBusy } from './split'
+import { webDraftBusy } from './webDrafts'
 
 /** Atrium starts again for an update when nobody touched it for this long. */
 export const AWAY_MS = 5 * 60_000
@@ -42,6 +43,7 @@ export function busyNow(): boolean {
     Object.values(s.messages).some((list) =>
       list.some((m) => m.status === 'pending' && m.id.startsWith('pending:')),
     ) ||
+    webDraftBusy() ||
     s.mail.drafts.some((d) => d.state !== 'writing' || d.files.length > 0) ||
     [...document.querySelectorAll<HTMLMediaElement>('audio, video')].some(plays)
   )

@@ -122,6 +122,21 @@ describe('parseJob', () => {
       parseJob({ ...job, action: 'read', key: 'k', near: { folder: '../calendar' } }),
     ).toBeNull()
   })
+  it('takes a draft of the page to read or send, without anything of a mail', () => {
+    const near = { folder: 'drafts' }
+    const version = 'a1'.repeat(32)
+    const base = { id: 'j1', mailbox_id: 'm1', key: 'k', near, draft: true }
+    expect(parseJob({ ...base, action: 'read', whole: true })).toEqual({
+      ...{ ...base, action: 'read', whole: true },
+    })
+    expect(parseJob({ ...base, action: 'send', version, mail })).toEqual({
+      ...{ ...base, action: 'send', version },
+    })
+    for (const wrong of [{ version: undefined }, { version: 'x'.repeat(64) }, { key: '' }]) {
+      expect(parseJob({ ...base, action: 'send', version, ...wrong })).toBeNull()
+    }
+    expect(parseJob({ ...base, action: 'trash' })).not.toHaveProperty('draft')
+  })
   it('takes several mails to change, and a whole mail only to read', () => {
     const job = { id: 'j', mailbox_id: 'm1' }
     const tab = (value: unknown): unknown =>

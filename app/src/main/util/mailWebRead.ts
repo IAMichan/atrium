@@ -5,6 +5,7 @@
  * The page speaks the language of the person, so names are lists of words in several languages and
  * there is always another way to tell when none of them fits.
  */
+import { createHash } from 'node:crypto'
 import type {
   MailWebBox,
   MailWebFolder,
@@ -109,6 +110,30 @@ export interface ComposeFacts {
   signed?: boolean
 }
 
+/** Somebody who gets a draft. The page can show only a name, or only what was typed. */
+export interface DraftPerson {
+  name: string
+  email: string
+}
+
+/** The draft that is open in the page, as it would go out. */
+export interface DraftFacts {
+  /** The editor came after the last look at what was there already. */
+  fresh: boolean
+  /** How many mails are open to write in. */
+  open: number
+  to: DraftPerson[]
+  cc: DraftPerson[]
+  bcc: DraftPerson[]
+  subject: string
+  text: string
+  /** Empty unless it is asked for. */
+  html: string
+  files: string[]
+  /** A file is still on its way. */
+  busy: boolean
+}
+
 export interface Notices {
   composing: boolean
   live: string[]
@@ -163,6 +188,9 @@ export const COMMANDS = {
   sendAnyway:
     '^(send|verzenden|versturen|senden|envoyer|enviar|invia)( anyway| toch| trotzdem| quand même| de todos modos| comunque)?$|^(toch|trotzdem) (verzenden|versturen|senden)$',
   send: '^(send|verzenden|versturen|senden|envoyer|enviar|invia)$',
+  // Where a draft first opens to read.
+  goOnWriting:
+    '^(continue (editing|writing)|edit draft|doorgaan met (bewerken|schrijven)|verder (bewerken|schrijven)|concept bewerken|weiter ?(bearbeiten|schreiben)|entwurf bearbeiten|(continuer|modifier) (la modification|le brouillon)|(continuar editando|editar borrador))$',
   reply: '^(reply|beantwoorden|antwoorden|antworten|répondre|responder|rispondi)$',
   replyAll:
     '^(reply (to )?all|allen (be)?antwoorden|iedereen beantwoorden|allen antworten|répondre à tous|responder a todos|rispondi a tutti)$',
@@ -947,6 +975,21 @@ export function isSentIn(
     if (before && minuteOf(row.date) <= minuteOf(before.get(row.key) ?? 0)) return false
     return minuteOf(row.date) >= minuteOf(since) && starts(row)
   })
+}
+
+/** Everybody who gets a draft. */
+export const draftPeople = ({ to, cc, bcc }: DraftFacts): DraftPerson[] => [...to, ...cc, ...bcc]
+
+/**
+ * What a draft says, in short: to send only what somebody read. White space is left out, because a page
+ * can draw the same text in another way.
+ */
+export function draftVersion({ to, cc, bcc, subject, text, files }: DraftFacts): string {
+  const who = (list: DraftPerson[]): string[] =>
+    list.map(({ name, email }) => (email || tidy(name)).toLowerCase()).sort()
+  const bare = text.replace(/[\s\u200b\ufeff]+/g, '')
+  const all = [who(to), who(cc), who(bcc), tidy(subject), bare, [...files].sort()]
+  return createHash('sha256').update(JSON.stringify(all)).digest('hex')
 }
 
 /**

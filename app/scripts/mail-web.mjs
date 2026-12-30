@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,search,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,drafts,files,signs,silent,refuse,lost,memory,together to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,search,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,drafts,sends-drafts,draft-refused,draft-lost,files,signs,silent,refuse,lost,memory,together to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -2467,6 +2467,167 @@ const testDrafts = jobPart(
   },
 )
 
+/** The drafts that somebody has in Outlook, and what Atrium does with them. */
+function draftsOf(page, server) {
+  const near = { folder: 'drafts' }
+  let made = 0
+  return {
+    put: (who, form, more = {}) => {
+      made += 1
+      const html = form.html ?? `<div>Words of draft ${made}</div><div id="Signature">Regards</div>`
+      const body = html.replace(/<[^>]+>/g, ' ').trim()
+      const draft = {
+        ...{ key: `AAQkADmine${String(made).padStart(14, '0')}`, draft: `mine${made}` },
+        ...{ from: 'Me', email: 'me@example.com', subject: `Draft ${made}`, unread: false },
+        ...{ snippet: body.slice(0, 40), body, at: 'Tue 12/22/2026 10:33', ...more },
+        form: { to: 'jan@example.com', ...form, html },
+      }
+      server.user(who).drafts.unshift(draft)
+      return draft
+    },
+    read: async (who, { key }) => {
+      const { parts } = await page.run(who, 'read', { key, near, whole: true, draft: true })
+      same(parts.length, 1, 'parts')
+      return parts[0]
+    },
+    send: (who, { key }, version) => page.run(who, 'send', { key, near, draft: true, version }),
+    keys: (who, folder) => server.user(who)[folder].map((m) => m.key),
+  }
+}
+
+/** A draft goes out as it is there, and only that one. */
+const testSendsDrafts = jobPart(
+  'sends-drafts',
+  9375,
+  {
+    ...{ me: {}, names: { names: true }, quiet: { sent: 'silent' } },
+    policy: { asks: 'This mail has a credit card number. Your organisation does not allow that.' },
+  },
+  [],
+  async ({ page, server, step, last }) => {
+    const { put, read, send, keys } = draftsOf(page, server)
+    const mails = (list) => list.map((p) => p.email)
+    /** Nothing went out, and the draft is still there. */
+    const stays = async (who, draft, version, why) => {
+      const [sends, sent] = [server.sends.length, keys(who, 'sent')]
+      await page.refused(send(who, draft, version), why)
+      await sleep(1000)
+      same([server.sends.length, keys(who, 'sent')], [sends, sent], 'sent')
+      assert(keys(who, 'drafts').includes(draft.key), 'the draft is gone')
+    }
+
+    await step('a draft shows who gets it, and goes out as it is', async () => {
+      const files = [['plan.pdf', 1200]]
+      const draft = put('me', { cc: 'ann@example.com', bcc: 'bea@example.com', files })
+      const others = keys('me', 'drafts').filter((k) => k !== draft.key)
+      const part = await read('me', draft)
+      same(
+        [mails(part.to), mails(part.cc), mails(part.bcc)],
+        [['jan@example.com'], ['ann@example.com'], ['bea@example.com']],
+        'people',
+      )
+      same([part.subject, part.files.map((f) => f.name)], [draft.subject, ['plan.pdf']], 'draft')
+      assert(/Words of draft/.test(part.html) && /Regards/.test(part.text), part.html)
+      const before = server.sends.length
+      same(await send('me', draft, part.version), { done: true }, 'answer')
+      await sleep(1000)
+      same(server.sends.length, before + 1, 'sent')
+      const { to, cc, bcc, subject, body, files: went } = last()
+      same([to, cc, bcc], [['jan@example.com'], ['ann@example.com'], ['bea@example.com']], 'to')
+      same([subject, went], [draft.subject, files], 'mail')
+      same(body.replace(/\s+/g, ' ').trim(), 'Words of draft 1 Regards', 'text')
+      same(keys('me', 'drafts'), others, 'drafts')
+      same(keys('me', 'sent')[0], draft.key, 'the sent mail')
+    })
+    await step('an answer: only the draft goes, and the mail stays in the inbox', async () => {
+      const { key, subject, email } = server.user('me').inbox[4]
+      const inbox = keys('me', 'inbox')
+      const draft = put('me', { to: email }, { key, subject: `Re: ${subject}` })
+      const other = put('me', {})
+      const part = await read('me', draft)
+      same([mails(part.to), part.subject], [[email], draft.subject], 'draft')
+      assert(!part.text.includes('This is the text of mail'), 'the mail that it answers')
+      const before = server.sends.length
+      await send('me', draft, part.version)
+      await sleep(1000)
+      same([server.sends.length, last().subject], [before + 1, draft.subject], 'sent')
+      same(keys('me', 'inbox'), inbox, 'inbox')
+      const left = keys('me', 'drafts')
+      same([left.includes(key), left.includes(other.key)], [false, true], 'drafts')
+    })
+    await step('a draft that first opens to read', async () => {
+      const draft = put('me', { closed: true })
+      const { version, to } = await read('me', draft)
+      same(mails(to), ['jan@example.com'], 'people')
+      await send('me', draft, version)
+      same(last().subject, draft.subject, 'sent')
+    })
+    await step('a page that says nothing: with and without a text', async () => {
+      for (const form of [{}, { html: '<div><br></div>' }]) {
+        const draft = put('quiet', form)
+        const before = server.sends.length
+        await send('quiet', draft, (await read('quiet', draft)).version)
+        same([server.sends.length, last().subject], [before + 1, draft.subject], 'sent')
+      }
+    })
+    await step('people without an address in the page still have a name', async () => {
+      const draft = put('names', {})
+      const { to, version } = await read('names', draft)
+      same(to, [{ name: 'jan', email: '' }], 'people')
+      await send('names', draft, version)
+      same(last().subject, draft.subject, 'sent')
+    })
+    await step('a draft for nobody is not sent', async () => {
+      const draft = put('me', { to: '' })
+      const { to, version } = await read('me', draft)
+      same(to, [], 'people')
+      await stays('me', draft, version, /has no recipients\. .*Nothing was sent\./)
+    })
+    await step('one that changed after somebody read it is not sent', async () => {
+      const draft = put('me', {})
+      const { version } = await read('me', draft)
+      draft.form.to = 'somebody.else@example.com'
+      await stays('me', draft, version, /was changed in the meantime.*Nothing was sent\./)
+    })
+    await step('one that is gone is not sent, nor the mail that it answered', async () => {
+      const { key } = server.user('me').inbox[6]
+      const before = server.sends.length
+      await page.refused(send('me', { key }, 'a'.repeat(64)), /is not in .* any more\. Nothing was/)
+      same(server.sends.length, before, 'sent')
+    })
+    await step('two drafts in one conversation are for the person', async () => {
+      const draft = put('me', { twice: true })
+      const { version } = await read('me', draft)
+      await stays('me', draft, version, /several drafts in this conversation.*Nothing was sent\./)
+    })
+    await step('a question of the page: the draft stays, and the answer says so', async () => {
+      const draft = put('policy', {})
+      const { version } = await read('policy', draft)
+      await stays(
+        'policy',
+        draft,
+        version,
+        /asks something first: “This mail has.*Nothing was sent/,
+      )
+    })
+  },
+)
+
+/** The same for a draft that does not go, and one that goes without a sign of it. */
+const testUnseenDraft = (name, port, sent, tries) =>
+  jobPart(name, port, { me: { sent } }, [], async ({ page, server, step }) => {
+    await step('no "sent" for a draft when it was not seen, and no second try', async () => {
+      const { put, read, send, keys } = draftsOf(page, server)
+      const draft = put('me', {})
+      const answer = await send('me', draft, (await read('me', draft)).version)
+      same(answer?.maybeSent, true, JSON.stringify(answer))
+      assert(/Look in your sent mail/.test(answer.error), answer.error)
+      await sleep(1000)
+      same(server.sends.length, tries, 'tries')
+      same(keys('me', 'drafts').includes(draft.key), tries === 0, 'the draft')
+    })
+  })
+
 /** A page that does not send, and one that does but never shows it: neither may count as sent. */
 const testUnseen = (name, port, sent, tries) =>
   jobPart(name, port, { [name]: { sent } }, [], async ({ page, server, step }) => {
@@ -2615,6 +2776,9 @@ const parts = Object.entries({
   ...(only?.includes('speed') && { speed: testSpeed }),
   pictures: testPictures,
   ...{ memory: testMemory, silent: testSilent, send: testSend, sure: testSure, drafts: testDrafts },
+  'sends-drafts': testSendsDrafts,
+  'draft-refused': testUnseenDraft('draft-refused', 9376, 'refuse', 0),
+  'draft-lost': testUnseenDraft('draft-lost', 9377, 'lost', 1),
   ...{ files: testFiles, signs: testSigns },
   ...{
     pages: testPages,

@@ -68,7 +68,7 @@ func (t *webTalk) clone() *webTalk {
 // index finds the message of an id, which can be from before a newer one came.
 func (t *webTalk) index(id string) int {
 	mark := webPart.FindString(id)
-	if mark == "" {
+	if mark == "" || mark == draftMark {
 		return t.main
 	}
 	return slices.IndexFunc(t.parts, func(p webMessage) bool { return p.mark == mark })
@@ -147,6 +147,9 @@ func (k *webTalks) forget(mailboxID string) {
 func (k *webTalks) done(id, action string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if leaves(action) {
+		k.drop(id + draftMark)
+	}
 	t := k.kept[id]
 	switch {
 	case t == nil:
@@ -204,17 +207,16 @@ func (s *Service) webRead(ctx context.Context, id string, near *Near) (*webTalk,
 	if box.Provider == ProviderGmailWeb {
 		return nil, 0, ErrWeb // its page has no texts to give, only what it shows
 	}
-	line, err := s.db.webLine(ctx, boxID, key)
+	whole, draft := talkID(id), isWebDraft(id)
+	line, err := s.db.lineOf(ctx, id)
 	if err != nil {
 		return nil, 0, err
 	}
-	if line == nil {
-		line = &webLine{}
-	}
-	whole := WebID(boxID, key)
 	t := s.talks.get(whole, line.date)
 	if t == nil {
-		if near == nil {
+		if draft {
+			near = nearDrafts()
+		} else if near == nil {
 			if n := s.WebNear(ctx, boxID, key); n != (Near{}) {
 				near = &n
 			}
@@ -226,13 +228,16 @@ func (s *Service) webRead(ctx context.Context, id string, near *Near) (*webTalk,
 				return t, nil
 			}
 			turn := s.talks.turn(boxID)
-			raw, err := s.jobs.Run(alone, Job{MailboxID: boxID, Action: JobRead, Key: key, Near: near, Whole: true})
+			raw, err := s.jobs.Run(alone, Job{MailboxID: boxID, Action: JobRead, Key: key, Near: near, Whole: true, Draft: draft})
 			if err != nil {
 				return nil, err
 			}
 			t, err := readTalk(boxID, whole, raw)
 			if err != nil {
 				return nil, err
+			}
+			if draft {
+				t.parts[t.main].writtenIn(&box)
 			}
 			t.at = max(t.at, line.date)
 			s.talks.put(boxID, whole, t, turn)
@@ -274,6 +279,8 @@ func readTalk(mailboxID, whole string, raw json.RawMessage) (*webTalk, error) {
 		From    person   `json:"from"`
 		To      []person `json:"to"`
 		Cc      []person `json:"cc"`
+		Bcc     []person `json:"bcc"`
+		Version string   `json:"version"`
 		Date    int64    `json:"date"`
 		Subject string   `json:"subject"`
 		Snippet string   `json:"snippet"`
@@ -331,7 +338,7 @@ func readTalk(mailboxID, whole string, raw json.RawMessage) (*webTalk, error) {
 		have[m.mark] = true
 		m.Message = Message{
 			ID: whole + m.mark, MailboxID: mailboxID, Web: true, Subject: clip(oneLine(cmp.Or(p.Subject, in.Subject)), 500),
-			From: address(p.From), To: people(p.To), Cc: people(p.Cc), Date: max(p.Date, 0), Unread: p.Unread,
+			From: address(p.From), To: people(p.To), Cc: people(p.Cc), Bcc: people(p.Bcc), Version: clip(p.Version, 64), Date: max(p.Date, 0), Unread: p.Unread,
 			html: p.HTML, HasHTML: p.HTML != "", HiddenPictures: hiddenPicture.MatchString(p.HTML), hasBody: true,
 		}
 		if p.HTML != "" {
@@ -395,18 +402,14 @@ func (t *webTalk) shown(asked int) []webMessage {
 
 // WebKept says whether the text of a message is in memory, so that nothing has to happen in the page.
 func (s *Service) WebKept(ctx context.Context, id string) bool {
-	boxID, key, ok := SplitWebID(id)
-	if !ok {
+	if _, _, ok := SplitWebID(id); !ok {
 		return false
 	}
-	line, err := s.db.webLine(ctx, boxID, key)
+	line, err := s.db.lineOf(ctx, id)
 	if err != nil {
 		return false
 	}
-	if line == nil {
-		line = &webLine{}
-	}
-	t := s.talks.get(WebID(boxID, key), line.date)
+	t := s.talks.get(talkID(id), line.date)
 	return t != nil && t.index(id) >= 0
 }
 

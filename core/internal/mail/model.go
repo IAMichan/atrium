@@ -226,6 +226,8 @@ type Message struct {
 	Attachments []Attachment `json:"attachments,omitempty"`
 	// HiddenPictures says that there are pictures inside the mail that only the page of its web mailbox can show.
 	HiddenPictures bool `json:"hidden_pictures,omitempty"`
+	// Version is what a draft in a web mailbox says, in short. Sending it needs that back.
+	Version string `json:"version,omitempty"`
 
 	uid        uint32
 	messageID  string

@@ -184,6 +184,8 @@ export interface MailBody extends MailMessage {
   junk?: boolean
   /** In a web mailbox: pictures inside the mail that only its page can show. */
   hidden_pictures?: boolean
+  /** Of a draft in a web mailbox: what it says, in short. It is needed to send that. */
+  version?: string
 }
 
 export interface MailPage {
@@ -667,6 +669,8 @@ export function mailClient(http: Http) {
     move: (ids: string[], to: { role?: MailRole; folder_id?: string }) =>
       post<void>('/v1/mail/move', { ids, ...to }),
     send: (mail: OutgoingMail) => post<void>('/v1/mail/send', mail),
+    /** Sends a draft of a web mailbox as it is there, when it still is the version that was read. */
+    sendDraft: (id: string, version: string) => post<void>(message(id, '/send'), { version }),
     saveDraft: (mail: OutgoingMail) => post<void>('/v1/mail/drafts', mail),
 
     overview: () => get<MailOverview>('/v1/mail/overview'),

@@ -17,6 +17,7 @@ import { isUntouched, type MailDraft } from '@/lib/mailDrafts'
 import { draftHtml, quoteHtml, wrapMail } from '@/lib/mailRich'
 import { quoteStart } from '@/lib/mailText'
 import { formatClock, formatWake } from '@/lib/time'
+import { setWebDraft, useWebDrafts } from '@/lib/webDrafts'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 
@@ -282,6 +283,60 @@ async function deliver(id: string): Promise<void> {
   }
   forgetOld(d)
   s.dropDraft(id)
+  s.showToast('Sent', { tone: 'done' })
+}
+
+/**
+ * Sends a draft of a web mailbox as it is in there, after the time to take it back. It stays open until
+ * it is out, so a failure leaves everything as it was.
+ */
+export function sendWebDraft({ id, version }: Pick<MailBody, 'id' | 'version'>): void {
+  const now = useWebDrafts.getState()[id]?.state
+  if (!version || now === 'held' || now === 'sending') return
+  const s = useStore.getState()
+  const wait = s.prefs.undoSend * 1000
+  if (wait === 0) return void deliverWebDraft(id, version)
+  setWebDraft(id, { state: 'held' })
+  timers.set(
+    id,
+    setTimeout(() => void deliverWebDraft(id, version), wait),
+  )
+  s.showToast(`Sending in ${s.prefs.undoSend} seconds`, { undo: () => keepWebDraft(id) })
+}
+
+/** Does not send a draft that was still waiting. */
+export function keepWebDraft(id: string): void {
+  if (useWebDrafts.getState()[id]?.state !== 'held')
+    return useStore.getState().showToast('This mail has already gone out')
+  clearTimeout(timers.get(id))
+  timers.delete(id)
+  setWebDraft(id, null)
+}
+
+async function deliverWebDraft(id: string, version: string): Promise<void> {
+  const s = useStore.getState()
+  timers.delete(id)
+  setWebDraft(id, { state: 'sending' })
+  try {
+    await getClient().mail.sendDraft(id, version)
+  } catch (error) {
+    const doubt = maybeSent(error)
+    setWebDraft(id, {
+      state: 'failed',
+      problem: doubt
+        ? 'This mail may have been sent already. Look in your sent mail before you send it again.'
+        : errorMessage(error, 'The mail could not be sent. Try again.'),
+    })
+    // It can be another text by now, and that is what the next try sends.
+    s.rereadMail(id)
+    s.showToast(doubt ? 'Your mail may have been sent' : 'Your mail was not sent', {
+      tone: 'error',
+      action: { label: 'Open', run: () => useStore.getState().openMessageMail(id) },
+    })
+    return
+  }
+  setWebDraft(id, null)
+  s.webDraftSent(id)
   s.showToast('Sent', { tone: 'done' })
 }
 

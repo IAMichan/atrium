@@ -21,6 +21,7 @@ import {
   PenLine,
   Reply,
   ReplyAll,
+  Send,
   ShieldAlert,
   Sparkles,
   Star,
@@ -34,17 +35,27 @@ import { getClient } from '@/api/session'
 import type { MailAddress, MailAttachment, MailBody, MailMessage } from '@/api/mail'
 import { Popover } from '@/components/Popover'
 import { Tick } from '@/components/Tick'
-import { formatAddress, pageDoesMore, pageLabel, personName, webMailOf } from '@/lib/mail'
+import {
+  everybody,
+  formatAddress,
+  isWebDraft,
+  pageDoesMore,
+  pageLabel,
+  personName,
+  webMailOf,
+} from '@/lib/mail'
 import { useDarkPage } from '@/hooks/useDarkPage'
 import { usePhone } from '@/hooks/useNarrow'
 import { isReadyAnswer } from '@/lib/mailAnswers'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { td } from '@/lib/i18n'
 import { plainText } from '@/lib/richtext'
 import { formatFileSize } from '@/lib/time'
+import { useWebDrafts } from '@/lib/webDrafts'
 import { useStore } from '@/store'
 import { ruleFrom } from '@/lib/mailRules'
 import { AiItems, AiNote, useAiHelp, type AiHelp } from './AiNote'
-import { answerMail, continueDraft, mailWhen } from './compose'
+import { answerMail, continueDraft, keepWebDraft, mailWhen, sendWebDraft } from './compose'
 import { Conversation, useConversation } from './Conversation'
 import { InsightLines, useInsight } from './Insight'
 import { InviteCard, useInvite } from './InviteCard'
@@ -93,8 +104,11 @@ export function Reader({ id }: { id: string }) {
   // The list of a web mailbox does not know everyone, nor the time to the minute.
   const m: MailMessage | undefined =
     row && web && body
-      ? { ...row, from: body.from, to: body.to, cc: body.cc, date: body.date, web }
-      : row
+      ? { ...row, from: body.from, to: body.to, cc: body.cc, bcc: body.bcc, date: body.date, web }
+      : row && isWebDraft(id)
+        ? // The folder with drafts lists who gets it in the place of the sender.
+          { ...row, from: { email: box?.email ?? '' } }
+        : row
   const insight = useInsight(id, !!body)
   const parts = useConversation(id, !!body)
   const help = useAiHelp(body, parts)
@@ -177,7 +191,12 @@ export function Reader({ id }: { id: string }) {
                   </b>
                   {m.from.name && <span className="truncate">{m.from.email}</span>}
                 </PersonButton>
-                <People m={m} own={box?.email ?? ''} onAbout={showPerson} />
+                <People
+                  m={m}
+                  own={box?.email ?? ''}
+                  loading={isWebDraft(id) && !body && !problem}
+                  onAbout={showPerson}
+                />
               </div>
               <time dateTime={new Date(m.date).toISOString()}>{mailWhen(m.date)}</time>
             </div>
@@ -188,6 +207,7 @@ export function Reader({ id }: { id: string }) {
                 <Files id={id} title={m.subject} files={files} web={web} />
               ))}
           </header>
+          {isWebDraft(id) && <WebDraftNote id={id} body={body} />}
           <InsightLines m={m} insight={insight} images={images} />
           <InviteCard state={invite} m={m} />
           {body?.has_html && !invite.invite && <MailMoments m={m} body={body} />}
@@ -391,7 +411,9 @@ function Toolbar({
         <ArrowLeft size={17} />
       </button>
       {phone && role !== 'drafts' && gap}
-      {role === 'drafts' ? (
+      {isWebDraft(m.id) ? (
+        <WebDraftTools id={m.id} body={body} page={page} />
+      ) : role === 'drafts' ? (
         <button
           className="btn primary"
           disabled={!web && !body}
@@ -651,6 +673,63 @@ function Toolbar({
   )
 }
 
+/** Sends a draft of a web mailbox as it is there, or opens it in that page to change it. */
+function WebDraftTools({
+  id,
+  body,
+  page,
+}: {
+  id: string
+  body: MailBody | undefined
+  page: string | null
+}) {
+  const state = useWebDrafts((s) => s[id]?.state)
+  const phone = usePhone()
+  const ready = !!body?.version && everybody(body).length > 0
+  return (
+    <>
+      {state === 'held' ? (
+        <button className="btn primary" onClick={() => keepWebDraft(id)}>
+          <Undo2 size={15} aria-hidden="true" /> Do not send
+        </button>
+      ) : (
+        <button
+          className="btn primary"
+          disabled={!ready || state === 'sending'}
+          onClick={() => body && sendWebDraft(body)}
+        >
+          <Send size={15} aria-hidden="true" /> {state === 'sending' ? 'Sending…' : 'Send'}
+        </button>
+      )}
+      <button
+        className={phone ? 'icon-btn' : 'btn'}
+        aria-label={page ?? undefined}
+        title={page ?? undefined}
+        disabled={state === 'held' || state === 'sending'}
+        onClick={() => useStore.getState().openInPage(id)}
+      >
+        <PenLine size={phone ? 17 : 15} aria-hidden="true" /> {!phone && page}
+      </button>
+    </>
+  )
+}
+
+/** Why a draft of a web mailbox cannot go out, or did not. */
+function WebDraftNote({ id, body }: { id: string; body: MailBody | undefined }) {
+  const problem = useWebDrafts((s) => s[id]?.problem)
+  const nobody = !!body && everybody(body).length === 0
+  if (!problem && !nobody) return null
+  return (
+    <div className="mail-notice mail-draft-note" role="status">
+      <span>
+        {problem
+          ? td(problem)
+          : 'This draft has no recipients, so it cannot be sent. Add one in Outlook first.'}
+      </span>
+    </div>
+  )
+}
+
 /** The menu of a mail. On a phone it starts with what has no button in the bar there. */
 function PhoneActions({
   on,
@@ -781,15 +860,19 @@ function MenuButton({
 function People({
   m,
   own,
+  loading,
   onAbout,
 }: {
   m: MailMessage
   own: string
+  /** Who gets it comes with the text. Until then the list knows somebody at most. */
+  loading: boolean
   onAbout: (who: MailAddress) => void
 }) {
   const [open, setOpen] = useState(false)
-  const { to = [], cc = [] } = m
-  const all = [...to, ...cc]
+  const { to = [], cc = [], bcc = [] } = m
+  const all = everybody(m)
+  if (loading) return <span className="mail-to">Looking who gets it…</span>
   if (all.length === 0) return <span className="mail-to">No recipients shown</span>
   const name = (a: MailAddress): string =>
     `${a.email.toLowerCase() === own.toLowerCase() ? 'you' : personName(a)}`
@@ -802,7 +885,8 @@ function People({
         </PersonButton>
       </Fragment>
     ))
-  if (open)
+  // Of a draft everybody is in view before it goes out.
+  if (open || isWebDraft(m.id))
     return (
       <dl className="mail-people">
         <dt>To</dt>
@@ -811,6 +895,12 @@ function People({
           <>
             <dt>Cc</dt>
             <dd>{each(cc)}</dd>
+          </>
+        )}
+        {bcc.length > 0 && (
+          <>
+            <dt>Bcc</dt>
+            <dd>{each(bcc)}</dd>
           </>
         )}
       </dl>
@@ -918,7 +1008,7 @@ function Files({
               <b className="truncate">
                 <bdi>{a.name || 'File'}</bdi>
               </b>
-              <small>{formatFileSize(a.size)}</small>
+              {a.size > 0 && <small>{formatFileSize(a.size)}</small>}
             </span>
           </>
         )
