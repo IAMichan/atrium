@@ -63,6 +63,8 @@ if (process.platform === 'linux') {
 let quitting = false
 /** The computer is shutting down or the person logs out: no time for anything but closing. */
 let sessionStops = false
+/** The windows are closed, and only the core still has to stop. */
+let ending = false
 
 const core: CoreSupervisor = new CoreSupervisor(
   app.getPath('userData'),
@@ -113,6 +115,7 @@ const updates = new Updates({
   // On a desktop that does not tell, only out of the tray and back into it.
   unnoticed: () =>
     !quitting && !windows.isBusy && (nobodyThere() ?? (desktop.tray && !windows.inSight)),
+  finishSending: () => windows.finishSending(),
   shows: () => ({ hidden: !windows.mainInSight, chats: windows.openChats }),
 })
 
@@ -157,6 +160,7 @@ if (installerBusyNow()) {
   mailto.start()
   shared.start()
   app.on('second-instance', (_event, argv) => {
+    if (ending) return
     windows.showMain()
     mailto.openFrom(argv)
     shared.openFrom(argv)
@@ -174,6 +178,11 @@ if (installerBusyNow()) {
       sessionStops = true
       app.quit()
     })
+    // macOS stops the log-out when a program does not close at once.
+    if (isMac)
+      powerMonitor.on('shutdown', () => {
+        sessionStops = true
+      })
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     const whereabouts = new Whereabouts()
     hardenDefaultSession(!!devOrigin, origins, whereabouts.allowed)
@@ -212,7 +221,9 @@ if (installerBusyNow()) {
     nobodyThere = watchAway(() => powerMonitor.getSystemIdleTime(), process.env)
     void snapchat.run()
     void keepHelpersUntilQuit()
-    app.on('activate', () => windows.showMain())
+    app.on('activate', () => {
+      if (!ending) windows.showMain()
+    })
     await desktop.apply()
     await addToMenu(icon.file).catch((error: unknown) => console.warn('No menu entry:', error))
     icon.refresh()
@@ -220,6 +231,7 @@ if (installerBusyNow()) {
   app.on('window-all-closed', () => {
     if (!isMac && !desktop.tray) app.quit()
   })
+  let sending: 'no' | 'busy' | 'done' = 'no'
   app.on('before-quit', (event) => {
     quitting = true
     // An update removes the old version first, so a shutdown halfway would leave none.
@@ -229,10 +241,30 @@ if (installerBusyNow()) {
       void updates.installOnQuit()
       return
     }
+    // The core only stops after the windows (will-quit): what they still send has to get there.
+    if (!sessionStops && core.running && sending !== 'done') {
+      event.preventDefault()
+      if (sending === 'busy') return
+      sending = 'busy'
+      void windows.finishSending().then(() => {
+        sending = 'done'
+        app.quit()
+        sending = 'no' // a window can refuse to close, and then somebody quits again later
+      })
+      return
+    }
     snapchat.stop()
     speech.stop()
     stopClaude()
-    void core.stop()
   })
-  app.on('will-quit', () => globalShortcut.unregisterAll())
+  app.on('will-quit', (event) => {
+    globalShortcut.unregisterAll()
+    const wait = core.running && !sessionStops
+    const stopped = core.stop()
+    if (!wait) return
+    // When Atrium leaves first, Windows ends the core before it closed its databases.
+    event.preventDefault()
+    ending = true
+    void stopped.then(() => app.quit())
+  })
 }

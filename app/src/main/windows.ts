@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { app, BrowserWindow, nativeTheme, screen, webContents, type WebContents } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  screen,
+  webContents,
+  type IpcMainEvent,
+  type WebContents,
+} from 'electron'
 import { READER_ORIGIN } from '../shared/csp'
 import { IPC, NO_TITLE_BAR, type WindowColors } from '../shared/ipc'
 import { loadImage } from './assets'
@@ -10,6 +19,7 @@ import { guardPage } from './pageGuard'
 import { reveal } from './reveal'
 import { lockDownNavigation } from './security'
 import { fitBounds, nextRequest, parseBounds, type SavedBounds } from './util/bounds'
+import { lastWord } from './util/lastWord'
 import { managesWindows } from './util/linux'
 import {
   MAX_PAGE_WINDOWS,
@@ -24,6 +34,8 @@ const isMac = process.platform === 'darwin'
 const TITLEBAR_HEIGHT = 36
 const hasTitleBar = !managesWindows(process.platform, process.env)
 const SAVE_DELAY_MS = 400
+/** How long closing waits for a message that is still on its way. */
+const LEAVE_MS = 4000
 /** Where each next conversation window lands, so they do not hide one another. */
 const CASCADE = 28
 
@@ -202,6 +214,20 @@ export class Windows {
     )
   }
 
+  /** Lets every page send what it still holds back. The core has to be there until this is done. */
+  finishSending(): Promise<void> {
+    return lastWord(
+      this.all().map((win) => win.webContents),
+      IPC.leave,
+      (listener) => {
+        const heard = ({ sender }: IpcMainEvent): void => listener(sender)
+        ipcMain.on(IPC.left, heard)
+        return () => void ipcMain.removeListener(IPC.left, heard)
+      },
+      LEAVE_MS,
+    )
+  }
+
   get inSight(): boolean {
     return this.all().some(inSight)
   }
@@ -357,11 +383,12 @@ export class Windows {
       win = this.create('main')
       this.main = win
       win.on('close', (event) => {
-        // Closing hides the window when Atrium keeps running; the renderer goes on working.
-        if (!this.options.isQuitting() && this.options.keepRunning()) {
-          event.preventDefault()
-          win?.hide()
-        }
+        if (this.options.isQuitting()) return
+        event.preventDefault()
+        // Closing hides the window when Atrium keeps running; the renderer goes on working. Without
+        // a way back it ends Atrium, which first lets this page finish what it sends.
+        if (this.options.keepRunning()) win?.hide()
+        else app.quit()
       })
       win.on('closed', () => {
         if (this.main === win) this.main = null
