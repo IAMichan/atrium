@@ -70,7 +70,7 @@ export function NotificationSettings() {
         <Row
           id="sound"
           title="Sound for new messages"
-          hint="Click a sound to hear it. Your own sounds stay on this device, up to 10 seconds of each. Your other devices then play Soft."
+          hint="Click a sound to hear it. Your own sounds stay on this device, up to 5 seconds of each. Your other devices then play Soft."
           stacked
         >
           <SoundPicker />
