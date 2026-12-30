@@ -23,7 +23,7 @@ import (
 // The message did arrive, but the bridge library drops that everywhere, also in direct chats.
 //
 // It only passes on that somebody read something when that is news about a message it knows. That a
-// voice message was played it drops. Both say that the chat was open then, which Atrium counts.
+// voice message was played it drops. Both say that the chat was open then, which Atrium counts. A play also belongs to one recording.
 
 // waConnector is the WhatsApp connector, with an ear for receipts on every account.
 type waConnector struct {
@@ -61,7 +61,13 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 		}
 		if isLook(r) {
 			alt, _ := wa.GetStore().LIDs.GetLIDForPN(c.m.ctx, r.Chat.ToNonAD())
-			c.m.queueLook(login, waid.MakePortalID(directChats(r, alt)[0]), r.Timestamp)
+			chats := directChats(r, alt)
+			chat := waid.MakePortalID(chats[0])
+			c.m.queueLook(login, chat, r.Timestamp)
+			if r.Type == types.ReceiptTypePlayed {
+				targets := receiptTargets(r, chats, []types.JID{wa.GetLID(), wa.JID})
+				c.m.queueMessageReceipt(login, chat, targets, []networkid.UserID{waid.MakeUserID(chats[0])}, r.Timestamp, c.m.store.SetPlayed)
+			}
 			return
 		}
 		if isQuietDelivery(r) {
@@ -72,22 +78,26 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 			}
 			return
 		}
-		if !isGroupDelivery(r) {
+		if !isGroupReceipt(r) {
 			return
 		}
 		sender, alt := r.Sender, r.SenderAlt
 		if alt.IsEmpty() && sender.Server == types.DefaultUserServer {
 			alt, _ = wa.GetStore().LIDs.GetLIDForPN(c.m.ctx, sender)
 		}
-		chat, targets, people := groupDelivery(r, []types.JID{wa.GetLID(), wa.JID}, sender, alt)
-		c.m.queueDelivery(login, chat, targets, people, r.Timestamp)
+		chat, targets, people := groupReceipt(r, []types.JID{wa.GetLID(), wa.JID}, sender, alt)
+		save := c.m.store.SetDelivered
+		if r.Type == types.ReceiptTypePlayed {
+			save = c.m.store.SetPlayed
+		}
+		c.m.queueMessageReceipt(login, chat, targets, people, r.Timestamp, save)
 	})
 	return nil
 }
 
-// isGroupDelivery tells whether a receipt says that a message of the user reached someone in a group.
-func isGroupDelivery(r *events.Receipt) bool {
-	return arrived(r) && r.Chat.Server == types.GroupServer && !r.IsFromMe && !r.Sender.IsEmpty()
+// isGroupReceipt selects deliveries and plays from other members of a group.
+func isGroupReceipt(r *events.Receipt) bool {
+	return (arrived(r) || r.Type == types.ReceiptTypePlayed) && r.Chat.Server == types.GroupServer && !r.IsFromMe && !r.Sender.IsEmpty()
 }
 
 // arrived tells whether a receipt says that a message is on a device, in use or not.
@@ -140,9 +150,8 @@ func directChats(r *events.Receipt, hidden types.JID) []types.JID {
 	return []types.JID{chat}
 }
 
-// quietDelivery is the event the bridge library makes of a normal delivery in a direct chat.
-func quietDelivery(r *events.Receipt, login networkid.UserLoginID, own []types.JID, hidden types.JID) *simplevent.Receipt {
-	chats := directChats(r, hidden)
+// receiptTargets covers both the phone number and hidden ID of the chat and the sender.
+func receiptTargets(r *events.Receipt, chats, own []types.JID) []networkid.MessageID {
 	var targets []networkid.MessageID
 	for _, id := range r.MessageIDs {
 		for _, chat := range chats {
@@ -153,6 +162,13 @@ func quietDelivery(r *events.Receipt, login networkid.UserLoginID, own []types.J
 			}
 		}
 	}
+	return targets
+}
+
+// quietDelivery is the event the bridge library makes of a normal delivery in a direct chat.
+func quietDelivery(r *events.Receipt, login networkid.UserLoginID, own []types.JID, hidden types.JID) *simplevent.Receipt {
+	chats := directChats(r, hidden)
+	targets := receiptTargets(r, chats, own)
 	if len(targets) == 0 {
 		return nil
 	}
@@ -166,17 +182,10 @@ func quietDelivery(r *events.Receipt, login networkid.UserLoginID, own []types.J
 	}
 }
 
-// groupDelivery gives the names the bridge uses. A group knows people by their number or by their
+// groupReceipt gives the names the bridge uses. A group knows people by their number or by their
 // hidden ID, and so do the messages in it, so there can be two of each; the hidden one goes first.
-func groupDelivery(r *events.Receipt, own []types.JID, sender, alt types.JID) (networkid.PortalID, []networkid.MessageID, []networkid.UserID) {
-	var targets []networkid.MessageID
-	for _, id := range r.MessageIDs {
-		for _, me := range own {
-			if !me.IsEmpty() {
-				targets = append(targets, waid.MakeMessageID(r.Chat, me, id))
-			}
-		}
-	}
+func groupReceipt(r *events.Receipt, own []types.JID, sender, alt types.JID) (networkid.PortalID, []networkid.MessageID, []networkid.UserID) {
+	targets := receiptTargets(r, []types.JID{r.Chat}, own)
 	if sender.Server == types.DefaultUserServer {
 		sender, alt = alt, sender
 	}
@@ -189,9 +198,11 @@ func groupDelivery(r *events.Receipt, own []types.JID, sender, alt types.JID) (n
 	return waid.MakePortalID(r.Chat), targets, people
 }
 
-// queueDelivery saves a delivery in the queue of the chat, behind the message it is about. people
-// holds the names one person can have there.
-func (m *Manager) queueDelivery(login *bridgev2.UserLogin, chat networkid.PortalID, targets []networkid.MessageID, people []networkid.UserID, at time.Time) {
+type saveReceipt func(ctx context.Context, messageID, personID string, at int64) error
+
+// queueMessageReceipt saves a delivery or play behind the message it is about in the chat queue.
+// people holds the names one person can have there.
+func (m *Manager) queueMessageReceipt(login *bridgev2.UserLogin, chat networkid.PortalID, targets []networkid.MessageID, people []networkid.UserID, at time.Time, save saveReceipt) {
 	if len(targets) == 0 || len(people) == 0 {
 		return
 	}
@@ -202,7 +213,7 @@ func (m *Manager) queueDelivery(login *bridgev2.UserLogin, chat networkid.Portal
 			Sender:    bridgev2.EventSender{Sender: people[0]},
 			PreHandleWithResultFunc: func(ctx context.Context, portal *bridgev2.Portal) *bridgev2.EventHandlingResult {
 				res := bridgev2.EventHandlingResultSuccess
-				if err := m.saveDelivery(ctx, portal, targets, people, at); err != nil {
+				if err := m.saveMessageReceipt(ctx, portal, targets, people, at, save); err != nil {
 					res = bridgev2.EventHandlingResultFailed.WithError(err)
 				}
 				return &res
@@ -261,7 +272,7 @@ func (m *Manager) saveStatusLook(ctx context.Context, portal *bridgev2.Portal, t
 	return nil
 }
 
-func (m *Manager) saveDelivery(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID, people []networkid.UserID, at time.Time) error {
+func (m *Manager) saveMessageReceipt(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID, people []networkid.UserID, at time.Time, save saveReceipt) error {
 	person := people[0]
 	for _, p := range people {
 		info, err := portal.Bridge.Matrix.GetMemberInfo(ctx, portal.MXID, portal.Bridge.Matrix.FormatGhostMXID(p))
@@ -276,7 +287,7 @@ func (m *Manager) saveDelivery(ctx context.Context, portal *bridgev2.Portal, tar
 			return err
 		}
 		for _, part := range parts {
-			if err = m.store.SetDelivered(ctx, MessageIDFromEvent(part.MXID), string(person), readTime(at)); err != nil {
+			if err = save(ctx, MessageIDFromEvent(part.MXID), string(person), readTime(at)); err != nil {
 				return err
 			}
 		}

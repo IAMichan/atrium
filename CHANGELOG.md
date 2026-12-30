@@ -43,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- WhatsApp voice messages you send now show when the other person played them. In groups, open Message info to see who listened and when.
+
 - In the browser you can add a mailbox to the Cloud: Gmail with an app password, or any other with IMAP and a password. You also change that password there. Microsoft and web mailboxes still need the app ([docs/web.md](docs/web.md#mail)).
 - **Prepare answers to new mail** is in the browser too, in Settings, AI and speech. You turn it on in each browser by itself, and it works while Atrium is open in it.
 - A keyboard of Atrium itself for on a phone, if you want it: Settings, Writing, **Keyboard of Atrium**. It looks like the one of an iPhone, without the bar with arrows and a check mark that iOS puts above its own in a web app. It knows Dutch and English at the same time, corrects words by looking at your sentence and at where your finger was, and has swipes, accents, emoji, dictation with the speech of Atrium, and one-handed typing. It also knows the names and words of the chat that is open, has short answers to the last message, suggests the date after a day, erases whole words when you slide from delete, and gives back what you erased. It goes away when you leave the chat, and when you pull it or the messages down. You keep the keyboard of your phone unless you turn it on ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).

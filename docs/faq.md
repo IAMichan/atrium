@@ -115,6 +115,12 @@ When Atrium knows that a person on WhatsApp and on Instagram is the same person,
 
 The same goes for several accounts of yours on one network: everything with one person is one conversation. The button beside the name above the messages shows one account on its own, and the button next to the message field chooses the account you send from. It also lists your accounts that have no chat with this person yet.
 
+## Can I see when someone played my voice message?
+
+When WhatsApp reports that the other person played your voice message, **Played** and the time appear below it. Open **Message info** to see the read and playback times separately. In groups, **Played by** lists each listener and the first playback time WhatsApp reported.
+
+**Read** alone tells you that the person opened the chat. WhatsApp gives Atrium no reliable way to tell how many times someone played the recording. Atrium has no playback times for confirmations it missed, including those from before this feature was available.
+
 ## Can I see how often somebody opens our chat?
 
 At the least, yes. The app of the other person says once that a message was read, and nothing when they open the chat again to look. So no network can tell the exact number. But reading something new, writing, reacting, voting and changing a message all take an open chat, and Atrium has the times of those. **Numbers**, in the details of a direct chat, counts them as visits: what happens within half an hour is one. So the real number can only be higher. For somebody who turned off read receipts it leaves out when they only read.

@@ -97,3 +97,53 @@ func TestDeliveredDoesNotGoBackToSent(t *testing.T) {
 		}
 	}
 }
+
+func TestVoicePlays(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	chat := ChatIDFromRoom("!r:x")
+	if _, err := s.ResolveChat(ctx, "!r:x", ChatMeta{AccountID: "a", Network: "whatsapp", Kind: "group", Title: "Team"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"earlier", "played", "incoming", "music"} {
+		_, err := s.InsertMessage(ctx, NewMessage{
+			ID: id, ChatID: chat, IsMe: id != "incoming", Timestamp: 1000, Status: "sent", Kind: "media",
+			Attachments: []model.Attachment{{Kind: "audio", Voice: id != "music"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetReceipt(ctx, chat, "bob", 1000, 1100); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"played", "incoming", "music", "missing"} {
+		if err := s.SetPlayed(ctx, id, "bob", 2000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, at := range []int64{3000, 1500, 1500} {
+		if err := s.SetPlayed(ctx, "played", "bob", at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetPlayed(ctx, "played", "anna", 4000); err != nil {
+		t.Fatal(err)
+	}
+	msgs, _, err := s.ListMessages(ctx, []string{chat}, 0, 10)
+	if err != nil || len(msgs) != 4 {
+		t.Fatalf("messages: %d, %v", len(msgs), err)
+	}
+	for _, m := range msgs {
+		if m.ID == "played" {
+			if len(m.Plays) != 2 || m.Plays[0].PersonID != "anna" || m.Plays[0].PlayedAt != 4000 ||
+				m.Plays[1].PersonID != "bob" || m.Plays[1].PlayedAt != 1500 {
+				t.Errorf("unexpected plays: %+v", m.Plays)
+			}
+		} else if len(m.Plays) != 0 {
+			t.Errorf("%s also played: %+v", m.ID, m.Plays)
+		}
+	}
+	if reads, err := s.MessageReads(ctx, "played"); err != nil || len(reads) != 1 || reads[0].ReadAt != 1100 {
+		t.Errorf("reads changed: %+v, %v", reads, err)
+	}
+}

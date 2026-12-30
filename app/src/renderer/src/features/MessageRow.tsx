@@ -102,6 +102,8 @@ export interface MessageRowProps {
   showStatus?: boolean
   /** When the other person read it, for the message that shows its state. */
   readAt?: number
+  /** First playback by the other person in a direct chat. */
+  playedAt?: number
   /** Group chats: who has read up to this message. */
   seenBy?: Receipt[]
   /** More deleted messages here can be read, so there is a button for all of them. */
@@ -127,13 +129,14 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     context = 'timeline',
     showStatus: withStatus = false,
     readAt,
+    playedAt,
     seenBy,
     severalDeleted = false,
     onReply,
   } = props
   const me = m.sender.is_me
   // Nobody reads a call.
-  const showStatus = withStatus && !m.call
+  const showStatus = (withStatus || !!playedAt) && !m.call
   // Memoised rows redraw when the 12/24-hour setting changes, so their times follow it.
   useStore((s) => s.prefs.clock)
   const inOpenThread = useStore((s) => s.side?.type === 'thread' && s.side.root.id === m.id)
@@ -580,6 +583,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
             message={m}
             withState={showStatus}
             readAt={readAt}
+            playedAt={playedAt}
             seenBy={seenBy}
             showTime={timeUnder}
           />

@@ -42,13 +42,30 @@ func TestDeliveryInAGroup(t *testing.T) {
 	sent := sendIn(t, m, st, client, "team", "bob")
 	at := time.Now().Add(-time.Minute).Truncate(time.Second)
 	// Bob is in the group under the second of his names.
-	m.queueDelivery(client.login, "team", []networkid.MessageID{"other", "out-1"}, []networkid.UserID{"bob-hidden", "bob"}, at)
+	m.queueMessageReceipt(client.login, "team", []networkid.MessageID{"other", "out-1"}, []networkid.UserID{"bob-hidden", "bob"}, at, st.SetDelivered)
 	d := eventually(t, "the delivery", func() (*model.Deliveries, bool) {
 		d, err := st.MessageDeliveries(t.Context(), sent.ID)
 		return d, err == nil && len(d.People) > 0
 	})
 	if len(d.People) != 1 || d.People[0].PersonID != "bob" || d.People[0].DeliveredAt != at.UnixMilli() {
 		t.Errorf("unexpected deliveries: %+v", d.People)
+	}
+}
+
+func TestPlayedInADirectChat(t *testing.T) {
+	m, st, client, _ := startFake(t)
+	sent := sendIn(t, m, st, client, "bob", "bob")
+	if _, err := st.SetAttachments(t.Context(), sent.ID, []model.Attachment{{Kind: "audio", Voice: true}}); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-time.Minute).Truncate(time.Second)
+	m.queueMessageReceipt(client.login, "bob", []networkid.MessageID{"other", "out-1"}, []networkid.UserID{"bob"}, at, st.SetPlayed)
+	msg := eventually(t, "the play", func() (*model.Message, bool) {
+		msg, err := st.GetMessage(t.Context(), sent.ID)
+		return msg, err == nil && len(msg.Plays) > 0
+	})
+	if len(msg.Plays) != 1 || msg.Plays[0].PersonID != "bob" || msg.Plays[0].PlayedAt != at.UnixMilli() || msg.Status != model.StatusSent {
+		t.Errorf("unexpected playback: %+v, status %s", msg.Plays, msg.Status)
 	}
 }
 
@@ -84,17 +101,19 @@ func TestGroupDelivery(t *testing.T) {
 		want bool
 	}{
 		"delivered":   {receipt(nil), true},
+		"played":      {receipt(func(r *events.Receipt) { r.Type = types.ReceiptTypePlayed }), true},
+		"own play":    {receipt(func(r *events.Receipt) { r.Type = types.ReceiptTypePlayed; r.IsFromMe = true }), false},
 		"not in use":  {receipt(func(r *events.Receipt) { r.Type = types.ReceiptTypeInactive }), true},
 		"read":        {receipt(func(r *events.Receipt) { r.Type = types.ReceiptTypeRead }), false},
 		"own device":  {receipt(func(r *events.Receipt) { r.IsFromMe = true }), false},
 		"direct chat": {receipt(func(r *events.Receipt) { r.Chat = phone }), false},
 	} {
-		if got := isGroupDelivery(c.r); got != c.want {
+		if got := isGroupReceipt(c.r); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
 	for _, names := range [][2]types.JID{{phone, hidden}, {hidden, phone}} {
-		chat, targets, people := groupDelivery(receipt(nil), []types.JID{meHidden, me}, names[0], names[1])
+		chat, targets, people := groupReceipt(receipt(nil), []types.JID{meHidden, me}, names[0], names[1])
 		if string(chat) != group.String() || len(targets) != 2 || !slices.Equal(people, []networkid.UserID{"lid-200", "31600000002"}) {
 			t.Errorf("%v: %s %v %v", names, chat, targets, people)
 		}
@@ -146,6 +165,7 @@ func TestLook(t *testing.T) {
 	}{
 		"read":       {receipt(hidden, types.ReceiptTypeRead, false), true},
 		"played":     {receipt(phone, types.ReceiptTypePlayed, false), true},
+		"own play":   {receipt(phone, types.ReceiptTypePlayed, true), false},
 		"delivered":  {receipt(hidden, types.ReceiptTypeDelivered, false), false},
 		"not in use": {receipt(hidden, types.ReceiptTypeInactive, false), false},
 		"own device": {receipt(hidden, types.ReceiptTypeRead, true), false},

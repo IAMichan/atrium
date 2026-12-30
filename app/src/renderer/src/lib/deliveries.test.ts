@@ -26,6 +26,13 @@ describe('reachOf', () => {
     expect(reach.missing?.map((p) => p.id)).toEqual(['bob', 'carol'])
   })
 
+  it('leaves listeners out of both lists even without a read receipt', () => {
+    const plays = ['anna', 'bob'].map((id) => ({ person_id: id, name: id, played_at: 5 }))
+    const reach = reachOf(deliveries(true, 'bob'), [], others, plays)
+    expect(reach.delivered).toEqual([])
+    expect(reach.missing?.map((p) => p.id)).toEqual(['carol'])
+  })
+
   it('does not say who is missing when that is not known', () => {
     expect(reachOf(deliveries(false, 'bob'), [], others).missing).toBeNull()
     expect(reachOf(deliveries(true, 'bob'), [], null).missing).toBeNull()

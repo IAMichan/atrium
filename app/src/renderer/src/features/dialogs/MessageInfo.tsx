@@ -37,7 +37,9 @@ export function MessageInfoDialog({ message }: { message: Message }) {
   const others = people?.filter((p) => !p.is_me && p.id !== live.sender.id) ?? null
   const total = others?.length ?? 0
   const of = (n: number): string | number => (total >= n ? `${n} of ${total}` : n)
-  const { delivered, missing } = reachOf(deliveries, reads, others)
+  const plays = live.plays ?? []
+  const playedAt = plays.at(-1)?.played_at
+  const { delivered, missing } = reachOf(deliveries, reads, others, plays)
   // Nothing is left to ask when everyone has read it.
   const everyone = others !== null && (reads?.length ?? 0) >= total
   const unknown = spread && !loading && !!reads && !everyone && !deliveries?.complete
@@ -70,13 +72,39 @@ export function MessageInfoDialog({ message }: { message: Message }) {
             </dd>
           </>
         )}
-        {live.sender.is_me && reads?.length === 0 && !loading && !deliveries?.complete && (
+        {!inGroup && playedAt !== undefined && (
           <>
-            <dt>State</dt>
-            <dd>{state}</dd>
+            <dt>Played</dt>
+            <dd>{full(playedAt)}</dd>
           </>
         )}
+        {live.sender.is_me &&
+          !plays.length &&
+          reads?.length === 0 &&
+          !loading &&
+          !deliveries?.complete && (
+            <>
+              <dt>State</dt>
+              <dd>{state}</dd>
+            </>
+          )}
       </dl>
+      {inGroup && plays.length > 0 && (
+        <>
+          <h3 className="info-head">
+            Played by <span>{of(plays.length)}</span>
+          </h3>
+          <PeopleList
+            rows={plays.map((p) => ({
+              key: p.person_id,
+              id: p.person_id,
+              name: p.name,
+              avatar_url: p.avatar_url,
+              end: <time>{formatMoment(p.played_at, now)}</time>,
+            }))}
+          />
+        </>
+      )}
       {reads === null && !error && <Loading />}
       {reads && reads.length > 0 && (
         <>
