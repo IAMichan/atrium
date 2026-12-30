@@ -56,6 +56,23 @@ beforeEach(() => {
   useStore.setState({ ...initial, chats: {}, loaded: false, copied: null }, true)
 })
 
+it('applies a desktop read in the background without waiting for a frame or timer', () => {
+  const page = document
+  vi.stubGlobal('document', { hidden: true })
+  try {
+    const unread = fullChat('c1', { unread_count: 1 })
+    useStore.setState({ chats: { c1: unread } })
+    useStore.getState().handleEvent({
+      type: 'chat.updated',
+      seq: 1,
+      data: { ...unread, unread_count: 0 },
+    })
+    expect(useStore.getState().chats.c1?.unread_count).toBe(0)
+  } finally {
+    vi.stubGlobal('document', page)
+  }
+})
+
 describe('loadAll', () => {
   it('replaces the list that a browser kept by how it is now', async () => {
     const { showCopy, loadAll } = useStore.getState()

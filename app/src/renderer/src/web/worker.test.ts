@@ -6,6 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const code = readFileSync(new URL('../../web-public/sw.js', import.meta.url), 'utf8')
 const showNotification = vi.fn(async () => undefined)
 const openWindow = vi.fn(async () => undefined)
+const timeout = vi.fn(() => AbortSignal.abort())
+const fetchPhoto = vi.fn(async (_url: string, { signal }: { signal: AbortSignal }) => {
+  signal.throwIfAborted()
+})
 const CHROME = 'Mozilla/5.0 Chrome/140.0 Safari/537.36'
 const SAFARI = 'Mozilla/5.0 (iPhone) Version/26.0 Safari/605.1.15'
 
@@ -20,6 +24,7 @@ const page = (answer?: boolean, focused = true) => ({
 
 interface Shown {
   tag: string
+  data?: { batch?: number; loose?: boolean }
   close: () => void
 }
 
@@ -34,10 +39,23 @@ async function push(
     addEventListener: (type: string, fn: (event: unknown) => void) => on.set(type, fn),
     navigator: { userAgent },
     clients: { matchAll: async () => clients, openWindow },
-    registration: { showNotification, getNotifications: async () => there },
+    registration: {
+      showNotification,
+      getNotifications: async (q?: { tag: string }) =>
+        q ? there.filter((n) => n.tag === q.tag) : there,
+    },
   }
   const caches = { match: async () => undefined }
-  runInNewContext(code, { self, caches, URL, MessageChannel, setTimeout, clearTimeout })
+  runInNewContext(code, {
+    self,
+    caches,
+    URL,
+    MessageChannel,
+    setTimeout,
+    clearTimeout,
+    AbortSignal: { timeout },
+    fetch: fetchPhoto,
+  })
   let done: Promise<void> | undefined
   on.get('push')?.({
     data: { json: () => note },
@@ -66,10 +84,38 @@ describe('a push message while Atrium is open', () => {
     await push([page(true)], SAFARI)
     expect(showNotification).toHaveBeenCalledOnce()
   })
+
+  it('does not wait for a sleeping page when the phone is locked', async () => {
+    const sleeping = { ...page(undefined, false), visibilityState: 'hidden', postMessage: vi.fn() }
+    await push([sleeping])
+    await push([sleeping, page(false)])
+    expect(sleeping.postMessage).not.toHaveBeenCalled()
+    expect(showNotification).toHaveBeenCalledTimes(2)
+  })
+
+  it('still asks the main page when a separate chat window is visible', async () => {
+    const main = { ...page(true, false), visibilityState: 'hidden' }
+    const chat = { ...page(), url: 'https://atrium.example/?chat=c1' }
+    await push([main, chat])
+    expect(showNotification).not.toHaveBeenCalled()
+  })
 })
 
 describe('the messages of a chat', () => {
   beforeEach(() => showNotification.mockClear())
+
+  it('shows the message without a photo when its download times out', async () => {
+    await push([], CHROME, {
+      title: 'Sanne',
+      body: 'Hi',
+      chat: 'c1',
+      photo: `file.${'a'.repeat(43)}`,
+    })
+    expect(timeout).toHaveBeenCalledWith(500)
+    expect(fetchPhoto).toHaveBeenCalledOnce()
+    expect(showNotification).toHaveBeenCalledWith('Sanne', expect.objectContaining({ body: 'Hi' }))
+    expect(showNotification.mock.calls[0]?.at(1)).not.toHaveProperty('image')
+  })
 
   it('have a place each, and one for the chat with an older Atrium', async () => {
     for (const message of ['m1', 'm2', undefined])
@@ -78,6 +124,41 @@ describe('the messages of a chat', () => {
       (call) => (call as unknown as [string, Shown])[1].tag,
     )
     expect(tags).toEqual(['c1#m1', 'c1#m2', 'c1'])
+  })
+
+  it('clears only read batches with the next visible push while Safari is closed', async () => {
+    const there = [1, 2, 3].map((batch) => ({
+      tag: `c${batch}#m`,
+      data: { batch },
+      close: vi.fn(),
+    }))
+    await push([], SAFARI, { chat: 'c1', message: 'new', batch: 4, cleared: [1, 3] }, there)
+    expect(there.map((one) => one.close.mock.calls.length)).toEqual([1, 0, 1])
+    expect(showNotification).toHaveBeenCalledOnce()
+    expect(showNotification.mock.calls[0]?.at(1)).toMatchObject({ data: { batch: 4 } })
+  })
+
+  it('keeps new messages and a ringing call when an older read arrives late', async () => {
+    vi.useFakeTimers()
+    try {
+      const there = [
+        { tag: 'c1#m1', data: { batch: 1 }, close: vi.fn() },
+        { tag: 'c1#m2', data: { batch: 2 }, close: vi.fn() },
+        { tag: 'c1', data: { loose: true }, close: vi.fn() },
+      ]
+      const send = await push([], CHROME, { chat: 'c1', read: true, batch: 1 }, there)
+      let done: Promise<void> | undefined
+      send('push', {
+        data: { json: () => ({ chat: 'c1', message: 'late', batch: 1 }) },
+        waitUntil: (p: Promise<void>) => (done = p),
+      })
+      await done
+      vi.advanceTimersByTime(1000)
+      expect(there.map((one) => one.close.mock.calls.length)).toEqual([1, 0, 0])
+      expect(showNotification).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('all go away once it was read', async () => {

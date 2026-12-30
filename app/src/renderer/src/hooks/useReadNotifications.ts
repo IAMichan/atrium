@@ -32,13 +32,21 @@ export function useReadNotifications(): void {
       if (!s.loaded || s.copied || !s.streamOpen || !leads(s)) return
       clearRead((id) => useStore.getState().chats[id]?.unread_count === 0).catch(() => undefined)
     }
-    const stop = useStore.subscribe((now, before) => {
-      if (now.chats === before.chats && now.streamOpen === before.streamOpen) return
+    const checkSoon = (): void => {
       clearTimeout(timer)
       timer = setTimeout(look, QUIET_MS)
+    }
+    const resume = (): void => {
+      if (!document.hidden) checkSoon()
+    }
+    const stop = useStore.subscribe((now, before) => {
+      if (now.chats !== before.chats || now.streamOpen !== before.streamOpen) checkSoon()
     })
+    document.addEventListener('visibilitychange', resume)
+    checkSoon()
     return () => {
       stop()
+      document.removeEventListener('visibilitychange', resume)
       clearTimeout(timer)
     }
   }, [])

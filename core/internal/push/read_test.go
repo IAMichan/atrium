@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -26,21 +27,39 @@ func testReadingTakesTheNotificationAway(t *testing.T) {
 		}
 	}
 	w.says("Hello")
-	w.expect(w.told("Bob: Hello", 0))
+	synctest.Wait()
+	first := w.phone.notes()[0].Batch
+	if first == 0 {
+		t.Fatal("no batch for the phone to clear")
+	}
+	message := w.told("Bob: Hello", 0)
+	message.Batch = first
+	w.expect(message)
 	read()
 	read()
-	w.expect(note{Chat: w.bob.ID, Read: true})
+	synctest.Wait()
+	clear := note{Chat: w.bob.ID, Read: true, Batch: first}
+	if got := w.phone.notes(); !reflect.DeepEqual(got, []note{clear}) {
+		t.Fatalf("read did not go out immediately: %+v", got)
+	}
+	w.expect(clear)
 	read()
 	w.expect()
 
-	// What comes right after it stays, and goes when that is read.
+	// A read goes between consecutive batches even when the next message comes right away.
 	w.says("Hello")
-	w.expect(w.told("Bob: Hello", 0))
+	synctest.Wait()
+	second := w.phone.notes()[0].Batch
 	read()
-	w.says("Hello")
-	w.expect(w.told("Bob: Hello", 0))
+	w.says("New")
+	synctest.Wait()
+	got := w.phone.notes()
+	if len(got) != 3 || second <= first || got[1].Batch != second || !got[1].Read ||
+		got[2].Batch <= second || got[2].Body != "Bob: New" {
+		t.Fatalf("wrong order: %+v", got)
+	}
 	read()
-	w.expect(note{Chat: w.bob.ID, Read: true})
+	w.expect(got[0], got[1], got[2], note{Chat: w.bob.ID, Read: true, Batch: got[2].Batch})
 
 	// A page from before this would show it as a message.
 	d.Reads = false
@@ -59,6 +78,35 @@ func testReadingTakesTheNotificationAway(t *testing.T) {
 			t.Error(address)
 		}
 	}
+}
+
+func TestReadWithNextVisiblePush(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		w.Store.OnRead = w.Read
+		d := w.phone.device("phone", true)
+		d.Endpoint = "https://web.push.apple.com/abc"
+		d.Reads = true
+		w.add(d)
+		w.says("one")
+		synctest.Wait()
+		w.says("two")
+		synctest.Wait()
+		if _, err := w.Store.MarkChatRead(t.Context(), w.bob.ID); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		got := w.phone.notes()
+		if len(got) != 2 || got[0].Batch == 0 || got[0].Batch != got[1].Batch {
+			t.Fatalf("expected two messages and no separate read: %+v", got)
+		}
+		w.says("three")
+		synctest.Wait()
+		got = w.phone.notes()
+		if len(got) != 3 || got[2].Batch == got[0].Batch || !slices.Equal(got[2].Cleared, []int64{got[0].Batch}) {
+			t.Fatalf("next notification did not clear just the old messages: %+v", got)
+		}
+	})
 }
 
 // unreadBut is mail of which these were read.

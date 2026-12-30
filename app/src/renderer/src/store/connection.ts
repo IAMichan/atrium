@@ -149,6 +149,15 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
 
   function enqueue(event: StreamEvent): void {
     queue.push(event)
+    // A hidden phone can still receive a read while animation frames and timers are suspended.
+    if (
+      globalThis.document?.hidden &&
+      ((event.type === 'chat.updated' && (event.data as Chat).unread_count === 0) ||
+        event.type === 'chats.updated')
+    ) {
+      flushEvents()
+      return
+    }
     if (flushScheduled) return
     flushScheduled = true
     requestAnimationFrame(flushEvents)

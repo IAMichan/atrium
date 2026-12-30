@@ -83,6 +83,42 @@ func testThePhotoThatSomebodySent(t *testing.T) {
 	}
 }
 
+func TestSlowPicturesDoNotHoldUpTheChat(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		w.add(w.phone.device("phone", true))
+		var file bytes.Buffer
+		if err := png.Encode(&file, image.NewRGBA(image.Rect(0, 0, 16, 16))); err != nil {
+			t.Fatal(err)
+		}
+		w.Photo = func(string) ([]byte, error) { return file.Bytes(), nil }
+		uploads := 0
+		w.Leave = func(ctx context.Context, _ []byte) (string, error) {
+			uploads++
+			<-ctx.Done()
+			return "", ctx.Err()
+		}
+		resume := w.hold()
+		for _, id := range []string{"first", "second"} {
+			if _, err := w.Store.InsertMessage(t.Context(), store.NewMessage{
+				ID: id, ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true,
+				Attachments: []model.Attachment{{ID: id, Kind: "image"}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.says("Look!")
+		resume()
+		time.Sleep(550 * time.Millisecond)
+		synctest.Wait()
+		got := w.phone.notes()
+		if uploads != 1 || len(got) != 3 || got[0].Message != "first" || got[1].Message != "second" ||
+			got[0].Photo != "" || got[1].Photo != "" || got[2].Body != "Bob: Look!" {
+			t.Fatalf("after 550 ms got %+v, %d uploads", got, uploads)
+		}
+	})
+}
+
 func TestWhichPhoto(t *testing.T) {
 	msg := func(kind, url, state string) *model.Message {
 		return &model.Message{Attachments: []model.Attachment{{Kind: kind, URL: url, State: state}}}

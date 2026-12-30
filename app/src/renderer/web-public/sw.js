@@ -141,6 +141,8 @@ self.addEventListener('push', (event) => event.waitUntil(notify(event)))
 
 /** The last one of each tag. */
 const latest = new Map()
+/** Reads that can overtake a message in transit or while it is getting its photo. */
+const readBatches = new Set()
 let count = 0
 
 async function notify(event) {
@@ -150,13 +152,24 @@ async function notify(event) {
   } catch {
     // Something else than Atrium sent it. A browser wants to see a notification all the same.
   }
-  if (note.read === true) return tidy(String(note.chat || note.mail))
-  const open = await mainWindows()
-  // Whoever is busy in Atrium sees the message there. Mostly this Atrium knows that and sends nothing
-  // (core/internal/push/shown.go). Safari takes the permission away from a
-  // page that gets something and shows nothing, so there it is always shown.
+  if (note.read === true) return tidy(String(note.chat || note.mail), note.batch)
+  // Safari and Firefox get recent reads with a regular notification, even with no open page.
+  if (Array.isArray(note.cleared)) {
+    await Promise.all([clearBatches(note.cleared).catch(() => undefined), show(note)])
+  } else await show(note)
+}
+
+async function clearBatches(batches) {
+  const cleared = new Set(batches)
+  for (const old of await self.registration.getNotifications()) {
+    if (old.data?.batch && cleared.has(old.data.batch)) old.close()
+  }
+}
+
+async function show(note) {
+  // Whoever is busy in Atrium sees the message there. Safari requires a visible notification.
   const safari = /^((?!chrome|android|firefox).)*safari/i.test(self.navigator.userAgent)
-  if (!safari && (await Promise.all(open.map(inUse))).includes(true)) return
+  if (!safari && (await busy())) return
   const chat = typeof note.chat === 'string' ? note.chat : ''
   const mail = typeof note.mail === 'string' ? note.mail : ''
   const calendar = typeof note.event === 'string' ? note.event : ''
@@ -180,7 +193,7 @@ async function notify(event) {
         photoOf(note.photo).catch(() => undefined),
       ])
   // A newer one did not have to wait for a photo, or the chat was read in the meantime.
-  if (!safari && latest.get(tag) !== mine) return
+  if (!safari && (latest.get(tag) !== mine || readBatches.has(note.batch))) return
   await self.registration.showNotification(quiet ? 'Atrium' : String(note.title || 'Atrium'), {
     body: quiet || String(note.body || 'New message'),
     // A newer one with this tag takes the place of the one before, and does make a sound.
@@ -196,6 +209,7 @@ async function notify(event) {
       chat,
       mail,
       loose: note.loose === true,
+      ...(note.batch && { batch: note.batch }),
       ...(calendar && { event: calendar }),
       ...(join && !quiet && { join }),
       ...(Array.isArray(note.ids) && { ids: note.ids }),
@@ -205,6 +219,15 @@ async function notify(event) {
 
 /** How long a page has to answer. One that sleeps does not. */
 const ANSWER_MS = 700
+
+async function busy() {
+  const windows = await self.clients.matchAll({ type: 'window' })
+  // A locked phone can leave a sleeping page behind. Only ask it about a visible window,
+  // including a separate chat that reports its activity to the main page.
+  const visible = windows.filter((c) => c.visibilityState !== 'hidden')
+  const ask = visible.every(mainWindow) ? visible : windows.filter(mainWindow)
+  return (await Promise.all(ask.map(inUse))).includes(true)
+}
 
 /** Whether somebody is busy in Atrium, by what its page says (src/lib/front.ts). */
 function inUse(client) {
@@ -225,12 +248,20 @@ function inUse(client) {
  * Chrome looks then whether there is one, and may otherwise put up one of its own. What comes in that
  * moment is new, and stays.
  */
-async function tidy(of) {
+async function tidy(of, batch) {
   const under = (tag) => tag === of || tag.startsWith(`${of}#`)
   const now = (count += 1)
-  // Those that still wait for a photo do not come any more.
-  for (const tag of latest.keys()) if (under(tag)) latest.set(tag, now)
-  const shown = (await self.registration.getNotifications()).filter((one) => under(one.tag))
+  if (batch) {
+    readBatches.add(batch)
+    if (readBatches.size > 64) readBatches.delete(readBatches.values().next().value)
+  } else {
+    // Mail and older Atriums only have a tag.
+    for (const tag of latest.keys()) if (under(tag)) latest.set(tag, now)
+  }
+  const shown = (await self.registration.getNotifications()).filter(
+    (one) =>
+      under(one.tag) && !one.data?.loose && (!batch || !one.data?.batch || one.data.batch <= batch),
+  )
   setTimeout(() => {
     for (const one of shown) if (!(latest.get(one.tag) > now)) one.close()
   }, 1000)
@@ -272,7 +303,7 @@ async function iconOf({ icon, network }) {
 }
 
 /** How long a notification waits for the photo that somebody sent. */
-const PHOTO_MS = 5000
+const PHOTO_MS = 500
 const WIDE = [1440, 720]
 
 /**
@@ -322,13 +353,10 @@ self.addEventListener('notificationclick', (event) => {
 })
 
 /** Without the windows and panes beside a tab (src/web/ownWindow.ts, src/lib/page.ts). */
-const mainWindows = async () =>
-  (await self.clients.matchAll({ type: 'window' })).filter(
-    (c) => !['chat', 'beside'].some((name) => new URL(c.url).searchParams.has(name)),
-  )
+const mainWindow = (c) => !['chat', 'beside'].some((name) => new URL(c.url).searchParams.has(name))
 
 async function openNote({ chat, mail, event }) {
-  const [client] = await mainWindows()
+  const client = (await self.clients.matchAll({ type: 'window' })).find(mainWindow)
   if (!client) {
     const page = mail || event
     const place = page

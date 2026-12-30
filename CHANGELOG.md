@@ -338,6 +338,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Somebody you talk to on more than one network now has the logos beside each other in one neat capsule on their photo, each one whole, instead of logos that cover one another. From four networks on it shows two logos and how many more there are.
+- Atrium starts sending notifications of messages and calls to your phone right away. There used to be a three-second wait. A sleeping tab no longer holds them up when the screen is off. On a slow connection you can get the notification without its photo ([docs/web.md](docs/web.md#notifications)).
+- Reading a chat on your computer clears its notifications on your phone sooner. When Safari or Firefox has put Atrium to sleep, the next regular notification can clear earlier ones without you opening Atrium ([docs/web.md](docs/web.md#notifications)).
 - A search in your mail starts with the first letter you type, without a pause, and a search that you typed past stops at once instead of making the next one wait.
 - Atrium now also searches Gmail on the web on your computer: the newest 5000 conversations and the trash, not only the newest mail of the inbox. It reads them in the background, a few pages at a time. **Also search on the server** goes through the trash of Gmail on the web too, and **Trash** has its mail ([docs/mail.md](docs/mail.md#search)).
 - Searching your mail now also finds what you threw away, in every mailbox. Those mails say **Trash**, or the name of the folder in Outlook on the web. Junk still stays out. The first time Atrium has to read your trash, so it can take a while before everything in it is found ([docs/mail.md](docs/mail.md#search)).
