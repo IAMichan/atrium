@@ -733,6 +733,19 @@ return {
     const dialog = folderDialog()
     return !!dialog && pressNamed(buttons(dialog).filter((el) => !el.closest('[role=treeitem]')), pattern)
   },
+  /**
+   * Outlook asks once more before a mail leaves the junk, and has ticked there that mail of its sender
+   * never goes to the junk again. Nobody asked for that: first the tick goes, and the next call presses OK.
+   */
+  confirmMove(folder) {
+    const name = clean(folder).toLowerCase()
+    const titles = (el) => all('h1,h2,h3,[role=heading]', el).map((h) => clean(h.textContent).toLowerCase())
+    const asks = questions().filter((el) => titles(el).some((title) => title.includes(name)))
+    if (!name || asks.length !== 1) return false
+    const ticked = all('input[type=checkbox]', asks[0]).filter((el) => el.checked)
+    ticked.forEach((el) => el.click())
+    return !ticked.length && pressNamed(buttons(asks[0]), '^ok$')
+  },
   /** Closes a menu that is open. */
   escape() {
     const el = all('[role=menu]').find(shown)
@@ -1059,6 +1072,7 @@ export type MailCall =
   | 'moveDialog'
   | 'moveRow'
   | 'moveButton'
+  | 'confirmMove'
   | 'escape'
   | 'search'
   | 'compose'

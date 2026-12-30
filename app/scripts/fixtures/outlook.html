@@ -719,6 +719,25 @@
             selected = visible()[0]?.key
           draw()
         }
+        // Out of the junk it asks once more, with a tick to trust the sender. Atrium has to take that away:
+        // with it nothing moves here, so that a test sees it.
+        function askSure(key, to) {
+          const tick = el('input', { type: 'checkbox', checked: '' })
+          const shut = () => sure.remove()
+          const go = () => {
+            shut()
+            if (!tick.checked) change('move', key, to)
+          }
+          const sure = el(
+            'div',
+            { role: 'dialog' },
+            el('h2', {}, `${w.moveNow} ${NAMES[to] ?? to}`),
+            el('label', {}, tick, 'Never send mail of this sender to the junk'),
+            el('button', { onclick: go }, 'OK'),
+            el('button', { onclick: shut }, w.cancel),
+          )
+          document.body.append(sure)
+        }
         // The window that asks for a folder: the rows are inside each other, one gets the tabindex when
         // it is pressed, and the button only works after that. The folder of the mail itself is off.
         // Like the real one, the focus is what chooses a folder: a press only moves the focus there,
@@ -733,6 +752,7 @@
               disabled: '',
               onclick: () => {
                 shut()
+                if (/junk/.test(home)) return askSure(key, chosen)
                 change('move', key, chosen)
               },
             },

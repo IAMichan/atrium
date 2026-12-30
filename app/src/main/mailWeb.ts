@@ -17,7 +17,17 @@ import type {
   SignInChoices,
 } from '../shared/ipc'
 import { openTree, toFolder } from './mailWebFolders'
-import { Final, MailJob, RECENT, SENT_PAGE_MS, type JobPage, type Part } from './mailWebJobs'
+import {
+  Doubt,
+  Final,
+  isAway,
+  MailJob,
+  RECENT,
+  SENT_PAGE_MS,
+  type Away,
+  type JobPage,
+  type Part,
+} from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
 import { asksSignIn, pickAccount, signIn, type SignInResult } from './mailWebSignIn'
 import { OnePassword } from './onePassword'
@@ -801,7 +811,7 @@ export class MailWeb {
             ? this.readAwake(box, job)
             : job.action === 'pictures' || job.action === 'file'
               ? this.getAwake(box, job, until)
-              : this.quick(box, job)
+              : this.quick(box, job, until)
     return (await awake) ?? this.runHidden(box, job, until)
   }
 
@@ -846,9 +856,18 @@ export class MailWeb {
       ? await this.inAwake(box, until, true, (work) => work.quickAll(keys, change))
       : null
     if (first?.error && !first.failed) return first
-    const { done = [], failed = [], error } = first ?? {}
+    const done = [...(first?.done ?? [])]
+    for (const one of keys.filter(({ key }) => first?.failed?.includes(key))) {
+      if (!isAway(change)) break
+      const sure = await this.settle(box, job, one, change, until).catch(() => null)
+      if (sure) done.push(one.key)
+    }
+    const failed = first?.failed?.filter((key) => !done.includes(key)) ?? []
+    const error = failed.length > 0 ? first?.error : undefined
     const left = keys.filter(({ key }) => !done.includes(key) && !failed.includes(key))
-    if (first && left.length === 0) return first
+    if (first && left.length === 0) {
+      return { done, left: failed, ...(error && { error, failed }) }
+    }
     const names = left.map(({ key }) => key)
     try {
       const rest = (await this.runHidden(box, { ...job, keys: left }, until)) as MailWebChanged
@@ -923,13 +942,37 @@ export class MailWeb {
    * A small change in the page that is awake, when nobody looks at it. null when that cannot be done
    * there without opening the mail, which could tell its sender that it was read.
    */
-  private async quick(box: MailWebBox, job: MailWebJob): Promise<{ done: true } | null> {
+  private async quick(
+    box: MailWebBox,
+    job: MailWebJob,
+    until: number,
+  ): Promise<{ done: true } | null> {
     const change = QUICK.find((action) => action === job.action)
     const { key } = job
     if (!change || !key) return null
     const part = job.near?.tab
     // Nothing else may work there while it goes to the other part of the inbox.
-    return this.inAwake(box, Date.now() + QUICK_MS, !!part, (work) => work.quick(key, change, part))
+    try {
+      const ms = Date.now() + QUICK_MS
+      return await this.inAwake(box, ms, !!part, (work) => work.quick(key, change, part))
+    } catch (error) {
+      if (!(error instanceof Doubt) || !isAway(change)) throw error
+      return this.settle(box, job, { key, near: job.near }, change, until)
+    }
+  }
+
+  /** The page that is awake did not show whether a mail left the inbox: the hidden one can tell. */
+  private settle(
+    box: MailWebBox,
+    job: MailWebJob,
+    { key, near }: NonNullable<MailWebJob['keys']>[number],
+    change: Away,
+    until: number,
+  ): Promise<{ done: true }> {
+    const from = near?.tab ? { tab: near.tab } : {}
+    return this.runHidden(box, job, until, (work) => work.settle(key, change, from)) as Promise<{
+      done: true
+    }>
   }
 
   /**
@@ -1109,7 +1152,12 @@ export class MailWeb {
     return top === true && !!rows && (page.opened || !rows.some((row) => row.selected))
   }
 
-  private runHidden(box: MailWebBox, job: MailWebJob, until: number): Promise<unknown> {
+  private runHidden(
+    box: MailWebBox,
+    job: MailWebJob,
+    until: number,
+    task = (work: MailJob): Promise<unknown> => work.run(job),
+  ): Promise<unknown> {
     this.jobsWaiting += 1
     this.nextBox = box.id
     return this.inTurn(async () => {
@@ -1127,7 +1175,7 @@ export class MailWeb {
         helper.drafts = drafts
         let ok = false
         try {
-          const result = await new MailJob(box, helper, until).run(job)
+          const result = await task(new MailJob(box, helper, until))
           if (
             helper.page.kind === 'outlook' &&
             (job.action === 'list' || job.action === 'search' || job.action === 'read')
