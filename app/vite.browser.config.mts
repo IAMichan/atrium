@@ -177,9 +177,14 @@ const languageOf = (file: Rollup.OutputAsset | Rollup.OutputChunk): string | und
     ? file.moduleIds.map((id) => ONE_LANGUAGE.exec(id.replaceAll('\\', '/'))?.[1]).find(Boolean)
     : undefined
 
+/** The words of the own keyboard: more than all other files together, and few people use it. */
+const WORDS = /\/features\/keyboard\/data\/\w+\.json/
+const isWords = (file: Rollup.OutputAsset | Rollup.OutputChunk): boolean =>
+  file.type === 'chunk' && file.moduleIds.some((id) => WORDS.test(id.replaceAll('\\', '/')))
+
 /**
  * What the service worker keeps so that the next visit opens without the network (sw.js), by the
- * language that needs it. Letters of other alphabets and the icons stay out: few ever need those.
+ * language that needs it, and `keyboard` for who types with that of Atrium. Letters of other alphabets and the icons stay out: few ever need those.
  */
 function keptFiles(bundle: Rollup.OutputBundle) {
   const files: Record<string, string[]> = { all: [start.fileName, look.fileName] }
@@ -188,7 +193,7 @@ function keptFiles(bundle: Rollup.OutputBundle) {
     if (file.fileName === start.fileName || file.fileName === look.fileName) continue
     // The PDF reader is 2 MB, and only for a chat with a PDF of which nobody saw the first page yet.
     if (/\/pdf[\w.]*-[\w-]+\.js$/.test(file.fileName)) continue
-    ;(files[languageOf(file) ?? 'all'] ??= []).push(file.fileName)
+    ;(files[isWords(file) ? 'keyboard' : (languageOf(file) ?? 'all')] ??= []).push(file.fileName)
   }
   for (const list of Object.values(files)) list.sort()
   return named('files', 'json', JSON.stringify(files))

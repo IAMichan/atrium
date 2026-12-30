@@ -214,3 +214,54 @@ it('takes only https for a meeting', async () => {
   await push([], CHROME, { title: 'Stand-up', event: 'event:a', join: 'javascript:alert(1)' })
   expect(showNotification.mock.calls[0]?.at(1)).not.toHaveProperty('actions')
 })
+
+describe('the files that it keeps', () => {
+  const html = (list: string): string => `<meta name="atrium-files" content="/assets/${list}.json">`
+  const lists: Record<string, object> = {
+    '/assets/files-1.json': { all: ['a.js', 'words.js'] }, // a page from before the words were apart
+    '/assets/files-2.json': { all: ['a.js'], nl: ['nl.js'], keyboard: ['words.js'] },
+  }
+
+  async function refresh(message: object, kept: Record<string, string>): Promise<string[]> {
+    const files = new Map(Object.entries(kept))
+    const path = (key: string | { url: string }): string =>
+      typeof key === 'string' ? key : new URL(key.url).pathname
+    const cache = {
+      match: async (key: string) => (files.has(key) ? new Response(files.get(key)) : undefined),
+      keys: async () => [...files.keys()].map((key) => ({ url: `https://atrium.example${key}` })),
+      put: async (key: string, response: Response) => files.set(key, await response.text()),
+      delete: async (key: string | { url: string }) => files.delete(path(key)),
+    }
+    const on = new Map<string, (event: unknown) => void>()
+    runInNewContext(code, {
+      self: { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) },
+      caches: { open: async () => cache },
+      URL,
+      fetch: async (file: string) =>
+        new Response(file === '/' ? html('files-2') : JSON.stringify(lists[file] ?? file)),
+    })
+    let done: Promise<void> | undefined
+    const waitUntil = (p: Promise<void>): void => void (done = p)
+    on.get('message')?.({ data: { type: 'refresh', ...message }, waitUntil })
+    await done
+    return [...files.keys()].sort()
+  }
+  const newest = ['/', '/a.js', '/assets/files-2.json', '/nl.js']
+
+  it('leaves out the words of the keyboard of Atrium', async () => {
+    expect(await refresh({ language: 'nl', keyboard: false }, {})).toEqual(newest)
+    expect(await refresh({ language: 'nl' }, {})).toEqual(newest)
+  })
+
+  it('has them for who types with it', async () => {
+    const files = await refresh({ language: 'nl', keyboard: true }, {})
+    expect(files).toEqual([...newest, '/words.js'])
+  })
+
+  it('lets go of them once the page that is open is a new one too', async () => {
+    const before = { '/': html('files-1'), '/a.js': '', '/words.js': '' }
+    expect(await refresh({ language: 'nl' }, before)).toContain('/words.js')
+    const now = { '/': html('files-2'), '/a.js': '', '/words.js': '' }
+    expect(await refresh({ language: 'nl' }, now)).toEqual(newest)
+  })
+})

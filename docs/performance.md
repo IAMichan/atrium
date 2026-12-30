@@ -283,7 +283,8 @@ before and 0.87 to 1.27 s after. With 400 ms there and back one round was slower
 shorter one faster (2.7 to 2.1 s).
 
 - The service worker keeps the page and its files, so nothing on the screen waits for the network.
-  Browsers with `addRoutes` read them without starting the worker.
+  Browsers with `addRoutes` read them without starting the worker. The words of the keyboard of Atrium,
+  1.4 of the 2.5 MB, only come along for who types with it.
 - The list of last time is on by default with "Stay signed in", and an update no longer throws it away.
 - A phone that has no network yet keeps the list and tries again, instead of loading the page anew.
 
