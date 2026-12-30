@@ -6104,8 +6104,15 @@
   "Choose who may read it": "Wähle, wer es lesen darf",
   "Asked": "Gefragt",
   "Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.": "Klicke auf einen Namen, um ihn in Atrium auf diesem Computer wegzulassen oder zurückzuholen. Deine Handys, Browser und anderen Computer bleiben, wie sie sind.",
-  "What of it may show there, you choose on that computer.": "Was davon dort zu sehen sein darf, wählst du auf diesem Computer.",
   "Shows while that computer is on": "Zu sehen, solange dieser Computer an ist",
   "1 stays off all phones and browsers. You chose that in Atrium on a computer.": "1 bleibt allen Handys und Browsern fern. Das hast du in Atrium auf einem Computer gewählt.",
-  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} bleiben allen Handys und Browsern fern. Das hast du in Atrium auf einem Computer gewählt."
+  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} bleiben allen Handys und Browsern fern. Das hast du in Atrium auf einem Computer gewählt.",
+  "No chat accounts are connected here.": "Hier sind keine Chatkonten verbunden.",
+  "Update Atrium on that computer to choose here what of it shows.": "Aktualisiere Atrium auf diesem Computer, um hier zu wählen, was davon zu sehen ist.",
+  "To choose here what of it shows, first turn it on under “This computer”.": "Schalte ihn zuerst unter „Dieser Computer“ ein, um hier zu wählen, was davon zu sehen ist.",
+  "Keep {0} off all phones and browsers?": "{0} von allen Handys und Browsern fernhalten?",
+  "It is in more than one place. As long as one of them gives it, it still shows on your phones and in your browsers.": "Das ist an mehreren Orten. Solange einer davon es weitergibt, siehst du es noch auf deinen Handys und in deinen Browsern.",
+  "Keep it off": "Fernhalten",
+  "Only what comes from {0}": "Nur was von {0} kommt",
+  "The rest keeps showing.": "Der Rest bleibt sichtbar."
 }

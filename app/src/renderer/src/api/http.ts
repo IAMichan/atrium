@@ -748,8 +748,8 @@ export function createHttpClient(
     syncShown: () => get<SyncShown>('/v1/sync/shown'),
     /** All that the app on this computer does not show. Its windows load again. */
     syncSetShown: (ids: readonly string[]) => put<void>('/v1/sync/shown', { ids }),
-    /** All of the Cloud that no phone or browser gets. */
-    syncSetKept: (ids: readonly string[]) => put<void>('/v1/sync/kept', { ids }),
+    /** All of a place in SyncShown that no phone or browser gets. */
+    syncSetKept: (id: string, ids: readonly string[]) => put<void>('/v1/sync/kept', { id, ids }),
     syncMove: () => get<SyncMove>('/v1/sync/move'),
     /** What can go to this always-on Atrium. */
     syncMoveChoices: (to: string) => get<SyncMoveChoice[]>(`/v1/sync/move/choices?to=${enc(to)}`),

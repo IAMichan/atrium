@@ -6104,8 +6104,15 @@
   "Choose who may read it": "Choisis qui peut le lire",
   "Asked": "Demandé",
   "Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.": "Cliquez sur un nom pour le laisser de côté dans Atrium sur cet ordinateur, ou pour le faire revenir. Vos téléphones, navigateurs et autres ordinateurs restent comme ils sont.",
-  "What of it may show there, you choose on that computer.": "Ce qui peut s’y afficher se choisit sur cet ordinateur-là.",
   "Shows while that computer is on": "Visible tant que cet ordinateur est allumé",
   "1 stays off all phones and browsers. You chose that in Atrium on a computer.": "1 ne va sur aucun téléphone ni navigateur. Vous l’avez choisi dans Atrium sur un ordinateur.",
-  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} ne vont sur aucun téléphone ni navigateur. Vous l’avez choisi dans Atrium sur un ordinateur."
+  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} ne vont sur aucun téléphone ni navigateur. Vous l’avez choisi dans Atrium sur un ordinateur.",
+  "No chat accounts are connected here.": "Aucun compte de messagerie n’est connecté ici.",
+  "Update Atrium on that computer to choose here what of it shows.": "Mettez Atrium à jour sur cet ordinateur-là pour choisir ici ce qui s’en affiche.",
+  "To choose here what of it shows, first turn it on under “This computer”.": "Pour choisir ici ce qui s’en affiche, activez-le d’abord sous « Cet ordinateur ».",
+  "Keep {0} off all phones and browsers?": "Ne montrer {0} sur aucun téléphone ni navigateur ?",
+  "It is in more than one place. As long as one of them gives it, it still shows on your phones and in your browsers.": "Il se trouve à plusieurs endroits. Tant que l’un d’eux le transmet, il s’affiche encore sur vos téléphones et dans vos navigateurs.",
+  "Keep it off": "Ne pas montrer",
+  "Only what comes from {0}": "Seulement ce qui vient de {0}",
+  "The rest keeps showing.": "Le reste reste visible."
 }

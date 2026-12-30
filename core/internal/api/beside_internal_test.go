@@ -171,3 +171,47 @@ func TestMoreComputersBeside(t *testing.T) {
 	expect("PUT", "/v1/sync/source", `{"id":"cloud","here":true}`, http.StatusOK, "")
 	beside("mini", "asus")
 }
+
+// What a computer beside this one gives to no phone or browser, it keeps itself.
+func TestKeepingThingsOfAnotherComputerOffBrowsers(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir, hub := t.TempDir(), events.NewHub()
+	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	eng, err := sync.New(sync.Options{Log: zerolog.Nop(), Store: st, Hub: hub, Dir: filepath.Join(dir, "sync")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = eng.Close() })
+	var got string
+	asus := &elsewhere{on: true, answer: func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = r.Method + " " + r.URL.Path + " " + string(body)
+		w.WriteHeader(http.StatusNoContent)
+	}}
+	cloud := &elsewhere{on: true, list: []webaccess.Source{{ID: "asus", Name: "Asus"}}}
+	s, err := New(Options{Log: zerolog.Nop(), Store: st, Sync: eng, Hub: hub, Token: strings.Repeat("t", 20), Source: cloud,
+		Beside: func(string) Source { return asus }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.followed(s.routes())
+	const body = `{"id":"asus","ids":["a"]}`
+	if code, _ := ask(t, h, "PUT", "/v1/sync/kept", body); code != http.StatusBadRequest || got != "" {
+		t.Errorf("it does not show here: %d, asked %q", code, got)
+	}
+	if err = eng.SetBeside([]sync.Follow{{ID: "asus", Name: "Asus"}}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := ask(t, h, "PUT", "/v1/sync/kept", body); code != http.StatusNoContent || got != `PUT /v1/web/kept {"ids":["a"]}` {
+		t.Errorf("%d %s, asked %q", code, out, got)
+	}
+	asus.err = webaccess.ErrOffline
+	if code, _ := ask(t, h, "PUT", "/v1/sync/kept", body); code != http.StatusServiceUnavailable {
+		t.Errorf("it is off: %d", code)
+	}
+}

@@ -68,6 +68,84 @@ func TestTheComputerKeepsAMailboxToItself(t *testing.T) {
 	}
 }
 
+// What the app here keeps off phones and browsers still goes to the other computers of the person.
+func TestTheAppKeepsAMailboxOffBrowsers(t *testing.T) {
+	t.Parallel()
+	eng, _, srv := realAPI(t)
+	if err := eng.SetWebAccess(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.SetWebMail(true); err != nil {
+		t.Fatal(err)
+	}
+	const box, old = "mdemo-home", "mdemo-work"
+	if err := eng.SetWebHidden([]string{old}); err != nil { // chosen in an earlier version
+		t.Fatal(err)
+	}
+	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Host = "127.0.0.1"
+		r.Header.Set("Authorization", "Bearer a token of the test")
+		srv.Handler().ServeHTTP(w, r)
+	})
+	remote := srv.Remote()
+	browser := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		remote.ServeHTTP(w, r.WithContext(webaccess.WithVisitor(r.Context(), "phone")))
+	})
+	computer := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		remote.ServeHTTP(w, r.WithContext(webaccess.WithComputer(webaccess.WithVisitor(r.Context(), "laptop"))))
+	})
+	gets := func(who string, h http.Handler, id string, want bool) {
+		t.Helper()
+		if code, out := ask(h, "GET", "/v1/mail/mailboxes", ""); code != 200 || strings.Contains(out, `"`+id+`"`) != want {
+			t.Errorf("%s and %s: %d %.300s", who, id, code, out)
+		}
+	}
+	keeps := func(h http.Handler, path, want string) {
+		t.Helper()
+		if _, out := ask(h, "GET", path, ""); !strings.Contains(out, `"keeps":`+want) {
+			t.Errorf("%s has no %s: %.600s", path, want, out)
+		}
+	}
+	keeps(app, "/v1/sync/shown", `["`+old+`"]`)
+	if code, out := ask(app, "PUT", "/v1/sync/kept", `{"ids":["`+box+`","`+old+`"]}`); code != http.StatusNoContent {
+		t.Fatalf("%d %s", code, out)
+	}
+	keeps(app, "/v1/sync/shown", `["`+box+`","`+old+`"]`)
+	keeps(computer, "/v1/web", `["`+box+`","`+old+`"]`)
+	gets("the browser", browser, box, false)
+	gets("the browser", browser, old, false)
+	gets("the computer", computer, box, true)
+	gets("the computer", computer, old, false)
+	gets("the app", app, box, true)
+
+	// Another computer may choose too, but does not get at what this one keeps to itself.
+	if code, out := ask(computer, "PUT", "/v1/web/kept", `{"ids":[]}`); code != http.StatusNoContent {
+		t.Fatalf("%d %s", code, out)
+	}
+	gets("the browser", browser, box, true)
+	gets("the browser", browser, old, false)
+	gets("the computer", computer, old, false)
+	for _, path := range []string{"/v1/web/kept", "/v1/sync/kept"} {
+		if code, _ := ask(browser, "PUT", path, `{"ids":[]}`); code != http.StatusForbidden {
+			t.Errorf("a browser changes %s: %d", path, code)
+		}
+	}
+	if code, _ := ask(app, "PUT", "/v1/sync/kept", `{"id":"nobody","ids":[]}`); code != http.StatusBadRequest {
+		t.Errorf("a computer that does not show here: %d", code)
+	}
+
+	// The app here takes it all back.
+	if code, out := ask(app, "PUT", "/v1/sync/kept", `{"ids":[]}`); code != http.StatusNoContent {
+		t.Fatalf("%d %s", code, out)
+	}
+	gets("the browser", browser, old, true)
+	gets("the computer", computer, old, true)
+	keeps(app, "/v1/sync/shown", `[]`)
+	if left := eng.WebHidden(); len(left) != 0 {
+		t.Errorf("still there: %v", left)
+	}
+}
+
 // What the app on this computer does not show is still there for a browser.
 func TestTheAppLeavesAMailboxOut(t *testing.T) {
 	t.Parallel()

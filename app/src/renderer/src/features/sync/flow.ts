@@ -19,6 +19,8 @@ export interface FlowItem {
   id: string
   name: string
   network?: string
+  /** The name on that network, which is the same on every computer. */
+  handle?: string
   box?: Mailbox
   /** Why it cannot go to the Cloud. */
   stays?: string
@@ -42,8 +44,13 @@ export const flows = ({
   state,
   items,
   waits,
-}: Pick<FlowStream, 'state' | 'items' | 'waits'>): FlowState =>
-  state === 'on' && (waits || (items.length > 0 && !items.some(isIn))) ? 'off' : state
+  empty,
+}: Pick<FlowStream, 'state' | 'items' | 'waits' | 'empty'>): FlowState =>
+  empty
+    ? 'none'
+    : state === 'on' && (waits || (items.length > 0 && !items.some(isIn)))
+      ? 'off'
+      : state
 
 /** An account that comes from more places is on the screen once. */
 export function once(items: readonly FlowItem[]): FlowItem[] {
@@ -60,6 +67,8 @@ export interface FlowStream {
   items: FlowItem[]
   /** It is chosen, but that computer is off now. */
   waits?: boolean
+  /** It is known that there is nothing, so there is no line. The switch stays. */
+  empty?: boolean
   why?: string
   /** A switch. Without it the state follows from something else. */
   onChange?: (on: boolean) => Promise<void> | void
@@ -70,10 +79,37 @@ export interface FlowStream {
 export const FILLS_IN =
   'What is also elsewhere shows once. Chats and older messages that are only here are added.'
 
-/** What a computer or the Cloud gives to no phone or browser. It only says how much. */
-export function keptText(count: number | undefined, cloud: boolean): string | undefined {
+interface Place {
+  name: string
+  /** Everything that is on it. */
+  items: readonly FlowItem[]
+  /** The ids that no phone or browser gets from it. */
+  off: readonly string[]
+}
+
+const sameThing = (item: FlowItem): string =>
+  item.box
+    ? `mail:${item.box.email.toLowerCase()}`
+    : item.network
+      ? `${item.network}:${item.handle || item.id}`
+      : item.id
+
+/** Where else the same account or mailbox still goes to phones and browsers. */
+export const alsoOn = <T extends Place>(item: FlowItem, others: readonly T[]) =>
+  others.flatMap((place) => {
+    const twins = place.items.filter(
+      (i) => sameThing(i) === sameThing(item) && !place.off.includes(i.id),
+    )
+    return twins.length > 0 ? [{ place, ids: twins.map((i) => i.id) }] : []
+  })
+
+/**
+ * What a computer keeps to itself, or with `browsers` what does not go to phones and browsers. It only
+ * says how much.
+ */
+export function keptText(count: number | undefined, browsers: boolean): string | undefined {
   if (!count) return undefined
-  if (cloud)
+  if (browsers)
     return count === 1
       ? '1 stays off all phones and browsers. You chose that in Atrium on a computer.'
       : `${count} stay off all phones and browsers. You chose that in Atrium on a computer.`

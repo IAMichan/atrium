@@ -123,14 +123,14 @@ export function WebMap() {
           state: chats.length === 0 ? 'none' : withMain ? 'on' : 'off',
           items: inUse || withMain ? choices(chats) : chats,
           why:
-            (inUse || withMain ? keptText(p.kept?.chats, p.alwaysOn) : undefined) ??
+            (inUse || withMain ? keptText(p.kept?.chats, true) : undefined) ??
             (!p.main && withMain && chats.length > 0 ? FILLS_IN : undefined),
           ...(!p.main && chats.length > 0 && { onChange: (on: boolean) => showChats(p, on) }),
         },
         {
           kind: 'mail',
           items: choices(p.boxes.map((box) => ({ id: box.id, name: box.name, box }))),
-          why: keptText(p.kept?.mail, p.alwaysOn),
+          why: keptText(p.kept?.mail, true),
           ...mailOf(p.main && state === 'other' ? 'with' : state, p, {
             // Without mail in the Cloud there is nothing else to show.
             canHide: beside && cloud.hasMail,
@@ -143,7 +143,7 @@ export function WebMap() {
           kind: 'calendars',
           state: calendars.length === 0 ? 'none' : showsCalendars ? 'on' : 'off',
           items: showsCalendars ? choices(calendars) : calendars,
-          ...(showsCalendars && { why: keptText(p.kept?.calendars, p.alwaysOn) }),
+          ...(showsCalendars && { why: keptText(p.kept?.calendars, true) }),
           ...(beside &&
             cloudCalendars &&
             calendars.length > 0 && { why: 'The calendars of the Cloud show instead.' }),

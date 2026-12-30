@@ -6104,8 +6104,15 @@
   "Choose who may read it": "Elige quién puede leerlo",
   "Asked": "Pedido",
   "Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.": "Haz clic en un nombre para dejarlo fuera de Atrium en este ordenador, o para recuperarlo. Tus móviles, navegadores y otros ordenadores se quedan como están.",
-  "What of it may show there, you choose on that computer.": "Lo que se puede ver allí lo eliges en ese ordenador.",
   "Shows while that computer is on": "Visible mientras ese ordenador esté encendido",
   "1 stays off all phones and browsers. You chose that in Atrium on a computer.": "1 no llega a ningún móvil ni navegador. Lo elegiste en Atrium en un ordenador.",
-  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} no llegan a ningún móvil ni navegador. Lo elegiste en Atrium en un ordenador."
+  "{0} stay off all phones and browsers. You chose that in Atrium on a computer.": "{0} no llegan a ningún móvil ni navegador. Lo elegiste en Atrium en un ordenador.",
+  "No chat accounts are connected here.": "Aquí no hay cuentas de chat conectadas.",
+  "Update Atrium on that computer to choose here what of it shows.": "Actualiza Atrium en ese ordenador para elegir aquí qué se ve de él.",
+  "To choose here what of it shows, first turn it on under “This computer”.": "Para elegir aquí qué se ve de él, actívalo primero en «Este ordenador».",
+  "Keep {0} off all phones and browsers?": "¿Quitar {0} de todos los móviles y navegadores?",
+  "It is in more than one place. As long as one of them gives it, it still shows on your phones and in your browsers.": "Está en más de un sitio. Mientras uno de ellos lo comparta, se seguirá viendo en tus móviles y navegadores.",
+  "Keep it off": "Quitar",
+  "Only what comes from {0}": "Solo lo que viene de {0}",
+  "The rest keeps showing.": "El resto se sigue viendo."
 }
