@@ -261,8 +261,13 @@ func readMails(ctx context.Context, c *client, ids []string) (any, error) {
 	}
 	out := make([]any, len(ids))
 	var wg sync.WaitGroup
-	turn := make(chan struct{}, 4)
+	turn := make(chan struct{}, readsAtOnce)
+	first := make(map[string]int, len(ids))
 	for i, id := range ids {
+		if _, seen := first[id]; seen {
+			continue
+		}
+		first[id] = i
 		wg.Go(func() {
 			turn <- struct{}{}
 			defer func() { <-turn }()
@@ -274,6 +279,9 @@ func readMails(ctx context.Context, c *client, ids []string) (any, error) {
 		})
 	}
 	wg.Wait()
+	for i, id := range ids {
+		out[i] = out[first[id]]
+	}
 	return map[string]any{"mails": out}, nil
 }
 

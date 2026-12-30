@@ -12,6 +12,40 @@ import (
 	"github.com/emersion/go-imap/v2"
 )
 
+func TestServerSearchSkipsUnrelatedMail(t *testing.T) {
+	p := startProvider(t, modern...)
+	for i := range firstSync {
+		p.deliver(t, "Sent", plainMail(me, fmt.Sprintf("Other %d", i), "nothing"), imap.FlagSeen)
+	}
+	p.deliver(t, "Trash", plainMail(me, "Annual report", "the preview"), imap.FlagSeen)
+	s := open(t, t.TempDir())
+	ctx := t.Context()
+	if err := s.SetIndexing(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	m := p.add(t, s)
+	s.state(t, m.ID, StateConnected)
+	q := Query{Text: `subject:"Annual report" after:2026-01-01`, Limit: 100}
+	start := time.Now()
+	if err := s.SearchServer(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("search: %s", time.Since(start))
+	if got := s.mustList(t, q); len(got) != 1 || !got[0].InTrash || got[0].Snippet != "the preview" {
+		t.Fatalf("results: %+v", got)
+	}
+	sent := Query{MailboxID: m.ID, Role: RoleSent}
+	if got := s.mustList(t, sent); len(got) != 0 {
+		t.Errorf("downloaded mail from a folder without matches")
+	}
+	if err := s.Refresh(ctx, sent); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.mustList(t, sent); len(got) == 0 {
+		t.Error("search prevented a later refresh")
+	}
+}
+
 func TestInboxPreviewRequests(t *testing.T) {
 	for _, test := range []struct {
 		name            string

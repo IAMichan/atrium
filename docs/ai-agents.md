@@ -91,6 +91,8 @@ An agent only sees the tools of the level you chose. When you change the level, 
 
 Reading never marks a chat as read. `mark_read` tells nobody, unless the agent asks for it with `tell_sender`. Not every network can do everything: `get_chat` says what is possible in a chat.
 
+Use `account_id` and `label_id` with `list_chats` to narrow the list before Atrium picks the first page. For several mails at once, `read_mails` returns them in the order you asked for and opens each distinct message only once per call.
+
 ## Calendar
 
 Your [calendars](calendar.md) have a level of their own, so an agent that may read your chats does not see your events with it. Choose it in Settings, AI and speech, **What agents may do with your calendar**:

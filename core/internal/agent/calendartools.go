@@ -282,15 +282,8 @@ func setCalendarLogo(ctx context.Context, c *client, a args) (any, error) {
 
 // into reads an answer as something with fields.
 func into[T any](ctx context.Context, c *client, route string) (out T, err error) {
-	v, err := c.call(ctx, "GET", route, nil)
-	if err != nil {
-		return out, err
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return out, err
-	}
-	return out, json.Unmarshal(raw, &out)
+	err = c.getJSON(ctx, read{route, &out})
+	return out, err
 }
 
 func atTime(ms int64) string { return time.UnixMilli(ms).Format(timeLayout) }
@@ -344,8 +337,10 @@ func span(a args, days int) (from, to time.Time, err error) {
 
 // eventsIn gives the events in a time as the API has them, in order, of the calendars that count.
 func eventsIn(ctx context.Context, c *client, from, to time.Time, count func(calendarID string, visible bool) bool) (found []map[string]any, notShared int, err error) {
-	all, err := into[calendarList](ctx, c, "/calendar")
-	if err != nil {
+	var all calendarList
+	var list []map[string]any
+	if err := c.readAll(ctx, read{"/calendar", &all},
+		read{query("/calendar/events", "from", ms(from), "to", ms(to)), &list}); err != nil {
 		return nil, 0, err
 	}
 	names := map[string]string{}
@@ -354,13 +349,7 @@ func eventsIn(ctx context.Context, c *client, from, to time.Time, count func(cal
 			names[cal.ID] = cal.Name
 		}
 	}
-	out, err := c.call(ctx, "GET", query("/calendar/events", "from", ms(from), "to", ms(to)), nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	list, _ := out.([]any)
-	for _, v := range list {
-		e, _ := v.(map[string]any)
+	for _, e := range list {
 		if name, ok := names[asString(e["calendar_id"])]; ok {
 			e["calendar"] = name
 			found = append(found, e)

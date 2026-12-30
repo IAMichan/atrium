@@ -550,6 +550,7 @@ func TestAnAgentUsesAllMailOfWebMailboxes(t *testing.T) {
 	for _, in := range []map[string]any{
 		{"folder": "archive"},
 		{"query": "zebra contract"}, // nothing here, so the pages search
+		{"in_subject": "Old contract", "after": "2020-01-01", "search_server": true, "limit": 100},
 		{"query": "contract", "search_server": true},
 	} {
 		var p result
@@ -559,7 +560,11 @@ func TestAnAgentUsesAllMailOfWebMailboxes(t *testing.T) {
 			t.Errorf("%v: %s", in, text)
 		}
 		for range boxes {
-			if j := <-jobs; j.Folder != in["folder"] && (j.Folder != "" || in["folder"] != nil) {
+			j := <-jobs
+			if j.Folder != in["folder"] && (j.Folder != "" || in["folder"] != nil) {
+				t.Errorf("%v: %+v", in, j)
+			}
+			if in["in_subject"] != nil && (j.Action != mail.JobSearch || j.Text != `subject:"Old contract" received>=2020-01-01` || j.Limit != 100) {
 				t.Errorf("%v: %+v", in, j)
 			}
 		}

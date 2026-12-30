@@ -50,6 +50,7 @@ import {
   stepTo,
   tidy,
   type ComposeFacts,
+  type Extent,
   type PageSign,
   type MailRow,
   type MoveRow,
@@ -80,6 +81,8 @@ export const SENT_PAGE_MS = 2000
 const SEARCH_MS = 15_000
 /** Nothing found, once the page no longer says that it is searching. */
 const NONE_MS = 1500
+const NO_RESULTS =
+  "^(we couldn['’]t find anything|no results found|er is niets gevonden|geen resultaten gevonden|es wurde nichts gefunden|keine ergebnisse gefunden)[.!]?$"
 const EFFECT_MS = 8000
 const NOTICE_MS = 15_000
 /** The same where the sent mail is in the same page: looking there does not disturb the sending. */
@@ -822,10 +825,20 @@ export class MailJob {
     return { rows: [...found.values()], all: total === null ? null : found.size >= total }
   }
 
-  private async upTo(first: MailRow[], limit: number): Promise<{ messages: MailRow[] }> {
+  private async upTo(
+    first: MailRow[],
+    limit: number,
+    source: 'list' | 'visible' = 'list',
+  ): Promise<{ messages: MailRow[] }> {
     // A settled empty list has no row to scroll from.
     if (!first.length) return { messages: [] }
-    const { rows } = await this.collect(first, (found) => found.size >= limit, this.by(FIND_MS))
+    const { rows } = await this.collect(
+      first,
+      (found) => found.size >= limit,
+      this.by(FIND_MS),
+      0,
+      source,
+    )
     await this.page.call('scroll', this.page.kind, true)
     return { messages: rows.slice(0, limit) }
   }
@@ -892,7 +905,21 @@ export class MailJob {
     folder?: MailWebPlace,
     path?: string,
   ): Promise<{ messages: MailRow[] }> {
-    return this.upTo(await this.find(text, folder, path), limit)
+    const first = await this.find(text, folder, path)
+    if (this.page.kind === 'outlook' && first.length > 0 && first.length < limit) {
+      // The results have settled. A short list without a scrollbar needs no scroll retries.
+      const extent = await this.page.call<Extent>('extent', this.page.kind)
+      if (
+        extent?.fits &&
+        !extent.busy &&
+        !extent.reading &&
+        (await this.page.call('waiting')) === false
+      )
+        return { messages: first }
+    }
+    // A single result also matches the inbox list Outlook loaded before the search.
+    // Only the rows in the search itself can tell us what else belongs here.
+    return this.upTo(first, limit, 'visible')
   }
 
   /** The first results. A search goes through all folders, unless it has to stay in one. */
@@ -951,14 +978,22 @@ export class MailJob {
   private async results(): Promise<MailRow[]> {
     let before = ''
     let emptySince = 0
+    let sawWaiting = false
     const rows = await this.page.poll(async () => {
       this.goOn()
       const now = await this.rows()
       if (!now) return null
       if (now.length === 0) {
         before = ''
-        if ((await this.page.call<boolean>('waiting')) !== false) emptySince = 0
-        else emptySince ||= Date.now()
+        const waiting = await this.page.call<boolean>('waiting')
+        if (waiting !== false) {
+          if (waiting) sawWaiting = true
+          emptySince = 0
+          return null
+        }
+        // After widening the search the old empty notice may still be on screen.
+        if (sawWaiting && (await this.page.call<boolean>('says', NO_RESULTS))) return now
+        emptySince ||= Date.now()
         return emptySince && Date.now() - emptySince > NONE_MS ? now : null
       }
       emptySince = 0

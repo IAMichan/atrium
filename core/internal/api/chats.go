@@ -48,6 +48,7 @@ func (s *Server) listChats(_ http.ResponseWriter, r *http.Request) (any, error) 
 	q := r.URL.Query()
 	chats, next, err := s.Store.ListChats(r.Context(), store.ChatFilter{
 		Filter: q.Get("filter"), Network: q.Get("network"), Limit: queryInt(r, "limit"), Cursor: q.Get("cursor"),
+		AccountID: q.Get("account_id"), LabelID: q.Get("label_id"),
 	})
 	if err != nil {
 		return nil, err

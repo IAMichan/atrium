@@ -250,13 +250,17 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 	}
 	// The pages are asked below, and know better than the archive what is in a folder now.
 	q.NoWeb = q.Text == "" && q.Role != "" && q.Role != mail.RoleInbox && len(web) > 0
-	page, err := s.Mail.List(ctx, q)
-	if err != nil {
-		return nil, err
+	// With an explicit server search we only need the list after the servers have answered.
+	further := q.Text != "" && r.URL.Query().Get("server") == "1"
+	var page *mail.Page
+	if !further {
+		page, err = s.Mail.List(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		further = q.Text != "" && len(page.Messages) == 0 && q.Before == 0
 	}
-	// Here is only the start of the inbox of a web mailbox, and IMAP mail of the last while.
 	inbox := q.Text == "" && (q.Role == "" || q.Role == mail.RoleInbox)
-	further := q.Text != "" && (r.URL.Query().Get("server") == "1" || len(page.Messages) == 0 && q.Before == 0)
 	var problems []mail.Unsearched
 	var found []mail.Message
 	if further || !inbox && q.Text == "" && len(web) > 0 {

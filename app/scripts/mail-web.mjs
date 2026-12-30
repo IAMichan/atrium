@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory,together to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,search,archive,data,pictures,gmail,gmail-archive,inbox,other,send,sure,files,signs,silent,refuse,lost,memory,together to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -727,6 +727,30 @@ const testSpeed = jobPart(
         return `median ${times.sort((a, b) => a - b)[2]} ms`
       })
     }
+  },
+)
+
+const testSearch = jobPart(
+  'search',
+  9368,
+  { work: { lang: 'nl', count: 120, data: true } },
+  [],
+  async ({ page, server, step }) => {
+    const { inbox } = server.user('work')
+    const keys = (rows) => rows.map((m) => m.key)
+    const search = async (text, expected) => {
+      const { messages } = await page.run('work', 'search', { text, limit: 100 })
+      same(messages.length, expected.length, 'result count')
+      same(keys(messages), keys(expected), 'only the results')
+    }
+    await step('one result from a large inbox', async () => {
+      await page.run('work', 'list', { limit: 5 })
+      const start = Date.now()
+      await search(inbox[3].subject, [inbox[3]])
+      return `${Date.now() - start} ms`
+    })
+    await step('no results in any folder', () => search('no such words', []))
+    await step('results beyond the first screen', () => search('Subject', inbox.slice(0, 100)))
   },
 )
 
@@ -2457,6 +2481,7 @@ const parts = Object.entries({
     pages: testPages,
     ahead: testAhead,
     lists: testLists,
+    search: testSearch,
     archive: testArchive,
     data: testData,
     gmail: testGmail,
