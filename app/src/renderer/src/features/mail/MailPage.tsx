@@ -199,8 +199,8 @@ function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
                 : ask === 'none'
                   ? 'Your computer has to allow it. Ask it from here, and choose “Allow” in Atrium on your computer.'
                   : ask === 'denied'
-                    ? 'Your computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Cloud and browser, “Mail in the browser too”.'
-                    : 'Turn it on in Atrium on your computer: Settings, Cloud and browser, “Mail in the browser too”. This page then shows it by itself.'}
+                    ? 'Your computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Devices, “Mail in the browser too”.'
+                    : 'Turn it on in Atrium on your computer: Settings, Devices, “Mail in the browser too”. This page then shows it by itself.'}
             </p>
             <AskForMail />
           </>
@@ -214,7 +214,7 @@ function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
             <h2>Your mail is on your computer</h2>
             <p>
               It cannot be reached right now. Turn it on and open Atrium, with “Open this computer
-              elsewhere” on in Settings, Cloud and browser.
+              elsewhere” on in Settings, Devices.
             </p>
           </>
         )}

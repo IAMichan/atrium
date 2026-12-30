@@ -53,7 +53,7 @@ export type View =
 export type SettingsSection =
   | 'accounts'
   | 'sync'
-  | 'cloud'
+  | 'devices'
   | 'appearance'
   | 'privacy'
   | 'notifications'

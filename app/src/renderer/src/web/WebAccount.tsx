@@ -22,7 +22,6 @@ import {
 } from './account'
 import { keepsCopy, setKeepsCopy } from './copy'
 import { addPasskey, canUsePasskeys, mayAddPasskey, passkeys, removePasskey } from './passkey'
-import { WebMap } from './WebMap'
 import { signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -33,7 +32,7 @@ import {
   type WebSession,
 } from './session'
 
-/** The settings page "Account and sync" in the browser. The account itself is managed on a computer. */
+/** The settings page "Your Atrium account" in the browser. The account itself is managed on a computer. */
 export default function WebAccount() {
   const [session] = useState(loadSession)
   const [busy, setBusy] = useState(false)
@@ -137,8 +136,8 @@ function ThisBrowser() {
   )
 }
 
-/** The settings page "Cloud and browser" in the browser: where its chats come from, and what it keeps. */
-export function WebCloud() {
+/** The settings page "Devices" in the browser: the Cloud, your computers, and what this browser keeps. */
+export function WebDevices() {
   const [session] = useState(loadSession)
   const [list, setList] = useState<Computer[]>([])
   const current = chosenComputer()
@@ -160,8 +159,39 @@ export function WebCloud() {
   const others = list.filter((c) => c.id !== current)
   return (
     <>
-      <WebMap />
-      <Group title="Main place for your chats" fold summary={mine && placeTitle(mine.name)}>
+      {session && (
+        <CloudSettings
+          load={() => cloudStatus(session)}
+          change={(on) => (on ? setCloud(session, true) : without(() => setCloud(session, false)))}
+          lock={(locked) =>
+            locked ? without(() => lockCloud(session)) : unlockCloud(session, true)
+          }
+        />
+      )}
+      <Group title="Computers">
+        {list
+          .filter((c) => !c.alwaysOn)
+          .map((c) => (
+            <div className="srow account" key={c.id}>
+              <Laptop size={20} aria-hidden="true" />
+              <div className="srow-text">
+                <b>{placeTitle(c.name)}</b>
+                <span>On now</span>
+              </div>
+            </div>
+          ))}
+        <Row
+          title={list.some((c) => !c.alwaysOn) ? 'Another computer' : 'No computer is on now'}
+          hint="A computer shows here while it is on, with Atrium running and “Open this computer elsewhere” turned on there: Settings, Devices. You sign devices out in the app too."
+        />
+      </Group>
+      <ThisBrowser />
+      <Group
+        id="main-place"
+        title="Main place for your chats"
+        fold
+        summary={mine && placeTitle(mine.name)}
+      >
         <Row
           title={mine ? placeTitle(mine.name) : 'Your computer'}
           hint={
@@ -213,16 +243,6 @@ export function WebCloud() {
           />
         )}
       </Group>
-      <ThisBrowser />
-      {session && (
-        <CloudSettings
-          load={() => cloudStatus(session)}
-          change={(on) => (on ? setCloud(session, true) : without(() => setCloud(session, false)))}
-          lock={(locked) =>
-            locked ? without(() => lockCloud(session)) : unlockCloud(session, true)
-          }
-        />
-      )}
     </>
   )
 }

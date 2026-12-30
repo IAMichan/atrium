@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useStore } from '@/store'
-import type { View } from '@/store/types'
+import type { AppState } from '@/store/types'
 import { AWAY_MS, busyNow } from './busy'
 import { isPane } from './page'
 import { flushPanes, splitHost } from './split'
@@ -139,12 +139,18 @@ async function dropOldPage(): Promise<void> {
   }
 }
 
+/** Has the page open what is open now after it started again. */
+export function keepPlace(): void {
+  if (isPane) return // that is about the page around it
+  const { view, settingsSection, settingsPage } = useStore.getState()
+  sessionStorage.setItem(REOPEN, JSON.stringify({ view, settingsSection, settingsPage }))
+}
+
 /** Starts the page again, which is the newest one then, and comes back to the same place. */
 export async function reloadPage(): Promise<void> {
   if (isPane) return void splitHost()?.reload()
   flushPanes()
-  const { view, settingsSection } = useStore.getState()
-  sessionStorage.setItem(REOPEN, JSON.stringify({ view, settingsSection }))
+  keepPlace()
   // Drafts and held messages go now. A phone does not send this event by itself.
   window.dispatchEvent(new Event('beforeunload'))
   await Promise.all([dropOldPage(), new Promise((done) => setTimeout(done, LEAVE_MS))])
@@ -157,6 +163,8 @@ export function reopen(): void {
   const kept = sessionStorage.getItem(REOPEN)
   sessionStorage.removeItem(REOPEN)
   if (!kept) return
-  const { view, settingsSection } = JSON.parse(kept) as { view: View; settingsSection: never }
-  useStore.setState({ view, settingsSection })
+  const { settingsSection, ...rest } = JSON.parse(kept) as Partial<AppState>
+  // An older version called it that.
+  const section = (settingsSection as string) === 'cloud' ? 'devices' : settingsSection
+  useStore.setState({ ...rest, ...(section && { settingsSection: section }) })
 }

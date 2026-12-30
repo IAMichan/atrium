@@ -19,7 +19,7 @@ New here? Start with the [README](../README.md) and the [FAQ](faq.md).
 
 | Page | What is in it |
 | --- | --- |
-| [Account and sync](sync.md) | The same settings on every computer, and running the sync server yourself |
+| [Your Atrium account and sync](sync.md) | The same settings on every computer, and running the sync server yourself |
 | [Atrium in the browser](web.md) | Your chats in a browser or on your phone |
 | [iPhone and iPad](ios.md) | The app, how to build it and how it gets to the App Store |
 | [Always-on](always-on.md) | One Atrium on your own server that stays connected |

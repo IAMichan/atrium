@@ -1,29 +1,21 @@
-import { CircleAlert, Laptop, Plus, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CircleAlert, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
 import { getClient } from '@/api/session'
-import type { SyncDevice, SyncNetwork, SyncStatus, SyncWarning } from '@/api/types'
-import { NetworkBadge } from '@/components/NetworkBadge'
+import type { SyncStatus, SyncWarning } from '@/api/types'
 import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
-import { networkInfo } from '@/lib/networks'
-import { placeInText, placeTitle } from '@/lib/places'
-import { isWebVersion } from '@/lib/web'
-import { useStore } from '@/store'
 import { Group, Row, Switch } from '../settings-parts/kit'
 import {
   ChangePasswordDialog,
   DeleteAccountDialog,
   NewKeyDialog,
-  RenameComputerDialog,
-  RevokeDialog,
   SignOutDialog,
 } from './AccountDialogs'
 import { ago } from './ago'
-import { useApprovals } from './approvals'
+import { attempt } from './attempt'
 import { EmailFlow } from './EmailFlow'
-import { syncError } from './forms'
 import { Passkeys } from './Passkeys'
-import { MailPasswords, MailSignInRow } from './MailSync'
+import { MailPasswords } from './MailSync'
 import { useSignIn } from './SecondStep'
 import { serverName } from './server'
 import { TwoStep } from './TwoStep'
@@ -69,16 +61,6 @@ function statusLine(s: SyncStatus, now: number): { text: string; hint: string; t
     default:
       return { text: 'Not signed in', hint: '' }
   }
-}
-
-/** Says it when a button or a switch here did not work, and reads how things are either way. */
-async function attempt(work: Promise<unknown>): Promise<void> {
-  try {
-    await work
-  } catch (e) {
-    useStore.getState().showToast(td(syncError(e)), { tone: 'error' })
-  }
-  await refreshSyncStatus()
 }
 
 interface Props {
@@ -155,8 +137,6 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         ) : null}
       </Group>
 
-      <Approvals />
-
       {!status.recovery_confirmed && (
         <Group title="Recovery key">
           <Row
@@ -170,8 +150,6 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         </Group>
       )}
 
-      {!status.follow && <Networks status={status} />}
-      <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
       <Passkeys
         load={() => getClient().syncPasskeys()}
         remove={(id) => getClient().syncRemovePasskey(id)}
@@ -312,31 +290,6 @@ function ReloginRow({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** Computers asking to be let in, for who closed the question. Shown only while there is one. */
-function Approvals() {
-  const list = useApprovals((s) => s.list)
-  if (isWebVersion || list.length === 0) return null
-  return (
-    <Group title="A computer wants to sign in">
-      {list.map((a) => (
-        <Row
-          key={a.id}
-          title={td(a.label) || 'A computer'}
-          hint="Asks to join your account. Approve only if you started this yourself."
-        >
-          <button
-            className="btn primary"
-            type="button"
-            onClick={() => useApprovals.getState().reopen(a.id)}
-          >
-            Review
-          </button>
-        </Row>
-      ))}
-    </Group>
-  )
-}
-
 /** The server showed older data than this computer saw: syncing waits for the person. */
 function WarningRow({ warning }: { warning: SyncWarning }) {
   const [busy, setBusy] = useState(false)
@@ -359,199 +312,4 @@ function WarningRow({ warning }: { warning: SyncWarning }) {
       </button>
     </Row>
   )
-}
-
-function connect(n: SyncNetwork): void {
-  const state = useStore.getState()
-  state.setView('add-account')
-  const info = state.networks[n.network]
-  const only = info && info.login_flows.length === 1 ? info.login_flows[0] : undefined
-  if (only) void state.startLogin(n.network, only.id)
-}
-
-function Networks({ status }: { status: SyncStatus }) {
-  const networks = useStore((s) => s.networks)
-  const todo = status.connect_here
-  const boxes = status.mail_sign_in ?? []
-  const left = todo.length + boxes.length
-  const skipped = status.connect_skipped
-  const setSkipped = (v: boolean): void => {
-    void attempt(getClient().syncOptions({ connect_skipped: v }))
-  }
-  return (
-    <>
-      {left > 0 && !skipped && (
-        <Group title="Connect these on this computer too">
-          {todo.map((n) => (
-            <NetworkRow
-              key={n.key}
-              n={n}
-              action={
-                <button className="btn primary" type="button" onClick={() => connect(n)}>
-                  <Plus size={14} aria-hidden="true" /> Connect
-                </button>
-              }
-              networks={networks}
-            />
-          ))}
-          {boxes.map((b) => (
-            <MailSignInRow key={b.id} box={b} />
-          ))}
-          <Row
-            title="Why this step?"
-            hint="Network sign-ins never leave a computer, so each one links its networks itself. Message history comes from the networks, per computer, and what you get differs per network: some send history to a new computer, some only send new messages."
-          >
-            <button className="btn" type="button" onClick={() => setSkipped(true)}>
-              Skip for now
-            </button>
-          </Row>
-        </Group>
-      )}
-      {left > 0 && skipped && (
-        <Group title="Connect these on this computer too">
-          <Row
-            title={
-              left === 1
-                ? '1 network or mailbox is not connected here'
-                : `${left} networks and mailboxes are not connected here`
-            }
-            hint="You skipped this. You can come back to it whenever you like."
-          >
-            <button className="btn" type="button" onClick={() => setSkipped(false)}>
-              Show the list
-            </button>
-          </Row>
-        </Group>
-      )}
-      {status.networks_known === false && status.networks.length === 0 && (
-        <Group title="Your networks, and where they are connected">
-          <Row title="Looking for your networks…" hint="This takes a moment after signing in." />
-        </Group>
-      )}
-      {status.networks.length > 0 && (
-        <Group title="Your networks, and where they are connected">
-          {status.networks.map((n) => (
-            <NetworkRow key={n.key} n={n} networks={networks} />
-          ))}
-        </Group>
-      )}
-    </>
-  )
-}
-
-function NetworkRow({
-  n,
-  action,
-  networks,
-}: {
-  n: SyncNetwork
-  action?: React.ReactNode
-  networks: ReturnType<typeof useStore.getState>['networks']
-}) {
-  const info = networkInfo(networks, n.network)
-  const where = connectedOn(n.devices)
-
-  return (
-    <div className="srow account">
-      <NetworkBadge id={n.network} size={28} />
-      <div className="srow-text">
-        <b>
-          {n.name || info.name}
-          {n.handle ? ` (${n.handle})` : ''}
-        </b>
-        <span>{where}</span>
-      </div>
-      {action && <div className="srow-actions">{action}</div>}
-    </div>
-  )
-}
-
-function Devices({
-  passwordless,
-  onRecoveryKey,
-}: {
-  passwordless: boolean
-  onRecoveryKey: Props['onRecoveryKey']
-}) {
-  const [list, setList] = useState<SyncDevice[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const now = useNow()
-  const load = (): void => {
-    getClient()
-      .syncDevices()
-      .then((now) => {
-        setList(now)
-        setError(null)
-      })
-      .catch((e: unknown) => setError(syncError(e)))
-  }
-  useEffect(() => {
-    load()
-    // A computer that was just approved should show up without leaving the page.
-    const t = setInterval(load, 8000)
-    return () => clearInterval(t)
-  }, [])
-  const [asking, setAsking] = useState<SyncDevice | null>(null)
-  const [renaming, setRenaming] = useState<SyncDevice | null>(null)
-  return (
-    <Group title="Your computers">
-      {list?.map((d) => (
-        <div className="srow account" key={d.id}>
-          <Laptop size={20} aria-hidden="true" />
-          <div className="srow-text">
-            <b>
-              {placeTitle(d.name) || 'Computer'}
-              {d.current ? ' (this one)' : ''}
-            </b>
-            <span>
-              {d.os ? `${d.os}. ` : ''}Last seen {d.current ? 'now' : ago(d.last_seen, now)}.
-            </span>
-          </div>
-          <div className="srow-actions">
-            {d.current ? (
-              <button className="btn" type="button" onClick={() => setRenaming(d)}>
-                Rename
-              </button>
-            ) : (
-              <button className="btn" type="button" onClick={() => setAsking(d)}>
-                Sign out
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
-      {renaming && (
-        <RenameComputerDialog
-          name={renaming.name}
-          onClose={() => setRenaming(null)}
-          onDone={load}
-        />
-      )}
-      {asking && (
-        <RevokeDialog
-          device={asking}
-          passwordless={passwordless}
-          onClose={() => setAsking(null)}
-          onDone={load}
-          onRecoveryKey={onRecoveryKey}
-        />
-      )}
-      {list === null && !error && <Row title="Loading…" />}
-      {error && (
-        <p className="sproblem" role="alert">
-          <CircleAlert size={14} aria-hidden="true" /> {error}
-        </p>
-      )}
-    </Group>
-  )
-}
-
-/** "Connected on this computer and Laptop", from the names the core lists. */
-function connectedOn(devices: string[]): string {
-  const here = devices.includes('This computer')
-  const others = devices.filter((d) => d !== 'This computer').map(placeInText)
-  if (here && others.length === 0) return 'Connected on this computer'
-  if (here) return `Connected on this computer and ${others.join(', ')}`
-  if (others.length > 0) return `Connected on ${others.join(', ')}`
-  return 'Not connected on any computer right now'
 }

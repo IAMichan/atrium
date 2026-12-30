@@ -22,7 +22,7 @@ how an app works can cost the whole developer account (2.3.1).
 >
 > Sign in: choose account name and password, and use the demo account above. It runs on a server of ours that is always on, with sample chats that are not real people. No other app or device is needed to review it.
 >
-> How it works: this app talks to the user's own Atrium, on their computer or on a server, over a connection that is encrypted from end to end. Our server at atrium.infaris.app gives the app its screens, signs the user in and passes that connection on. The app never connects to a chat network itself, never asks for the password or sign-in of a network, and stores none on the device. The user connects the networks elsewhere, in Atrium on a computer or in a browser. The user's own Atrium keeps those sign-ins, and connects to the networks with the user's own account. When that Atrium is on a server, the user can disconnect a network from this app: Settings > Accounts > Remove. When it is on their computer, they do that there. A mailbox can be added in the app, and a calendar too, when the user's Atrium is on a server; the sign-in goes over that same connection. Atrium is independent: the networks did not make or approve it. The store page and Settings > About say so.
+> How it works: this app talks to the user's own Atrium, on their computer or on a server, over a connection that is encrypted from end to end. Our server at atrium.infaris.app gives the app its screens, signs the user in and passes that connection on. The app never connects to a chat network itself, never asks for the password or sign-in of a network, and stores none on the device. The user connects the networks elsewhere, in Atrium on a computer or in a browser. The user's own Atrium keeps those sign-ins, and connects to the networks with the user's own account. When that Atrium is on a server, the user can disconnect a network from this app: Settings > Accounts, tap the account, Remove. When it is on their computer, they do that there. A mailbox can be added in the app, and a calendar too, when the user's Atrium is on a server; the sign-in goes over that same connection. Atrium is independent: the networks did not make or approve it. The store page and Settings > About say so.
 >
 > What to try: open a chat and send a message, record a voice message, take a photo with the camera, share a photo from the Photos app to Atrium, turn on notifications in Settings > Notifications. Add the Atrium widget to the home screen, hold the icon of the app, search for the name of a chat on the home screen, and say "New chat in Atrium" to Siri.
 >
@@ -34,7 +34,7 @@ how an app works can cost the whole developer account (2.3.1).
 >
 > User-generated content: the app shows private conversations of the user, there is no public feed. In the menu of a chat with one person the user can block them, or report and block them, on the networks that have that. Atrium itself does not check or filter what others send. Published contact information is on the support page.
 >
-> There are no purchases. Accounts are deleted in the desktop app, where they are made: Settings > Account and sync > Delete account.
+> There are no purchases. Accounts are deleted in the desktop app, where they are made: Settings > Your Atrium account > Delete account.
 
 ## Pictures
 

@@ -10,7 +10,9 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { canSignInHere, useCalendar, useCanConnect } from '@/store/calendar'
 import { errorMessage } from '../dialogs/kit'
-import { Group, Problem, Row } from '../settings-parts/kit'
+import { AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
+import { Problem, Row } from '../settings-parts/kit'
+import { joinRows, type ListRow } from '../sync/accountList'
 import { CalendarMark } from './CalendarMark'
 
 const REMOVE_HERE =
@@ -49,59 +51,211 @@ function LogoButton({ calendar, name }: { calendar?: Calendar; name: string }) {
   )
 }
 
-export function CalendarSettings() {
+/** Asks first. `here` is one of this computer, also while those of the Cloud show. */
+function confirmRemove(a: { id: string; name: string }, here: boolean): void {
+  const { openDialog, showToast } = useStore.getState()
+  openDialog({
+    type: 'confirm',
+    title: `Remove ${a.name}?`,
+    text: here ? REMOVE_HERE : REMOVE_THERE,
+    action: 'Remove',
+    danger: true,
+    run: async () => {
+      await getClient().calendar.removeAccount(a.id)
+      await useCalendar.getState().load()
+      showToast(`Removed ${a.name}`, { tone: 'done' })
+    },
+  })
+}
+
+/** The calendars in the list of accounts. */
+export function CalendarLines({ where }: { where: Where }) {
   const accounts = useCalendar((s) => s.overview?.accounts)
-  const { openDialog } = useStore.getState()
   const canConnect = useCanConnect()
+  const list = joinRows(where.rows, 'calendars', accounts ?? [], (a) => ({
+    id: a.id,
+    name: a.name,
+  }))
   return (
-    <Group title="Calendars">
-      {accounts?.map((a) => (
-        <AccountRow key={a.id} account={a} />
+    <AccountKind
+      title="Calendars"
+      kind="calendars"
+      where={where}
+      add={
+        canConnect && (
+          <button
+            className="btn"
+            type="button"
+            id="s-add-calendar"
+            onClick={() => useStore.getState().openDialog({ type: 'calendar-add' })}
+          >
+            <Plus size={15} aria-hidden="true" /> Connect a calendar
+          </button>
+        )
+      }
+    >
+      {canConnect && list.length === 0 && (
+        <p className="acct-none">
+          Your appointments next to your chats and mail: Calendar by Infaris, Google, iCloud,
+          Outlook or any other.
+        </p>
+      )}
+      {list.map(({ key, row, own }) => (
+        <CalendarLine key={key} row={row} account={own[0]} where={where} />
       ))}
-      {!canConnect ? (
+      {!canConnect && (
         <Row
           id="add-calendar"
           title="Calendars are on your computer"
           hint="You connect and remove them in Atrium on your computer."
         />
-      ) : (
-        <>
-          {!accounts?.length && (
-            <div className="srow stacked">
-              <div className="srow-text">
-                <b>No calendars yet</b>
-                <span>
-                  Your appointments next to your chats and mail: Calendar by Infaris, Google,
-                  iCloud, Outlook or any other.
-                </span>
-              </div>
-            </div>
-          )}
-          <div className="srow srow-foot">
-            <button
-              className="btn"
-              type="button"
-              id="s-add-calendar"
-              onClick={() => openDialog({ type: 'calendar-add' })}
-            >
-              <Plus size={15} aria-hidden="true" /> Connect a calendar
-            </button>
-          </div>
-          {!isWebVersion && <OnThisComputer />}
-        </>
       )}
-    </Group>
+    </AccountKind>
   )
 }
 
-/** What is connected on this computer, while the app can show the calendars of the Cloud. */
-function OnThisComputer() {
+function CalendarLine({
+  row,
+  account: a,
+  where,
+}: {
+  row?: ListRow
+  account?: CalendarAccount
+  where: Where
+}) {
+  const calendars = useCalendar((s) => s.overview?.calendars)
+  const logos = useCalendar((s) => s.overview?.logos)
+  const own = useMemo(() => (a ? sourcesOf(a, calendars ?? []).own : []), [a, calendars])
+  const here = row?.places.some((p) => p.id === 'here')
+  const name = a?.name ?? row?.item.name ?? ''
+  return (
+    <AccountLine
+      mark={
+        <CalendarMark
+          calendar={own[0]}
+          logo={a && logoOf(logos, a.id)}
+          service={a && serviceOf(a)}
+        />
+      }
+      title={name}
+      about={a && a.email !== a.name && a.email}
+      row={row}
+      where={where}
+      problem={a && hasProblem(a) && <CalendarProblem account={a} />}
+    >
+      {a ? (
+        <CalendarActions account={a} />
+      ) : here && row && !isWebVersion ? (
+        <div className="acct-actions">
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() => confirmRemove({ id: row.item.id, name }, true)}
+          >
+            Remove
+          </button>
+        </div>
+      ) : undefined}
+    </AccountLine>
+  )
+}
+
+function CalendarProblem({ account: a }: { account: CalendarAccount }) {
+  const canConnect = useCanConnect()
+  const canSignIn = canConnect && canSignInHere(a.provider)
+  const now = useNow()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <span>
+        <span className="status-dot warn" /> {STATES[a.state]}
+        {a.state === 'offline' && a.synced_at
+          ? ` · last seen ${formatMoment(a.synced_at, now)}`
+          : ''}
+        {a.error && <>. {td(a.error)}</>}
+      </span>
+      {a.state === 'needs_sign_in' && canConnect && !canSignIn && (
+        <span>Sign in again in the app on your computer.</span>
+      )}
+      {a.state === 'needs_sign_in' && canSignIn && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => useStore.getState().openDialog({ type: 'calendar-add', account: a })}
+        >
+          Sign in
+        </button>
+      )}
+      {a.state === 'offline' && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setError(null)
+            getClient()
+              .calendar.reconnect(a.id)
+              .catch((e: unknown) => setError(errorMessage(e)))
+          }}
+        >
+          Reconnect
+        </button>
+      )}
+      {error && <Problem text={error} />}
+    </>
+  )
+}
+
+function CalendarActions({ account: a }: { account: CalendarAccount }) {
+  const calendars = useCalendar((s) => s.overview?.calendars)
+  const { own, sources } = useMemo(() => sourcesOf(a, calendars ?? []), [a, calendars])
+  const server = useCalendar((s) => !!s.overview?.server)
+  const canConnect = useCanConnect()
+  return (
+    <>
+      <div className="acct-actions">
+        <p className="fine">
+          {STATES[a.state]}
+          {/* What comes along with it has rows of its own, with their calendars. */}
+          {(own.length > 0 || sources.length === 0) && ` · ${countOf(own)}`}
+        </p>
+        {a.secret_in === 'file' && (
+          <p className="fine">
+            No keychain on this computer: the password is in a file only you can read.
+          </p>
+        )}
+        {a.provider === 'infaris' && a.state === 'connected' && !isWebVersion && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              useStore.getState().openDialog({ type: 'calendar-mail', accountId: a.id })
+            }
+          >
+            Mailboxes
+          </button>
+        )}
+        <LogoButton calendar={own[0]} name={a.name} />
+        {canConnect && (
+          <button type="button" className="btn quiet" onClick={() => confirmRemove(a, !server)}>
+            Remove
+          </button>
+        )}
+      </div>
+      {sources.map((s) => (
+        <SourceRow key={s.group} source={s} through={a} />
+      ))}
+    </>
+  )
+}
+
+/** Takes the calendars of this computer to the Cloud. What stays behind says why. */
+export function MoveCalendars() {
   const overview = useCalendar((s) => s.overview)
   const [place, setPlace] = useState<CalendarPlace | null>(null)
   const [left, setLeft] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { openDialog, showToast } = useStore.getState()
+  const { showToast } = useStore.getState()
   useEffect(() => {
     let gone = false
     getClient()
@@ -112,7 +266,7 @@ function OnThisComputer() {
       gone = true
     }
   }, [overview])
-  if (!place?.here.length || (!place.there && !place.name)) return null
+  if (!place?.here.length || !place.name) return null
 
   const move = async (): Promise<void> => {
     setBusy(true)
@@ -127,19 +281,6 @@ function OnThisComputer() {
     }
     setBusy(false)
   }
-  const remove = (a: CalendarAccount): void =>
-    openDialog({
-      type: 'confirm',
-      title: `Remove ${a.name}?`,
-      text: REMOVE_HERE,
-      action: 'Remove',
-      danger: true,
-      run: async () => {
-        await getClient().calendar.removeAccount(a.id)
-        await useCalendar.getState().load()
-        showToast(`Removed ${a.name}`, { tone: 'done' })
-      },
-    })
   return (
     <>
       <Row
@@ -153,130 +294,12 @@ function OnThisComputer() {
       </Row>
       {error && <Problem text={error} />}
       {place.here
-        .filter((a) => place.there || left[a.id])
+        .filter((a) => left[a.id])
         .map((a) => (
-          <div key={a.id} className="srow account">
-            <CalendarMark service={serviceOf(a)} />
-            <div className="srow-text">
-              <b className="truncate">
-                <bdi>{a.name}</bdi>
-              </b>
-              <span>
-                {place.there
-                  ? 'Still on this computer. It does not show while your calendars come from the Cloud.'
-                  : 'Still on this computer.'}
-              </span>
-              {left[a.id] && <Problem text={td(left[a.id]!)} />}
-            </div>
-            {place.there && (
-              <div className="srow-actions">
-                <button type="button" className="btn quiet" onClick={() => remove(a)}>
-                  Remove
-                </button>
-              </div>
-            )}
-          </div>
+          <Row key={a.id} title={a.name} hint="Still on this computer.">
+            <Problem text={td(left[a.id]!)} />
+          </Row>
         ))}
-    </>
-  )
-}
-
-function AccountRow({ account: a }: { account: CalendarAccount }) {
-  const calendars = useCalendar((s) => s.overview?.calendars)
-  const { own, sources } = useMemo(() => sourcesOf(a, calendars ?? []), [a, calendars])
-  const logos = useCalendar((s) => s.overview?.logos)
-  const server = useCalendar((s) => !!s.overview?.server)
-  const canConnect = useCanConnect()
-  const canSignIn = canConnect && canSignInHere(a.provider)
-  const now = useNow()
-  const [error, setError] = useState<string | null>(null)
-  const { openDialog, showToast } = useStore.getState()
-  const problem = hasProblem(a)
-  const about = [
-    STATES[a.state],
-    a.email !== a.name && a.email,
-    // What comes along with it has rows of its own, with their calendars.
-    (own.length > 0 || sources.length === 0) && countOf(own),
-    a.state === 'offline' && a.synced_at ? `last seen ${formatMoment(a.synced_at, now)}` : '',
-  ]
-  const remove = (): void =>
-    openDialog({
-      type: 'confirm',
-      title: `Remove ${a.name}?`,
-      text: server ? REMOVE_THERE : REMOVE_HERE,
-      action: 'Remove',
-      danger: true,
-      run: async () => {
-        await getClient().calendar.removeAccount(a.id)
-        await useCalendar.getState().load()
-        showToast(`Removed ${a.name}`, { tone: 'done' })
-      },
-    })
-  return (
-    <>
-      <div className="srow account">
-        <CalendarMark calendar={own[0]} logo={logoOf(logos, a.id)} service={serviceOf(a)} />
-        <div className="srow-text">
-          <b className="truncate">
-            <bdi>{a.name}</bdi>
-          </b>
-          <span className="truncate">
-            <span className={`status-dot${problem ? ' warn' : ' ok'}`} />{' '}
-            {about.filter(Boolean).join(' · ')}
-          </span>
-          {problem && a.error && <span>{td(a.error)}</span>}
-          {a.state === 'needs_sign_in' && canConnect && !canSignIn && (
-            <span>Sign in again in the app on your computer.</span>
-          )}
-          {a.secret_in === 'file' && (
-            <span>No keychain on this computer: the password is in a file only you can read.</span>
-          )}
-          {error && <Problem text={error} />}
-        </div>
-        <div className="srow-actions">
-          {a.state === 'needs_sign_in' && canSignIn && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => openDialog({ type: 'calendar-add', account: a })}
-            >
-              Sign in
-            </button>
-          )}
-          {a.state === 'offline' && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setError(null)
-                getClient()
-                  .calendar.reconnect(a.id)
-                  .catch((e: unknown) => setError(errorMessage(e)))
-              }}
-            >
-              Reconnect
-            </button>
-          )}
-          {a.provider === 'infaris' && a.state === 'connected' && !isWebVersion && (
-            <button
-              type="button"
-              className="btn quiet"
-              onClick={() => openDialog({ type: 'calendar-mail', accountId: a.id })}
-            >
-              Mailboxes
-            </button>
-          )}
-          <LogoButton calendar={own[0]} name={a.name} />
-          {canConnect && (
-            <button type="button" className="btn quiet" onClick={remove}>
-              Remove
-            </button>
-          )}
-        </div>
-      </div>
-      {sources.map((s) => (
-        <SourceRow key={s.group} source={s} through={a} />
-      ))}
     </>
   )
 }

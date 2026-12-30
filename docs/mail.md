@@ -131,8 +131,8 @@ With [the Cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, 
 mailboxes can be there. They then work on all your computers and in the browser, also when those computers are off.
 Planned mail goes out and rules work at any time.
 
-- **Move them all**: let the app show the chats of the Cloud, then Settings, Accounts, **Move your mailboxes to the
-  Cloud**. **Move one**: right-click it in Mail, **Move to the Cloud…**. Atrium first shows what goes and what stays.
+- **Move them all**: let the app show the chats of the Cloud, then Settings, Devices, **Move your mailboxes to the
+  Cloud**. **Move one**: click it in Settings, Accounts, **Always keep it working…**, or right-click it in Mail, **Move to the Cloud…**. Atrium first shows what goes and what stays.
 - **It is a move, not a copy.** The password or sign-in, planned and snoozed mail, reminders for an answer, rules,
   signatures and templates go along, and the mailbox leaves this computer. When something goes wrong halfway, the
   mailbox stays here or Atrium finishes the move later: it never works in two places.
@@ -141,8 +141,8 @@ Planned mail goes out and rules work at any time.
   does not show the chats of the Cloud does not show its mailboxes.
 - **You need a connection.** Without the internet, or while the Cloud is off or locked, that mail does not show.
 - **Outlook on the web** can switch to a Microsoft account in the Cloud. Right-click the mailbox in the desktop app,
-  choose **Move to the Cloud…** and review the addresses. You can also drag it to the Cloud in the map under
-  **Cloud and browser**. **Sign in and move** opens Microsoft in your browser.
+  choose **Move to the Cloud…** and review the addresses. You can also drag it to the Cloud in the map in
+  Settings, Accounts. **Sign in and move** opens Microsoft in your browser.
   Use the account shown, also when you started from a shared mailbox. Settings, groups and signatures saved in
   Atrium go along. The Cloud reads mail and folders again from Microsoft. The web page and its cookies stay local
   and the app clears the unused session after the move. Bring back any snoozed mail first, since the page snoozes

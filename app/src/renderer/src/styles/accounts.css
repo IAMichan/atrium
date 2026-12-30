@@ -1,0 +1,231 @@
+/* The list in Settings, Accounts: every account once, with a switch for each screen. */
+
+.acct-views {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.acct-list {
+  --switch: 92px;
+
+  container: accounts / inline-size;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+/* The names stay in sight above the switches of a long list. */
+.acct-screens {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+}
+
+.acct-screens > span {
+  width: var(--switch);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.acct-kind + .acct-kind {
+  border-top: 1px solid var(--border);
+}
+
+.acct-kind > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 10px 16px 6px;
+}
+
+.acct-kind > header > h3 {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.acct-none {
+  padding: 0 16px 14px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-wrap: pretty;
+}
+
+.acct-bring {
+  margin: 0 4px 8px;
+}
+
+.acct-row {
+  display: flex;
+  align-items: center;
+  padding-right: 16px;
+}
+
+.acct-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r-md);
+  text-align: start;
+}
+
+.acct-main:hover {
+  background: var(--hover);
+}
+
+.acct-main > :is(.avatar, .box-mark) {
+  flex-shrink: 0;
+}
+
+.acct-main > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: rotate var(--dur) var(--ease);
+}
+
+.acct.open .acct-main > svg {
+  rotate: 180deg;
+}
+
+.acct-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acct-text b {
+  font-weight: var(--fw-medium);
+}
+
+.acct-about {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+/* The whole cell can be pressed, also by a finger. */
+.acct-on {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: var(--switch);
+  min-height: 44px;
+}
+
+label.acct-on {
+  cursor: pointer;
+}
+
+.acct-problem,
+.acct-more {
+  padding: 0 16px 12px 64px;
+}
+
+.acct-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--space-3);
+  color: var(--soft);
+  font-size: var(--fs-sm);
+}
+
+.acct-problem:empty {
+  display: none;
+}
+
+.acct-problem > span:first-child {
+  flex: 1 1 200px;
+  text-wrap: pretty;
+}
+
+.acct-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.acct-more .srow {
+  padding: 8px 0;
+}
+
+.acct-cloud,
+.acct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.acct-cloud > p {
+  flex: 1 1 100%;
+  color: var(--soft);
+  font-size: var(--fs-sm);
+}
+
+.acct-actions > .fine {
+  flex: 1 1 100%;
+}
+
+.acct > .sproblem {
+  padding: 0 16px 12px 64px;
+}
+
+.acct-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--space-3);
+  padding: 8px 16px 12px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+}
+
+.acct-notice > p {
+  flex: 1 1 240px;
+  text-wrap: pretty;
+}
+
+.acct-notice b {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+@container accounts (max-width: 480px) {
+  .acct-screens > span,
+  .acct-on {
+    width: 68px;
+  }
+
+  .acct-screens,
+  .acct-row {
+    padding-right: 8px;
+  }
+
+  .acct-problem,
+  .acct-more,
+  .acct > .sproblem {
+    padding-left: 16px;
+  }
+}

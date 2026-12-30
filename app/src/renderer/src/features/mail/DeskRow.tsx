@@ -35,7 +35,7 @@ export function DeskRow() {
     <button
       type="button"
       className={`box-row desk-row ${wants ? 'ask' : desk.state}`}
-      onClick={() => useStore.getState().openSettings('cloud', 'map')}
+      onClick={() => useStore.getState().openSettings('accounts', 'map')}
     >
       <Laptop size={16} aria-hidden="true" />
       <span>{text}</span>

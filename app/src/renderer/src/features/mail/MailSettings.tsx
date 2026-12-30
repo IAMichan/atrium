@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Mailbox, MailIndex } from '@/api/mail'
 import { getClient } from '@/api/session'
@@ -10,7 +10,9 @@ import { askForMailLinks, canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
+import { AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
+import { joinRows, type ListRow } from '../sync/accountList'
 import { AskForMail } from './AskForMail'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { confirmRemoveMailbox } from './EditMailbox'
@@ -23,83 +25,71 @@ const AWAKE = [0, 1, 2, 3, 5, 10].map((v) => ({
 }))
 const CHECK = CHECK_MINUTES.map((v) => ({ value: v, label: v === 0 ? 'Never' : `${v} min` }))
 
-export function MailSettings() {
+const boxItem = (b: Mailbox) => ({ id: b.id, name: b.name, box: b })
+
+/** The mailboxes in the list of accounts. */
+export function MailLines({ where }: { where: Where }) {
   const boxes = useStore((s) => s.mail.boxes)
   const { openDialog } = useStore.getState()
   const at = useHome((s) => s.mail)
   const ask = useHome((s) => s.ask)
   const canAdd = useCanAddMailbox()
-  // A browser adds and removes them in the Cloud; the rest belongs to the computer.
-  if (isWebVersion)
-    return (
-      <Group title="Mailboxes">
-        {at === 'here' && boxes.map((b) => <MailboxRow key={b.id} box={b} />)}
-        {canAdd && (
-          <div className="srow srow-foot">
-            <button
-              className="btn"
-              type="button"
-              id="s-add-mailbox"
-              onClick={() => openDialog({ type: 'mail-add' })}
-            >
-              <Plus size={15} aria-hidden="true" /> Add mailbox
-            </button>
-          </div>
-        )}
-        {(!canAdd || at === 'off') && (
-          <Row
-            id={canAdd ? 'mail-off' : 'add-mailbox'}
-            title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
-            hint={
-              at === 'off'
-                ? ask === 'waiting'
-                  ? 'Atrium on your computer now asks whether mail may be in the browser.'
-                  : 'Turn it on in Atrium on your computer: Settings, Cloud and browser.'
-                : 'You add and remove them in Atrium on your computer.'
-            }
-          >
-            {at === 'off' && ask === 'none' && <AskForMail />}
-          </Row>
-        )}
-      </Group>
-    )
+  const list = joinRows(where.rows, 'mail', at === 'here' ? boxes : [], boxItem)
   return (
-    <Group title="Mailboxes">
-      {boxes.length === 0 && (
-        <div className="srow stacked">
-          <div className="srow-text">
-            <b>No mailboxes yet</b>
-            <span>Read and write your mail next to your chats: Outlook, Gmail or any other.</span>
-          </div>
-        </div>
+    <AccountKind
+      title="Mail"
+      kind="mail"
+      where={where}
+      add={
+        canAdd && (
+          <button
+            className="btn"
+            type="button"
+            id="s-add-mailbox"
+            onClick={() => openDialog({ type: 'mail-add' })}
+          >
+            <Plus size={15} aria-hidden="true" /> Add mailbox
+          </button>
+        )
+      }
+    >
+      {list.length === 0 && canAdd && at === 'here' && (
+        <p className="acct-none">
+          Read and write your mail next to your chats: Outlook, Gmail or any other.
+        </p>
       )}
-      {boxes.map((b) => (
-        <MailboxRow key={b.id} box={b} />
+      {list.map(({ key, row, own }) => (
+        <MailLine key={key} row={row} own={own} where={where} />
       ))}
-      <div className="srow srow-foot">
-        <button
-          className="btn"
-          type="button"
-          id="s-add-mailbox"
-          onClick={() => openDialog({ type: 'mail-add' })}
+      {/* A browser adds and removes them in the Cloud; the rest belongs to the computer. */}
+      {isWebVersion && (!canAdd || at === 'off') && (
+        <Row
+          id={canAdd ? 'mail-off' : 'add-mailbox'}
+          title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
+          hint={
+            at === 'off'
+              ? ask === 'waiting'
+                ? 'Atrium on your computer now asks whether mail may be in the browser.'
+                : 'Turn it on in Atrium on your computer: Settings, Devices.'
+              : 'You add and remove them in Atrium on your computer.'
+          }
         >
-          <Plus size={15} aria-hidden="true" /> Add mailbox
-        </button>
-      </div>
-      <ToCloud />
-    </Group>
+          {at === 'off' && ask === 'none' && <AskForMail />}
+        </Row>
+      )}
+    </AccountKind>
   )
 }
 
 /** Gives every mailbox that can to the Cloud, while the app shows the chats of there. */
-function ToCloud() {
+export function MoveMail() {
   const some = useStore((s) => s.mail.boxes.some((b) => canGoToCloud(b)))
   if (!useFollows() || !some) return null
   return (
     <Row
       id="move-mail"
       title="Move your mailboxes to the Cloud"
-      hint="They then work on all your computers and in the browser, also when this computer is off. For one mailbox: right-click it in Mail."
+      hint="They then work on all your computers and in the browser, also when this computer is off."
     >
       <button
         className="btn"
@@ -338,75 +328,96 @@ function WebMailLinks() {
   )
 }
 
-function MailboxRow({ box }: { box: Mailbox }) {
+function MailLine({ row, own, where }: { row?: ListRow; own: Mailbox[]; where: Where }) {
+  const box = own[0] ?? row?.item.box
+  if (!box) return null
+  return (
+    <AccountLine
+      mark={<BoxMark box={box} size={36} />}
+      title={box.name}
+      about={box.email !== box.name && box.email}
+      row={row}
+      where={where}
+      problem={own.map((b) => (
+        <MailProblem key={b.id} box={b} />
+      ))}
+    >
+      {own.length > 0 ? own.map((b) => <MailActions key={b.id} box={b} />) : undefined}
+    </AccountLine>
+  )
+}
+
+function MailProblem({ box }: { box: Mailbox }) {
   const web = useStore((s) => s.mail.web[box.id])
   const cloudMail = useHome((s) => s.cloudMail)
   const [error, setError] = useState<string | null>(null)
-  const problem = boxProblem(box, web)
   const first = useStore((s) => waitsFor(box.id, s.mail.boxes))
-  const { openDialog, openMailboxPage } = useStore.getState()
+  const { openMailboxPage } = useStore.getState()
+  if (!boxProblem(box, web)) return null
   return (
-    <div className="srow account">
-      <BoxMark box={box} size={36} />
-      <div className="srow-text">
-        <b className="truncate">
-          <bdi>{box.name}</bdi>
-        </b>
-        <span className="truncate">
-          <span className={`status-dot${problem ? ' warn' : ' ok'}`} />{' '}
-          {first ? `Opens with the sign-in of ${first.name}` : boxStatus(box, web)}
-          {box.email !== box.name && ` · ${box.email}`}
-          {box.in_cloud && ' · In the Cloud'}
-        </span>
-        {problem && !first && box.error && <span>{td(box.error)}</span>}
-        {box.secret_in === 'file' && !box.in_cloud && (
-          <span>No keychain on this computer: the password is in a file only you can read.</span>
-        )}
-        {error && <Problem text={error} />}
-      </div>
-      <div className="srow-actions">
-        {box.state === 'needs_password' ? (
-          (!isWebVersion || (box.in_cloud && cloudMail && box.provider !== 'microsoft')) &&
-          !first && (
-            <button type="button" className="btn" onClick={() => signInAtBox(box)}>
-              {box.provider === 'microsoft' ? 'Sign in' : 'New password'}
-            </button>
-          )
-        ) : box.state === 'offline' ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setError(null)
-              getClient()
-                .mail.reconnect(box.id)
-                .catch((e: unknown) => setError(errorMessage(e)))
-            }}
-          >
-            Reconnect
+    <>
+      <span>
+        <span className="status-dot warn" />{' '}
+        {first ? `Opens with the sign-in of ${first.name}` : boxStatus(box, web)}
+        {!first && box.error && <>. {td(box.error)}</>}
+      </span>
+      {box.state === 'needs_password' ? (
+        (!isWebVersion || (box.in_cloud && cloudMail && box.provider !== 'microsoft')) &&
+        !first && (
+          <button type="button" className="btn" onClick={() => signInAtBox(box)}>
+            {box.provider === 'microsoft' ? 'Sign in' : 'New password'}
           </button>
-        ) : (
-          problem && (
-            <button type="button" className="btn" onClick={() => openMailboxPage(box.id)}>
-              Open
-            </button>
-          )
-        )}
+        )
+      ) : box.state === 'offline' ? (
         <button
           type="button"
-          className="icon-btn"
-          aria-label={`Edit ${box.name}`}
-          title="Edit"
-          onClick={() => openDialog({ type: 'mail-edit', id: box.id })}
+          className="btn"
+          onClick={() => {
+            setError(null)
+            getClient()
+              .mail.reconnect(box.id)
+              .catch((e: unknown) => setError(errorMessage(e)))
+          }}
         >
-          <Pencil size={14} aria-hidden="true" />
+          Reconnect
         </button>
-        {(!isWebVersion || (box.in_cloud && cloudMail)) && (
-          <button type="button" className="btn quiet" onClick={() => confirmRemoveMailbox(box)}>
-            Remove
-          </button>
-        )}
-      </div>
+      ) : (
+        <button type="button" className="btn" onClick={() => openMailboxPage(box.id)}>
+          Open
+        </button>
+      )}
+      {error && <Problem text={error} />}
+    </>
+  )
+}
+
+function MailActions({ box }: { box: Mailbox }) {
+  const web = useStore((s) => s.mail.web[box.id])
+  const cloudMail = useHome((s) => s.cloudMail)
+  return (
+    <div className="acct-actions">
+      <p className="fine">
+        {boxStatus(box, web)}
+        {box.in_cloud && ' · In the Cloud'}
+      </p>
+      {box.secret_in === 'file' && !box.in_cloud && (
+        <p className="fine">
+          No keychain on this computer: the password is in a file only you can read.
+        </p>
+      )}
+      <button
+        type="button"
+        className="btn"
+        aria-label={`Edit ${box.name}`}
+        onClick={() => useStore.getState().openDialog({ type: 'mail-edit', id: box.id })}
+      >
+        Name, colour and logo
+      </button>
+      {(!isWebVersion || (box.in_cloud && cloudMail)) && (
+        <button type="button" className="btn quiet" onClick={() => confirmRemoveMailbox(box)}>
+          Remove
+        </button>
+      )}
     </div>
   )
 }

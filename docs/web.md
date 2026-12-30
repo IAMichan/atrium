@@ -13,18 +13,18 @@ there, such as that it does not connect networks; the rest of this page counts f
 
 ## Turning it on
 
-1. In the Atrium app on your computer, sign in under Settings, Account and sync.
-2. Turn on **Open this computer elsewhere** under Settings, Cloud and browser. It is off until you do.
+1. In the Atrium app on your computer, sign in under Settings, Your Atrium account.
+2. Turn on **Open this computer elsewhere** under Settings, Devices. It is off until you do.
 3. Open the address of your sync server in a browser and sign in to the same account.
 
 With more than one computer switched on you choose which one to open. The same page of the
 settings shows how many browsers are connected right now.
 
 To go to another computer or the Cloud later, use **Choose another** at **Main place for your chats** under
-Settings, Cloud and browser in the browser. When that one cannot be reached, the back button brings you to the one you came from.
+Settings, Devices in the browser. When that one cannot be reached, the back button brings you to the one you came from.
 
 A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**. It
-is in the list of your computers in the app, where you can sign it out. That also ends its
+is in Settings, Devices in the app, where you can sign it out. That also ends its
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.
 
@@ -38,7 +38,7 @@ There are two ways:
   password: choose **My account has no password**, and unlock with another computer or your recovery
   key. A server where no account has a password shows that form right away.
 
-You make a passkey right after signing in, when the page asks for it, or in Settings, Account and sync, within
+You make a passkey right after signing in, when the page asks for it, or in Settings, Your Atrium account, within
 15 minutes of signing in. After that you have to sign out and in again first, so that
 somebody who finds your browser open cannot leave a passkey of their own behind. Your phone may sync the passkey to your other devices, such as with
 iCloud Keychain, and it works there too.
@@ -46,7 +46,7 @@ iCloud Keychain, and it works there too.
 The device has to give a passkey that can open encrypted data (the PRF extension of WebAuthn), which
 takes a recent system: iOS 18 or macOS 15 and later, and a recent Chrome or Edge. The page says so when it cannot.
 
-Remove a passkey in Settings, Account and sync, here or in the app. It then opens nothing any more; you
+Remove a passkey in Settings, Your Atrium account, here or in the app. It then opens nothing any more; you
 can delete what is left of it in the settings of your device. Signing a browser out from another
 computer also removes the passkey it last used, and a new recovery key removes all of them
 ([docs/sync.md](sync.md#how-it-is-protected)).
@@ -70,53 +70,66 @@ that moment is marked as read right after.
 
 When all accounts of the computer you opened last moved [to the Cloud](cloud.md#moving-the-accounts-of-a-computer)
 or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
-computer again with **Choose another** at **Main place for your chats** under Settings, Cloud and browser.
+computer again with **Choose another** at **Main place for your chats** under Settings, Devices.
 
 ## What shows where
 
-Settings, Cloud and browser uses the same few names everywhere:
+The settings have three pages for this, in the app and in the browser:
+
+- **Accounts**: everything you connected, once, with a switch for where you see it.
+- **Devices**: where Atrium runs (the Cloud and your computers) and where you open it (your phones and browsers).
+- **Your Atrium account**: signing in, the password, passkeys and what syncs.
+
+They use the same few names everywhere:
 
 - **The Cloud** is Atrium on a server that the owner of your sync server runs. It works while your computers are off ([cloud.md](cloud.md)).
 - **A computer** has the Atrium app. What is on it shows elsewhere while it is on. It goes by its own name.
 - **Phone and browsers** show what is in the Cloud and on your computers, and have nothing of their own.
 - **The main place for your chats** is the one of these that a screen starts from. Rules and AI agents work with its
-  chats. The others stand beside it.
+  chats. The others stand beside it. Moving an account to the Cloud makes the Cloud the main place, and you
+  can choose another one at the bottom of Devices.
 
-The page starts with a map: the Cloud and each computer, with their chats, mail and calendars, and a line to your
-screen for everything that shows on it. A dashed line is something that does not
-show. An orange one needs something from you, and says what.
+In Settings, Accounts every chat account, mailbox and calendar is one line, also when it is connected in more places.
+Under its name stands when it works: **Always works** when it is in the Cloud, otherwise the computers of
+which one has to be on. When a place needs something from you, it says so below the list.
 
-- **In the browser** the map has the Cloud and the computers that are on. With the switches you choose whether the
-  chats and the mail of your computer stand beside those of the Cloud, in that browser only. When a computer has not
-  allowed mail yet, ask it from there.
-- **In the app** it shows this computer, or with **Phone and browsers** what your phone and browsers get from it. There you
-  allow chats and mail of this computer. When it does not show the Cloud yet, **Put them together** does that, so
-  that both can be on your phone.
-- **Renaming a computer** is only in the app on that computer: click the pencil beside its name, or **Rename** under
-  Settings, Account and sync, **Your computers**. A browser cannot do it, because it cannot change the settings of the
+- **In the app** each line has a switch for **This computer** and one for **Phone and browsers**.
+- **In the browser** there is one switch, for that browser. When a computer has not allowed mail yet, ask it from there.
+- **Click a line** for the rest: its name, its state and removing it.
+- **Moving something to the Cloud** is only in the app, because the sign-ins are on the computer: click the line and
+  choose **Always keep it working…**. Atrium first asks what you want to move.
+- **Renaming a computer** is only in the app on that computer: **Rename** in Settings, Devices.
+  A browser cannot do it, because it cannot change the settings of the
   account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
   at that moment connect again.
-- **Moving something to the Cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
-  network onto the Cloud, or click the cloud beside its name. Atrium first asks what you want to move. A lock means that it has to stay.
+
+**Map**, above the list, shows the same as a picture: the Cloud and each computer, with their chats, mail and
+calendars, and a line to your screen for everything that shows on it. A dashed line is something that does not
+show. An orange one needs something from you, and says what. There you also switch the chats or mail of a whole computer
+at once, and in the app drag a mailbox or network onto the Cloud. A lock means that it has to stay. Atrium keeps
+whether you want the list or the map.
 
 ### Choosing what may be there
 
-On the map you choose for each network account, mailbox and calendar account whether it shows. Click its name: with a
-check mark it shows, struck through it does not.
+You choose for each network account, mailbox and calendar account whether it shows: with its switch in the list, or by
+clicking its name on the map, where a check mark means that it shows.
 
 - **In the browser** you choose for that browser only, from the Cloud and from your computers. Your other phones and
-  browsers stay as they are.
+  browsers stay as they are. When you turn on something of a computer that did not show there yet, the page loads again.
 - **In the app**, under **Phone and browsers**, you choose what no phone or browser gets: of this computer, of the Cloud
   and of your other computers. Your computers still get it. The Cloud or computer that it is about keeps the choice
   itself, so it is the same on all your computers, and it goes on while the computer that you chose it on is off. A
   browser cannot undo it, and only sees how many there are.
-- When a mailbox, account or calendar is in more than one place, Atrium asks whether you mean all of them or only the one
-  that you clicked. As long as one of them gives it, it still shows on your phone.
+- When a mailbox, account or calendar is in more than one place, its switch in the list is about all of them. On the map
+  Atrium asks whether you mean all of them or only the one that you clicked. As long as one of them gives it, it
+  still shows on your phone.
 - **In the app**, under **This computer**, you choose what Atrium on this computer shows: of this computer itself, of
   the Cloud and of the other computers that show there. Your phones, browsers and other computers stay as they are. AI
   agents and hands-free on this computer do not get what you leave out. It is still kept up to date, so it is there
   at once when you bring it back. Signing out of your account brings everything back.
-- For another computer you can only choose while it is on, and while it is turned on under **This computer**: that is how
+- Atrium cannot always ask a computer or the Cloud what is on it before it shows. Turning on one account then brings
+  everything of that place along. Atrium says so first, and after that you turn off what you do not want to see.
+- For another computer you can only choose while it is on, and while its chats are turned on under **This computer**: that is how
   Atrium can ask it.
 - In an earlier version, what you left out of a computer under **Phone and browsers** stayed away from your other computers
   as well. That stays so. The map on the other computers only says how many there are. Click the name in Atrium on the
@@ -138,7 +151,7 @@ say what is missing while it is off. That goes when you sign out.
 ## The chat list right away
 
 With **Stay signed in** the page opens with the list of last time, while it connects behind it. Turn
-it off in that browser with **Show the chat list right away** in Settings, Cloud and browser.
+it off in that browser with **Show the chat list right away** in Settings, Devices.
 
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
   accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
@@ -161,7 +174,7 @@ it off in that browser with **Show the chat list right away** in Settings, Cloud
 ## Mail
 
 Mail is off in the browser until you turn on **Mail in the browser too** on the computer with your
-mailboxes, in Settings, Cloud and browser. Whoever gets into a browser that is signed in could then
+mailboxes, in Settings, Devices. Whoever gets into a browser that is signed in could then
 read your mail as well, with the links that reset passwords of other services. A browser cannot turn
 the switch on, and turning **Open this computer elsewhere** off turns it off too.
 
@@ -210,7 +223,7 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   gives them together. Without such a computer you see those in the Cloud. When it goes off, the page goes on with
   the mail of the Cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
 - Under the mailboxes a line says how that goes: that the mail of your computer is there too, that it is off and how many
-  mailboxes are only there, or what it still needs. It opens [the map](#what-shows-where).
+  mailboxes are only there, or what it still needs. It opens [Accounts](#what-shows-where).
 - The mail of one computer at a time stands beside that of the Cloud. Atrium takes the best one; choose another one in the
   map. The chats of [more computers](#more-computers-at-once) can show at once.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
@@ -251,7 +264,7 @@ removed only at that computer, as always: a stolen browser cannot do that.
 
 ### More computers at once
 
-Turn on the chats of any other computer in [the map](#what-shows-where), also when your chats come from a computer
+Turn on the accounts of any other computer in [Accounts](#what-shows-where), also when your chats come from a computer
 instead of the Cloud. Everything is in one list, which works the same as
 [in the app](cloud.md#the-chats-of-more-computers). The browser makes a sealed connection of its own to each of them
 and first says what you left out here. One that is off comes in by itself once it is on. **Show only this one**
@@ -503,8 +516,8 @@ The Atrium app on another computer can show the same accounts and chats too, ove
 connection. Nothing is connected twice and the sync server cannot read any of it.
 
 1. On the computer with your networks, turn on **Open this computer elsewhere**.
-2. On the other one, sign in to the same account and go to Settings, Cloud and browser, **Which chats
-   this app shows**. Choose the first computer.
+2. On the other one, sign in to the same account and go to Settings, Accounts. Turn on what you want to
+   see there, or make the first computer the **Main place for your chats** in Settings, Devices.
 
 What you read, send, pin or archive is then the same on both, because there is one Atrium that does
 it. The first computer has to be on, with Atrium running. While it is off the other one shows no
