@@ -1,3 +1,4 @@
+import { isTouch } from '@/lib/screen'
 import type { Tunnel } from './tunnel'
 
 /** Where the page finds photos, videos and files. sw.js answers this address. */
@@ -42,12 +43,28 @@ export const startWorker = (): Promise<void> => (starting ??= start())
 /** The chats go first on a slow line; what this fetches is for the next visit. */
 const REFRESH_AFTER = 3000
 
+/** Whether somebody types here with the keyboard of Atrium. The app itself is not there yet to ask. */
+function ownKeyboard(): boolean {
+  try {
+    const prefs = JSON.parse(localStorage.getItem('atrium.prefs') ?? '{}') as {
+      ownKeyboard?: boolean
+    } | null
+    return prefs?.ownKeyboard === true && isTouch()
+  } catch {
+    return false
+  }
+}
+
 /** Lets the worker keep the newest version of the page. Not in the app, so a broken one heals too. */
 export function refreshKept(): void {
   setTimeout(() => {
     const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
     void workers?.ready.then(({ active }) =>
-      active?.postMessage({ type: 'refresh', language: document.documentElement.lang }),
+      active?.postMessage({
+        type: 'refresh',
+        language: document.documentElement.lang,
+        keyboard: ownKeyboard(),
+      }),
     )
   }, REFRESH_AFTER)
 }

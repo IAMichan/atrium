@@ -37,25 +37,32 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'claim') event.waitUntil(self.clients.claim())
   if (event.data?.type === 'refresh')
-    event.waitUntil(refresh(String(event.data.language)).catch(() => undefined))
+    event.waitUntil(
+      refresh([String(event.data.language), event.data.keyboard === true && 'keyboard']).catch(
+        () => undefined,
+      ),
+    )
 })
 
 let refreshing = Promise.resolve()
 
-/** One at a time, also with more tabs. When it fails, what was kept stays as it was. */
-function refresh(language) {
-  const next = refreshing.then(() => keepNewest(language))
+/**
+ * One at a time, also with more tabs. When it fails, what was kept stays as it was. `parts` are the
+ * lists of files that this person needs besides the ones for everybody.
+ */
+function refresh(parts) {
+  const next = refreshing.then(() => keepNewest(parts))
   refreshing = next.catch(() => undefined)
   return next
 }
 
-async function keepNewest(language) {
+async function keepNewest(parts) {
   const page = await fetch('/', { cache: 'no-cache' })
   if (!page.ok || page.redirected) return
   const list = listIn(await page.clone().text())
   if (!list) return
   const cache = await caches.open(APP)
-  const wanted = await filesIn(cache, list, language)
+  const wanted = await filesIn(cache, list, parts)
   const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
   const missing = wanted.filter((file) => !have.has(file))
   const work = async () => {
@@ -66,7 +73,7 @@ async function keepNewest(language) {
   // A page that is open now still needs the files of its own version.
   const before = await cache.match('/')
   const old = before && listIn(await before.text())
-  const keep = new Set(['/', ...wanted, ...(old ? await filesIn(cache, old, language) : [])])
+  const keep = new Set(['/', ...wanted, ...(old ? await filesIn(cache, old, parts) : [])])
   // Last, so that the page is never there without its files.
   await cache.put('/', page)
   for (const file of have) if (!keep.has(file)) await cache.delete(file)
@@ -76,9 +83,9 @@ async function keepNewest(language) {
 const listIn = (html) =>
   /<meta name="atrium-files" content="(\/assets\/files-\w+\.json)"/.exec(html)?.[1]
 
-async function filesIn(cache, list, language) {
+async function filesIn(cache, list, parts) {
   const files = await (await cache.match(list).then((r) => r ?? add(cache, list))).json()
-  return [list, ...[...files.all, ...(files[language] ?? [])].map((file) => `/${file}`)]
+  return [list, ...['all', ...parts].flatMap((part) => files[part] ?? []).map((f) => `/${f}`)]
 }
 
 async function add(cache, file) {
