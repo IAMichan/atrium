@@ -6,6 +6,15 @@ package proto
 // RelayLabelHeader carries the sealed name of a computer that takes browsers.
 const RelayLabelHeader = "X-Atrium-Label"
 
+// RelayVisitorHeader is on the connections that a computer opens for a browser when it wants to
+// hear first, as text, which browser it is (RelayVisitor).
+const RelayVisitorHeader = "X-Atrium-Visitor"
+
+// RelayVisitor is that message. Only the server can say this: a browser could give another name.
+type RelayVisitor struct {
+	Session string `json:"session"` // its sign-in, the id of the device
+}
+
 // RelayLabelID is the record id the name is sealed under.
 const RelayLabelID = "relay-label"
 

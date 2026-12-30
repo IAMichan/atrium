@@ -177,7 +177,7 @@ func (h *Host) answer(ctx context.Context, login *sync.WebLogin, path string, pa
 	defer giveUp()
 	dead := time.AfterFunc(patience, giveUp)
 	defer dead.Stop()
-	conn, _, err := dial(wctx, login, path, nil, func() {
+	conn, _, err := dial(wctx, login, path, http.Header{proto.RelayVisitorHeader: {"1"}}, func() {
 		if patience == silence {
 			dead.Reset(silence)
 		}
@@ -187,12 +187,22 @@ func (h *Host) answer(ctx context.Context, login *sync.WebLogin, path string, pa
 		return
 	}
 	defer func() { _ = conn.CloseNow() }()
-	_, hello, err := conn.Read(wctx)
+	typ, hello, err := conn.Read(wctx)
 	if err != nil {
 		return
 	}
 	hctx, stop := context.WithTimeout(ctx, helloTime)
 	defer stop()
+	// An older server does not say who it is.
+	var visitor proto.RelayVisitor
+	if typ == websocket.MessageText {
+		if json.Unmarshal(hello, &visitor) != nil {
+			return
+		}
+		if _, hello, err = conn.Read(hctx); err != nil {
+			return
+		}
+	}
 	ch, reply, err := crypt.AnswerChannel(login.DataKey, login.DeviceID, hello)
 	if err != nil {
 		h.Log.Warn().Msg("Browser access: refused a connection that does not have the key of this account")
@@ -220,5 +230,5 @@ func (h *Host) answer(ctx context.Context, login *sync.WebLogin, path string, pa
 			}
 		}()
 	}
-	newSession(h, conn, ch).run(ctx, plain)
+	newSession(h, conn, ch).run(WithVisitor(ctx, visitor.Session), plain)
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/IAMichan/atrium/core/internal/push"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 // Notifications for a browser that is not open, see internal/push.
@@ -33,6 +34,10 @@ func (s *Server) putPushDevice(w http.ResponseWriter, r *http.Request) (any, err
 	var in push.Device
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
+	}
+	// The notifications end with the sign-in, so it has to be the one that is really used.
+	if session := webaccess.Visitor(r.Context()); session != "" {
+		in.Session = session
 	}
 	in.Mail = in.Mail && s.webMail() // who may not read the mail there hears nothing of it either
 	err := s.Push.Add(r.Context(), in)
