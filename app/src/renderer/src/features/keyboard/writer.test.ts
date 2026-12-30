@@ -299,6 +299,63 @@ describe('fingers on the own keyboard', () => {
     expect(field.text).toBe('Fijn ')
   })
 
+  it('keeps the key when the finger rolls a little, also for who taps beside the keys', () => {
+    words.useLearned({ words: {}, pairs: {}, aim: [0.3, 0, 600] })
+    const [x, y] = middle('d')
+    // Beside the d, over the edge of the f: this person always does that.
+    touches.down(1, x + 0.55 * 40, y, size)
+    touches.move(1, [[x + 0.6 * 40, y + 2]])
+    touches.up(1)
+    expect(field.text).toBe('D')
+  })
+
+  it('goes to the key beside it when the finger slides there', () => {
+    const [x, y] = middle('d')
+    touches.down(1, x, y, size)
+    touches.move(1, [[x + 30, y]])
+    touches.up(1)
+    expect(field.text).toBe('F')
+  })
+
+  it('takes the letter that the word goes on with, for a tap between two keys', () => {
+    type('morge')
+    const [x, y] = middle('n')
+    // Just over the edge of the m.
+    touches.down(1, x + 0.54 * 40, y, size)
+    touches.up(1)
+    expect(field.text).toBe('Morgen')
+    type(' ')
+    // In the middle of a key it is always that one.
+    type('morgem')
+    expect(field.text).toBe('Morgen morgem')
+  })
+
+  it('takes the space bar after a whole word, for a tap on its edge', () => {
+    type('morgen')
+    const [x] = middle('b')
+    touches.down(1, x, 2.96 * (size.height / ROWS), size)
+    touches.up(1)
+    expect(field.text).toBe('Morgen ')
+  })
+
+  it('does not cut a word off for a tap near the space bar', () => {
+    type('te')
+    const [x] = middle('v')
+    touches.down(1, x, 2.82 * (size.height / ROWS), size)
+    touches.up(1)
+    type('reden')
+    expect(field.text).toBe('Tevreden')
+  })
+
+  it('leaves a word that you type again after erasing the correction', () => {
+    type('hoi vandag ')
+    expect(field.text).toBe('Hoi vandaag ')
+    for (let i = 0; i < 8; i++) tap('delete')
+    expect(field.text).toBe('Hoi ')
+    type('vandag ')
+    expect(field.text).toBe('Hoi vandag ')
+  })
+
   it('tells of Return', () => {
     tap('return')
     expect(onReturn).toHaveBeenCalledOnce()

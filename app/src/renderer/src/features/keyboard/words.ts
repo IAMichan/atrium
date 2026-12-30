@@ -176,6 +176,12 @@ const MOST_AIM = 0.3
 /** After this many times a word of your own counts as a word. */
 const LEARNED = 3
 const NEVER = 99
+/** Words that cost more say nothing about the next letter. */
+const LETTER_WORDS = 11
+/** How much of the chance goes to letters that no word has here: a name can be anything. */
+const ANY_LETTER = 0.12
+/** The place of the space bar in what the letters cost. */
+export const SPACE = 26
 const MAX_LETTERS = 26
 
 const isShouted = (s: string): boolean =>
@@ -250,6 +256,7 @@ export class Words {
   private sorted = true
   private busy = false
   private specials: { before: string; at: number; words: Set<Word> } | null = null
+  private letters: { key: string; costs: Float64Array | null } | null = null
   /** Goes up when there are other words. */
   private changes = 0
   private readonly lists = new Map<
@@ -459,6 +466,46 @@ export class Words {
     if (this.before === 'ik' && key.endsWith('dt') && VERBS.has(key.slice(0, -1)))
       return key.slice(0, -1)
     return HE.has(this.before) && VERBS.has(key) ? `${key}t` : null
+  }
+
+  /**
+   * What each letter costs after this part of a word, and at SPACE that the word is done. Null when
+   * no word goes on like this.
+   */
+  letterCosts(typed: string): Float64Array | null {
+    if (!this.ready) return null
+    const key = `${this.changes} ${this.languages} ${this.dutch.toFixed(2)} ${this.before} ${typed}`
+    if (this.letters?.key === key) return this.letters.costs
+    const costs = this.lookAtLetters(lettersOf(typed))
+    this.letters = { key, costs }
+    return costs
+  }
+  private lookAtLetters(letters: string): Float64Array | null {
+    const cost = this.costAfter(this.before)
+    const long = letters.length
+    const chances = new Float64Array(SPACE + 1)
+    let sum = 0
+    const look = (w: Word): void => {
+      if (!w.bare.startsWith(letters) || !(this.isUsed(w) || this.isOwn(w.key))) return
+      const chance = Math.exp(-cost(w))
+      chances[w.codes[long] ?? SPACE]! += chance
+      sum += chance
+    }
+    const special = this.special(this.before)
+    special.forEach(look)
+    const first = long ? (letters.charCodeAt(0) - 97) * 26 : 0
+    const starts =
+      long > 1
+        ? [this.byStart[first + letters.charCodeAt(1) - 97]!]
+        : this.byStart.slice(first, long ? first + 26 : undefined)
+    for (const start of starts)
+      for (const w of start) {
+        // Early in a word the common ones tell enough, and there are many.
+        if (least(w, '') > (long > 1 ? COST.unknown : LETTER_WORDS)) break
+        if (!special.has(w)) look(w)
+      }
+    if (!sum) return null
+    return chances.map((c) => -Math.log(((1 - ANY_LETTER) * c) / sum + ANY_LETTER / chances.length))
   }
 
   /** Longer words that start with what was typed. */

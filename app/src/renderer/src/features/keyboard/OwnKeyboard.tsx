@@ -336,6 +336,8 @@ function Keys(props: {
     e.clientY - box.top,
   ]
   const area = useRef<HTMLLabelElement>(null)
+  /** Of the keys: what takes the touches is a little larger. */
+  const boxOf = (el: HTMLElement): DOMRect => (el.parentElement ?? el).getBoundingClientRect()
 
   // Not on an iPhone: without the click after a tap nothing would tick.
   useEffect(() => {
@@ -370,11 +372,11 @@ function Keys(props: {
     typeLifted()
     const el = event.currentTarget
     if (el.hasPointerCapture(event.pointerId) === false) el.setPointerCapture(event.pointerId)
-    const box = el.getBoundingClientRect()
+    const box = boxOf(el)
     touches.down(event.pointerId, ...place(event, box), box)
   }
   const move = (event: ReactPointerEvent<HTMLElement>): void => {
-    const box = event.currentTarget.getBoundingClientRect()
+    const box = boxOf(event.currentTarget)
     const between = event.nativeEvent.getCoalescedEvents?.() ?? []
     const points = between.length > 0 ? between : [event]
     touches.move(

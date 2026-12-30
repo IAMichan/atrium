@@ -1,5 +1,5 @@
 import { haptic } from '@/lib/haptics'
-import { inKeys, keyAt, ROWS, variantsOf, type Key, type Size } from './layout'
+import { besideKey, inKeys, keyAt, KEYS, ROWS, variantsOf, type Key, type Size } from './layout'
 import type { KeyboardOptions } from './options'
 import type { Point } from './words'
 import type { Writer } from './writer'
@@ -17,8 +17,14 @@ const LINE_PX = 26
 /** How far to the left the finger goes from delete for each word. */
 const WIPE_PX = 24
 export const VARIANT_PX = 34
-/** So near the edge of a key the one beside it can be meant, in widths and heights of a key. */
-const EDGE = 0.15
+/** So near the middle of a key it is always that one, in widths and heights of a key. */
+const SURE = 0.3
+/** How far fingers land beside the key they were meant for. */
+const SPREAD = 0.25
+/** A space in the middle of a word cannot be put right afterwards, a wrong letter can. */
+const ENDS_WORD = 2
+/** A finger rolls a little while it goes up. Only further than this it goes to another key. */
+const ROLL = 0.35
 
 /** The letter above a finger, or what a held key has under it. */
 export interface Bubble {
@@ -177,6 +183,7 @@ export class Touches {
       }
       return onSwipe(this.drawn)
     }
+    if (finger.mode === 'tap' && finger.key === finger.first && this.rolled(finger)) return
     const key = keyAt(writer.layer, x, y, this.size)
     if (key === finger.key || (key.action !== 'char' && finger.mode !== 'slide')) return
     clearTimeout(finger.timer)
@@ -214,20 +221,35 @@ export class Touches {
     this.tools.changed()
   }
 
+  private rolled({ x, y, startX, startY }: Finger): boolean {
+    const [across, down] = inKeys(x - startX, y - startY, this.size)
+    return Math.hypot(across, down) < ROLL
+  }
+
   /**
-   * The key under a finger. On the edge between two letters it is the one that this person means,
-   * by how far they tap beside the others.
+   * The key that a finger means: by how far this person taps beside the others, and between two keys
+   * by what the word can go on with. An iPhone does the same, without showing it.
    */
   private keyFor(x: number, y: number): Key {
     const { writer } = this.tools
     const { width, height } = this.size
-    const key = keyAt(writer.layer, x, y, this.size)
-    if (writer.layer !== 'letters' || key.action !== 'char') return key
-    const near = (off: number): number => Math.max(-EDGE, Math.min(EDGE, off))
-    const [offX, offY] = [near(writer.aim[0]), near(writer.aim[1])]
+    const [offX, offY] = writer.aim
     const [atX, atY] = [x - offX * (width / 10), y - offY * (height / ROWS)]
-    const meant = keyAt(writer.layer, atX, atY, this.size)
-    return meant.action === 'char' ? meant : key
+    const nearest = keyAt(writer.layer, atX, atY, this.size)
+    const types = ({ action }: Key): boolean => action === 'char' || action === 'space'
+    if (writer.layer !== 'letters' || !types(nearest)) return nearest
+    const at = inKeys(atX, atY, this.size)
+    const off = (key: Key): number => Math.hypot(...besideKey(key, at))
+    if (off(nearest) < SURE) return nearest
+    const costs = writer.keyCosts()
+    if (!costs) return nearest
+    const cost = (key: Key): number =>
+      (off(key) / SPREAD) ** 2 / 2 +
+      costs(key.id) +
+      (key.action === 'space' && key !== nearest ? ENDS_WORD : 0)
+    return KEYS.letters
+      .filter((key) => types(key) && off(key) < 1)
+      .reduce((a, b) => (cost(b) < cost(a) ? b : a), nearest)
   }
 
   private end(finger: Finger): void {
@@ -250,7 +272,9 @@ export class Touches {
     if (key.action === 'char') {
       const char = mode === 'variants' ? (bubble?.variants?.[bubble.picked] ?? key.id) : key.id
       const letters = writer.layer === 'letters'
-      const where = letters && mode === 'tap' ? inKeys(finger.x, finger.y, this.size) : null
+      // Where it came down says more than where it went up.
+      const [x, y] = key === finger.first ? [finger.startX, finger.startY] : [finger.x, finger.y]
+      const where = letters && mode === 'tap' ? inKeys(x, y, this.size) : null
       writer.type(letters && writer.shift ? capitalOf(char) : char, where)
       if (mode === 'slide') writer.setLayer('letters')
     } else if (key.action === 'space') writer.type(' ', null)

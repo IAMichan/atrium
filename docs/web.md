@@ -548,6 +548,9 @@ mainly use with your fingers, and it goes along to your other devices.
 - It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
+- As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
+  middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
+  correction that you erase does not come back when you type the same again.
 - The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
   Cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
   the recording. An iPhone asks whether that is fine, elsewhere Atrium does, and you can turn it off in Settings, Writing. An iPhone does

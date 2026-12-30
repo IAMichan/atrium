@@ -105,6 +105,14 @@ export function keyAt(layer: Layer, x: number, y: number, size: Size): Key {
   return KEYS[layer].filter((k) => k.row === row).reduce((a, b) => (off(b) < off(a) ? b : a))
 }
 
+/** How far a place, in widths and heights of a key, is from the middle of a key. */
+export function besideKey(key: Key, [x, y]: Point): Point {
+  const middle = (key.left + key.width / 2) / LETTER
+  // The space bar is good over all of its width.
+  const wide = Math.max(0, key.width / LETTER - 1) / 2
+  return [Math.max(0, Math.abs(x - middle) - wide), Math.abs(y - key.row - 0.5)]
+}
+
 /** A place in widths and heights of a key, as words.ts counts. */
 export const inKeys = (x: number, y: number, size: Size): Point => [
   (x / size.width) * LETTER,
