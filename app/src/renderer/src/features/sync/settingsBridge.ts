@@ -1,7 +1,7 @@
 import { getClient } from '@/api/session'
 import { ApiError } from '@/api/client'
 import type { Chat, StreamEvent } from '@/api/types'
-import { allConversations } from '@/store/selectors'
+import { everyConversation } from '@/store/selectors'
 import { savePrefs, saveDrafts } from '@/lib/prefs'
 import { useStore } from '@/store'
 import {
@@ -68,7 +68,7 @@ class NameBook implements Names {
     this.toLocal.clear()
     this.toStable.clear()
     const state = useStore.getState()
-    for (const c of allConversations({ ...state, chats }, Date.now())) {
+    for (const c of everyConversation({ ...state, chats }, Date.now())) {
       const names = c.chatIds.map((id) => this.byChat[id]).filter((k): k is string => !!k)
       const first = names.sort()[0]
       if (!first) continue

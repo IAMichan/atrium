@@ -39,6 +39,11 @@ describe('communitiesOf', () => {
       'chat:old',
     ])
   })
+
+  it('says nothing of a locked group', () => {
+    const shut = buildConversations([group('secret', { locked: true })], {}, NOW)
+    expect(communitiesOf(shut)).toEqual([])
+  })
 })
 
 describe('the list of one community', () => {

@@ -30,6 +30,7 @@ SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.ot
 	COALESCE(c.muted_until, 0), COALESCE(c.snoozed_until, 0), c.done_at,
 	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only, c.agents, c.community,
 	c.community_id, COALESCE(co.avatar, ''), c.topic,
+	EXISTS (SELECT 1 FROM locked_chats k WHERE k.chat_id = c.id),
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
 	COALESCE(NULLIF(li.name, ''), lm.sender_name), lm.id, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status,
 	COALESCE(NULLIF(ri.name, ''), lr.sender_name), lr.is_me, lr.key, lr.ts, rm.id, rm.kind, rm.text, rm.attachments`
@@ -64,7 +65,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		&c.UnreadCount, &c.Mentions, &c.LastActivityAt, &archived, &pinned, &low,
 		&c.MutedUntil, &c.SnoozedUntil, &c.DoneAt,
 		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &c.Community,
-		&communityID, &communityAvatar, &c.Topic, &labels,
+		&communityID, &communityAvatar, &c.Topic, &c.Locked, &labels,
 		&lmSender, &lmID, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
 		&lrSender, &lrMe, &lrKey, &lrTS, &rmID, &rmKind, &rmText, &rmAtt)
 	if err != nil {
@@ -220,6 +221,8 @@ type ChatFilter struct {
 	LabelID   string
 	Limit     int
 	Cursor    string
+	// Unlocked leaves out the chats that the user locked.
+	Unlocked bool
 }
 
 // ListChats returns visible chats, pinned first, then by activity.
@@ -239,6 +242,9 @@ func (s *Store) ListChats(ctx context.Context, f ChatFilter) ([]*model.Chat, str
 	t := now()
 	where := []string{"c.hidden = 0"}
 	args := []any{}
+	if f.Unlocked {
+		where = append(where, notLocked)
+	}
 	notSnoozed := "(c.snoozed_until IS NULL OR c.snoozed_until <= ?)"
 	switch f.Filter {
 	case "unread":
@@ -545,6 +551,7 @@ type ChatPatch struct {
 	CustomTitle  *string
 	MentionsOnly *bool
 	Agents       *bool
+	Locked       *bool
 }
 
 // sql turns the patch into the SET clauses of an UPDATE and their arguments.
@@ -606,6 +613,11 @@ func (s *Store) PatchChat(ctx context.Context, id string, p ChatPatch) (*model.C
 			return nil, ErrNotFound
 		}
 	}
+	if p.Locked != nil {
+		if err := lockChats(ctx, s.w, *p.Locked, id); err != nil {
+			return nil, err
+		}
+	}
 	return s.emitChat(ctx, id)
 }
 
@@ -634,6 +646,14 @@ func (s *Store) PatchChats(ctx context.Context, ids []string, p ChatPatch) ([]Ch
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if p.Locked != nil {
+		if err = lockChats(ctx, tx, *p.Locked, ids...); err != nil {
+			return nil, err
+		}
+		if len(sets) == 0 { // only so that the chats are looked up and told about
+			sets = append(sets, "id = id")
+		}
+	}
 	var upd *sql.Stmt
 	if len(sets) > 0 {
 		if upd, err = tx.PrepareContext(ctx, `UPDATE chats SET `+strings.Join(sets, ", ")+` WHERE id = ?`); err != nil {

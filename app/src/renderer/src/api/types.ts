@@ -293,6 +293,8 @@ export interface Chat {
   mentions_only: boolean
   /** An agent may send with its mark here, from before AgentAccess.as_agent was there for all chats. */
   agents?: boolean
+  /** Only opens with the passcode, and shows nothing in notifications and lists. */
+  locked?: boolean
   /** A stranger the user has not accepted yet. */
   request: boolean
   blocked: boolean
@@ -1169,6 +1171,7 @@ export interface ChatPatch {
   done_at?: number | null
   low_priority?: boolean
   mentions_only?: boolean
+  locked?: boolean
   custom_title?: string
 }
 

@@ -150,6 +150,10 @@ export type DialogState =
   | { type: 'label'; label?: Label; chat?: { key: string; labels: string[] } }
   | { type: 'rename'; key: string }
   | { type: 'edit-chat'; key: string }
+  /** Asks for the passcode, to show the locked chats. */
+  | { type: 'unlock-chats' }
+  /** Sets a passcode first, for something that needs one. */
+  | { type: 'set-passcode'; done: () => void }
   | { type: 'topic'; chatId: string }
   | { type: 'join-requests'; chatId: string }
   | { type: 'add-member'; chatId: string }
@@ -345,6 +349,8 @@ export interface UiState {
   shownDeleted: ShownDeleted
   /** The message that is being edited. `draft` is the new text when saving it did not work. */
   editing: (Message & { draft?: string }) | null
+  /** The locked chats show, because the passcode was typed for them. */
+  lockedOpen: boolean
   timelines: Record<string, TimelineMeta>
   /** Chats of which the network has nothing older than what is here. */
   historyEnd: Record<string, true>

@@ -52,7 +52,7 @@ func (s *Server) listChats(_ http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	chats, next, err := s.Store.ListChats(r.Context(), store.ChatFilter{
 		Filter: q.Get("filter"), Network: q.Get("network"), Limit: limit, Cursor: q.Get("cursor"),
-		AccountID: q.Get("account_id"), LabelID: q.Get("label_id"),
+		AccountID: q.Get("account_id"), LabelID: q.Get("label_id"), Unlocked: q.Get("locked") == "false",
 	})
 	if err != nil {
 		return nil, err
@@ -183,6 +183,9 @@ func parseChatPatch(raw map[string]json.RawMessage) (store.ChatPatch, error) {
 		case "agents":
 			p.Agents = new(bool)
 			err = json.Unmarshal(val, p.Agents)
+		case "locked":
+			p.Locked = new(bool)
+			err = json.Unmarshal(val, p.Locked)
 		case "mentions_only":
 			p.MentionsOnly = new(bool)
 			err = json.Unmarshal(val, p.MentionsOnly)

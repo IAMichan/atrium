@@ -67,6 +67,7 @@ func (s *Store) sharedPage(q SharedQuery) (messagePage, error) {
 	} else {
 		add("c.hidden = 0")
 		add("c.kind <> 'status'")
+		add(notLocked)
 	}
 	switch q.Kind {
 	case SharedMedia:

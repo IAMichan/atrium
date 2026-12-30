@@ -45,6 +45,7 @@ import {
   openOwnWindow,
   toggleRead,
   unmute,
+  setChatLock,
 } from './chatActions'
 import { allows, askRow, copyMessage, filesOf, isSettled, pointedRow } from './messageActions'
 import { canAddMailbox, mailHere } from '@/lib/home'
@@ -445,6 +446,12 @@ export function conversationCommands(
       run: () => s.toggleLowPriority(key),
     },
     {
+      id: 'lock-chat',
+      label: c.locked ? 'Unlock this chat' : 'Lock this chat',
+      keywords: 'passcode secret hide private',
+      run: () => setChatLock(c, !c.locked),
+    },
+    {
       id: 'labels',
       label: 'Labels…',
       shortcut: shortcutOf(s, 'labels'),
@@ -650,6 +657,7 @@ const SHOW: [string, string, Parameters<AppState['setTab']>[0], HotkeyId?][] = [
   ['low', 'Show low priority chats', 'low'],
   ['requests', 'Show message requests', 'requests'],
   ['archived', 'Show archived chats', 'archived', 'showArchived'],
+  ['locked', 'Show locked chats', 'locked'],
 ]
 
 export function appCommands(s: AppState, now = Date.now()): Command[] {

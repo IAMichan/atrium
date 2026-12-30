@@ -14,6 +14,7 @@ import {
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { Chat, Message } from '@/api/types'
+import { useLock } from '@/lib/appLock'
 import { downloadBlob, displayName, fileName } from '@/lib/files'
 import type { HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
@@ -168,6 +169,21 @@ export async function toggleLabel(c: Conversation, id: string): Promise<void> {
     const { showToast } = useStore.getState()
     showToast(errorMessage(e, 'Could not change the labels. Try again.'), { tone: 'error' })
   }
+}
+
+/**
+ * Only opens a chat with the passcode of Atrium from now on, or like any other again. It is a lock on
+ * what Atrium shows: the messages stay as they are on the network and in the files of Atrium.
+ */
+export function setChatLock(c: Conversation, on: boolean): void {
+  const s = useStore.getState()
+  // Without a passcode nothing could open it again.
+  if (on && !useLock.getState().on)
+    return s.openDialog({ type: 'set-passcode', done: () => setChatLock(c, true) })
+  void s.patchChats(c.chatIds, { locked: on })
+  if (!on) return s.showToast(`${c.title} is no longer locked`, { tone: 'done' })
+  if (s.activeKey === c.key && !s.lockedOpen) s.closeConversation()
+  s.showToast(`${c.title} is locked. You find it under Locked chats.`, { tone: 'done' })
 }
 
 export function unmute(c: Conversation): void {

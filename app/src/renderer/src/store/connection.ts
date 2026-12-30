@@ -41,6 +41,7 @@ import { playSound } from '@/lib/sound'
 import { applyEvent, applyEvents, indexById, patchPast } from './reducers'
 import { useCalendar } from './calendar'
 import { chatKey } from './conversations'
+import { isLockedChat } from '@/lib/chatList'
 import { conversationByKey, conversationKeyOfChat } from './selectors'
 import { answerAgentApp } from './agentApp'
 import { useHands } from '@/lib/handsfree'
@@ -304,9 +305,15 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       ? reactionText(reaction, chat, preview)
       : notificationText(message, chat, preview)
     const about = reaction ? `${message.id}#${reaction.name}` : message.id
+    // Of a locked chat it says that there is something, and not from whom.
+    const locked = isLockedChat(state.chats, chat.id)
     const payload = {
-      title: notificationTitle(chat, via, preview ? message.alert?.word : ''),
-      body: [...text].length > 300 ? `${[...text].slice(0, 300).join('')}…` : text,
+      title: locked ? 'Atrium' : notificationTitle(chat, via, preview ? message.alert?.word : ''),
+      body: locked
+        ? 'New message in a locked chat'
+        : [...text].length > 300
+          ? `${[...text].slice(0, 300).join('')}…`
+          : text,
       chatId: chat.id,
       // That a call was missed takes the place of that it rings (features/Calls.tsx).
       tag: message.call ? chat.id : noticeTag(chat.id, about),
@@ -317,6 +324,8 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       url: chat.avatar_url || message.sender.avatar_url,
       network: chat.network,
     }
+    if (locked)
+      return place ? showNotice(place, { ...payload, key, locked: true }) : notifyComputer(payload)
     if (place) return showNotice(place, { ...payload, key, face, accountId: chat.account_id })
     notifyComputer(payload, undefined, face, preview && !reaction ? sentPhoto(message) : undefined)
   }
@@ -572,16 +581,20 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'reminder.fired' && leads(state)) {
         const reminder = event.data as Reminder
-        const text = reminder.note || reminder.text || 'You asked to be reminded'
+        const locked = isLockedChat(state.chats, reminder.chat_id)
+        const text = locked
+          ? 'You asked to be reminded'
+          : reminder.note || reminder.text || 'You asked to be reminded'
+        const title = locked ? 'Reminder' : `Reminder: ${reminder.chat_title ?? 'chat'}`
         if (!atriumInUse()) {
           notifyComputer({
-            title: `Reminder: ${reminder.chat_title ?? 'chat'}`,
+            title,
             body: state.prefs.notificationPreview ? text : 'You asked to be reminded',
             chatId: reminder.chat_id,
             tag: `reminder:${reminder.id}`, // next to the one of its chat
           })
         }
-        state.showToast(`Reminder: ${reminder.chat_title ?? 'chat'}`, {
+        state.showToast(title, {
           action: { label: 'Open', run: () => void get().openReminder(reminder) },
         })
         if (!isQuiet(state.prefs, Date.now())) playSound(state.prefs.sound)

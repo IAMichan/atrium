@@ -230,9 +230,11 @@ type Chat struct {
 	LastActivityAt int64            `json:"last_activity_at"`
 	Archived       bool             `json:"archived"`
 	Pinned         bool             `json:"pinned"`
-	LowPriority    bool             `json:"low_priority"`
-	MutedUntil     int64            `json:"muted_until,omitempty"`
-	SnoozedUntil   int64            `json:"snoozed_until,omitempty"`
+	// Locked keeps the chat out of the lists until the user opens the locked chats.
+	Locked       bool  `json:"locked,omitempty"`
+	LowPriority  bool  `json:"low_priority"`
+	MutedUntil   int64 `json:"muted_until,omitempty"`
+	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
 	// DoneAt is the time of the last message that needs no answer, because the user said so.
 	DoneAt       int64            `json:"done_at,omitempty"`
 	Capabilities ChatCapabilities `json:"capabilities"`
