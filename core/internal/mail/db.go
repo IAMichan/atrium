@@ -346,9 +346,14 @@ func filesJSON(files []Attachment) string {
 	return asJSON(out)
 }
 
-const messageCols = `x.id, x.mailbox_id, x.folder_id, x.uid, x.message_id, x.refs, x.subject, x.from_name, x.from_email, x.people, x.date, x.size,
-	x.snippet, x.unread, x.starred, x.answered, x.has_files, x.files, x.has_body, x.sort, x.snoozed, x.woken, x.headed, x.reply_to_msg, x.list_key != '', x.auto,
+const messageHead = `x.id, x.mailbox_id, x.folder_id, x.uid, x.message_id, x.refs, x.subject, x.from_name, x.from_email, x.people, x.date, x.size,
+	x.snippet, x.unread, x.starred, x.answered, x.has_files, `
+const messageTail = `, x.has_body, x.sort, x.snoozed, x.woken, x.headed, x.reply_to_msg, x.list_key != '', x.auto,
 	x.folder_id IN (SELECT id FROM folders WHERE role = 'trash')`
+const messageCols = messageHead + "x.files" + messageTail
+
+// Lists show has_files. Only opening a message needs the attachment descriptions.
+const summaryCols = messageHead + "''" + messageTail
 
 func scanMessage(row scanner) (Message, error) {
 	var m Message
@@ -367,11 +372,13 @@ func scanMessage(row scanner) (Message, error) {
 	var p people
 	_ = json.Unmarshal([]byte(who), &p)
 	m.To, m.Cc, m.Bcc, m.ReplyTo = p.To, p.Cc, p.Bcc, p.ReplyTo
-	var stored []storedFile
-	_ = json.Unmarshal([]byte(files), &stored)
-	for _, f := range stored {
-		f.encoding = f.Encoding
-		m.Attachments = append(m.Attachments, f.Attachment)
+	if files != "" && files != "[]" {
+		var stored []storedFile
+		_ = json.Unmarshal([]byte(files), &stored)
+		for _, f := range stored {
+			f.encoding = f.Encoding
+			m.Attachments = append(m.Attachments, f.Attachment)
+		}
 	}
 	return m, nil
 }
@@ -476,16 +483,13 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 		args = append(args, q.Limit+1)
 		column = `f.mailbox_id`
 	}
-	rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+from+` WHERE `+strings.Join(where, " AND ")+withinSQL(ctx, column)+` ORDER BY x.sort DESC, x.id DESC LIMIT ?`, args...)
+	rows, err := d.r.QueryContext(ctx, `SELECT `+summaryCols+from+` WHERE `+strings.Join(where, " AND ")+withinSQL(ctx, column)+` ORDER BY x.sort DESC, x.id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
 	page := &Page{}
 	if page.Messages, err = scanMessages(rows); err != nil {
 		return nil, err
-	}
-	for i := range page.Messages {
-		page.Messages[i].Attachments = nil // the message itself has them
 	}
 	if len(page.Messages) > q.Limit {
 		page.Messages, page.More = page.Messages[:q.Limit], true

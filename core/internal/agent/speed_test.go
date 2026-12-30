@@ -29,7 +29,7 @@ func readClient(t testing.TB, h http.HandlerFunc) *client {
 func BenchmarkAgentReads(b *testing.B) {
 	var chats []string
 	for i := range 12 {
-		chats = append(chats, fmt.Sprintf(`{"id":"c%d","unread_count":3}`, i))
+		chats = append(chats, fmt.Sprintf(`{"id":"c%d","unread_count":3,"messages":[{"id":"m"}]}`, i))
 	}
 	c := readClient(b, func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(10 * time.Millisecond)
@@ -102,7 +102,41 @@ func TestMessageIncludesOnlyRequestedParts(t *testing.T) {
 	}
 }
 
-func TestUnreadMessagesKeepChatOrder(t *testing.T) {
+func TestFullAddressBookPageSkipsNetworkSearch(t *testing.T) {
+	c := readClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/agent/accounts/a/people" || r.URL.Query().Get("q") != "team" {
+			t.Errorf("unexpected request %s", r.URL)
+		}
+		people := []string{`{"id":"other","name":"Other"}`, `{"id":"1","name":"Team"}`}
+		for i := range 60 {
+			people = append(people, fmt.Sprintf(`{"id":"%d","handle":"@Team%d"}`, i, i))
+		}
+		fmt.Fprintf(w, "[%s]", strings.Join(people, ","))
+	})
+	out := runTool(t, c, "find_people", `{"account_id":"a","query":"team"}`)
+	people := out["people"].([]any)
+	if len(people) != 50 || people[49].(map[string]any)["id"] != "49" {
+		t.Fatal(people)
+	}
+}
+
+func TestUnreadMessagesInOneRequest(t *testing.T) {
+	var calls atomic.Int32
+	c := readClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		q := r.URL.Query()
+		if r.URL.Path != "/v1/agent/chats" || q.Get("messages_per_chat") != "3" || q.Get("limit") != "40" || q.Get("network") != "signal" {
+			t.Errorf("unexpected request %s", r.URL)
+		}
+		fmt.Fprint(w, `{"chats":[{"id":"a","messages":[]},{"id":"b","messages":[{"id":"m"}]}],"next_cursor":"more"}`)
+	})
+	out := runTool(t, c, "unread_messages", `{"chats":40,"per_chat":3,"network":"signal"}`)
+	if got := printJSON(out, ""); calls.Load() != 1 || got != `{"chats":[{"id":"a","messages":[]},{"id":"b","messages":[{"id":"m"}]}],"more":true}` {
+		t.Errorf("%d calls: %s", calls.Load(), got)
+	}
+}
+
+func TestUnreadMessagesKeepChatOrderOnOlderCores(t *testing.T) {
 	var started, active atomic.Int32
 	firstBatch := make(chan struct{})
 	c := readClient(t, func(w http.ResponseWriter, r *http.Request) {

@@ -468,6 +468,7 @@
         // Like the real one: Enter does nothing for a while after the page is there. Then no folder
         // is selected any more, the list says that it searches, and what it finds comes later.
         const find = (wanted) => {
+          window.searchCount = (window.searchCount ?? 0) + 1
           gone.clear()
           setTimeout(() => {
             query = wanted

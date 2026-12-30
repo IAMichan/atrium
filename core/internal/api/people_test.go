@@ -60,6 +60,16 @@ func TestGroupPhoto(t *testing.T) {
 	}
 }
 
+func TestFilterAccountPeople(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	chat := chatNamed(t, ts, "Sanne Verhoef")
+	var found []model.Person
+	if status := call(t, ts, "GET", "/v1/accounts/"+chat.AccountID+"/people?q=VERHOEF", nil, &found); status != 200 || len(found) != 1 || found[0].Name != chat.Title {
+		t.Fatalf("%d: %+v", status, found)
+	}
+}
+
 func TestAccountOwnName(t *testing.T) {
 	t.Parallel()
 	ts := serve(t)

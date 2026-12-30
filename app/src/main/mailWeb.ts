@@ -252,6 +252,8 @@ export class MailWeb {
   /** For which mailbox the last of those is. */
   private nextBox = ''
   private readonly jobs = new Map<string, Promise<unknown>>()
+  /** Only overlapping reads of the same page can share a result. */
+  private readonly reading = new WeakMap<MailWebBox, { query: string; answer: Promise<unknown> }>()
   /** The message with which the page of a mailbox opens. */
   private readonly startAt = new Map<string, string>()
   private checkTimer: NodeJS.Timeout | null = null
@@ -723,10 +725,35 @@ export class MailWeb {
     if (job.quiet) return this.runQuiet(box, job)
     const files = !!job.mail?.files?.length || !!job.with?.length
     const until = Date.now() + (files ? FILES_JOB_MS : job.action === 'send' ? SEND_JOB_MS : JOB_MS)
-    const answer = this.answerTo(box, job, until).then((done) => {
-      this.changed(job, done)
-      return done
-    })
+    const query =
+      job.action === 'search' || job.action === 'list' || job.action === 'recent'
+        ? JSON.stringify([
+            job.action,
+            job.text,
+            job.folder,
+            job.path,
+            job.limit,
+            job.page,
+            job.check,
+          ])
+        : null
+    const pending = this.reading.get(box)
+    let answer: Promise<unknown>
+    if (pending && pending.query === query) {
+      answer = pending.answer
+    } else {
+      // An intervening change must be seen by the next list, even if the first is still queued.
+      this.reading.delete(box)
+      answer = this.answerTo(box, job, until)
+        .then((done) => {
+          this.changed(job, done)
+          return done
+        })
+        .finally(() => {
+          if (this.reading.get(box)?.answer === answer) this.reading.delete(box)
+        })
+      if (query) this.reading.set(box, { query, answer })
+    }
     this.jobs.set(job.id, answer)
     if (this.jobs.size > 200) this.jobs.delete(this.jobs.keys().next().value ?? '')
     return answer
@@ -1025,7 +1052,7 @@ export class MailWeb {
       try {
         if (!(await this.isLeft(page)) || taken()) return null
         const state: JobPage = {
-          ...{ page: page.page, at: sent ? 'inbox' : 'browsing', pressedSend: false },
+          ...{ page: page.page, at: 'inbox', pressedSend: false },
           stopped: taken,
         }
         const ms = job.whole ? AWAKE_READ_MS : sent ? SENT_PAGE_MS : AWAKE_SEARCH_MS

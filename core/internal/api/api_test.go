@@ -101,6 +101,29 @@ func call(t *testing.T, ts *httptest.Server, method, path string, body any, out 
 	return res.StatusCode
 }
 
+func TestUnreadChatWindows(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	var page struct {
+		Chats []struct {
+			model.Chat
+			Messages []model.Message
+		}
+	}
+	for _, q := range []string{"limit=1&messages_per_chat=1", "filter=unread&limit=41&messages_per_chat=1", "filter=unread&limit=1&messages_per_chat=101"} {
+		if status := call(t, ts, "GET", "/v1/chats?"+q, nil, nil); status != 400 {
+			t.Errorf("%s: got %d", q, status)
+		}
+	}
+	if status := call(t, ts, "GET", "/v1/chats?filter=unread&limit=1&messages_per_chat=1", nil, &page); status != 200 || len(page.Chats) != 1 {
+		t.Fatalf("%d: %+v", status, page)
+	}
+	c := page.Chats[0]
+	if c.LastMessage != nil || c.LastReaction != nil || len(c.Messages) == 0 || c.Messages[0].ChatID != c.ID {
+		t.Fatalf("unexpected unread window: %+v", c)
+	}
+}
+
 func TestShortTokenIsRefused(t *testing.T) {
 	t.Parallel()
 	if _, err := api.New(api.Options{Token: "short"}); err == nil {

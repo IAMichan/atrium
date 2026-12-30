@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -46,6 +47,35 @@ func dm(t *testing.T, s *Store, network, remote, name string) *model.Chat {
 func add(t *testing.T, s *Store, n NewMessage) *model.Message {
 	t.Helper()
 	return must[*model.Message](t)(s.InsertMessage(context.Background(), n))
+}
+
+func TestUnreadWindowsMatchIndividualPages(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	var chats []*model.Chat
+	for i := range 40 {
+		id := fmt.Sprint(i)
+		chat := dm(t, s, "whatsapp", id, id)
+		chats = append(chats, chat)
+		chat.UnreadCount = i + 1
+		if i == 0 {
+			continue // manually marked unread with no messages
+		}
+		for j, at := range []int64{10, 20, 20, 20, 30} {
+			add(t, s, NewMessage{ID: fmt.Sprintf("%d-%d", i, j), ChatID: chat.ID, Timestamp: at, Text: id})
+		}
+	}
+	for _, limit := range []int{1, 3, 100} {
+		batch, err := s.UnreadMessages(ctx, chats, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, chat := range chats {
+			want, _, err := s.ListMessages(ctx, []string{chat.ID}, 0, min(chat.UnreadCount, limit))
+			if err != nil || !reflect.DeepEqual(batch[chat.ID], want) {
+				t.Fatalf("chat %s, limit %d: got %v, want %v, error %v", chat.ID, limit, batch[chat.ID], want, err)
+			}
+		}
+	}
 }
 
 func TestChatFiltersApplyBeforePaging(t *testing.T) {

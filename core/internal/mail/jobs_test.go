@@ -8,7 +8,7 @@ import (
 )
 
 func TestWebListBeforeWindowOpens(t *testing.T) {
-	for _, action := range []string{JobList, JobRecent} {
+	for _, action := range []string{JobList, JobRecent, JobSearch} {
 		t.Run(action, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var first string

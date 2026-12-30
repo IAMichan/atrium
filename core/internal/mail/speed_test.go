@@ -12,6 +12,38 @@ import (
 	"github.com/emersion/go-imap/v2"
 )
 
+func TestSearchKeepsTheConnectionBusyAcrossFolders(t *testing.T) {
+	p := startProvider(t, modern...)
+	for i := range 12 {
+		name := fmt.Sprintf("Folder %d", i)
+		if err := p.user.Create(name, nil); err != nil {
+			t.Fatal(err)
+		}
+		p.deliver(t, name, plainMail(me, "Other", "not a match"), imap.FlagSeen)
+	}
+	p.deliver(t, "Trash", plainMail(me, "Report", "last folder"), imap.FlagSeen)
+	s := open(t, t.TempDir())
+	if err := s.SetIndexing(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	m := p.add(t, s)
+	eventually(t, "waiting for mail", func() bool { return p.idleStarts.Load() > 0 })
+	stops := p.idleStops.Load()
+	start := time.Now()
+	q := Query{MailboxID: m.ID, Text: "subject:Report"}
+	if err := s.SearchServer(t.Context(), q); err != nil {
+		t.Fatal(err)
+	}
+	n := p.idleStops.Load() - stops
+	t.Logf("search in %s, left IDLE %d times", time.Since(start), n)
+	if n > 4 {
+		t.Errorf("kept returning to the inbox during the search")
+	}
+	if got := s.mustList(t, q); len(got) != 1 || got[0].Snippet != "last folder" {
+		t.Fatalf("results: %+v", got)
+	}
+}
+
 func TestServerSearchSkipsUnrelatedMail(t *testing.T) {
 	p := startProvider(t, modern...)
 	for i := range firstSync {

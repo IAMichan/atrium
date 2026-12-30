@@ -46,14 +46,34 @@ func queryInt(r *http.Request, key string) int {
 
 func (s *Server) listChats(_ http.ResponseWriter, r *http.Request) (any, error) {
 	q := r.URL.Query()
+	limit, perChat := queryInt(r, "limit"), queryInt(r, "messages_per_chat")
+	if perChat > 0 && (q.Get("filter") != "unread" || limit < 1 || limit > 40 || perChat > 100) {
+		return nil, badRequest("Use messages_per_chat with unread, at most 40 chats and 100 messages per chat")
+	}
 	chats, next, err := s.Store.ListChats(r.Context(), store.ChatFilter{
-		Filter: q.Get("filter"), Network: q.Get("network"), Limit: queryInt(r, "limit"), Cursor: q.Get("cursor"),
+		Filter: q.Get("filter"), Network: q.Get("network"), Limit: limit, Cursor: q.Get("cursor"),
 		AccountID: q.Get("account_id"), LabelID: q.Get("label_id"),
 	})
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]any{"chats": chats}
+	if perChat > 0 {
+		messages, err := s.Store.UnreadMessages(r.Context(), chats, perChat)
+		if err != nil {
+			return nil, err
+		}
+		type unreadChat struct {
+			*model.Chat
+			Messages []*model.Message `json:"messages"`
+		}
+		page := make([]unreadChat, len(chats))
+		for i, chat := range chats {
+			chat.LastMessage, chat.LastReaction = nil, nil
+			page[i] = unreadChat{chat, messages[chat.ID]}
+		}
+		out["chats"] = page
+	}
 	if next != "" {
 		out["next_cursor"] = next
 	}

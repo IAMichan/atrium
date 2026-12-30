@@ -106,7 +106,7 @@ func (d *db) related(ctx context.Context, m Message) ([]Message, error) {
 		}
 		ask = ask[n:]
 		// The + keeps SQLite on the indexes of the ids instead of that of the mailbox.
-		rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+` FROM messages x WHERE +x.mailbox_id = ? AND (x.thread IN (`+marks+`) OR x.message_id IN (`+marks+`)) LIMIT 500`, args...)
+		rows, err := d.r.QueryContext(ctx, `SELECT `+summaryCols+` FROM messages x WHERE +x.mailbox_id = ? AND (x.thread IN (`+marks+`) OR x.message_id IN (`+marks+`)) LIMIT 500`, args...)
 		if err != nil {
 			return nil, err
 		}
