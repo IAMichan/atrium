@@ -159,6 +159,8 @@ type ChatCapabilities struct {
 	Pin bool `json:"pin,omitempty"`
 	// Meeting is true when a link to a new online meeting can be made here.
 	Meeting bool `json:"meeting,omitempty"`
+	// CallLink is true when that link starts a call of the network itself, with sound only or with video.
+	CallLink bool `json:"call_link,omitempty"`
 	// Call and VideoCall say that Atrium itself can call here: the other person, or the group.
 	Call      bool `json:"call,omitempty"`
 	VideoCall bool `json:"video_call,omitempty"`
@@ -1329,6 +1331,9 @@ type Call struct {
 	CanAdd bool `json:"can_add,omitempty"`
 	// AddMembersOnly says that those have to be members of the group.
 	AddMembersOnly bool `json:"add_members_only,omitempty"`
+	// CanRaise says that the user can raise a hand, and Hand that it is up.
+	CanRaise bool `json:"can_raise,omitempty"`
+	Hand     bool `json:"hand,omitempty"`
 	// Silenced says that an admin of the group does not let the user speak.
 	Silenced bool `json:"silenced,omitempty"`
 }
@@ -1343,6 +1348,7 @@ type CallPerson struct {
 	State string `json:"state"`
 	Muted bool   `json:"muted,omitempty"`
 	Video bool   `json:"video,omitempty"`
+	Hand  bool   `json:"hand,omitempty"` // raised
 	// Rotation is like Call.PeerRotation.
 	Rotation int `json:"rotation,omitempty"`
 	// Stream is the number that the pictures of this person have. It is never 0 in a group call.

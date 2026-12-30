@@ -145,7 +145,7 @@ func (r *roster) set(ids []string, state map[string]string) {
 	}
 	for id, m := range r.known {
 		if !slices.Contains(kept, id) { // who comes back starts anew
-			m.person.Muted, m.person.Video, m.saw, m.camera, m.screen = false, false, false, false, false
+			m.person.Muted, m.person.Video, m.person.Hand, m.saw, m.camera, m.screen = false, false, false, false, false, false
 		}
 	}
 	r.now = kept

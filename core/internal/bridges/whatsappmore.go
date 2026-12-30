@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/purpshell/meowcaller"
 	whatsapp "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/mautrix-whatsapp/pkg/msgconv"
 	"go.mau.fi/mautrix-whatsapp/pkg/waid"
@@ -22,7 +23,8 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
-// This file has what WhatsApp can and the bridge library has no words for: pinned messages.
+// This file has what WhatsApp can and the bridge library has no words for: pinned messages and links
+// to a call.
 
 // pinUsual is how long a pin stays when the message about it does not say so. It is what the app of
 // WhatsApp suggests.
@@ -188,4 +190,26 @@ func (m *Manager) namesOf(wa *whatsapp.WhatsAppClient, jid types.JID) []types.JI
 		}
 	}
 	return []types.JID{jid}
+}
+
+// --- links to a call --------------------------------------------------------------------
+
+// linkCaller gives what makes links to a call for an account, when its network has them.
+func (m *Manager) linkCaller(ul *bridgev2.UserLogin) (*waCaller, bool) {
+	by, _ := m.callers.Load(AccountID(string(ul.Bridge.ID), ul.ID))
+	w, ok := by.(*waCaller)
+	return w, ok
+}
+
+func (m *Manager) linksCalls(ul *bridgev2.UserLogin) bool {
+	_, ok := m.linkCaller(ul)
+	return ok
+}
+
+func (w *waCaller) callLink(ctx context.Context, video bool) (string, error) {
+	link, err := w.out.CreateCallLink(ctx, meowcaller.CallLinkOptions{Video: video})
+	if err != nil {
+		return "", err
+	}
+	return link.URL, nil
 }

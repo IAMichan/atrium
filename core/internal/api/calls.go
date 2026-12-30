@@ -36,6 +36,8 @@ func callErr(err error) error {
 		return &apiError{http.StatusConflict, "call_elsewhere", "This call was already answered somewhere else"}
 	case errors.Is(err, calls.ErrNoAdding):
 		return badRequest("Nobody can be added to this call")
+	case errors.Is(err, calls.ErrNoHands):
+		return badRequest("Nobody can raise a hand in this call")
 	}
 	return err
 }
@@ -187,6 +189,7 @@ func (s *Server) setCall(w http.ResponseWriter, r *http.Request) (any, error) {
 		Muted  *bool `json:"muted"`
 		Camera *bool `json:"camera"`
 		Screen *bool `json:"screen"`
+		Hand   *bool `json:"hand"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -194,6 +197,11 @@ func (s *Server) setCall(w http.ResponseWriter, r *http.Request) (any, error) {
 	c, err := s.call(r)
 	if err != nil {
 		return nil, err
+	}
+	if in.Hand != nil {
+		if err = c.Raise(in.Client, *in.Hand); err != nil {
+			return nil, callErr(err)
+		}
 	}
 	return nil, callErr(c.Set(in.Client, in.Muted, in.Camera, in.Screen))
 }

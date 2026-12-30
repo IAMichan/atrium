@@ -43,6 +43,7 @@ var Catalogue = []Info{
 		c.ReplyPrivately, c.ViewOnce, c.GIFVideo = true, once, true
 		c.SetAdmins, c.InviteLink, c.JoinRequests = true, true, true
 		c.Pin = true
+		c.Meeting, c.CallLink = true, true
 	})},
 	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: with(cards, func(c *model.ChatCapabilities) { c.ViewOnce, c.ViewOncePlain, c.Spoilers = once, true, true })},
 	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) {

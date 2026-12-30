@@ -325,9 +325,10 @@ var moreGroupTools = []tool{
 	},
 	{
 		group: "Groups", name: "create_meeting", title: "Make a meeting link", level: LevelAsk,
-		help:   "Makes a Microsoft Teams meeting that can start right away and gives its link. Nobody gets it until you send it. To plan a meeting put the link in create_event.",
-		params: []param{accountID, need(text("subject", "The name of the meeting, at most 200 characters."))},
-		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject"),
+		help: "Makes a Microsoft Teams meeting, or a WhatsApp call that people join with a link, and gives the link. It can start right away. " +
+			"Nobody gets it until you send it. To plan a meeting put the link in create_event. Needs meeting in \"can\" of get_chat.",
+		params: []param{accountID, need(text("subject", "The name of the meeting, at most 200 characters. WhatsApp does not show it.")), yesNo("video", "Only for WhatsApp: a video call. Otherwise it is one with only sound.")},
+		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject", "video"),
 	},
 	{
 		group: "Messages", name: "list_pinned_messages", title: "List pinned messages", level: LevelRead, reads: true,

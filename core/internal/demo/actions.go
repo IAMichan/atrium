@@ -231,7 +231,14 @@ func (s *Sim) AnswerJoinRequest(ctx context.Context, ch *model.Chat, _ string, a
 	return s.notice(ctx, ch, "You added Robin Vos")
 }
 
-func (s *Sim) MakeMeeting(context.Context, string, string) (string, error) {
+func (s *Sim) MakeMeeting(_ context.Context, accountID, _ string, video bool) (string, error) {
+	if network(accountID) == "whatsapp" {
+		kind := "voice"
+		if video {
+			kind = "video"
+		}
+		return "https://call.whatsapp.example.com/" + kind + "/" + s.nextID(), nil
+	}
 	return "https://teams.example.com/meet/" + s.nextID(), nil
 }
 

@@ -255,6 +255,29 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+type handLine struct{ fakeLine }
+
+func (l *handLine) Raise(up bool) error { return l.say("hand", up) }
+
+func TestRaise(t *testing.T) {
+	_, alone, _ := open(model.Call{Outgoing: true, Client: app, CanRaise: true})
+	if err := alone.Raise(app, true); !errors.Is(err, ErrNoHands) {
+		t.Fatalf("a line that cannot do it: %v", err)
+	}
+	l := &handLine{}
+	c := NewBook(func(string, any) {}).Open(model.Call{Outgoing: true, Client: app}, func(*Call) Line { return l })
+	if err := c.Raise(app, true); !errors.Is(err, ErrNoHands) {
+		t.Fatalf("not in this call: %v", err)
+	}
+	c.Update(func(i *model.Call) { i.CanRaise = true })
+	if err := c.Raise("app-two-2", true); err == nil {
+		t.Fatal("another app could raise the hand")
+	}
+	if err := c.Raise(app, true); err != nil || !slices.Equal(l.said, []string{"hand true"}) {
+		t.Fatalf("%v %v", err, l.said)
+	}
+}
+
 // TestPicturesOfPeople checks that a new picture of one person does not throw away those of another.
 func TestPicturesOfPeople(t *testing.T) {
 	_, c, _ := open(model.Call{Outgoing: true, Client: app})

@@ -96,6 +96,9 @@ func (mx *localMX) chatCaps(ctx context.Context, portal *bridgev2.Portal) *model
 	c.SetAdmins, c.InviteLink = mx.groupTools(ul, portal, f)
 	c.JoinRequests = c.InviteLink
 	c.Pin = mx.waChat(ul, portal)
+	if mx.m.linksCalls(ul) {
+		c.Meeting, c.CallLink = true, true
+	}
 	if mx.m.canCall(ul, portal) {
 		c.Call, c.VideoCall = true, true
 	}

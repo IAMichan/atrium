@@ -37,9 +37,9 @@ export function callStatus(call: Call): string {
   return 'Call ended'
 }
 
-/** People in a group call: who shows something first, and who still has to pick up last. */
+/** People in a group call: a raised hand first, then who shows something, and who still has to pick up last. */
 export function inOrder(people: CallPerson[]): CallPerson[] {
-  const rank = (p: CallPerson): number => (p.state === 'ringing' ? 2 : p.video ? 0 : 1)
+  const rank = (p: CallPerson): number => (p.state === 'ringing' ? 3 : p.hand ? 0 : p.video ? 1 : 2)
   return [...people].sort((a, b) => rank(a) - rank(b))
 }
 
