@@ -107,6 +107,8 @@ All of this is for Microsoft, Gmail and IMAP mailboxes. A web mailbox has the fu
 - **Rules.** They work on new mail in the inbox, from top to bottom. While you write one you see which mail it would hit now. The log shows what they did, with undo. A rule never deletes for good.
 - **Formatting while you write.** The text of a mail is in the open source editor that Microsoft made for Outlook ([roosterjs](https://github.com/microsoft/roosterjs)): fonts, sizes, colors, lists, links, tables that you paste, and pictures between the text. Click a picture to make it larger or smaller, crop it, turn it or take it out. What you paste keeps its formatting; Ctrl+Shift+V pastes only the text. Your signature, and the mail that you answer or forward, look as they do in the mail itself. Pictures that the old mail gets from the internet stay empty while you write, so the sender does not see that you do, and go along when you send. In dark mode only you see the colors on a dark background. In Gmail on the web you write in its page. Mail of AI agents is text, because you approve the text.
 - **Signatures and templates.** One signature for each mailbox, above the old mail, with a logo or photo if you like. In the text of a mail the line `[image: name]` stands for the picture; take it out and the mail goes without. **Use the one from my sent mail** takes over the signature that Outlook or Gmail put under your mail before, with its formatting, links and pictures (it gets those from the internet once). **Edit signature** opens that one, or a plain one with **Edit with formatting**, in the same editor as your mail: change the text, fonts, colors and links, and make a picture smaller, crop it or put another one in its place. While you write you see it as people get it, and you can change it for that one mail. In an Outlook mailbox on the web it works the same: what you see goes out, in the place of the signature that Outlook puts there. Atrium takes yours from the mail you sent before; when it has none yet, the mail gets the one of Outlook, and **Show my signature here** looks for it. For mail of agents in a web mailbox the signature of Outlook or Gmail itself comes first, and that of Atrium is for when the page has none. An agent can take over the signature of a mail that you sent, there too. Type / at the start of a line for a template; `{first name}` and other fields fill themselves in.
+- **Drafts.** When you send, save or schedule a draft from a mailbox, Atrium moves the previous copy to
+  Trash. If that last step fails, check Drafts for the old copy. The send, save or schedule already succeeded.
 - **Files** of all mailboxes on one page.
 - **When you read:** a sign-in code with a copy button, the trackers that were blocked, a warning when something is odd about the sender or a link, and the rest of the conversation. Click the face of the sender (I) for everything from that person, also their chats, so that you can answer there instead. When a network does not know the address, Atrium asks once whether somebody with the same name is the same person. Click a name or address, also of the people in To and Cc, for a card of that person: a new mail from the mailbox you are reading in, your chats with them, their latest mail, all mail from them, or the address to copy. The guests of an event, the organiser of an invitation, earlier mails in the conversation and addresses in the text of a mail without formatting or a chat have it too. The other way around, the details of a chat show your mail with that person, when their address is known or you linked it.
 - **Copy from a mail.** Above a mail with a layout are the phone numbers, IBANs and IP addresses in it; a click copies one. In plain text they are links in the text itself, as in a chat. Newsletters, junk and mail that Atrium warns about do not have this line.
@@ -138,14 +140,33 @@ Planned mail goes out and rules work at any time.
 - Mailboxes of the cloud and of this computer show together: one inbox, search, Today and rules. A computer that
   does not show the chats of the cloud does not show its mailboxes.
 - **You need a connection.** Without the internet, or while the cloud is off or locked, that mail does not show.
-- **What stays:** web mailboxes, because they need the page in the app, and servers on your computer, in your own
+- **Outlook on the web** can switch to a Microsoft account in the cloud. Right-click the mailbox in the desktop app,
+  choose **Move to the Cloud…** and review the addresses. You can also drag it to the cloud in the map under
+  **Cloud and browser**. **Sign in and move** opens Microsoft in your browser.
+  Use the account shown, also when you started from a shared mailbox. Settings, groups and signatures saved in
+  Atrium go along. The cloud reads mail and folders again from Microsoft. The web page and its cookies stay local
+  and the app clears the unused session after the move. Bring back any snoozed mail first, since the page snoozes
+  conversations and IMAP snoozes individual messages. Finish replies and forwards on this computer and wait
+  for outgoing mail first. A reply started in the web mailbox refers to a conversation that IMAP cannot open
+  by the same identifier. A new draft without a link to another message can stay on this computer.
+  - The cloud checks IMAP access to each address and asks Microsoft for permission to send via Graph. No test
+    message goes out. Exchange checks **Send as** or **Send on behalf** when you send from a shared address.
+  - If you see **Waiting for the Cloud to confirm**, keep Atrium open on the computer where you started
+    the move. The cloud has the mailboxes, but Atrium still needs confirmation that it has started them.
+    Atrium retries automatically, including after a restart. Once the addresses appear in the cloud,
+    you can turn the computer off.
+  - If your organisation blocks IMAP, the Microsoft app or access from the cloud, the web mailboxes stay on the
+    computer. An administrator can tell you which connections are allowed.
+  - **Move your mailboxes to the Cloud** lists each Outlook account separately. Moving the rest leaves these alone.
+- **What stays:** Gmail in its own web page, Outlook on a private server, and servers on your computer, in your own
   network or without encryption, because the cloud only reaches mail servers on the internet.
 - **Sending** uses the port of the mailbox. Many hosting companies block port 465 on their servers; when it does not
   answer, Atrium uses port 587 of the same mail server, also encrypted, and the other way around.
 - **A new mailbox** goes to the cloud at once while the app shows the chats of there. Turn off **Put it in the Cloud**
   in the window to keep it on the computer. You sign in or type the password in the app. When the cloud does not take
   it, the mailbox works on the computer and Atrium says why.
-- **In the browser** you can add Gmail and IMAP mailboxes to the cloud with a password ([web.md](web.md#mail)).
+- **In the browser** you can add Gmail and IMAP mailboxes with a password and shared Microsoft mailboxes that
+  open with an account already in the cloud ([web.md](web.md#mail)).
 - There is no button to move one back. Remove it in the cloud and add it on the computer; its rules and planned
   mail are then gone.
 - Both sides need this version of Atrium or newer.

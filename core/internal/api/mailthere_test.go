@@ -72,8 +72,9 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 	}
 
 	type places struct {
-		Can  bool
-		Here []struct{ ID, Error string }
+		Can         bool
+		Destination string
+		Here        []struct{ ID, Error, Outlook string }
 	}
 	var p places
 	boxes := func() (list []mail.Mailbox) {
@@ -99,7 +100,7 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 	if list := boxes(); len(list) != 1+len(theirs) {
 		t.Errorf("%d mailboxes", len(list))
 	}
-	if code := call(t, here, "GET", "/v1/mail/place", nil, &p); code != 200 || !p.Can || len(p.Here) != 1 || p.Here[0].Error == "" {
+	if code := call(t, here, "GET", "/v1/mail/place", nil, &p); code != 200 || !p.Can || p.Destination == "" || len(p.Here) != 1 || p.Here[0].Error == "" || p.Here[0].Outlook != web.ID {
 		t.Errorf("%d %+v", code, p)
 	}
 	var moved struct {
@@ -152,7 +153,7 @@ func TestMailOfTheFollowedAtrium(t *testing.T) {
 // A browser adds a mailbox with a password to an always-on Atrium, and changes that password there.
 func TestBrowserAddsMailboxes(t *testing.T) {
 	keyring.MockInit()
-	_, on := mailOf(t, true, true)
+	cloud, on := mailOf(t, true, true)
 	there := httptest.NewServer(newDemo(t, nil, on).Remote())
 	t.Cleanup(there.Close)
 	add := func(ts *httptest.Server, provider, email string, more map[string]any) (int, mail.Mailbox) {
@@ -174,6 +175,19 @@ func TestBrowserAddsMailboxes(t *testing.T) {
 	}
 	if code = call(t, there, "PATCH", "/v1/mail/mailboxes/"+box.ID, map[string]string{"password": "ponmlkjihgfedcba"}, nil); code != 200 {
 		t.Errorf("a new password: %d", code)
+	}
+	owner, err := cloud.Add(t.Context(), mail.New{Provider: mail.ProviderMicrosoft, Email: "owner@org.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shared mail.Mailbox
+	body := map[string]string{"provider": mail.ProviderMicrosoft, "email": "team@org.example", "session_of": owner.ID}
+	if code := call(t, there, "POST", "/v1/mail/mailboxes", body, &shared); code != 200 || !shared.InCloud || shared.SessionOf != owner.ID {
+		t.Fatalf("shared mailbox: %d %+v", code, shared)
+	}
+	delete(body, "session_of")
+	if code := call(t, there, "POST", "/v1/mail/mailboxes", body, nil); code != http.StatusForbidden {
+		t.Fatalf("new Microsoft account without sign-in: %d", code)
 	}
 	// These need the app: the page of a provider, or a sign-in that comes back to the computer.
 	for _, provider := range []string{mail.ProviderOutlook, mail.ProviderMicrosoft} {

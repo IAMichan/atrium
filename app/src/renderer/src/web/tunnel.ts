@@ -236,10 +236,22 @@ export function bodyStream(used: (bytes: number) => void, cancelled: () => void)
 }
 
 const REACTION = /^\/v1\/messages\/[^/]+\/reactions(\/|$)/
+const MAIL_SEND = /^\/v1\/mail\/(?:(?:outbox|messages)\/[^/]+\/)?send(?:\?|$)/
+
+/** Once a send has left the browser, losing the answer does not tell us whether it went out. */
+function interruptedRequest(path: string, method: string, error: ApiError): ApiError {
+  if (method !== 'POST' || !MAIL_SEND.test(path)) return error
+  return new ApiError(
+    503,
+    'maybe_sent',
+    'This mail may have been sent already. Look in your sent mail before you send it again.',
+  )
+}
 
 /** Asking this again does no harm: it only reads, or the computer knows a message by its number. */
 export function repeatable(req: TunnelRequest, path = ''): boolean {
   if (req.method === 'GET') return true
+  if (MAIL_SEND.test(path)) return false
   // A reaction that is there already is not added again, and one that is gone stays gone.
   if (REACTION.test(path)) return true
   if (req.body instanceof FormData) return req.body.has('client_txn_id')
@@ -392,12 +404,12 @@ export class Tunnel {
         fail(req.signal?.reason)
       }
       const id = link.start({
-        lost: () => fail(new Lost()),
+        lost: () => fail(interruptedRequest(path, req.method, new Lost())),
         message: (kind, content) => {
           if (kind === RESPONSE || kind === SINGLE) {
             // A short answer fits in one message. Only its header is JSON.
             const end = kind === SINGLE ? content.indexOf(10) : content.length
-            if (end < 0) return fail(unreachable())
+            if (end < 0) return fail(interruptedRequest(path, req.method, unreachable()))
             const { status, headers, flow, deflate } = JSON.parse(
               text(content.subarray(0, end)),
             ) as {
@@ -436,7 +448,7 @@ export class Tunnel {
             finish()
             answer?.end()
           } else if (kind === CANCEL) {
-            fail(unreachable())
+            fail(interruptedRequest(path, req.method, unreachable()))
           }
         },
       })

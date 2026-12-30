@@ -154,6 +154,10 @@ func (s *Service) Release(ctx context.Context, id string, to Taker) error {
 			return err
 		}
 	}
+	return s.releaseGroup(ctx, group, to)
+}
+
+func (s *Service) releaseGroup(ctx context.Context, group []Mailbox, to Taker) error {
 	s.mu.Lock()
 	for _, m := range group {
 		if s.moving[m.ID] {
@@ -173,12 +177,17 @@ func (s *Service) Release(ctx context.Context, id string, to Taker) error {
 		s.mu.Unlock()
 		s.nudge()
 	}()
+	if group[0].Kind == KindWeb && s.jobs.writingMail(group) {
+		return invalid("Wait for Outlook to finish sending mail or saving drafts before moving these mailboxes")
+	}
 	for _, m := range group {
 		s.stopWorker(m.ID)
 	}
-	if err = s.release(ctx, group, to); err != nil {
+	if err := s.release(ctx, group, to); err != nil {
 		for _, m := range group {
-			s.startWorker(m)
+			if m.Kind != KindWeb {
+				s.startWorker(m)
+			}
 			s.publishMailbox(m.ID)
 		}
 		return err
@@ -236,7 +245,7 @@ func (s *Service) release(ctx context.Context, group []Mailbox, to Taker) error 
 		if err != nil {
 			return err
 		}
-		if m.SessionOf != "" {
+		if m.SessionOf != "" || m.Kind == KindWeb {
 			continue
 		}
 		if b.Boxes[i].Secret, err = s.secrets.Get(m.ID, now.SecretIn); isMissingSecret(err) {
@@ -255,6 +264,11 @@ func (s *Service) release(ctx context.Context, group []Mailbox, to Taker) error 
 	if err = s.db.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO departed (id, host, at) VALUES (?, ?, ?)`, group[0].ID, to.Host(), time.Now().UnixMilli()); err != nil {
 			return err
+		}
+		if group[0].Kind == KindWeb {
+			if err := checkOutlookSource(ctx, tx, group); err != nil {
+				return err
+			}
 		}
 		for _, m := range group {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM mailboxes WHERE id = ?`, m.ID); err != nil {
@@ -287,13 +301,18 @@ func (s *Service) startThere(ctx context.Context, id string, to Taker) error {
 	return errors.Join(err, dbErr)
 }
 
-// FinishMoves says the last word again about what left to this Atrium and got no answer.
-func (s *Service) FinishMoves(ctx context.Context, to Taker) error {
+// FinishMoves repeats the last step and returns the groups that no longer need a retry.
+func (s *Service) FinishMoves(ctx context.Context, to Taker) ([]string, error) {
 	ids, err := s.waiting(ctx, `SELECT id FROM departed WHERE host = ?`, to.Host())
+	var done []string
 	for _, id := range ids {
-		err = errors.Join(err, s.startThere(ctx, id, to))
+		if e := s.startThere(ctx, id, to); e != nil {
+			err = errors.Join(err, e)
+		} else {
+			done = append(done, id)
+		}
 	}
-	return err
+	return done, err
 }
 
 func (s *Service) waiting(ctx context.Context, query string, args ...any) ([]string, error) {

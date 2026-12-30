@@ -298,7 +298,10 @@ func (s *Server) addMailbox(w http.ResponseWriter, r *http.Request) (any, error)
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if isRemote(r) && in.Provider != mail.ProviderGmail && in.Provider != mail.ProviderIMAP {
+	// Shared mailboxes can use a Microsoft account already connected on the server.
+	// Add verifies the owner and checks access to the shared address through IMAP.
+	shared := s.AlwaysOn && in.Provider == mail.ProviderMicrosoft && in.SessionOf != "" && in.Password == "" && in.Username == ""
+	if isRemote(r) && !shared && in.Provider != mail.ProviderGmail && in.Provider != mail.ProviderIMAP {
 		return nil, &apiError{http.StatusForbidden, "only_on_computer", "You can only add this kind of mailbox in the Atrium app on your computer"}
 	}
 	return s.Mail.Add(r.Context(), in)

@@ -16,7 +16,7 @@ var asked = map[string]bool{}
 
 func init() {
 	for _, name := range []string{
-		"Mailboxes", "Update", "Remove", "Drop", "Reconnect", "Add", "Arrange", "RenewSignIn", "HoldBoxes", "StartBoxes",
+		"Mailboxes", "Update", "Remove", "Drop", "Reconnect", "Add", "Arrange", "RenewSignIn", "HoldBoxes", "HoldOutlook", "StartBoxes",
 		"Folders", "NewFolder", "RenameFolder", "CheckRemoval", "RemoveFolder",
 		"List", "Refresh", "Older", "SearchServers", "Files", "Overview", "Newsletters", "Snoozed", "FollowUps", "Outbox", "RuleLog",
 		"Get", "File", "EditHTML", "Glance", "Insight", "Invite", "AnswerInvite", "Conversation", "Leave", "PlanLeave", "Opened", "Junk",

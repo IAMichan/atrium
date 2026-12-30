@@ -233,15 +233,18 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 /** Sends a draft, after the time to take it back. The composer closes at once. */
 export function sendMail(id: string): void {
+  if (draftOf(id)?.state !== 'writing') return
   const s = useStore.getState()
   const wait = s.prefs.undoSend * 1000
   useStore.setState((x) => ({ mail: { ...x.mail, composing: null } }))
   if (wait === 0) return void deliver(id)
   s.patchDraft(id, { state: 'held', sendAt: Date.now() + wait, problem: undefined })
-  timers.set(
-    id,
-    setTimeout(() => void deliver(id), wait),
-  )
+  const timer = setTimeout(() => {
+    if (timers.get(id) !== timer) return
+    timers.delete(id)
+    if (draftOf(id)?.state === 'held') void deliver(id)
+  }, wait)
+  timers.set(id, timer)
   s.showToast(`Sending in ${s.prefs.undoSend} seconds`, { undo: () => takeBack(id) })
 }
 
@@ -262,7 +265,6 @@ const maybeSent = (error: unknown): boolean =>
 async function deliver(id: string): Promise<void> {
   const s = useStore.getState()
   const d = draftOf(id)
-  timers.delete(id)
   if (!d || d.state === 'sending') return
   s.patchDraft(id, { state: 'sending', sendAt: undefined, problem: undefined })
   try {
@@ -281,9 +283,9 @@ async function deliver(id: string): Promise<void> {
     })
     return
   }
-  forgetOld(d)
   s.dropDraft(id)
   s.showToast('Sent', { tone: 'done' })
+  void forgetOld(d, 'Sent. The old draft may still be in Drafts.')
 }
 
 /**
@@ -340,12 +342,16 @@ async function deliverWebDraft(id: string, version: string): Promise<void> {
   s.showToast('Sent', { tone: 'done' })
 }
 
-/** The draft on the server that was sent or saved anew goes to the trash. */
-function forgetOld(d: MailDraft): void {
+/** A failed cleanup must never turn a confirmed send into a request to try again. */
+async function forgetOld(d: MailDraft, warning: string): Promise<void> {
   if (!d.replaces) return
-  getClient()
-    .mail.move([d.replaces], { role: 'trash' })
-    .catch(() => undefined)
+  const notice = useStore.getState().toast
+  try {
+    await getClient().mail.move([d.replaces], { role: 'trash' })
+  } catch {
+    const s = useStore.getState()
+    s.showToast(warning, { tone: 'error', undo: s.toast === notice ? notice?.undo : undefined })
+  }
 }
 
 /** Puts a draft in the drafts folder of its mailbox, where other mail programs see it too. */
@@ -354,9 +360,9 @@ export async function saveToServer(id: string): Promise<void> {
   const d = draftOf(id)
   if (!d) return
   await getClient().mail.saveDraft(await outgoing(d))
-  forgetOld(d)
   s.dropDraft(id)
   s.showToast('Saved in your drafts', { tone: 'done' })
+  void forgetOld(d, 'Saved. The old draft may still be in Drafts.')
 }
 
 const plannedPart = (p: PlannedMail): NonNullable<MailDraft['planned']> => ({
@@ -420,7 +426,7 @@ export async function planMail(id: string, at: number): Promise<void> {
           (e: unknown) => s.showToast(errorMessage(e), { tone: 'error' }),
         ),
   })
-  forgetOld(d)
+  void forgetOld(d, 'Scheduled. The old draft may still be in Drafts.')
 }
 
 /** Drafts of prepared mail that are being saved now. */

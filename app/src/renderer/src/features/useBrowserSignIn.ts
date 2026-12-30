@@ -18,8 +18,10 @@ export function useBrowserSignIn<Ask, State extends { state: string; error?: str
 ) {
   const [waiting, setWaiting] = useState(false)
   const current = useRef<string | null>(null)
+  const attempt = useRef(0)
 
   const stop = useCallback((): void => {
+    attempt.current++
     const id = current.current
     current.current = null
     setWaiting(false)
@@ -29,7 +31,13 @@ export function useBrowserSignIn<Ask, State extends { state: string; error?: str
 
   const signIn = useCallback(
     async (ask: Ask): Promise<State | null> => {
+      const started = ++attempt.current
       const { id, url } = await calls.start(ask)
+      // The dialog may have been closed while the core was starting the sign-in.
+      if (started !== attempt.current) {
+        void calls.cancel(id).catch(() => undefined)
+        return null
+      }
       current.current = id
       setWaiting(true)
       window.open(url, '_blank', 'noopener')
@@ -38,6 +46,7 @@ export function useBrowserSignIn<Ask, State extends { state: string; error?: str
           await new Promise((resolve) => setTimeout(resolve, LOOK_MS))
           if (current.current !== id) return null
           const now = await calls.look(id)
+          if (current.current !== id) return null
           if (now.state === 'failed') throw new Error(td(now.error ?? 'That did not work'))
           if (now.state === 'done') return now
         }

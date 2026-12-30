@@ -537,6 +537,35 @@ describe('mail events', () => {
     event('mail.removed', { id: 'b1' })
     expect(get().mail).toMatchObject({ boxes: [], view: { mailbox: null }, messages: {} })
   })
+
+  it.each(['event', 'reload'])(
+    'drops old Outlook folders when the cloud copy arrives by %s',
+    async (way) => {
+      event('mail.mailbox', box('w1', { kind: 'web', provider: 'outlook', state: 'web' }))
+      const old = mail(4, { id: 'web:w1:thread', mailbox_id: 'w1', web: true })
+      let answer!: () => void
+      api.list.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ messages: [old], more: false })
+          }),
+      )
+      get().openMail({ mailbox: 'w1', folder: 'Work' })
+      const key = get().mail.showing
+      const cloud = box('w1', { provider: 'microsoft', in_cloud: true })
+      if (way === 'event') event('mail.mailbox', cloud)
+      else {
+        api.mailboxes.mockResolvedValueOnce([box('b1'), cloud])
+        await get().loadMail()
+      }
+      answer()
+      await Promise.resolve()
+      expect(get().mail.view.mailbox).toBeNull()
+      expect(get().mail.boxes).toContainEqual(cloud)
+      expect(get().mail.messages[old.id]).toBeUndefined()
+      expect(get().mail.lists[key]).toBeUndefined()
+    },
+  )
 })
 
 describe('web mailboxes', () => {

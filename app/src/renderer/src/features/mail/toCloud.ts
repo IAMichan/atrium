@@ -6,8 +6,19 @@ import { useStore } from '@/store'
 import { useSyncStatus } from '../sync/syncState'
 
 /** Whether this mailbox is one that could go. The core knows the rest, such as a server at home. */
-export const canGoToCloud = (box: Pick<Mailbox, 'kind' | 'in_cloud'>): boolean =>
-  box.kind === 'imap' && !box.in_cloud
+export const canGoToCloud = (box: Pick<Mailbox, 'kind' | 'in_cloud' | 'provider'>): boolean =>
+  !box.in_cloud &&
+  (box.kind === 'imap' || box.provider === 'outlook' || box.provider === 'outlook-live')
+
+/** A web mailbox cannot move directly. Outlook can switch through the sign-in dialog. */
+export function canMoveFromMap(
+  box: Pick<Mailbox, 'kind' | 'in_cloud' | 'provider'>,
+  place: MailPlaces['here'][number] | undefined,
+  destination?: string,
+): boolean {
+  if (!canGoToCloud(box)) return false
+  return box.kind === 'web' ? !!place?.outlook && !!destination : !place?.error
+}
 
 /** The app shows the chats of another Atrium, so its mailboxes can go there. Only the app moves them. */
 export function useFollows(): boolean {
