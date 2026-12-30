@@ -504,13 +504,17 @@ export function FileLine({
           </span>
           <span className="truncate">
             {from && (
-              <>
+              <span className="files-from">
                 <bdi>{from}</bdi> ·{' '}
-              </>
+              </span>
             )}
-            {state && <>{td(state)} · </>}
-            {a.size !== undefined && `${formatFileSize(a.size)} · `}
-            {day.format(message.timestamp)}
+            {[state && td(state), a.size !== undefined && formatFileSize(a.size)]
+              .filter(Boolean)
+              .join(' · ')}
+            <span className="files-day">
+              {(state || a.size !== undefined) && ' · '}
+              {day.format(message.timestamp)}
+            </span>
           </span>
         </span>
       </button>

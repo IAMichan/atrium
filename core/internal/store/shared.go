@@ -41,6 +41,14 @@ type SharedQuery struct {
 // Shared lists the messages with photos and videos, files or links, newest first, over all chats or
 // those asked for. A message with several photos comes once, with all of them.
 func (s *Store) Shared(ctx context.Context, q SharedQuery) (msgs []*model.Message, next string, err error) {
+	page, err := s.sharedPage(q)
+	if err != nil {
+		return nil, "", err
+	}
+	return s.messagePage(ctx, page)
+}
+
+func (s *Store) sharedPage(q SharedQuery) (messagePage, error) {
 	if q.Limit <= 0 {
 		q.Limit = 60
 	}
@@ -77,7 +85,7 @@ func (s *Store) Shared(ctx context.Context, q SharedQuery) (msgs []*model.Messag
 			add(`m.kind NOT IN ('system', 'notice')`)
 		}
 	default:
-		return nil, "", fmt.Errorf("there is no kind %q", q.Kind)
+		return messagePage{}, fmt.Errorf("there is no kind %q", q.Kind)
 	}
 	if len(q.Networks) > 0 {
 		add("c.network IN ("+placeholders(len(q.Networks))+")", anySlice(q.Networks)...)
@@ -92,7 +100,7 @@ func (s *Store) Shared(ctx context.Context, q SharedQuery) (msgs []*model.Messag
 			page.index = "messages_addresses"
 		}
 	}
-	return s.messagePage(ctx, page)
+	return page, nil
 }
 
 // SentStickers lists the stickers that the user sent with an account and that are here, the last one
@@ -133,7 +141,8 @@ type messagePage struct {
 	limit   int
 }
 
-func (s *Store) messagePage(ctx context.Context, q messagePage) (msgs []*model.Message, next string, err error) {
+// query is what comes after the columns of a SELECT.
+func (q messagePage) query() (from, conds string, args []any, err error) {
 	where, args := q.where, q.args
 	add := func(cond string, vals ...any) {
 		where = append(where, cond)
@@ -163,18 +172,25 @@ func (s *Store) messagePage(ctx context.Context, q messagePage) (msgs []*model.M
 		at, err1 := strconv.ParseInt(ts, 10, 64)
 		id, err2 := strconv.ParseInt(row, 10, 64)
 		if !ok || err1 != nil || err2 != nil {
-			return nil, "", errors.New("that is not a place to go on from")
+			return "", "", nil, errors.New("that is not a place to go on from")
 		}
 		add("(m.ts, m.rowid) < (?, ?)", at, id)
 	}
 	// Left to itself SQLite reads all messages of every chat and sorts them. These indexes have only
 	// what is asked for, newest first; CROSS JOIN keeps them first.
-	from := `messages m JOIN`
+	from = ` FROM messages m JOIN`
 	if q.index != "" {
-		from = `messages m INDEXED BY ` + q.index + ` CROSS JOIN`
+		from = ` FROM messages m INDEXED BY ` + q.index + ` CROSS JOIN`
 	}
-	rows, err := s.r.QueryContext(ctx, `SELECT m.rowid, m.ts FROM `+from+` chats c ON c.id = m.chat_id`+joins+
-		` WHERE `+strings.Join(where, " AND ")+` ORDER BY m.ts DESC, m.rowid DESC LIMIT ?`, append(args, q.limit+1)...)
+	return from + ` chats c ON c.id = m.chat_id` + joins, ` WHERE ` + strings.Join(where, " AND "), args, nil
+}
+
+func (s *Store) messagePage(ctx context.Context, q messagePage) (msgs []*model.Message, next string, err error) {
+	from, where, args, err := q.query()
+	if err != nil {
+		return nil, "", err
+	}
+	rows, err := s.r.QueryContext(ctx, `SELECT m.rowid, m.ts`+from+where+` ORDER BY m.ts DESC, m.rowid DESC LIMIT ?`, append(args, q.limit+1)...)
 	if err != nil {
 		return nil, "", err
 	}
@@ -201,4 +217,31 @@ func (s *Store) messagePage(ctx context.Context, q messagePage) (msgs []*model.M
 	}
 	msgs, err = s.queryMessages(ctx, msgSelect+` WHERE m.rowid IN (`+placeholders(len(ids))+`) ORDER BY m.ts DESC, m.rowid DESC`, ids...)
 	return msgs, next, err
+}
+
+// SharedCounts is how many photos and videos, files and links there are. A message counts once.
+type SharedCounts struct {
+	Media int `json:"media"`
+	Files int `json:"files"`
+	Links int `json:"links"`
+}
+
+// CountShared counts what Shared would list for the same question, of every kind.
+func (s *Store) CountShared(ctx context.Context, q SharedQuery) (SharedCounts, error) {
+	var out SharedCounts
+	for kind, n := range map[string]*int{SharedMedia: &out.Media, SharedFiles: &out.Files, SharedLinks: &out.Links} {
+		q.Kind = kind
+		page, err := s.sharedPage(q)
+		if err != nil {
+			return out, err
+		}
+		from, where, args, err := page.query()
+		if err != nil {
+			return out, err
+		}
+		if err = s.r.QueryRowContext(ctx, `SELECT COUNT(*)`+from+where, args...).Scan(n); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }

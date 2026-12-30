@@ -396,6 +396,8 @@ Search reads filters from `q`: `from:sanne`, `in:whatsapp`, `has:photo` (also `v
 
 `GET /v1/shared` lists what was shared in all chats, newest first: `kind` is `media`, `files` or `links`, with `q` (words in the name of the file, the text, the person or the chat), `network`, `account_id`, `chat_ids` (at most 20, comma separated), `limit` (default 60, at most 200) and `cursor`. The answer is `{messages, next_cursor}`; `next_cursor` is empty at the end. A file that is not here yet is in it, with its `state`. With `chat_ids` it lists those chats only, also a hidden one: `q` then does not look at the name of the chat, and `links` also has messages with a link preview. An address without `https://`, such as `example.com`, is a link too, as for `has:link`.
 
+`GET /v1/shared/counts` takes the same `q`, `network`, `account_id` and `chat_ids`, and tells how many messages there are of each kind: `{media, files, links}`.
+
 ### Calls
 
 Voice and video calls where `capabilities.call` and `capabilities.video_call` of the chat are `true`: direct chats and groups on WhatsApp and Telegram.

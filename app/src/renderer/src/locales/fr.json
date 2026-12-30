@@ -6114,5 +6114,8 @@
   "It is in more than one place. As long as one of them gives it, it still shows on your phones and in your browsers.": "Il se trouve à plusieurs endroits. Tant que l’un d’eux le transmet, il s’affiche encore sur vos téléphones et dans vos navigateurs.",
   "Keep it off": "Ne pas montrer",
   "Only what comes from {0}": "Seulement ce qui vient de {0}",
-  "The rest keeps showing.": "Le reste reste visible."
+  "The rest keeps showing.": "Le reste reste visible.",
+  "Caption": "Légende",
+  "Sent by": "Envoyé par",
+  "Date": "Date"
 }
