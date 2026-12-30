@@ -345,6 +345,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A new version now shows as a button at the bottom of the side bar, in the app and in the browser, instead of on a card over your chats. On a phone and with a split screen the card stays.
 - AI agents can read unread messages from up to 40 chats in one request. Looking up people and listing mail with attachments also takes less work. Simultaneous searches for the same mail in a web mailbox can share the result, and IMAP searches make fewer trips back to the inbox between folders.
 - AI agents can get message details, planned mail, mail rules, templates and calendar events faster. They can also find chats by account or label without going through every page of chats ([docs/ai-agents.md](docs/ai-agents.md)).
 - **Also search on the server** and AI agents' mail searches are faster, especially with many IMAP folders. Outlook on the web no longer mixes unrelated inbox messages into a short list of search results ([docs/mail.md](docs/mail.md#search)).

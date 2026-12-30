@@ -749,6 +749,13 @@
   color: var(--on-accent);
 }
 
+.rail-new > .spinner {
+  width: 16px;
+  height: 16px;
+  border-color: color-mix(in srgb, var(--on-accent) 35%, transparent);
+  border-top-color: var(--on-accent);
+}
+
 .rail-btn:hover .rail-new {
   background: var(--accent-hover);
 }

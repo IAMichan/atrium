@@ -1,59 +1,21 @@
 import { useEffect, useState } from 'react'
 import { AppLogo } from '@/components/AppLogo'
 import { Toast, Toasts } from '@/components/Toast'
-import { useUpdate } from '@/hooks/useUpdate'
-import { REPO_URL } from '@/lib/app'
-import { formatBuild } from '@/lib/time'
-import { noticeVersion, releaseUrl } from '@/lib/update'
+import { useWaitingUpdate } from '@/hooks/useWaitingUpdate'
 import { isWebVersion } from '@/lib/web'
-import { reloadPage, useWebUpdate } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import { isInstalled } from '@/web/installed'
 import { newAddress, startMove, takeArrival } from '@/web/move'
 import { pushOn } from '@/web/push'
 
-/** A small card when a new version waits. It never takes focus and can be put away. */
-export const UpdateNotice = isWebVersion ? WebUpdateNotice : AppUpdateNotice
-
-function AppUpdateNotice() {
-  const state = useUpdate()
-  const version = noticeVersion(state)
-  const ready = state?.status === 'ready'
-  return (
-    <Notice
-      id={version}
-      title={ready ? 'A new version is ready' : 'There is a new version of Atrium'}
-      detail={`Version ${version}`}
-      news={releaseUrl(version ?? '')}
-      action={ready ? 'Restart to update' : 'Download'}
-      run={() =>
-        void (ready ? window.atrium?.installUpdate() : window.atrium?.openUpdateDownload())?.catch(
-          () => undefined,
-        )
-      }
-    />
-  )
-}
-
-/** The same for the browser version, which only has to start again. */
-function WebUpdateNotice() {
-  const next = useWebUpdate((s) => (s.quiet ? null : s.next))
-  const [busy, setBusy] = useState(false)
-  if (!next) return <AddressNotice />
-  return (
-    <Notice
-      id={next.id}
-      title="There is a new version of Atrium"
-      detail={`Version of ${formatBuild(next.at)}`}
-      news={`${REPO_URL}/releases`}
-      action="Update now"
-      busy={busy}
-      run={() => {
-        setBusy(true)
-        void reloadPage()
-      }}
-    />
-  )
+/**
+ * A small card when a new version waits, where there is no side bar with a button for it
+ * (Rail.tsx), such as on a phone. It never takes focus and can be put away.
+ */
+export function UpdateNotice({ inRail }: { inRail: boolean }) {
+  const update = useWaitingUpdate()
+  if (update && !inRail) return <Notice {...update} />
+  return isWebVersion ? <AddressNotice /> : null
 }
 
 /** What to say about the address of this page: that there is a new one, or what is left to do there. */

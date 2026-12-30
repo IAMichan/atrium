@@ -6,6 +6,7 @@ import { AppLogo } from '@/components/AppLogo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useHere } from '@/hooks/useHere'
+import { usePhone } from '@/hooks/useNarrow'
 import { useReadNotifications } from '@/hooks/useReadNotifications'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
@@ -65,6 +66,10 @@ export function App() {
   const split = useSplit(isSplit)
   // Such as adding an account, which the page of the window does itself.
   const over = useStore((s) => s.coreStatus === 'failed' || isOver(s.view))
+  const phone = usePhone()
+  // Whether this page itself shows the side bar: beside each other, the pages have their own.
+  const inRail =
+    !phone && status !== 'failed' && (status !== 'connecting' || loaded) && (!split || over)
   const mailDialog = useStore((s) => !!s.dialog?.type.startsWith('mail-'))
   const calendarDialog = useStore((s) => !!s.dialog?.type.startsWith('calendar-'))
   const calls = useCalls(
@@ -97,7 +102,7 @@ export function App() {
             <EventAlerts />
           </ErrorBoundary>
           <ErrorBoundary>
-            <UpdateNotice />
+            <UpdateNotice inRail={inRail} />
           </ErrorBoundary>
           <ErrorBoundary>
             <AgentRequests />
