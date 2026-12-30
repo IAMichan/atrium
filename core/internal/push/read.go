@@ -23,10 +23,15 @@ func (s *Service) Read(chatID string) {
 	s.dropUnread(chatID)
 	if order := s.told[chatID]; order != 0 {
 		delete(s.told, chatID)
-		s.cleared = append(s.cleared, order)
-		s.cleared = s.cleared[max(0, len(s.cleared)-64):]
+		s.clears(order)
 		s.queue(chatID).read = order
 	}
+}
+
+// clears remembers what can go with the next notification, in a browser that takes no Read. With mu held.
+func (s *Service) clears(batch int64) {
+	s.cleared = append(s.cleared, batch)
+	s.cleared = s.cleared[max(0, len(s.cleared)-64):]
 }
 
 // dropUnread drops pending messages but keeps calls that are still ringing. With mu held.
@@ -55,22 +60,26 @@ func (s *Service) tellRead(chatID string, order int64) {
 type toldMail struct {
 	topic string
 	ids   []string // the unread ones that it was about
+	batch int64
 }
 
 // maxToldMails is how many of those are remembered.
 const maxToldMails = 100
 
 // tellsMail remembers a notification of mail, so that it can go once all of it was read. It takes the
-// place of the one before with the same topic, as on the screen.
-func (s *Service) tellsMail(topic string, ids []string) {
+// place of the one before with the same topic, as on the screen. It gives its batch, or 0 when it stays.
+func (s *Service) tellsMail(topic string, ids []string) (batch int64) {
 	s.mu.Lock()
 	s.mails = slices.DeleteFunc(s.mails, func(m *toldMail) bool { return m.topic == topic })
 	if len(ids) > 0 && s.Unread != nil {
-		s.mails = append(s.mails, &toldMail{topic, ids})
+		s.order++
+		batch = s.order
+		s.mails = append(s.mails, &toldMail{topic, ids, batch})
 		s.mails = s.mails[max(0, len(s.mails)-maxToldMails):]
 	}
 	s.mu.Unlock()
 	s.MailChanged() // it can have been read just before this
+	return batch
 }
 
 // MailChanged hears that mail may have been read, moved or removed (mail.OnChange). It is called often,
@@ -122,6 +131,7 @@ func (s *Service) tellMailRead() {
 		at := slices.Index(s.mails, m) // a newer one can have taken its place
 		if at >= 0 {
 			s.mails = slices.Delete(s.mails, at, at+1)
+			s.clears(m.batch)
 		}
 		s.mu.Unlock()
 		if at < 0 {

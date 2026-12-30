@@ -124,11 +124,47 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => {
   return x.length === b.length && x.every((v, i) => v === b[i])
 }
 
+/** What the person chose in this browser. It is there as long as they want notifications. */
+const WISH = 'atrium.web.push'
+
+/** `told` is the address that an Atrium has for it. */
+type Wish = PushWish & { told: string }
+
+function wish(): Wish | null {
+  try {
+    return JSON.parse(localStorage.getItem(WISH) ?? 'null') as Wish | null
+  } catch {
+    return null
+  }
+}
+
+/** An Atrium without mail or calendars says null about those: what was chosen before stays. */
+function remember(told: string, { preview, mail, events }: PushWish): void {
+  const old = wish()
+  const now: Wish = {
+    told,
+    preview,
+    mail: mail ?? old?.mail ?? null,
+    events: events ?? old?.events ?? null,
+  }
+  try {
+    localStorage.setItem(WISH, JSON.stringify(now))
+  } catch {
+    // No room. Notifications work, but do not come back by themselves.
+  }
+}
+
 /** Turns it on, or changes it. Has to follow a click: the browser asks the person. */
 export async function pushOn(want: PushWish): Promise<void> {
+  if (!loadSession()) throw new Error('Sign in again first')
+  if (!(await allowed())) throw new Error('The browser does not allow notifications for Atrium')
+  await subscribe(want)
+}
+
+/** Makes an address for this Atrium, when there is none yet, and tells it. */
+async function subscribe(want: PushWish): Promise<void> {
   const session = loadSession()
   if (!session) throw new Error('Sign in again first')
-  if (!(await allowed())) throw new Error('The browser does not allow notifications for Atrium')
   const key = bytesOf(await getClient().pushKey())
   const { pushManager } = await inTime(navigator.serviceWorker.ready)
   let sub = await inTime(pushManager.getSubscription())
@@ -139,6 +175,7 @@ export async function pushOn(want: PushWish): Promise<void> {
   }
   sub ??= await inTime(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }))
   await tell(sub, session.deviceId, want)
+  remember(sub.endpoint, want)
 }
 
 const tell = (
@@ -169,19 +206,43 @@ const before = (): number => calendarLookOf(useStore.getState().prefs).alert
 async function followChanges(): Promise<void> {
   const session = loadSession()
   const sub = await subscription()
-  if (!session || !sub) return
+  if (!session) return
+  if (!sub) return comeBack(null)
   const state = await getClient().pushDevice(sub.endpoint)
   const { on, preview, lang, reads, mail = false, events = false } = state
+  if (!on) return comeBack(sub)
+  remember(sub.endpoint, {
+    preview,
+    mail: state.has_mail ? mail : null,
+    events: state.has_events ? events : null,
+  })
   // An older Atrium knows no languages and tells none.
   const other = lang !== undefined && (lang || 'en') !== uiLanguage
   const moved = events && (state.before !== before() || state.zone !== ownZone())
-  if (on && (other || moved || reads === false))
+  if (other || moved || reads === false)
     await tell(sub, session.deviceId, { preview, mail, events })
+}
+
+/**
+ * Turns notifications on again that stopped without anybody asking for it: the browser lost its address,
+ * or made it for another Atrium than the one that is open now, such as before the chats went to the Cloud.
+ */
+async function comeBack(sub: PushSubscription | null): Promise<void> {
+  const want = wish()
+  if (!want || pushSupport() !== 'ok' || Notification.permission !== 'granted') return
+  // This Atrium had the address and no longer uses it: they were turned off there, for every browser.
+  if (sub?.endpoint === want.told) {
+    const key = bytesOf(await getClient().pushKey())
+    if (sameKey(sub.options.applicationServerKey, key)) return localStorage.removeItem(WISH)
+  }
+  // Turned off in the settings while this was asked.
+  if (wish()) await subscribe(want)
 }
 
 /** Turns it off here, and says so to the computer when that can be reached. */
 export async function pushOff(): Promise<void> {
   try {
+    localStorage.removeItem(WISH) // first, or the next start turns it on again
     const sub = await subscription()
     if (!sub) return
     // The address stops working first: then nothing comes any more, whatever happens after it.

@@ -307,6 +307,9 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
 
 - The Atrium you are connected to sends them, so that one has to be on. With an always-on Atrium or
   Atrium in the cloud your computers can be off.
+- A browser can lose its address for notifications, and that address belongs to one Atrium. When it is gone, or when you
+  opened another Atrium, they turn on again by themselves as soon as you open Atrium in that browser, with what you chose
+  before. Until then nothing comes. What you turned off yourself stays off.
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. Atrium starts sending notifications of messages and calls right
   away. Even if you read a message at once on another screen, a notification can already be on its way.
