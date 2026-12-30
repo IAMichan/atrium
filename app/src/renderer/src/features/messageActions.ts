@@ -20,6 +20,7 @@ import { useStore } from '@/store'
 import { conversationByKey } from '@/store/selectors'
 import { quickT3 } from './t3Actions'
 import { isLottie } from './thread-parts/fileType'
+import { copySecretOf, isSecret } from './secrets'
 import { isViewOnce } from './thread-parts/ViewOnce'
 
 export const isSettled = (m: Message): boolean => m.status !== 'pending' && m.status !== 'failed'
@@ -57,7 +58,8 @@ export function allows(
   // A call is no message on the network, so there is nothing to answer or take back.
   if (m.call && !['bookmark', 'remind'].includes(action)) return false
   const me = m.sender.is_me
-  const once = isViewOnce(m)
+  const secret = isSecret(m)
+  const once = isViewOnce(m) || secret
   const hasText = m.text !== '' && !once
   switch (action) {
     case 'react':
@@ -69,7 +71,7 @@ export function allows(
     case 'forward':
       return !m.poll && !once
     case 'copy':
-      return hasText
+      return hasText || m.secret?.kind === 'secret'
     case 'bookmark':
     case 'remind':
       return true
@@ -90,6 +92,12 @@ export function copyText(text: string): void {
     () => showToast('Copied', { tone: 'done' }),
     () => showToast('Could not copy', { tone: 'error' }),
   )
+}
+
+/** Copies what a message says, or the part of it that is selected. A secret is opened for it. */
+export function copyMessage(message: Message, selection = ''): void {
+  if (isSecret(message)) copySecretOf(message, selection)
+  else copyText(selection || message.text)
 }
 
 export function confirmDeleteMessage(message: Message): void {
@@ -122,7 +130,7 @@ export function runAction(
     case 'forward':
       return s.openDialog({ type: 'forward', message })
     case 'copy':
-      return copyText(options.selection || message.text)
+      return copyMessage(message, options.selection)
     case 'bookmark':
       return void s.toggleBookmark(message)
     case 'remind':

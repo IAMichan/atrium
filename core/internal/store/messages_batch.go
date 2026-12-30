@@ -52,6 +52,7 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 	var away []string // the files of messages that do not come in
 	total := 0
 	for _, n := range batch {
+		n.takeSecret()
 		if bumps[n.ChatID] == nil {
 			b := &bump{}
 			if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(ts), 0) FROM messages WHERE chat_id = ?`, n.ChatID).Scan(&b.newest); err != nil {

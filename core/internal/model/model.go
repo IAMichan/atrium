@@ -760,6 +760,8 @@ type Message struct {
 	Buttons []Button `json:"buttons,omitempty"`
 	// Invite is the invitation to a group that the message is.
 	Invite *Invite `json:"invite,omitempty"`
+	// Secret is set on a message that only Atrium can read, and on the cards with keys for those.
+	Secret *Secret `json:"secret,omitempty"`
 	// Call is set on the line that a call leaves in its chat.
 	Call *CallRecord `json:"call,omitempty"`
 	// ThreadRoot is the first message of the thread this one belongs to.

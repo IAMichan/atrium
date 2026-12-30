@@ -18,6 +18,7 @@ import (
 	"maunium.net/go/mautrix/event"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/vault"
 )
@@ -263,6 +264,34 @@ func TestSendContacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the contact to go again", func() (bool, bool) { return true, client.done("m.file Omar\n+31 6 5550 0188") })
+}
+
+// The network has to get a secret as it is, also when it goes again after a restart.
+func TestASecretReachesTheNetworkWhole(t *testing.T) {
+	m, st, client, _ := startFake(t)
+	ctx := context.Background()
+	chat := openChat(t, st, client, "bob")
+	bob := secret.NewKey()
+	for i, name := range []string{"", "again"} {
+		sealed, err := secret.Seal(bob, []secret.Public{bob.Public()}, "*pass* _word_ `x`\n~~1~~")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := "Geheim bericht\n" + sealed
+		if i == 0 {
+			_, err = m.SendText(ctx, chat, model.Outgoing{Text: raw})
+		} else {
+			failed, insertErr := st.InsertMessage(ctx, store.NewMessage{ID: MessageIDFromEvent(newMessageID("signal")), ChatID: chat.ID, IsMe: true, SenderName: "You", Status: model.StatusFailed, Text: raw})
+			if insertErr != nil {
+				t.Fatal(insertErr)
+			}
+			_, err = m.Resend(ctx, chat, failed)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the secret "+name, func() (bool, bool) { return true, client.done("m.text " + raw) })
+	}
 }
 
 func TestPrivateReplyReachesTheConnector(t *testing.T) {

@@ -506,7 +506,7 @@ func (s *Server) editMessage(w http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	if !msg.Sender.IsMe || msg.Deleted || !chat.Capabilities.Edit {
+	if !msg.Sender.IsMe || msg.Deleted || !chat.Capabilities.Edit || msg.Kind == model.KindSecret {
 		return nil, badRequest("This message cannot be edited")
 	}
 	if tooLate(msg, chat.Capabilities.EditSeconds) {

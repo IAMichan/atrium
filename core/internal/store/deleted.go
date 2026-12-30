@@ -170,10 +170,11 @@ func (s *Store) isKept(ctx context.Context, id string) (has bool, err error) {
 	return has, err
 }
 
-// keepRow encrypts what a message says now, with its earlier versions.
+// keepRow encrypts what a message says now, with its earlier versions. A secret that is taken back is
+// gone here too.
 func (s *Store) keepRow(ctx context.Context, tx *sql.Tx, id string) error {
 	var k kept
-	err := tx.QueryRowContext(ctx, `SELECT text, html, attachments, extra FROM messages WHERE id = ? AND deleted = 0 AND kind <> ?`, id, model.KindViewOnce).
+	err := tx.QueryRowContext(ctx, `SELECT text, html, attachments, extra FROM messages WHERE id = ? AND deleted = 0 AND kind NOT IN (?, ?)`, id, model.KindViewOnce, model.KindSecret).
 		Scan(&k.Text, &k.HTML, &k.Attachments, &k.Extra)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && k.empty()) {
 		return nil

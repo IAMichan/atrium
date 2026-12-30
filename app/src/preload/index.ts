@@ -58,6 +58,7 @@ const bridge: AtriumBridge = {
   notify: (payload: NotifyPayload) => ipcRenderer.send(IPC.notify, payload),
   clearNotification: (tag: string) => ipcRenderer.send(IPC.clearNotification, tag),
   copyText: (text: string) => ipcRenderer.send(IPC.copyText, text),
+  copySecret: (text: string) => ipcRenderer.invoke(IPC.copySecret, text),
   onNotificationClick: (listener) => subscribe<string>(IPC.notificationClick, listener),
   onLeave: (listener) => {
     leave = listener

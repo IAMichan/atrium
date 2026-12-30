@@ -46,7 +46,7 @@ import {
   toggleRead,
   unmute,
 } from './chatActions'
-import { allows, askRow, copyText, filesOf, isSettled, pointedRow } from './messageActions'
+import { allows, askRow, copyMessage, filesOf, isSettled, pointedRow } from './messageActions'
 import { canAddMailbox, mailHere } from '@/lib/home'
 import { newEventToday } from './calendar/newEvent'
 import { openNextEvent } from './calendar/nextEvent'
@@ -224,7 +224,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     if (!last) return
     const [picture] = pictures(last)
     // A photo without words is what there is to copy.
-    if (allows(last, 'copy', undefined)) copyText(last.text)
+    if (allows(last, 'copy', undefined)) copyMessage(last)
     else if (picture) void copyPicture(picture)
   },
   emoji: composerEvent('atrium:emoji'),

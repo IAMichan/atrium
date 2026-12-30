@@ -554,6 +554,11 @@ export interface AtriumBridge {
   clearNotification?(tag: string): void
   /** Puts text on the clipboard. The web page itself can only do that while its window is in front. */
   copyText(text: string): void
+  /**
+   * Puts a secret on the clipboard and takes it off again after a while, unless something else was
+   * copied since. Not in an older desktop shell.
+   */
+  copySecret?(text: string): Promise<void>
   /** Scales the whole window; 1 is normal. */
   setZoom(factor: number): void
   /** Shows one conversation in its own window. */
@@ -724,6 +729,7 @@ export const IPC = {
   notify: 'atrium:notify',
   clearNotification: 'atrium:clear-notification',
   copyText: 'atrium:copy-text',
+  copySecret: 'atrium:copy-secret',
   notificationClick: 'atrium:notification-click',
   openChatWindow: 'atrium:open-chat-window',
   openPageWindow: 'atrium:open-page-window',

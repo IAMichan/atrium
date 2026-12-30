@@ -19,10 +19,12 @@ import (
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/schedule"
+	skey "github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	async "github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/syncserver"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 const (
@@ -65,6 +67,7 @@ type device struct {
 	st    *store.Store
 	hub   *events.Hub
 	eng   *async.Engine
+	ring  *skey.Ring
 	dir   string
 	now   atomic.Int64
 	acct  string
@@ -94,8 +97,9 @@ func newDevice(t *testing.T, name string, remotes ...string) *device {
 	if os.Getenv("ATRIUM_TEST_PROD_KDF") == "1" {
 		kdf = crypt.DefaultKDF() // run the whole suite once with the real parameters
 	}
+	d.ring = &skey.Ring{State: st, Vault: vault.InMemory()}
 	d.eng, err = async.New(async.Options{
-		Log: zerolog.Nop(), Store: st, Hub: d.hub, Dir: filepath.Join(d.dir, "sync"),
+		Log: zerolog.Nop(), Store: st, Hub: d.hub, Dir: filepath.Join(d.dir, "sync"), Secrets: d.ring,
 		DeviceName: name, Platform: "test", KDF: &kdf, Debounce: 10 * time.Millisecond,
 		Now: func() time.Time { return time.UnixMilli(d.now.Add(1)) },
 	})

@@ -17,6 +17,8 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/syncserver"
@@ -122,6 +124,25 @@ func start(dir string) (stopped chan error) {
 	return stopped
 }
 
+// chatIn puts a direct chat in a data folder, and gives its id.
+func chatIn(t *testing.T, dir string) string {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if _, err = st.UpsertAccount(ctx, "a1", store.AccountPatch{Network: "whatsapp", State: model.StateLoggedOut}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := st.ResolveChat(ctx, "!bob:x", store.ChatMeta{AccountID: "a1", Network: "whatsapp", Kind: "dm", OtherRemoteID: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.ID
+}
+
 func TestAlwaysOn(t *testing.T) {
 	url, dir := syncServer(t), t.TempDir()
 	e := desk(t, url, "alex")
@@ -135,6 +156,7 @@ func TestAlwaysOn(t *testing.T) {
 		t.Fatal(out, err)
 	}
 
+	chat := chatIn(t, dir)
 	stopped := start(dir)
 	c := &webaccess.Client{Log: zerolog.Nop(), Engine: e}
 	var found []webaccess.Source
@@ -154,7 +176,7 @@ func TestAlwaysOn(t *testing.T) {
 	if err := e.SetFollow(&sync.Follow{ID: found[0].ID, Name: found[0].Name}); err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]int{"/v1/health": 200, "/v1/networks": 200, "/v1/sync/devices": 403, "/v1/agent-access": 403} {
+	for path, want := range map[string]int{"/v1/health": 200, "/v1/networks": 200, "/v1/sync/devices": 403, "/v1/agent-access": 403, "/v1/chats/" + chat + "/secrets": 200} {
 		w := httptest.NewRecorder()
 		if err := c.Forward(w, httptest.NewRequest("GET", path, nil)); err != nil || w.Code != want {
 			t.Errorf("%s: %d %v %s", path, w.Code, err, w.Body)

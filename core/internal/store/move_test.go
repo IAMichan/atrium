@@ -58,6 +58,7 @@ func TestMoveNetworks(t *testing.T) {
 		`INSERT INTO looks VALUES ('c1',60000), ('c2',60000)`,
 		`INSERT INTO reminders (id, chat_id, at, created_at) VALUES ('r1','c1',9,1)`,
 		`INSERT INTO core_state (name, value) VALUES ('chats:groups:a1','1'), ('chats:groups:a2','1'), ('private','x'), ('typed:on','1'), ('typed:online','1')`,
+		`INSERT INTO secret_people (network, person_id, key, at, verified) VALUES ('whatsapp','bob','k1',1,1), ('signal','x','k2',1,0)`,
 		`INSERT INTO scheduled (id, chat_id, text, send_at, created_at, error) VALUES ('s1','c1','later',99,1,'sending'), ('s2','c1','of another',99,1,'')`)
 	exec(t, there,
 		`INSERT INTO chats (id, room_id, network) VALUES ('old','!whatsapp.1:x','whatsapp')`,
@@ -84,7 +85,7 @@ func TestMoveNetworks(t *testing.T) {
 		t.Fatal(went, err)
 	}
 	moved := open("move.db")
-	for _, table := range []string{"accounts", "contacts", "identities", "labels", "chats", "mx_rooms", "chat_labels", "reactions", "deleted_messages", "typed", "looks"} {
+	for _, table := range []string{"accounts", "contacts", "identities", "labels", "chats", "mx_rooms", "chat_labels", "reactions", "deleted_messages", "typed", "looks", "secret_people"} {
 		if n := count(t, moved, `SELECT count(*) FROM `+table); n != 1 {
 			t.Errorf("%s: %d rows went along", table, n)
 		}
@@ -129,6 +130,7 @@ func TestMoveNetworks(t *testing.T) {
 		`SELECT count(*) FROM transcripts_fts WHERE transcripts_fts MATCH 'banana'`:                       1,
 		`SELECT count(*) FROM scheduled WHERE id <> 's1' AND text = 'later' AND error = 'interrupted'`:    1,
 		`SELECT count(*) FROM scheduled`:                                                                  1,
+		`SELECT count(*) FROM secret_people WHERE key = 'k1' AND verified = 1`:                            1,
 		`SELECT count(*) FROM reminders`:                                                                  1,
 		`SELECT count(*) FROM typed WHERE name = 'Bob'`:                                                   1,
 		`SELECT count(*) FROM core_state WHERE name IN ('chats:groups:a1', 'chats:groups:a2', 'private')`: 1,

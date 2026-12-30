@@ -13,6 +13,7 @@ import {
   ImagePlus,
   Italic,
   Keyboard,
+  KeyRound,
   MapPin,
   Mic,
   Paperclip,
@@ -993,6 +994,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       ),
       onLocation: then(() => openDialog({ type: 'location', chatId: chat.id })),
       onContact: then(() => openDialog({ type: 'send-contacts', chatId: chat.id })),
+      onSecret: chat.network === T3CODE ? undefined : then(secret),
       onSchedule: then(schedule),
       onMeeting: then(() => void addMeeting()),
     }
@@ -1473,6 +1475,22 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     </div>
   )
 
+  /** What stands in the field goes along, and leaves it once it was sent. */
+  function secret(): void {
+    useStore.getState().openDialog({
+      type: 'secret',
+      chatId: chat.id,
+      out: { reply_to: replyTo?.id },
+      text,
+      onSent: () => {
+        setText('')
+        setMentions([])
+        setDraft(key, '')
+        setReplyTo(null)
+      },
+    })
+  }
+
   function schedule(): void {
     useStore.getState().openDialog({
       type: 'schedule',
@@ -1516,6 +1534,12 @@ function PlusMenu(props: AddActions & { chat: Chat; canSchedule: boolean }) {
         <User size={15} /> Contact
         {!chat.capabilities.contacts && <span className="hint">As text</span>}
       </button>
+      {props.onSecret && (
+        <button type="button" className="menu-item" onClick={props.onSecret}>
+          <KeyRound size={15} /> Secret
+          <span className="hint">Only in Atrium</span>
+        </button>
+      )}
       {chat.capabilities.meeting && (
         <button type="button" className="menu-item" onClick={props.onMeeting}>
           <Video size={15} /> Link to a new meeting

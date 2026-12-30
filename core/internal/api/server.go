@@ -28,6 +28,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/move"
 	"github.com/IAMichan/atrium/core/internal/push"
+	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/triggers"
@@ -153,7 +154,9 @@ type Options struct {
 	Store *store.Store
 	Media *media.Store
 	// Vault has the key of kept messages, for a backup; nil when not available.
-	Vault     *vault.Vault
+	Vault *vault.Vault
+	// Secrets has the keys of the person for messages that only Atrium can read; nil when not available.
+	Secrets   *secret.Ring
 	Hub       *events.Hub
 	Backend   Backend
 	Scheduler Scheduler
@@ -399,6 +402,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.calendarRoutes(route)
 	s.pushRoutes(route)
 	s.keyRoutes(route)
+	s.secretRoutes(route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	route("PUT /v1/media/{id}/poster", s.putPoster)
 	mux.HandleFunc("GET /v1/stream", s.stream)

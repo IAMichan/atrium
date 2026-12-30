@@ -5,6 +5,7 @@ import {
   CircleUserRound,
   FileText,
   Images,
+  KeyRound,
   MapPin,
   type LucideIcon,
   Video,
@@ -19,6 +20,8 @@ export interface AddActions {
   onPoll: () => void
   onLocation: () => void
   onContact: () => void
+  /** Not in a chat with a program. */
+  onSecret?: () => void
   onSchedule: () => void
   onMeeting: () => void
 }
@@ -61,6 +64,15 @@ export function AddPanel(
           hint={caps.polls ? undefined : 'As text'}
           onClick={props.onPoll}
         />
+        {props.onSecret && (
+          <Tile
+            icon={KeyRound}
+            tone="green"
+            label="Secret"
+            hint="Only in Atrium"
+            onClick={props.onSecret}
+          />
+        )}
         {caps.meeting && (
           <Tile icon={Video} tone="plain" label="Meeting" onClick={props.onMeeting} />
         )}

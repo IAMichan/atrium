@@ -1,6 +1,7 @@
 import { getClient } from '@/api/session'
 import type { Attachment, Chat, Message, Outgoing } from '@/api/types'
 import { imageSize } from '@/lib/files'
+import { t } from '@/lib/i18n'
 import { newTxnId } from '@/lib/id'
 import { mapUrl } from '@/lib/location'
 import { cardsText } from '@/lib/phone'
@@ -17,6 +18,8 @@ type SendingActions = Pick<
   | 'sendPoll'
   | 'sendLocation'
   | 'sendContacts'
+  | 'sendSecret'
+  | 'sendSecretKey'
   | 'forward'
   | 'vote'
   | 'retrySend'
@@ -292,6 +295,25 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       )
     },
 
+    // The text of a secret is in no message here, not even for a moment, so these wait for the core.
+    async sendSecret(chatId, text, people, out = {}) {
+      const line = t('Secret message. Only Atrium can open it.')
+      const body = { ...out, text, line, people, client_txn_id: newTxnId() }
+      const sent = await inOrder(chatId, () => getClient().sendSecret(chatId, body))
+      followSend(chatId)
+      accept(sent)
+    },
+
+    async sendSecretKey(chatId, ask) {
+      const line = ask
+        ? t('I want to share a secret with you. Open this chat in Atrium to allow it.')
+        : t('You can send me secrets with Atrium now.')
+      const body = { ask, line, client_txn_id: newTxnId() }
+      const sent = await inOrder(chatId, () => getClient().sendSecretKey(chatId, body))
+      followSend(chatId)
+      accept(sent)
+    },
+
     async forward(message, chatIds) {
       chatIds.forEach(followSend)
       const results = await Promise.allSettled(
@@ -392,7 +414,8 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         messages: message ? removeMessage(s.messages, message.chat_id, message.id) : s.messages,
       }))
       const key = message ? conversationKeyOfChat(get(), message.chat_id) : null
-      const own = message?.kind === 'view_once' ? '' : message?.text // not the words on the card
+      const onCard = message?.kind === 'view_once' || message?.kind === 'secret'
+      const own = onCard ? '' : message?.text // not the words on the card
       if (key && own && !get().drafts[key]) get().setDraft(key, own)
       return true
     },

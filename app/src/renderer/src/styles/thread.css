@@ -1882,6 +1882,62 @@ button.msg-sender:hover {
   border-radius: var(--r-lg);
 }
 
+/* What only Atrium can read, and the keys for it */
+.secret-card .contact-head {
+  gap: 6px;
+}
+
+.secret-card .contact-name {
+  margin-left: 4px;
+}
+
+.secret-card .icon-btn {
+  flex: none;
+  width: 34px;
+}
+
+.secret-card > .btn {
+  align-self: flex-start;
+}
+
+.secret-text {
+  max-height: 260px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--r-md);
+  background: var(--field);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.secret-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.secret-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.secret-note > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-note.warn {
+  color: var(--warn);
+}
+
 .contact-head {
   display: flex;
   align-items: center;

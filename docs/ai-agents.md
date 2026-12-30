@@ -41,6 +41,7 @@ These are never open to an agent, at any level:
 - Signing in, passwords, codes and QR codes. Adding or removing an account always needs you, in the Atrium window.
 - The proxy, what gives the AI help (the service and its address, a model on the computer or Claude Code), whether messages are completed while you write, and your keys for AI and GIFs.
 - Backups, restoring, and your Atrium account for sync.
+- What a [secret](privacy.md#secrets) says. An agent only sees that there is one, and cannot send one.
 - This switch, its level, **Allow agent messages**, and which mailboxes and calendars you share.
 
 ### Only some mailboxes or calendars

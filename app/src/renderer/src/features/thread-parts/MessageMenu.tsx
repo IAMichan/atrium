@@ -34,7 +34,7 @@ import { removePast } from '@/store/reducers'
 import { useStore } from '@/store'
 import { favouritesIn } from '@/lib/prefs'
 import { canReplyPrivately, replyPrivately, useAiReady } from '../chatActions'
-import { allows, copyText, isSettled, runAction } from '../messageActions'
+import { allows, copyMessage, isSettled, runAction } from '../messageActions'
 import { Floating, type Anchor } from './Floating'
 import { MenuPreview } from './MenuPreview'
 import { mailMessage } from '../mail/share'
@@ -193,12 +193,14 @@ export function MessageMenu({
   }
   sep('s1')
   if (live && hasText) {
-    add('copy', <Copy size={15} />, 'Copy text', () => copyText(message.text), {
+    add('copy', <Copy size={15} />, 'Copy text', () => copyMessage(message), {
       hotkey: 'msgCopy',
     })
   }
   if (live && state.selection) {
-    add('copysel', <TextSelect size={15} />, 'Copy selection', () => copyText(state.selection))
+    add('copysel', <TextSelect size={15} />, 'Copy selection', () =>
+      copyMessage(message, state.selection),
+    )
   }
   if (live && picture) {
     add('copyimage', <ImageIcon size={15} />, 'Copy image', () => void copyPicture(picture), {

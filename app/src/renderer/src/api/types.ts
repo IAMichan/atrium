@@ -637,7 +637,16 @@ export interface Message {
   /** Which of two messages with the same timestamp came first. An older core does not send it. */
   order?: number
   kind:
-    'text' | 'media' | 'poll' | 'location' | 'contact' | 'call' | 'view_once' | 'notice' | 'system'
+    | 'text'
+    | 'media'
+    | 'poll'
+    | 'location'
+    | 'contact'
+    | 'call'
+    | 'view_once'
+    | 'secret'
+    | 'notice'
+    | 'system'
   text: string
   html?: string
   attachments: Attachment[]
@@ -674,12 +683,41 @@ export interface Message {
   invite?: Invite
   /** The line that a call leaves in its chat. Who called is the sender. */
   call?: CallRecord
+  /** Only Atrium can read it, or it is the key for that. What it says is asked for by itself. */
+  secret?: { kind: 'secret' | 'key' | 'ask' }
   thread_root?: string
   thread_count?: number
   bookmarked_at?: number
   chat_title?: string
   /** What a rule or a word says about the notification; only on a message that just came in. */
   alert?: MessageAlert
+}
+
+/** Somebody in a chat, and whether they can get a secret. */
+export interface SecretPerson {
+  id: string
+  name: string
+  avatar_url?: string
+  /** `changed`: they sent another key than you have. Nothing goes to it until you agree. */
+  state: 'none' | 'ready' | 'changed'
+  key?: string
+  /** 60 digits that are the same on both sides. */
+  code?: string
+  verified: boolean
+}
+
+export interface ChatSecrets {
+  people: SecretPerson[]
+  /** The others in this chat got your key. */
+  shared: boolean
+  /** How many bytes a secret can have here. */
+  room: number
+}
+
+export interface OpenedSecret {
+  text: string
+  /** Who made it: you, the key you have of the sender, a first key, or another one. */
+  from: 'you' | 'known' | 'new' | 'other'
 }
 
 export type LoginStepType = 'user_input' | 'cookies' | 'display_and_wait' | 'webauthn' | 'complete'

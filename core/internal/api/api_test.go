@@ -20,6 +20,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/schedule"
+	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/vault"
 )
@@ -69,7 +70,8 @@ func newDemo(t *testing.T, tune func(*media.Store), change func(*api.Options)) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := api.Options{Log: zerolog.Nop(), Store: st, Media: md, Hub: hub, Backend: backend,
+	ring := &secret.Ring{State: st, Vault: vault.InMemory()}
+	options := api.Options{Log: zerolog.Nop(), Store: st, Media: md, Hub: hub, Backend: backend, Secrets: ring,
 		Scheduler: schedule.New(zerolog.Nop(), st, backend), Token: token, Demo: true, DataDir: dir}
 	change(&options)
 	srv, err := api.New(options)

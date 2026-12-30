@@ -265,11 +265,12 @@ var chats = []chat{
 
 // Sim implements the API backend on top of the seeded store.
 type Sim struct {
-	store *store.Store
-	media *media.Store
-	seq   atomic.Int64
-	faces map[string]string // name -> picture
-	ctx   context.Context
+	secretKeys sync.Map // of the people, by their id
+	store      *store.Store
+	media      *media.Store
+	seq        atomic.Int64
+	faces      map[string]string // name -> picture
+	ctx        context.Context
 	// groups holds the members of groups that were changed, per chat ID.
 	groups sync.Map
 	// admins has who was made admin or not, by "chat/person"; links has the invite links.
@@ -713,6 +714,9 @@ func (s *Sim) send(ctx context.Context, ch *model.Chat, out model.Outgoing, n st
 				_ = s.store.SetReceipt(ctx, ch.ID, ch.OtherRemoteID, msg.Timestamp, time.Now().UnixMilli())
 			}
 		})
+	}
+	if s.secretReply(ch, n.Text) {
+		return msg, nil
 	}
 	if ch.Capabilities.Call && strings.Contains(strings.ToLower(n.Text), "call me") {
 		s.after(2500*time.Millisecond, func(context.Context) { s.ring(ch, strings.Contains(strings.ToLower(n.Text), "video")) })

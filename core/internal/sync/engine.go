@@ -22,6 +22,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/mail"
+	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/merge"
@@ -54,6 +55,7 @@ type Options struct {
 	Log        zerolog.Logger
 	Store      *store.Store
 	Mail       *mail.Service // nil: mailboxes do not sync
+	Secrets    *secret.Ring  // nil: the keys for secrets do not sync
 	Hub        *events.Hub
 	Dir        string        // where credentials and sync state live
 	Vault      *atrest.Vault // seals the folder of an Atrium in the cloud; nil elsewhere
@@ -160,6 +162,9 @@ func New(o Options) (*Engine, error) {
 		return nil, err
 	}
 	e.domains = e.makeDomains()
+	if o.Secrets != nil {
+		o.Secrets.OnChange(e.Kick)
+	}
 	e.clock = merge.NewClock("", e.loadStamp())
 	if e.creds != nil {
 		e.attach(e.creds)

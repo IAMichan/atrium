@@ -100,6 +100,9 @@ func setExtra(m *model.Message, raw string) {
 	m.Poll, m.Location, m.Previews = x.Poll, x.Location, x.Previews
 	m.Forwarded, m.Contacts, m.Call = x.Forwarded, x.Contacts, x.Call
 	m.Buttons, m.Invite = x.Buttons, x.Invite
+	if x.Secret != nil && m.Kind == model.KindSecret {
+		m.Secret = &model.Secret{Kind: x.Secret.Kind, Raw: x.Secret.Raw}
+	}
 	if m.Sender.AvatarURL == "" {
 		m.Sender.AvatarURL = model.MediaURL(x.Avatar)
 	}
@@ -116,6 +119,7 @@ type messageExtra struct {
 	Call      *model.CallRecord   `json:"call,omitempty"`
 	Buttons   []model.Button      `json:"buttons,omitempty"`
 	Invite    *model.Invite       `json:"invite,omitempty"`
+	Secret    *storedSecret       `json:"secret,omitempty"`
 }
 
 func truncate(s string, n int) string {
@@ -467,6 +471,8 @@ type NewMessage struct {
 	Call         *model.CallRecord
 	Buttons      []model.Button
 	Invite       *model.Invite
+	// Secret is set by the store itself, see takeSecret.
+	Secret *storedSecret
 }
 
 // SetCall turns the message into the line that a call leaves. IsMe has to be right already. Only a
@@ -489,10 +495,10 @@ func (n *NewMessage) SetContacts(cards []model.ContactCard) {
 
 // extraJSON is the content of the extra column: the parts few messages have.
 func (n NewMessage) extraJSON() string {
-	if n.Poll == nil && n.Location == nil && len(n.Previews) == 0 && n.Forwarded == nil && len(n.Contacts) == 0 && n.SenderAvatar == "" && n.Call == nil && len(n.Buttons) == 0 && n.Invite == nil {
+	if n.Poll == nil && n.Location == nil && len(n.Previews) == 0 && n.Forwarded == nil && len(n.Contacts) == 0 && n.SenderAvatar == "" && n.Call == nil && len(n.Buttons) == 0 && n.Invite == nil && n.Secret == nil {
 		return ""
 	}
-	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite})
+	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite, n.Secret})
 	return string(raw)
 }
 
@@ -500,6 +506,7 @@ func (n NewMessage) extraJSON() string {
 // emits message.upserted and chat.updated. It gives ErrRemoved for an old
 // message of a chat that was removed here.
 func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message, error) {
+	n.takeSecret()
 	if n.Kind == "" {
 		n.Kind = "text"
 	}
@@ -610,7 +617,9 @@ func (s *Store) EditMessage(ctx context.Context, id, text, html string, ts int64
 		SELECT id, text, ? FROM messages WHERE id = ? AND text <> ? AND text <> '' AND deleted = 0`, ts, id, text); err != nil {
 		return nil, err
 	}
-	res, err := s.w.ExecContext(ctx, `UPDATE messages SET text = ?, html = ?, edited_at = ? WHERE id = ?`, text, html, ts, id)
+	// A secret that somebody changed on their phone is an ordinary text from then on.
+	res, err := s.w.ExecContext(ctx, `UPDATE messages SET text = ?, html = ?, edited_at = ?,
+		kind = CASE kind WHEN 'secret' THEN 'text' ELSE kind END WHERE id = ?`, text, html, ts, id)
 	if err != nil {
 		return nil, err
 	}

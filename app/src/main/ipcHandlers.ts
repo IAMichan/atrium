@@ -3,6 +3,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  ClipboardItem,
   dialog,
   ipcMain,
   nativeTheme,
@@ -37,6 +38,7 @@ import { openFile } from './reader'
 import { openEvent } from './calendar'
 import { saveMedia } from './saveMedia'
 import { t3Files, t3Installed, t3Open, t3Threads } from './t3code'
+import { createSecretCopy } from './secretCopy'
 import { isSecretName, type Secrets } from './secrets'
 import type { Speech } from './speech'
 import { watchComputer } from './util/atComputer'
@@ -200,6 +202,16 @@ export function registerIpc(deps: IpcDeps): void {
   listen(IPC.openPageWindow, (_event, place: unknown) => windows.openPage(place))
   listen(IPC.copyText, (_event, text: unknown) => {
     if (isString(text, 1000) && text) clipboard.writeText(text)
+  })
+  const secretCopy = createSecretCopy({
+    clipboard,
+    item: (data) => new ClipboardItem(data),
+    platform: process.platform,
+  })
+  app.on('will-quit', () => void secretCopy.clear())
+  handle(IPC.copySecret, (_event, text: unknown) => {
+    if (!isString(text, 64 * 1024) || !text) throw new Error('Nothing to copy')
+    return secretCopy.copy(text)
   })
   const notifications = new Notifications(join(app.getPath('userData'), 'notices'))
   app.on('will-quit', () => notifications.empty())
