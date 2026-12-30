@@ -268,6 +268,13 @@ const ENTRIES: SettingEntry[] = [
     words: 'account other computer settings labels recovery key backup',
   },
   {
+    id: 'map',
+    section: 'cloud',
+    title: 'What shows where',
+    words:
+      'map overview cloud computer phone browser mail mailbox calendar chats combine together stream flow',
+  },
+  {
     id: 'cloud',
     section: 'cloud',
     title: 'Atrium in the cloud',

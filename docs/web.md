@@ -69,6 +69,24 @@ When all accounts of the computer you opened last moved [to the cloud](cloud.md#
 or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
 computer again with **Use another computer** under Settings, Cloud and browser.
 
+## What shows where
+
+Settings, Cloud and browser starts with a map: the cloud and each computer, with their chats, mail and
+calendars, and a line to your screen for everything that shows on it. A dashed line is something that does not
+show. An orange one needs something from you, and says what.
+
+- **In the browser** the map has the cloud and the computers that are on. With the switches you choose whether the
+  chats and the mail of your computer stand beside those of the cloud, in that browser only. When a computer has not
+  allowed mail yet, ask it from there.
+- **In the app** it shows this computer, or with **On your phone** what your phone and browsers get from it. There you
+  allow chats and mail of this computer. When it does not show the cloud yet, **Put them together** does that, so
+  that both can be on your phone.
+- **Moving something to the cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
+  network onto the cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
+
+The browser keeps your choice, and the name of the computer with the number of mailboxes that are only there, to
+say what is missing while it is off. That goes when you sign out.
+
 ## The chat list right away
 
 With **Stay signed in** the page opens with the list of last time, while it connects behind it. Turn
@@ -133,7 +151,11 @@ switch keeps working as well, and a computer with an older Atrium only has the s
 - When your chats are there and your mail is still on a computer, the browser connects to both. While no computer with
   mail is on, the Mail page says so and the chats go on.
 - With mailboxes in both places, a computer that is on, allows mail in the browser and shows the chats of the cloud
-  gives them together. Without such a computer you see those in the cloud.
+  gives them together. Without such a computer you see those in the cloud. When it goes off, the page goes on with
+  the mail of the cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
+- Under the mailboxes a line says how that goes: that the mail of your computer is there too, that it is off and how many
+  mailboxes are only there, or what it still needs. It opens [the map](#what-shows-where).
+- Only one computer at a time stands beside the cloud. Atrium takes the best one; choose another one in the map.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
   mail**, see [below](#notifications).
 

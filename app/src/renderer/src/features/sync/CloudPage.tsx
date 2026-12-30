@@ -7,6 +7,7 @@ import { later } from '@/lib/later'
 import { useStore } from '@/store'
 import { Group, Row, Switch } from '../settings-parts/kit'
 import { CloudSettings } from './Cloud'
+import { ComputerMap } from './ComputerMap'
 import { syncError } from './forms'
 import { MoveAccounts } from './Move'
 import { serverName } from './server'
@@ -46,6 +47,7 @@ function ComputerCloud() {
     )
   return (
     <>
+      <ComputerMap status={status} />
       <CloudSettings
         load={() => getClient().syncCloud()}
         change={(on) => getClient().syncSetCloud(on)}
@@ -108,7 +110,7 @@ function WhereFrom({ status }: { status: SyncStatus }) {
       </div>
     )
   return (
-    <Group title="Which chats this app shows">
+    <Group title="Which chats this app shows" fold summary={follow?.name ?? 'This computer'}>
       <div className="srow account">
         <Laptop size={20} aria-hidden="true" />
         <div className="srow-text">
@@ -177,7 +179,11 @@ function InTheBrowser({ status }: { status: SyncStatus }) {
             ? '1 browser or computer is connected right now.'
             : `${clients} browsers or computers are connected right now.`
   return (
-    <Group title="In the browser and on your other computers">
+    <Group
+      title="In the browser and on your other computers"
+      fold
+      summary={status.web_access ? 'On' : 'Off'}
+    >
       <Switch
         id="web-access"
         title="Open this computer elsewhere"

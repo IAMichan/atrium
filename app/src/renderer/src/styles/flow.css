@@ -1,0 +1,341 @@
+/* The map in Settings, Cloud and browser: what is where, with a line to the screen it shows on. */
+
+.flow {
+  container: flow / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.flow > .segmented {
+  align-self: flex-start;
+}
+
+.flow-wait {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-10);
+}
+
+.flow-map {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  column-gap: 72px;
+  align-items: center;
+}
+
+.flow-places {
+  display: flex;
+  grid-row: 1;
+  grid-column: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.flow-place,
+.flow-screen {
+  border-radius: var(--r-xl);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.flow-place {
+  overflow: clip;
+  transition:
+    box-shadow var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.flow-place.away {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.flow-place.takes {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.flow-place.over {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.flow-place > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.flow-place > header > div {
+  min-width: 0;
+}
+
+.flow-place h3 {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.flow-place > header div > span {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.flow-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.away .flow-icon {
+  background: var(--field);
+  color: var(--muted);
+}
+
+.flow-stream {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.flow-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+
+.flow-head > svg {
+  color: var(--muted);
+}
+
+.flow-stream[data-state='on'] .flow-head > svg {
+  color: var(--accent);
+}
+
+.flow-head b {
+  font-weight: var(--fw-medium);
+}
+
+/* The whole hit area, also for a finger. */
+.flow-switch {
+  display: flex;
+  align-items: center;
+  margin: -10px -8px -10px auto;
+  padding: 10px 8px;
+}
+
+.flow-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-items > li {
+  max-width: 100%;
+}
+
+.flow-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 3px 9px 3px 5px;
+  border-radius: var(--r-pill);
+  background: var(--field);
+  color: var(--soft);
+  font-size: var(--fs-sm);
+  transition: opacity var(--dur) var(--ease);
+}
+
+.flow-item > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.flow-item > bdi:first-child,
+button.flow-item:not([draggable]) {
+  padding-left: 9px;
+}
+
+.flow-stream[data-state='off'] .flow-item {
+  opacity: 0.65;
+}
+
+button.flow-item:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+button.flow-item[draggable] {
+  cursor: grab;
+}
+
+.flow-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+}
+
+.flow-why > p {
+  flex: 1 1 200px;
+}
+
+.flow-stream[data-state='ask'] .flow-why > p {
+  color: var(--warn);
+}
+
+.flow-screen {
+  position: sticky;
+  z-index: 1;
+  top: var(--space-6);
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.flow-screen > svg {
+  color: var(--accent);
+}
+
+.flow-screen b {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.flow-screen p {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  text-wrap: pretty;
+}
+
+.flow-lines {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.flow-lines path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.flow-lines circle {
+  fill: var(--bg);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+
+.flow-lines [data-state='on'] path {
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  stroke-dasharray: none;
+}
+
+.flow-lines [data-state='on'] circle {
+  fill: var(--accent);
+  stroke: var(--bg);
+}
+
+.flow-lines [data-state='ask'] :is(path, circle) {
+  stroke: var(--warn);
+}
+
+/* What flows: a short piece of light that goes to the screen. */
+.flow-lines [data-state='on'] .flow-run {
+  animation: flow-run 3.2s linear infinite;
+  stroke: var(--accent);
+  stroke-dasharray: 8 92;
+}
+
+@keyframes flow-run {
+  from {
+    stroke-dashoffset: 8;
+  }
+
+  to {
+    stroke-dashoffset: -92;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-lines .flow-run {
+    display: none;
+  }
+}
+
+/* On a phone, or beside a wide list: the screen on top and the lines along the side. */
+@container flow (max-width: 559px) {
+  .flow-map {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-6);
+  }
+
+  .flow-screen {
+    position: relative;
+    top: 0;
+    grid-row: 1;
+    grid-column: 1;
+    padding: var(--space-4);
+  }
+
+  .flow-places {
+    grid-row: 2;
+    padding-left: 34px;
+  }
+}
+
+/* In the list of mailboxes: how it goes with the mail of the computer. */
+.box-row.desk-row {
+  height: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.desk-row > span:last-child {
+  flex: 1;
+  line-height: var(--lh-base);
+}
+
+.desk-row > svg {
+  flex-shrink: 0;
+}
+
+.desk-row.ask > svg {
+  color: var(--warn);
+}
+
+.desk-row.with > svg {
+  color: var(--accent);
+}

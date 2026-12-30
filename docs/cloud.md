@@ -44,7 +44,7 @@ server of your own.
 - **On another device**: sign in to the same account. When your accounts are in the cloud, the app shows
   those chats by itself, and so does the browser. The app does not when networks are connected on that
   computer, when you chose This computer before, or when you have more than one always-on Atrium: choose
-  it then under **Which chats this app shows**.
+  it then in the [map](web.md#what-shows-where) or under **Which chats this app shows**.
 - **In the browser**: sign in. When none of your computers can be reached, the page offers it. It is
   also in Settings, Cloud and browser.
 

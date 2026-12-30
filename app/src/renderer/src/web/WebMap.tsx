@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Problem } from '@/features/settings-parts/kit'
+import { FlowMap, type FlowScreen } from '@/features/sync/FlowMap'
+import { useBoth } from '@/features/sync/both'
+import {
+  webMailState,
+  type FlowPlace,
+  type FlowStream,
+  type WebMailState,
+} from '@/features/sync/flow'
+import { usePhone } from '@/hooks/useNarrow'
+import { accountLabel } from '@/lib/accounts'
+import { useHome } from '@/lib/home'
+import { movedTo } from '@/lib/moved'
+import { startAgain } from '@/lib/page'
+import { useStore } from '@/store'
+import { NO_DESK } from './desk'
+import { theHome, type Surveyed } from './home'
+import { switchComputer } from './session'
+
+const LOOK_AGAIN = 30_000
+
+const same = (a: Surveyed['accounts'][number]): string => `${a.network}:${a.handle || a.id}`
+
+/** The map in a browser: the Cloud and the computers that are on, and what of them shows here. */
+export function WebMap() {
+  const [found, setFound] = useState<Surveyed[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const desk = useHome((s) => s.desk)
+  const mailAt = useHome((s) => s.mail)
+  const cloudCalendars = useHome((s) => s.cloudCalendars)
+  const both = useBoth()
+  const phone = usePhone()
+
+  const look = useCallback(async () => {
+    try {
+      const list = await theHome()?.survey()
+      if (!list) return
+      setFound((now) => (JSON.stringify(now) === JSON.stringify(list) ? now : list))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }, [])
+  // Again when the computer comes on, goes off or gives its mail.
+  useEffect(() => {
+    void look()
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void look()
+    }, LOOK_AGAIN)
+    return () => clearInterval(t)
+  }, [look, desk?.id, desk?.state, mailAt])
+
+  const main = found?.find((p) => p.main)
+  const places = useMemo((): FlowPlace[] => {
+    if (!found || !main) return []
+    const take = async (id: string | null): Promise<void> => {
+      await theHome()?.takeMailFrom(id)
+    }
+    const ask = async (id: string): Promise<void> => {
+      await theHome()?.askMail(id)
+      await look()
+    }
+    const known = new Set(main.accounts.map(same))
+
+    const place = (p: Surveyed): FlowPlace => {
+      const beside = !p.main && main.alwaysOn
+      const inUse = p.main || desk?.id === p.id
+      const chats = p.accounts
+        .filter((a) => !movedTo(a) && (p.main || !known.has(same(a))))
+        .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
+      const calendars = p.calendars.map((c) => ({ id: c.id, name: c.name }))
+      const showsCalendars = main.alwaysOn ? cloudCalendars === p.alwaysOn && inUse : p.main
+      // For what is on the main one itself there is nothing to be together with.
+      const cloud = beside
+        ? { id: main.id, hasMail: main.boxes.length > 0 }
+        : { id: '', hasMail: false }
+      const state = webMailState(p, cloud, desk)
+      const streams: FlowStream[] = [
+        {
+          kind: 'chats',
+          state: chats.length === 0 ? 'none' : p.main || (inUse && both.on) ? 'on' : 'off',
+          items: chats,
+          ...(beside && inUse && chats.length > 0 && { onChange: both.set }),
+        },
+        {
+          kind: 'mail',
+          items: p.boxes.map((box) => ({ id: box.id, name: box.name, box })),
+          ...mailOf(p.main && state === 'other' ? 'with' : state, p, {
+            // Without mail in the Cloud there is nothing else to show.
+            canHide: beside && cloud.hasMail,
+            beside,
+            take,
+            ask,
+          }),
+        },
+        {
+          kind: 'calendars',
+          state: calendars.length === 0 ? 'none' : showsCalendars ? 'on' : 'off',
+          items: calendars,
+          ...(beside &&
+            cloudCalendars &&
+            calendars.length > 0 && { why: 'The calendars of the Cloud show instead.' }),
+        },
+      ]
+      if (!p.main && !main.alwaysOn)
+        streams[0] = {
+          ...streams[0]!,
+          state: 'off',
+          act: {
+            label: 'Show this one',
+            run: () => {
+              useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+              switchComputer(p.id)
+              startAgain()
+            },
+          },
+        }
+      return {
+        id: p.id,
+        name: p.name,
+        cloud: p.alwaysOn,
+        note: p.alwaysOn ? 'Works while your computers are off' : 'On now',
+        streams: !p.main && !main.alwaysOn ? streams.slice(0, 1) : streams,
+      }
+    }
+
+    const list = found.map(place)
+    if (desk?.name && !found.some((p) => p.id === desk.id))
+      list.push({
+        id: desk.id,
+        name: desk.name,
+        cloud: false,
+        away: true,
+        note: 'It cannot be reached right now.',
+        streams: [{ kind: 'mail', state: 'off', items: [], why: awayText(desk.boxes) }],
+      })
+    return list
+  }, [found, main, desk, both, cloudCalendars, look])
+
+  const screen = useMemo((): FlowScreen => {
+    const name = desk?.name
+    return {
+      kind: phone ? 'phone' : 'computer',
+      title: phone ? 'This phone' : 'This browser',
+      text: !main?.alwaysOn
+        ? 'Everything here comes from your computer. It has to be on, with Atrium running.'
+        : name && desk.state === 'with'
+          ? `The mail of the Cloud and of ${name} is together here, while ${name} is on.`
+          : name && desk.state === 'away'
+            ? `You see the Cloud. ${name} comes along by itself once it is on.`
+            : 'You see what is in the Cloud.',
+    }
+  }, [phone, main, desk])
+
+  if (failed && !found)
+    return <Problem text="Your computers could not be asked. Atrium tries again by itself." />
+  if (!found)
+    return (
+      <div className="flow-wait">
+        <span className="spinner" role="status" aria-label="Looking at your computers" />
+      </div>
+    )
+  if (!main) return null
+  return <FlowMap places={places} screen={screen} />
+}
+
+/** What is missing while a computer is off. */
+export function awayText(boxes: number | undefined): string {
+  if (!boxes) return 'Its mail shows here by itself once it is on, with Atrium running.'
+  return boxes === 1
+    ? '1 mailbox is only there. It shows here by itself once that computer is on, with Atrium running.'
+    : `${boxes} mailboxes are only there. They show here by themselves once that computer is on, with Atrium running.`
+}
+
+function mailOf(
+  state: WebMailState,
+  { id }: Surveyed,
+  o: {
+    canHide: boolean
+    beside: boolean
+    take: (id: string | null) => Promise<void>
+    ask: (id: string) => Promise<void>
+  },
+): Pick<FlowStream, 'state' | 'why' | 'act' | 'onChange'> {
+  const again = { label: 'Ask on that computer', run: () => o.ask(id) }
+  switch (state) {
+    case 'with':
+      return {
+        state: 'on',
+        ...(o.canHide && { onChange: (on: boolean) => o.take(on ? id : NO_DESK) }),
+      }
+    case 'hidden':
+      return { state: 'off', onChange: (on) => o.take(on ? id : NO_DESK) }
+    case 'other':
+      return {
+        state: 'off',
+        why: 'One computer at a time can stand beside the Cloud.',
+        act: { label: 'Show this one', run: () => o.take(id) },
+      }
+    case 'apart':
+      return {
+        state: 'ask',
+        why: 'That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “On your phone”.',
+      }
+    case 'ask':
+      return {
+        state: 'ask',
+        why: 'That computer has to allow it first.',
+        act: again,
+      }
+    case 'waiting':
+      return {
+        state: 'ask',
+        why: 'Atrium on that computer now asks whether mail may be here. After your yes it shows by itself.',
+      }
+    case 'denied':
+      return {
+        state: 'ask',
+        why: 'That computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Cloud and browser.',
+      }
+    case 'switch':
+      return {
+        state: 'ask',
+        why: 'Turn it on in Atrium on that computer: Settings, Cloud and browser.',
+      }
+    case 'old':
+      return { state: 'ask', why: 'Update Atrium on that computer to see its mail here.' }
+    case 'away':
+      return { state: 'off', why: 'It does not answer right now.' }
+    default:
+      return { state: 'none' }
+  }
+}
