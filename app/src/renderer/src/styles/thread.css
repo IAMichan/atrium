@@ -1353,6 +1353,53 @@ button.msg-sender:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A video message: a circle that plays where it is, with a ring that fills. */
+.media.round,
+.tile-coming.round {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.media.round .unseen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.media.round .media-waiting {
+  color: #fff;
+}
+
+.round .media-play {
+  right: auto;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.round-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.round-ring circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 250ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-ring circle {
+    transition: none;
+  }
+}
+
 .media-tag {
   position: absolute;
   top: 8px;

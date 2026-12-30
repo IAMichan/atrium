@@ -92,6 +92,7 @@ function bare(m: Message): boolean {
     m.attachments.every(
       (a) =>
         (a.kind === 'image' || a.kind === 'video') &&
+        !a.round &&
         (!a.state || a.state === 'queued' || a.state === 'on_demand'),
     )
   )

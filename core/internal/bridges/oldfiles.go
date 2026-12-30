@@ -13,6 +13,7 @@ import (
 	"go.mau.fi/mautrix-whatsapp/pkg/msgconv"
 	"go.mau.fi/mautrix-whatsapp/pkg/waid"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
 	"go.mau.fi/whatsmeow/proto/waMmsRetry"
 	"go.mau.fi/whatsmeow/types"
@@ -368,41 +369,58 @@ func (m *Manager) fetchFile(ctx context.Context, nb *netBridge, msg *model.Messa
 }
 
 // What a message says about its file and the connector does not pass on: the pages of a document,
-// and whether a video is a GIF.
+// whether a video is a GIF, and whether it is a video message, which is round.
 
-// pagesExtra carries the page count from fileIn to attachments.
-const pagesExtra = "atrium.pages"
+const (
+	// pagesExtra and roundExtra carry the page count and the shape from fileIn to attachments.
+	pagesExtra = "atrium.pages"
+	roundExtra = "atrium.round"
+	// telegramRound is how the connector of Telegram marks a video message.
+	telegramRound = "fi.mau.telegram.round_message"
+)
 
-// factsState remembers that the files that were here already have been looked up.
-const factsState = "media:facts"
+const (
+	// factsState remembers that the files that were here already have been looked up.
+	factsState = "media:facts"
+	// factsNoRound is what an earlier Atrium wrote there: it did not know about video messages.
+	factsNoRound = "done"
+	factsAll     = "round"
+)
 
 // factsPause is a breath after every hundred messages of that, so it gets in nobody's way.
 var factsPause = 200 * time.Millisecond
 
-// noteDocument keeps the page count of a document that comes in, for when its message is stored.
-func (m *Manager) noteDocument(evt any) {
+type fileFacts struct {
+	pages      int
+	gif, round bool
+}
+
+// noteFile keeps what a message that comes in says about its file, for when it is stored.
+func (m *Manager) noteFile(evt any) {
 	e, ok := evt.(*events.Message)
 	if !ok {
 		return
 	}
-	if pages := e.Message.GetDocumentMessage().GetPageCount(); pages > 0 {
-		m.docPages.Store(e.Info.ID, int(pages))
+	// The connector marks a GIF itself.
+	if f := factsOf(e.Message); f.pages > 0 || f.round {
+		m.newFacts.Store(e.Info.ID, f)
 	}
 }
 
-// documentPages gives a new WhatsApp document its page count: from the message that just came in, or
-// from what the phone sent while linking.
-func (m *Manager) documentPages(ctx context.Context, network string, a *model.Attachment, ts int64) {
+// addFacts gives a new WhatsApp file its facts: from the message that just came in, or from what the
+// phone sent while linking.
+func (m *Manager) addFacts(ctx context.Context, network string, a *model.Attachment, ts int64) {
 	mediaID, ok := parseLater(a.RetryRef)
-	if !ok || a.Kind != "file" || a.Pages > 0 {
+	if !ok || !lacksFacts(a) {
 		return
 	}
 	parsed, err := waid.ParseMediaID(mediaID)
 	if err != nil || parsed.Message == nil {
 		return
 	}
-	if pages, ok := m.docPages.LoadAndDelete(parsed.Message.ID); ok {
-		a.Pages = pages.(int)
+	if kept, ok := m.newFacts.LoadAndDelete(parsed.Message.ID); ok {
+		f := kept.(fileFacts)
+		a.Pages, a.Round = f.pages, f.round
 		return
 	}
 	// Not m.net: this runs while a network may still be starting, which that waits for.
@@ -412,30 +430,54 @@ func (m *Manager) documentPages(ctx context.Context, network string, a *model.At
 	if nb == nil {
 		return
 	}
-	raw := nb.rawMessage(ctx, parsed.UserLogin, parsed.Message.Chat.String(), ts/1000, func(_, msgID string) bool {
+	f := factsIn(nb.rawMessage(ctx, parsed.UserLogin, parsed.Message.Chat.String(), ts/1000, func(_, msgID string) bool {
 		return msgID == parsed.Message.ID
-	})
-	a.Pages, _ = factsIn(raw)
+	}))
+	a.Pages, a.Round = f.pages, f.round
+}
+
+// lacksFacts says that there may be more to know about a file.
+func lacksFacts(a *model.Attachment) bool {
+	return a.Kind == "file" && a.Pages == 0 || a.Kind == "video" && !a.GIF && !a.Round
 }
 
 // factsIn reads a message as the phone sent it.
-func factsIn(raw []byte) (pages int, gif bool) {
+func factsIn(raw []byte) fileFacts {
 	var hist waHistorySync.HistorySyncMsg
 	if len(raw) == 0 || proto.Unmarshal(raw, &hist) != nil {
-		return 0, false
+		return fileFacts{}
 	}
 	evt := &events.Message{RawMessage: hist.GetMessage().GetMessage()}
 	evt.UnwrapRaw()
-	msg := evt.Message
+	return factsOf(evt.Message)
+}
+
+func factsOf(msg *waE2E.Message) fileFacts {
 	if child := msg.GetAssociatedChildMessage().GetMessage(); child != nil {
 		msg = child
 	}
-	return int(msg.GetDocumentMessage().GetPageCount()), msg.GetVideoMessage().GetGifPlayback()
+	return fileFacts{
+		pages: int(msg.GetDocumentMessage().GetPageCount()),
+		gif:   msg.GetVideoMessage().GetGifPlayback(),
+		round: msg.GetPtvMessage() != nil,
+	}
 }
 
-// backfillFileFacts looks up, once, the pages and GIFs of the messages that are here already.
+// looksRound guesses whether a WhatsApp video is a video message, for one that came in before Atrium
+// kept that: these are square, in one of two sizes, a minute at most and never with a text.
+func looksRound(msg *model.Message) bool {
+	if len(msg.Attachments) != 1 || msg.Text != "" || msg.Forwarded != nil {
+		return false
+	}
+	a := msg.Attachments[0]
+	return a.Kind == "video" && !a.GIF && a.Width == a.Height && (a.Width == 480 || a.Width == 576) &&
+		a.DurationMS > 0 && a.DurationMS <= 60_000
+}
+
+// backfillFileFacts looks up, once, what there is to know about the files that are here already.
 func (m *Manager) backfillFileFacts(ctx context.Context, nb *netBridge) {
-	if done, err := m.store.CoreState(ctx, factsState); err != nil || done != "" {
+	done, err := m.store.CoreState(ctx, factsState)
+	if err != nil || done == factsAll {
 		return
 	}
 	if len(nb.br.GetAllCachedUserLogins()) == 0 {
@@ -443,7 +485,7 @@ func (m *Manager) backfillFileFacts(ctx context.Context, nb *netBridge) {
 	}
 	files, err := m.store.MessageFiles(ctx, nb.network)
 	if err != nil {
-		m.log.Warn().Err(err).Msg("Could not look for documents and GIFs")
+		m.log.Warn().Err(err).Msg("Could not look for documents and videos")
 		return
 	}
 	looked, found := 0, 0
@@ -451,17 +493,17 @@ func (m *Manager) backfillFileFacts(ctx context.Context, nb *netBridge) {
 		if len(f.Attachments) != 1 {
 			continue
 		}
-		if a := f.Attachments[0]; !(a.Kind == "file" && a.Pages == 0 || a.Kind == "video" && !a.GIF) {
+		if a := &f.Attachments[0]; !lacksFacts(a) || done == factsNoRound && a.Kind != "video" {
 			continue
 		}
 		if looked++; looked%100 == 0 && !sleep(ctx, factsPause) {
 			return
 		}
-		pages, gif := m.sentFacts(ctx, nb, f.MessageID)
-		if pages == 0 && !gif {
+		facts := m.sentFacts(ctx, nb, f.MessageID)
+		if facts == (fileFacts{}) {
 			continue
 		}
-		if err = m.store.SetFileFacts(ctx, f.MessageID, pages, gif); err != nil {
+		if err = m.store.SetFileFacts(ctx, f.MessageID, facts.pages, facts.gif, facts.round); err != nil {
 			m.log.Warn().Err(err).Msg("Could not save what a file is")
 			return
 		}
@@ -470,24 +512,28 @@ func (m *Manager) backfillFileFacts(ctx context.Context, nb *netBridge) {
 	if ctx.Err() != nil {
 		return
 	}
-	if err = m.store.SetCoreState(ctx, factsState, "done"); err != nil {
-		m.log.Warn().Err(err).Msg("Could not note that documents and GIFs were looked up")
+	if err = m.store.SetCoreState(ctx, factsState, factsAll); err != nil {
+		m.log.Warn().Err(err).Msg("Could not note that documents and videos were looked up")
 	}
-	m.log.Info().Int("found", found).Int("looked_at", looked).Msg("Looked up pages of documents and GIFs")
+	m.log.Info().Int("found", found).Int("looked_at", looked).Msg("Looked up what documents and videos are")
 }
 
-func (m *Manager) sentFacts(ctx context.Context, nb *netBridge, msgID string) (pages int, gif bool) {
+func (m *Manager) sentFacts(ctx context.Context, nb *netBridge, msgID string) fileFacts {
 	msg, err := m.store.GetMessage(ctx, msgID)
 	if err != nil {
-		return 0, false
+		return fileFacts{}
 	}
 	chat, err := m.store.GetChat(ctx, msg.ChatID)
 	if err != nil {
-		return 0, false
+		return fileFacts{}
 	}
 	portal, err := nb.br.GetPortalByMXID(ctx, id.RoomID(chat.RoomID))
 	if err != nil || portal == nil {
-		return 0, false
+		return fileFacts{}
 	}
-	return factsIn(nb.sentRaw(ctx, portal, chat.RoomID, msg))
+	raw := nb.sentRaw(ctx, portal, chat.RoomID, msg)
+	if raw == nil {
+		return fileFacts{round: looksRound(msg)}
+	}
+	return factsIn(raw)
 }

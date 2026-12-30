@@ -178,8 +178,8 @@ type Manager struct {
 	drafts drafts
 	// own lets what the user sends go before the import, see ownfirst.go.
 	own ownFirst
-	// docPages has the page count of documents that just came in, by WhatsApp message ID.
-	docPages sync.Map
+	// newFacts has the fileFacts of files that just came in, by WhatsApp message ID.
+	newFacts sync.Map
 	// book has the calls that are going on and callers what places them per account, see calls.go.
 	book *calls.Book
 	// hangingUp counts the calls that a network still has to hear the end of.

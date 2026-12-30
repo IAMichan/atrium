@@ -345,18 +345,24 @@ func (s *Store) SetCover(ctx context.Context, id, mediaID string) error {
 
 // SetFileFacts adds what was learned later about the one file of a message, without telling the
 // app. It changes only these fields, so a download that ends meanwhile is not undone.
-func (s *Store) SetFileFacts(ctx context.Context, id string, pages int, gif bool) error {
+func (s *Store) SetFileFacts(ctx context.Context, id string, pages int, gif, round bool) error {
 	if pages > 0 {
 		if _, err := s.w.ExecContext(ctx, `
 			UPDATE messages SET attachments = json_set(attachments, '$[0].pages', ?) WHERE id = ? AND deleted = 0`, pages, id); err != nil {
 			return err
 		}
 	}
-	if !gif {
+	if gif {
+		if _, err := s.w.ExecContext(ctx, `
+			UPDATE messages SET attachments = json_set(attachments, '$[0].gif', json('true')) WHERE id = ? AND deleted = 0`, id); err != nil {
+			return err
+		}
+	}
+	if !round {
 		return nil
 	}
 	_, err := s.w.ExecContext(ctx, `
-		UPDATE messages SET attachments = json_set(attachments, '$[0].gif', json('true')) WHERE id = ? AND deleted = 0`, id)
+		UPDATE messages SET attachments = json_set(attachments, '$[0].round', json('true')) WHERE id = ? AND deleted = 0`, id)
 	return err
 }
 

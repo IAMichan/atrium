@@ -71,6 +71,12 @@ describe('buildTimeline: albums', () => {
     // Building it leaves nothing behind for the next time.
     expect(again()).toEqual([['1', '2', '3', '4'], undefined])
   })
+
+  it('leaves a video message by itself', () => {
+    const [a, b] = ['1', '2'].map((id, i) => photo(id, at(15, 10, i)))
+    a!.attachments[0] = { ...a!.attachments[0]!, kind: 'video', round: true }
+    expect(shape(buildTimeline([a!, b!], options()))).toEqual(['day', 'm:1', 'm:2'])
+  })
 })
 
 describe('buildTimeline: grouping', () => {

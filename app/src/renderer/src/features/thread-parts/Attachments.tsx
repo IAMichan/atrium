@@ -13,20 +13,21 @@ import { FileCard } from './FileCard'
 import { isHeic, isLottie } from './fileType'
 import { formatDuration } from './format'
 import { LARGE, whyNotHere } from './missing'
+import { useLoadAgain } from './loadAgain'
 import { openInViewer } from './open'
 import { createArrival } from './pending'
 import { LateSpinner, useAppear } from './Placeholder'
+import { ROUND, RoundVideo } from './RoundVideo'
 import { srcOf } from './save'
 import { VideoPoster } from './VideoPoster'
 import { VoicePlayer } from './VoicePlayer'
 
 const MAX_W = 420
 const MAX_H = 440
-/** When to load a photo or video again that did not load, in ms. After that it takes a click. */
-const LOAD_AGAIN = [1000, 5000, 20_000]
 
 /** Reserves the final size up front, so loading media never moves the timeline. */
 function singleSize(a: Attachment): CSSProperties {
+  if (a.round) return { width: ROUND, aspectRatio: '1' }
   if (!a.width || !a.height) return { width: 280, aspectRatio: '4 / 3' }
   const scale = Math.min(1, MAX_W / a.width, MAX_H / a.height)
   return {
@@ -115,23 +116,7 @@ function Tile({
   /** The width it is shown at; the viewer still opens the full size. */
   width: number
 }) {
-  // One failed request says little: the core may be restarting or the network changing.
-  const [broken, setBroken] = useState(false)
-  const [tries, setTries] = useState(0)
-  const pause = broken ? LOAD_AGAIN[tries] : undefined
-  useEffect(() => {
-    if (pause === undefined) return
-    const timer = setTimeout(() => {
-      setTries((n) => n + 1)
-      setBroken(false)
-    }, pause)
-    return () => clearTimeout(timer)
-  }, [pause])
-  const gaveUp = broken && pause === undefined
-  const loadAgain = (): void => {
-    setTries(0)
-    setBroken(false)
-  }
+  const { broken, gaveUp, failed, loadAgain } = useLoadAgain()
   // A GIF stays whole so it keeps moving; a video is not a picture.
   const src = srcOf(a, a.kind === 'image' && a.mime !== 'image/gif' ? width : undefined)
   const video = a.kind === 'video'
@@ -156,11 +141,11 @@ function Tile({
       ) : broken ? (
         <Waiting kind={a.kind} />
       ) : loops ? (
-        <GifVideo src={src} onError={() => setBroken(true)} />
+        <GifVideo src={src} onError={failed} />
       ) : video ? (
-        <VideoPoster attachment={a} width={width} onError={() => setBroken(true)} />
+        <VideoPoster attachment={a} width={width} onError={failed} />
       ) : (
-        <Photo id={a.id} src={src} onError={() => setBroken(true)} />
+        <Photo id={a.id} src={src} onError={failed} />
       )}
       {video && !gif && !broken && (
         <span className="media-play">
@@ -264,7 +249,12 @@ function NotDownloaded({
   if (picture && a.state === 'gone') {
     const why = whyNotHere(a)
     return (
-      <div className="media media-gone" style={box} role="img" aria-label={why}>
+      <div
+        className={`media media-gone ${a.round ? 'round' : ''}`}
+        style={box}
+        role="img"
+        aria-label={why}
+      >
         <ImageOff size={22} aria-hidden="true" />
         <span>{why}</span>
       </div>
@@ -274,7 +264,13 @@ function NotDownloaded({
   // Keep the place of what comes in a moment, so the chat does not jump.
   if (small && (waits || a.state === 'queued')) {
     return (
-      <div ref={place} className="tile-coming" style={box} role="status" aria-label="Downloading…">
+      <div
+        ref={place}
+        className={`tile-coming ${a.round ? 'round' : ''}`}
+        style={box}
+        role="status"
+        aria-label="Downloading…"
+      >
         <Waiting kind={a.kind} />
         {a.kind === 'video' && a.duration_ms ? (
           <span className="media-play">
@@ -369,8 +365,9 @@ export function AttachmentList({ message, open }: { message: Message; open: bool
   const files = all.filter((a) => a.kind === 'file' || isHeic(a))
   const rest = all.filter((a) => !audio.includes(a) && !files.includes(a))
   // Of several photos the ones that are not here keep their place among the others.
-  const together = rest.filter(isVisual).length > 1
-  const visual = rest.filter((a) => isVisual(a) && (together || !a.state))
+  const flat = rest.filter((a) => isVisual(a) && !a.round)
+  const visual = flat.filter((a) => flat.length > 1 || !a.state)
+  const rounds = rest.filter((a) => a.round && !a.state)
   const missing = rest.filter((a) => a.state && !visual.includes(a))
   const stickers = rest.filter((a) => !a.state && a.kind === 'sticker')
   const ask = useOpenOnArrival(all.map((attachment) => ({ attachment, message })))
@@ -388,6 +385,9 @@ export function AttachmentList({ message, open }: { message: Message; open: bool
         <StickerView key={a.id} attachment={a} />
       ))}
       {visual.length > 0 && <Grid items={visual.map((attachment) => ({ attachment, message }))} />}
+      {rounds.map((a) => (
+        <RoundVideo key={a.id} attachment={a} />
+      ))}
       {audio.map((a, i) => (
         <Recording key={`audio-${i}`} attachment={a} message={message} open={open} />
       ))}

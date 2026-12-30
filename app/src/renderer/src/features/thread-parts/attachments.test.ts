@@ -147,6 +147,20 @@ describe('pictures', () => {
     expect(show(gif)).not.toContain('<video')
   })
 
+  it('plays a video message in the chat, as a circle', () => {
+    const round = { kind: 'video' as const, round: true, duration_ms: 50_000, width: 480 }
+    const html = show(attachment({ ...round, mime: 'video/mp4' }))
+    expect(html).toContain('class="media round"')
+    expect(html).toContain('aria-label="Play video message"')
+    expect(html).toContain('0:50')
+    // Nothing of the video itself is loaded before somebody presses it.
+    expect(html).toMatch(/<video[^>]*preload="none"/)
+    expect(html).toMatch(/<img[^>]*src="\/v1\/media\/x\?w=220"/)
+    expect(show(away(round))).toMatch(
+      /class="tile-coming round" style="width:220px;aspect-ratio:1"/,
+    )
+  })
+
   it('shows a quiet place for a moving sticker', () => {
     const html = show(attachment({ kind: 'sticker', mime: 'video/lottie+json' }))
     expect(html).toContain('Moving sticker')

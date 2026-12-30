@@ -338,6 +338,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Video messages of WhatsApp and Telegram, the ones of at most a minute that you record in the chat, are now small and round, as in those apps. They play in the chat itself, with sound, and a press pauses them. WhatsApp ones that you already had become round too.
 - Somebody you talk to on more than one network now has the logos beside each other in one neat capsule on their photo, each one whole, instead of logos that cover one another. From four networks on it shows two logos and how many more there are.
 - Atrium starts sending notifications of messages and calls to your phone right away. There used to be a three-second wait. A sleeping tab no longer holds them up when the screen is off. On a slow connection you can get the notification without its photo ([docs/web.md](docs/web.md#notifications)).
 - Reading a chat on your computer clears its notifications on your phone sooner. When Safari or Firefox has put Atrium to sleep, the next regular notification can clear earlier ones without you opening Atrium ([docs/web.md](docs/web.md#notifications)).

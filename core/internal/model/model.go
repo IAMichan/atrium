@@ -448,6 +448,8 @@ type Attachment struct {
 	// loops without sound.
 	Pages int  `json:"pages,omitempty"`
 	GIF   bool `json:"gif,omitempty"`
+	// Round marks a video message: recorded in the chat itself, and shown as a circle.
+	Round bool `json:"round,omitempty"`
 	// Voice marks a recorded voice message; Waveform is 0 to 1024 per bar.
 	Voice    bool  `json:"voice,omitempty"`
 	Waveform []int `json:"waveform,omitempty"`

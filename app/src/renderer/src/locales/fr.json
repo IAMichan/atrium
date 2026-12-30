@@ -5890,5 +5890,7 @@
   "Use it": "Utiliser",
   "Use that one": "Utiliser celui-là",
   "Dictate with the speech of your phone": "Dicter avec la reconnaissance vocale de votre téléphone",
-  "Only when there is no speech model on your computer and no AI key in the Cloud. Apple or Google can get the recording then.": "Seulement s’il n’y a ni modèle vocal sur votre ordinateur ni clé d’IA dans le Cloud. Apple ou Google peut alors recevoir l’enregistrement."
+  "Only when there is no speech model on your computer and no AI key in the Cloud. Apple or Google can get the recording then.": "Seulement s’il n’y a ni modèle vocal sur votre ordinateur ni clé d’IA dans le Cloud. Apple ou Google peut alors recevoir l’enregistrement.",
+  "Play video message": "Lire le message vidéo",
+  "Pause video message": "Mettre le message vidéo en pause"
 }
