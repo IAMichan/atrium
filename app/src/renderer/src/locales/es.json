@@ -3512,6 +3512,7 @@
   "{0} cannot open this mailbox. Check the address, and whether that account has full access to it": "{0} no puede abrir este buzón. Comprueba la dirección y si esa cuenta tiene acceso completo a él",
   "Your organisation does not let Atrium send files this large (more than about 2 MB). Share a link instead": "Tu organización no deja que Atrium envíe archivos tan grandes (más de unos 2 MB). Comparte un enlace",
   "View photo": "Ver foto",
+  "View video": "Ver vídeo",
   "View photo of {0}": "Ver foto de {0}",
   "Photo of {0}": "Foto de {0}",
   "Chat with {0}": "Chat con {0}",

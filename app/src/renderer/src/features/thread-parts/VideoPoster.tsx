@@ -40,7 +40,7 @@ export function sendFrame(video: HTMLVideoElement, id: string): void {
 }
 
 interface Props {
-  attachment: Attachment
+  attachment: Pick<Attachment, 'id' | 'url'>
   /** The width it is shown at, in CSS pixels. */
   width: number
   className?: string

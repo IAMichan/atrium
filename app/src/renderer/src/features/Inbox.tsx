@@ -968,12 +968,14 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const labels = useMemo(() => labelsOf(c.labels, labelsById), [c.labels, labelsById])
   const said = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
-  // It stands with what happened last, not with a draft or who is typing. A photo of a stranger
+  // It stands with what happened last, not with a draft or who is typing. A picture of a stranger
   // waits until you open the request.
   const last = c.lastReaction ?? c.lastMessage
-  const photo = draftText || typing || c.request ? undefined : last?.photo_url
-  // The photo itself says more than the sign for one.
-  const preview = photo && said.icon === Camera ? { ...said, icon: null } : said
+  const hidden = !!draftText || !!typing || c.request
+  const photo = hidden ? undefined : (last?.photo_url ?? last?.video_url)
+  const video = !last?.photo_url
+  // The picture itself says more than the sign for one.
+  const preview = photo && said.icon === (video ? Video : Camera) ? { ...said, icon: null } : said
   const title = c.title || 'Unnamed chat'
   // On a phone the community has a line of its own, in the place of the second line of the message.
   // Elsewhere it takes what the name of the group leaves.
@@ -1165,7 +1167,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
               </span>
             )}
             <AccountTags accountIds={c.accountIds} compact={compact} />
-            {compact && photo && <RowPhoto key={photo} url={photo} />}
+            {compact && photo && <RowPhoto key={photo} url={photo} video={video} />}
             {compact && (
               <span className="row-preview truncate">
                 <PreviewLine preview={preview} draft={draftText} />
@@ -1193,7 +1195,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           </span>
           {!compact && (
             <span className="row-line">
-              {photo && <RowPhoto key={photo} url={photo} />}
+              {photo && <RowPhoto key={photo} url={photo} video={video} />}
               <span className={`row-preview truncate ${typing ? 'typing' : ''}`}>
                 <PreviewLine preview={preview} draft={draftText} />
               </span>

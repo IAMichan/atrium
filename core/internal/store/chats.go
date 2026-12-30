@@ -111,8 +111,9 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		}
 		c.LastMessage = &model.MessagePreview{
 			SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64, Agent: agent,
-			MessageID: lmID.String, PhotoURL: listPhoto(lmKind.String, lmAtt.String),
+			MessageID: lmID.String,
 		}
+		c.LastMessage.PhotoURL, c.LastMessage.VideoURL = listPicture(lmKind.String, lmAtt.String)
 		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
 			c.LastMessage.Status = lmStatus.String
 		}
@@ -122,8 +123,9 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.LastReaction = &model.ReactionPreview{
 			SenderName: lrSender.String, IsMe: lrMe.Int64 == 1, Key: lrKey.String,
 			Text: truncate(text, 200), Timestamp: lrTS.Int64,
-			MessageID: rmID.String, PhotoURL: listPhoto(rmKind.String, rmAtt.String),
+			MessageID: rmID.String,
 		}
+		c.LastReaction.PhotoURL, c.LastReaction.VideoURL = listPicture(rmKind.String, rmAtt.String)
 	}
 	return &c, nil
 }
@@ -138,18 +140,22 @@ func previewText(raw, attachments string) (string, bool) {
 	return text, agent
 }
 
-// listPhoto is the address of the photo that the list of chats shows of a message: the first one that
-// is stored here, or empty. What may be seen once does not belong in a list.
-func listPhoto(kind, attachments string) string {
+// listPicture is what the list of chats shows of a message: the address of the first photo that is
+// stored here, or else of the first video. What may be seen once does not belong in a list.
+func listPicture(kind, attachments string) (photo, video string) {
 	if kind == model.KindViewOnce {
-		return ""
+		return "", ""
 	}
 	for _, a := range readAttachments(attachments) {
-		if a.Kind == "image" && a.State == "" {
-			return a.URL
+		switch {
+		case a.State != "":
+		case a.Kind == "image":
+			return a.URL, ""
+		case a.Kind == "video" && video == "":
+			video = a.URL
 		}
 	}
-	return ""
+	return "", video
 }
 
 func attachmentLabel(raw string) string {

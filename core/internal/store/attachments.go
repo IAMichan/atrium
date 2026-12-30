@@ -28,8 +28,8 @@ func (s *Store) SetAttachments(ctx context.Context, id string, atts []model.Atta
 	return s.emitFiles(ctx, id)
 }
 
-// emitFiles is emitMessage for a message whose files changed. The list of chats shows the photo of the
-// last message, or that somebody reacted to last, so that chat goes out too.
+// emitFiles is emitMessage for a message whose files changed. The list of chats shows the photo or
+// video of the last message, or that somebody reacted to last, so that chat goes out too.
 func (s *Store) emitFiles(ctx context.Context, id string) (*model.Message, error) {
 	m, err := s.emitMessage(ctx, id)
 	if err != nil {
