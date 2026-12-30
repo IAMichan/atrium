@@ -63,12 +63,22 @@ it('stops when the person says no', async () => {
   expect(setPushDevice).not.toHaveBeenCalled()
 })
 
+it('waits for a slow phone', async () => {
+  vi.useFakeTimers()
+  notification.permission = 'granted'
+  subscribe = () => new Promise((resolve) => setTimeout(() => resolve(sub), 60_000))
+  const done = pushOn(want)
+  await vi.advanceTimersByTimeAsync(60_000)
+  await done
+  expect(setPushDevice).toHaveBeenCalledOnce()
+})
+
 it('gives up on a browser that never makes an address', async () => {
   vi.useFakeTimers()
   notification.permission = 'granted'
   subscribe = () => new Promise(() => undefined)
   const failed = expect(pushOn(want)).rejects.toThrow('does not answer')
-  await vi.advanceTimersByTimeAsync(20_000)
+  await vi.advanceTimersByTimeAsync(90_000)
   await failed
   expect(setPushDevice).not.toHaveBeenCalled()
 })

@@ -3656,6 +3656,7 @@
   "This browser blocks notifications of Atrium. Allow them in the settings of the browser for this page.": "Deze browser blokkeert meldingen van Atrium. Sta ze toe in de instellingen van de browser voor deze pagina.",
   "This device blocks notifications of Atrium. Open the Settings app, choose Notifications, then Atrium, and turn on Allow Notifications.": "Dit apparaat blokkeert meldingen van Atrium. Open de app Instellingen, kies Berichtgeving, dan Atrium, en zet Sta berichtgeving toe aan.",
   "The notification service of this device does not answer. Close Atrium completely, open it again and try once more.": "De meldingendienst van dit apparaat antwoordt niet. Sluit Atrium helemaal af, open het weer en probeer het nog eens.",
+  "Turning on. On some phones this takes a while; leave Atrium open.": "Bezig met aanzetten. Op sommige telefoons duurt dit even; laat Atrium open.",
   "This browser cannot show notifications while Atrium is closed.": "Deze browser kan geen meldingen tonen terwijl Atrium dicht is.",
   "This Atrium cannot send notifications yet": "Deze Atrium kan nog geen meldingen sturen",
   "On this device": "Op dit apparaat",

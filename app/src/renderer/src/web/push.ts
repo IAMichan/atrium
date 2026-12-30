@@ -59,8 +59,11 @@ async function allowed(): Promise<boolean> {
   return answer === 'granted' || pushAllowed()
 }
 
-/** How long the browser gets to make an address. Some never answer, and the switch would wait forever. */
-const ADDRESS_WITHIN = 20_000
+/**
+ * How long the browser gets for each step to an address. A phone can be slow and still get there, but
+ * some never answer, and the switch would wait forever.
+ */
+const ADDRESS_WITHIN = 90_000
 
 function inTime<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined

@@ -3656,6 +3656,7 @@
   "This browser blocks notifications of Atrium. Allow them in the settings of the browser for this page.": "Este navegador bloquea las notificaciones de Atrium. Permítelas en los ajustes del navegador para esta página.",
   "This device blocks notifications of Atrium. Open the Settings app, choose Notifications, then Atrium, and turn on Allow Notifications.": "Este dispositivo bloquea las notificaciones de Atrium. Abre la app Ajustes, elige Notificaciones, luego Atrium, y activa Permitir notificaciones.",
   "The notification service of this device does not answer. Close Atrium completely, open it again and try once more.": "El servicio de notificaciones de este dispositivo no responde. Cierra Atrium por completo, ábrelo de nuevo e inténtalo otra vez.",
+  "Turning on. On some phones this takes a while; leave Atrium open.": "Activando. En algunos teléfonos tarda un poco; deja Atrium abierto.",
   "This browser cannot show notifications while Atrium is closed.": "Este navegador no puede mostrar notificaciones con Atrium cerrado.",
   "This Atrium cannot send notifications yet": "Este Atrium todavía no puede enviar notificaciones",
   "On this device": "En este dispositivo",

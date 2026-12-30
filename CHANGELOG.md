@@ -478,7 +478,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- "Notifications on this device" now also turns on when an iPhone or iPad gives a wrong answer after you pressed Allow. When the phone does not answer, Atrium says so instead of leaving the switch stuck. When notifications are blocked it says where to allow them on that device, and the switch is there as soon as you come back.
+- "Notifications on this device" now also turns on when an iPhone or iPad gives a wrong answer after you pressed Allow. Atrium shows that it is busy, because a phone can take a while, and says so when the phone does not answer at all. When notifications are blocked it says where to allow them on that device, and the switch is there as soon as you come back.
 - Moving a mail of Outlook on the web to a folder tries again when its page closes the menu for it, as it can do right after you sent an answer. It used to say that Atrium did not find how to move a mail.
 - A click beside a question of your AI agent, or Escape, no longer counts as a no. The question waits in a bar at the top of the window, where you open it again to answer it, up to 24 hours later instead of 15 minutes ([docs/ai-agents.md](docs/ai-agents.md)).
 - Opening a folder of Outlook on the web that Atrium had not read yet no longer keeps its older mail out of the search for a week.
