@@ -311,6 +311,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   /** Text in the field is selected, so there is something to format. */
   const [marked, setMarked] = useState(false)
   const [focused, setFocused] = useState(false)
+  /** Nothing was typed yet since the field got the focus. */
+  const untouched = useRef(true)
   const typingAllowed = useStore((s) => s.settled && privacyOf(s.prefs, key).typing)
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -533,6 +535,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         requestAnimationFrame(() => input.current?.setSelectionRange(position, position))
       }
     }
+    // An answer to an older message, or a change of one, leaves that message in sight.
+    const starts = (untouched.current || !text) && !editing && !replyTo
+    untouched.current = false
+    window.dispatchEvent(new CustomEvent('atrium:writing', { detail: starts }))
     setText(next)
     setCaret(position)
     setPick(0)
@@ -1192,6 +1198,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   onKeyDown={onKeyDown}
                   onFocus={() => {
                     setFocused(true)
+                    untouched.current = true
                     panel.leave()
                   }}
                   onBlur={() => {
