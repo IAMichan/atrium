@@ -32,25 +32,34 @@ describe('the mail of a computer in a browser', () => {
 })
 
 describe('the lines of the map', () => {
-  const row = (key: string, top: number, state: 'on' | 'none' = 'on') => ({
+  const row = (key: string, left: number, top: number, state: 'on' | 'off' | 'none' = 'on') => ({
     key,
     state,
+    kind: 'mail' as const,
     place: 0,
-    at: { left: 30, right: 300, top, bottom: top + 40 },
+    at: { left, right: left + 270, top, bottom: top + 40 },
   })
-  it('end beside each other on a screen at the side', () => {
-    const list = wires([row('a', 0), row('b', 50, 'none'), row('c', 100)], {
-      left: 400,
-      right: 500,
-      top: 0,
-      bottom: 90,
-    })
-    expect(list.map((w) => w.key)).toEqual(['a', 'c'])
-    expect(list[0]?.path).toBe('M300 20C350 20 350 30 400 30')
-    expect(list[1]?.path.endsWith('400 60')).toBe(true)
+  const screen = { left: 400, right: 500, top: 0, bottom: 90 }
+  const mail = { left: 410, right: 490, top: 20, bottom: 40 }
+
+  it('bring the mail of both sides together on the screen', () => {
+    const list = wires([row('a', 30, 0), row('b', 600, 100)], screen, { mail })
+    expect(list.map((w) => w.path)).toEqual([
+      'M300 20C350 20 350 30 410 30',
+      'M600 120C550 120 550 30 490 30',
+    ])
+  })
+  it('leave out what is not there, and draw what flows on top', () => {
+    const list = wires(
+      [row('a', 30, 0), row('b', 30, 50, 'none'), row('c', 30, 99, 'off')],
+      screen,
+      {},
+    )
+    expect(list.map((w) => w.key)).toEqual(['c', 'a'])
   })
   it('go up along the side to a screen above them', () => {
-    const [one] = wires([row('a', 100)], { left: 0, right: 300, top: 0, bottom: 60 })
-    expect(one?.path).toBe('M30 120H16Q8 120 8 112V60')
+    const above = { left: 0, right: 300, top: 0, bottom: 60 }
+    const [one] = wires([row('a', 30, 100)], above, { mail })
+    expect(one?.path).toBe('M30 120H20Q10 120 10 110V60')
   })
 })

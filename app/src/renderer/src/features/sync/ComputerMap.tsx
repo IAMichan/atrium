@@ -297,18 +297,20 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
 
   if (!around) return null
   return (
-    <FlowMap places={places} screen={screen}>
-      <Segmented
-        label="Where you look"
-        value={at}
-        onChange={setAt}
-        options={[
-          { value: 'here', label: 'On this computer' },
-          { value: 'phone', label: 'On your phone' },
-        ]}
-      />
+    <>
+      <FlowMap places={places} screen={screen}>
+        <Segmented
+          label="Where you look"
+          value={at}
+          onChange={setAt}
+          options={[
+            { value: 'here', label: 'On this computer' },
+            { value: 'phone', label: 'On your phone' },
+          ]}
+        />
+      </FlowMap>
       {moving && host && <MoveDialog to={host} only={moving} onClose={() => setMoving(null)} />}
-    </FlowMap>
+    </>
   )
 }
 
