@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Settings, Cloud and browser now starts with a map: what is in the Cloud and on each computer, with a line to your screen for everything that shows there. You switch chats and mail on and off in it, choose which computer stands beside the Cloud, see what is still needed, and in the app drag a mailbox or network to the Cloud. A line under your mailboxes in the browser says whether the mail of your computer is there too ([docs/web.md](docs/web.md#what-shows-where)).
 - WhatsApp voice messages you send now show when the other person played them. In groups, open Message info to see who listened and when.
 
 - In the browser you can add a mailbox to the Cloud: Gmail with an app password, or any other with IMAP and a password. You also change that password there. Microsoft and web mailboxes still need the app ([docs/web.md](docs/web.md#mail)).
@@ -490,6 +491,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- With mail in the Cloud and on a computer, the browser now picks the computer that has both together, also when another one is on. The mailboxes of a computer come back sooner after it is turned on, and when it goes off the mail of the Cloud stays on the page instead of an error ([docs/web.md](docs/web.md#mail)).
 - Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
 - On an iPhone the panel with GIFs and stickers no longer closes when you tap **Stickers**, and a GIF or sticker that you tap is sent. The panel took the small tick you feel for a tap beside it.
 - On an iPhone, an iPad and in Firefox, the notification of a mail that you read on another screen now also goes away while Atrium is closed, together with the next notification that comes in. That already worked for chats ([docs/web.md](docs/web.md#notifications)).

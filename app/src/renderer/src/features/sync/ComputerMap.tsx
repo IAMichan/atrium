@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { CalendarPlace } from '@/api/calendar'
+import type { MailPlaces } from '@/api/mail'
+import { getClient } from '@/api/session'
+import type { SyncCloud, SyncSource, SyncStatus } from '@/api/types'
+import { accountLabel } from '@/lib/accounts'
+import { td } from '@/lib/i18n'
+import { movedTo } from '@/lib/moved'
+import { useStore } from '@/store'
+import { useCalendar } from '@/store/calendar'
+import { canGoToCloud } from '../mail/toCloud'
+import { Segmented } from '../settings-parts/kit'
+import { FlowMap, type FlowScreen } from './FlowMap'
+import type { FlowItem, FlowPlace, FlowStream } from './flow'
+import { MoveDialog } from './Move'
+import { refreshSyncStatus } from './syncState'
+
+const LOOK_AGAIN = 10_000
+
+interface Around {
+  cloud: SyncCloud | null
+  sources: SyncSource[]
+  mail: MailPlaces | null
+  calendar: CalendarPlace | null
+}
+
+/** What the app does not know by itself. Something that an older core cannot say stays empty. */
+function useAround(): Around | null {
+  const [around, setAround] = useState<Around | null>(null)
+  useEffect(() => {
+    let alive = true
+    const none = (): null => null
+    const look = async (): Promise<void> => {
+      const c = getClient()
+      const [cloud, sources, mail, calendar] = await Promise.all([
+        c.syncCloud().catch(none),
+        c.syncSources().catch(none),
+        c.mail.places().catch(none),
+        c.calendar.place().catch(none),
+      ])
+      const next = { cloud, sources: sources ?? [], mail, calendar }
+      if (alive) setAround((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+    }
+    void look()
+    const t = setInterval(() => void look(), LOOK_AGAIN)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [])
+  return around
+}
+
+const show = async (id: string, here: boolean): Promise<void> => {
+  useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+  await getClient().syncSetSource(id, here)
+}
+
+const open = async (options: { web_access?: boolean; web_mail?: boolean }): Promise<void> => {
+  await getClient().syncOptions(options)
+  await refreshSyncStatus()
+}
+
+const allowMail = (): void =>
+  useStore.getState().openDialog({
+    type: 'confirm',
+    title: 'Show the mail of this computer in your browsers?',
+    text: 'You can then read and send it on your phone and in every browser that is signed in to this account, while this computer is on. Whoever gets into such a browser can read your mail as well, with the codes and links that reset passwords.',
+    action: 'Show mail',
+    run: () => open({ web_access: true, web_mail: true }),
+  })
+
+/** The map in the app: what shows on this computer, and what on a phone and in browsers. */
+export function ComputerMap({ status }: { status: SyncStatus }) {
+  const around = useAround()
+  const [at, setAt] = useState<'here' | 'phone'>('here')
+  const [moving, setMoving] = useState<string | null>(null)
+  const accounts = useStore((s) => s.accounts)
+  const boxes = useStore((s) => s.mail.boxes)
+  const agenda = useCalendar((s) => s.overview)
+
+  const follow = status.follow
+  const host =
+    around?.sources.find((s) => s.id === around.cloud?.device_id) ??
+    around?.sources.find((s) => s.always_on)
+  const cloudId = host?.id ?? around?.cloud?.device_id ?? null
+  const combined = !!cloudId && follow?.id === cloudId
+
+  const places = useMemo((): FlowPlace[] => {
+    if (!around) return []
+    const phone = at === 'phone'
+    const all = Object.values(accounts).filter((a) => !movedTo(a))
+    const canMove = combined && !!host
+
+    const ownChats: FlowItem[] = (
+      follow && !follow.here
+        ? status.networks
+            .filter((n) => n.here)
+            .map((n) => ({ id: n.key, name: n.handle || n.name, network: n.network }))
+        : all
+            .filter((a) => !follow || a.aside)
+            .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
+    ).map((n) => (canMove ? { ...n, move: () => setMoving(n.network) } : n))
+    const ownMail: FlowItem[] = boxes
+      .filter((b) => !b.in_cloud)
+      .map((box) => {
+        const error = around.mail?.here.find((b) => b.id === box.id)?.error
+        const item = { id: box.id, name: box.name, box }
+        if (combined && around.mail?.can && canGoToCloud(box) && !error)
+          return {
+            ...item,
+            move: () => useStore.getState().openDialog({ type: 'mail-cloud', id: box.id }),
+          }
+        if (error) return { ...item, stays: td(error) }
+        return box.kind === 'web'
+          ? { ...item, stays: 'A mailbox in its own web page cannot go to the Cloud.' }
+          : item
+      })
+    const ownCalendars: FlowItem[] = (around.calendar?.here ?? []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      ...(combined &&
+        around.calendar?.name && {
+          move: () => useStore.getState().openSettings('accounts', 'move-calendars'),
+        }),
+    }))
+    const cloudCalendars: FlowItem[] = agenda?.server
+      ? agenda.accounts.map((c) => ({ id: c.id, name: c.name }))
+      : []
+
+    const followed = (id: string, name: string): FlowItem[] =>
+      follow?.id === id
+        ? all
+            .filter((a) => !a.aside)
+            .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
+        : status.networks
+            .filter((n) => n.devices.includes(name))
+            .map((n) => ({ id: n.key, name: n.handle || n.name, network: n.network }))
+
+    const list: FlowPlace[] = []
+    const unnamed = 'The Cloud'
+    if (cloudId) {
+      const name = host?.name ?? (follow?.id === cloudId ? follow.name : unnamed)
+      const mail = boxes.filter((b) => b.in_cloud).map((b) => ({ id: b.id, name: b.name, box: b }))
+      list.push({
+        id: cloudId,
+        name,
+        cloud: true,
+        note: 'Works while your computers are off',
+        streams: [
+          {
+            kind: 'chats',
+            state: phone || combined ? 'on' : 'off',
+            items: followed(cloudId, name),
+            ...(!phone && {
+              onChange: (on: boolean) => (on ? show(cloudId, true) : show('', false)),
+            }),
+          },
+          combined || phone
+            ? { kind: 'mail', state: mail.length > 0 || !combined ? 'on' : 'none', items: mail }
+            : {
+                kind: 'mail',
+                state: 'off',
+                items: [],
+                why: 'Comes along with the chats of the Cloud.',
+              },
+          {
+            kind: 'calendars',
+            state: cloudCalendars.length > 0 ? 'on' : 'none',
+            items: cloudCalendars,
+          },
+        ],
+      })
+    } else if (around.cloud?.available)
+      list.push({
+        id: 'cloud',
+        name: unnamed,
+        cloud: true,
+        away: true,
+        note: 'Not turned on',
+        streams: [
+          {
+            kind: 'chats',
+            state: 'ask',
+            items: [],
+            why: 'With the Cloud your chats, mail and calendars also work while your computers are off.',
+            act: { label: 'Look at the Cloud', run: () => scrollTo('s-cloud') },
+          },
+        ],
+      })
+
+    const access = status.web_access ?? false
+    const chats: FlowStream = phone
+      ? {
+          kind: 'chats',
+          state: access ? 'on' : 'off',
+          items: ownChats,
+          onChange: (on) => open({ web_access: on }),
+          why: !access
+            ? 'Your phone and browsers cannot reach this computer.'
+            : cloudId
+              ? 'You choose on each phone or browser whether they stand beside those of the Cloud.'
+              : undefined,
+        }
+      : {
+          kind: 'chats',
+          state: !follow || follow.here ? 'on' : 'off',
+          items: ownChats,
+          ...(follow && { onChange: (on: boolean) => show(follow.id, on) }),
+        }
+    const mail: FlowStream = !phone
+      ? { kind: 'mail', state: ownMail.length > 0 ? 'on' : 'none', items: ownMail }
+      : ownMail.length === 0
+        ? { kind: 'mail', state: 'none', items: [] }
+        : {
+            kind: 'mail',
+            state: !access || !status.web_mail ? 'off' : cloudId && !combined ? 'ask' : 'on',
+            items: ownMail,
+            ...(status.web_mail !== undefined && {
+              onChange: (on: boolean) => (on ? allowMail() : open({ web_mail: false })),
+            }),
+            ...(access &&
+              status.web_mail &&
+              cloudId &&
+              !combined && {
+                why: 'This computer does not show the Cloud yet, so the two cannot be together on your phone.',
+                act: { label: 'Put them together', run: () => show(cloudId, true) },
+              }),
+          }
+    const own = 'This computer'
+    const taken = around.calendar?.there ?? false
+    const calendars: FlowStream = {
+      kind: 'calendars',
+      state: ownCalendars.length === 0 ? 'none' : taken || (phone && !access) ? 'off' : 'on',
+      items: ownCalendars,
+      ...(ownCalendars.length > 0 && taken && { why: 'The calendars of the Cloud show instead.' }),
+    }
+    list.push({
+      id: 'here',
+      name: status.device_name || own,
+      cloud: false,
+      note: phone ? 'Shows while this computer is on' : 'This computer',
+      streams: [chats, mail, calendars],
+    })
+
+    if (!phone)
+      for (const s of [...around.sources, ...(follow ? [follow] : [])]) {
+        if (list.some((p) => p.id === s.id)) continue
+        const reached = around.sources.some((f) => f.id === s.id)
+        list.push({
+          id: s.id,
+          name: s.name,
+          cloud: s.always_on ?? false,
+          away: !reached,
+          note: reached ? 'On now' : 'It cannot be reached right now.',
+          streams: [
+            {
+              kind: 'chats',
+              state: follow?.id === s.id ? 'on' : 'off',
+              items: followed(s.id, s.name),
+              onChange: (on) => (on ? show(s.id, true) : show('', false)),
+              ...(follow &&
+                follow.id !== s.id && {
+                  why: `Takes the place of the chats of ${follow.name}.`,
+                }),
+            },
+          ],
+        })
+      }
+    return list
+  }, [around, at, accounts, boxes, agenda, follow, status, host, cloudId, combined])
+
+  const mailToo = !!status.web_access && !!status.web_mail
+  const screen = useMemo((): FlowScreen => {
+    if (at === 'here')
+      return {
+        kind: 'computer',
+        title: 'This computer',
+        text: !follow
+          ? 'You see what is on this computer.'
+          : follow.here
+            ? `You see ${follow.name} and this computer together.`
+            : `You see the chats of ${follow.name}.`,
+      }
+    return {
+      kind: 'phone',
+      title: 'Phone and browsers',
+      text: cloudId
+        ? combined && mailToo
+          ? 'The Cloud always works. While this computer is on, its mailboxes stand beside those of the Cloud.'
+          : 'You see what is in the Cloud.'
+        : status.web_access
+          ? 'You see this computer, while it is on.'
+          : 'You see nothing yet.',
+    }
+  }, [at, follow, cloudId, combined, mailToo, status.web_access])
+
+  if (!around) return null
+  return (
+    <FlowMap places={places} screen={screen}>
+      <Segmented
+        label="Where you look"
+        value={at}
+        onChange={setAt}
+        options={[
+          { value: 'here', label: 'On this computer' },
+          { value: 'phone', label: 'On your phone' },
+        ]}
+      />
+      {moving && host && <MoveDialog to={host} only={moving} onClose={() => setMoving(null)} />}
+    </FlowMap>
+  )
+}
+
+function scrollTo(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
