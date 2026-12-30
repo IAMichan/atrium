@@ -200,6 +200,7 @@ func TestQueryPlans(t *testing.T) {
 		{"calls of all chats", func() error { _, _, e := s.CallHistory(ctx, CallQuery{Missed: true}); return e }, "messages_calls"},
 		{"repair edited notices", func() error { _, e := s.EditedNotices(ctx, "signal", "Decrypting message "); return e }, ""},
 		{"repair empty texts", func() error { _, e := s.NameEmptyTexts(ctx, "signal", "Unsupported"); return e }, "messages_empty_text"},
+		{"repair forwarded messages", func() error { _, e := s.RemoveForwardHeaders(ctx, "signal"); return e }, ""},
 		{"get a chat", func() error { _, e := s.GetChat(ctx, chats[0]); return e }, ""},
 		{"numbers of a chat", func() error { _, e := s.ChatStats(ctx, []string{chats[3]}, time.UTC); return e }, "reactions_chat_ts (chat_id=?"},
 	}

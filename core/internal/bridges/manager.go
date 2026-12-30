@@ -397,7 +397,7 @@ func (m *Manager) repairHistory(ctx context.Context, nb *netBridge) {
 		return
 	}
 	for _, repair := range []func(context.Context, *netBridge){
-		m.restoreMedia, m.restoreTexts, m.markLostFiles, m.restoreCalls, m.repairGroupReads,
+		m.restoreMedia, m.restoreTexts, m.restoreForwards, m.markLostFiles, m.restoreCalls, m.repairGroupReads,
 	} {
 		if ctx.Err() != nil {
 			break
