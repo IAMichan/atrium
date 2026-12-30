@@ -18,6 +18,7 @@ import { flushDrafts, watchPrefs, type TextSize } from '@/lib/prefs'
 import { isEventLink, openEventLink } from '@/lib/openEventLink'
 import { openNotifiedChat } from '@/lib/openNotified'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
+import { finishSending } from '@/lib/leave'
 import { useStore } from '@/store'
 import { useCalls } from '@/calls'
 import { later } from '@/lib/later'
@@ -213,6 +214,9 @@ function SystemHooks(): null {
     window.addEventListener('beforeunload', flush)
     return () => window.removeEventListener('beforeunload', flush)
   }, [])
+
+  // The app asks for the same before it stops the core, and waits for it.
+  useEffect(() => window.atrium?.onLeave?.(finishSending), [])
 
   const main = useStore(leads)
   const chats = useStore((s) => s.chats)

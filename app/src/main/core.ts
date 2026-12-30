@@ -48,6 +48,8 @@ type Listener = (status: CoreStatus) => void
 /** Supervises the `atriumd` sidecar: spawn, handshake, restart with backoff, kill on quit. */
 export class CoreSupervisor {
   private child: ChildProcess | null = null
+  /** The last one that was started, also while it is stopping. */
+  private last: ChildProcess | null = null
   private status: CoreStatus = { state: 'starting' }
   private listeners = new Set<Listener>()
   private failures = 0
@@ -83,6 +85,12 @@ export class CoreSupervisor {
     if (this.status.state === 'ready') return Promise.resolve(this.status.connection)
     if (this.status.state === 'failed') return Promise.reject(new Error(this.status.message))
     return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }))
+  }
+
+  /** Whether there is a core that still has to leave, or is doing so. */
+  get running(): boolean {
+    const { last } = this
+    return !!last?.pid && last.exitCode === null && last.signalCode === null
   }
 
   /** Whether the core runs on made-up chats. Not stored: the next start of Atrium is the real one. */
@@ -179,7 +187,7 @@ export class CoreSupervisor {
       windowsHide: true,
       env: { ...process.env, ...this.extraEnv },
     })
-    this.child = child
+    this.child = this.last = child
     // A core that stops at once closes the pipe; its exit is what counts.
     child.stdin?.on('error', () => undefined)
     // Not in the arguments or the environment: other programs can read those.

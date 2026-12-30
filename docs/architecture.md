@@ -103,7 +103,7 @@ Files are stored by SHA-256 of their content (`internal/media`), so the same pic
 - `store/`: one zustand store. Events from the stream go through the pure function `applyEvent` in `store/reducers.ts`, so a duplicate or out of order event cannot corrupt the state. Actions are split by theme (`sending`, `conversations`, `people`, `login`, `ui`).
 - `lib/`: small, tested helpers: merging chats of one contact into one conversation (`merge.ts`), filters of the inbox, label hours, natural language times (`when.ts`), keyboard shortcuts, the choices behind the quick actions on messages and chats (`quick.ts`), the timeline builder.
 - `features/` and `components/`: screens and the shared parts of the interface.
-- Sending is optimistic: the message shows at once as pending, with a `client_txn_id`, and is swapped for the real one when the core answers. A failure leaves it in place with a retry. With "undo send" on, the message is held back for a few seconds first (`store/sending.ts`).
+- Sending is optimistic: the message shows at once as pending, with a `client_txn_id`, and is swapped for the real one when the core answers. A failure leaves it in place with a retry. With "undo send" on, the message is held back for a few seconds first (`store/sending.ts`). When the app closes or installs an update, it first asks its windows to send what they hold back (`lib/leave.ts`), and stops the core after the windows.
 - What a chat cannot do is hidden, from the `capabilities` the core reports.
 
 ## Event flow

@@ -89,6 +89,7 @@ export const isOver = (view: View): boolean => view !== 'inbox'
 
 export const panesBusy = (): boolean => [...apis.values()].some((api) => api.busy())
 export const flushPanes = (): void => apis.forEach((api) => api.flush())
+export const panesSending = (): boolean => [...apis.values()].some((api) => api.sending())
 export const panesCalling = (): boolean => [...apis.values()].some((api) => api.calling())
 
 /** What the page shows, to open the same somewhere else. */

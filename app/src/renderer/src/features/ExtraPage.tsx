@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useCalls } from '@/calls'
 import { busyNow } from '@/lib/busy'
+import { isSending } from '@/lib/leave'
 import { flushMailDrafts } from '@/lib/mailDrafts'
 import { whenThere } from '@/lib/openNotified'
 import { isPane, placeQuery, startPlace } from '@/lib/page'
@@ -26,12 +27,6 @@ const inCall = (): boolean => {
   const { mine, starting } = useCalls.getState()
   return !!mine || !!starting
 }
-
-const sending = (s: State): boolean =>
-  Object.keys(s.held).length > 0 ||
-  Object.values(s.messages).some((list) =>
-    list.some((m) => m.status === 'pending' && m.id.startsWith('pending:')),
-  )
 
 /** What has to be there before this can be done; null when it can be done at once. */
 function needs(name: Forwarded, args: unknown[]): ((s: State) => boolean) | null {
@@ -81,7 +76,7 @@ const api: PaneApi = {
     flushDrafts()
     flushMailDrafts()
   },
-  sending: () => sending(useStore.getState()),
+  sending: () => isSending(useStore.getState()),
   busy: busyNow,
   calling: () => useCalls.getState().mine !== null,
 }
