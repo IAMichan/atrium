@@ -158,22 +158,93 @@ func refusedLogin(err error) error {
 	return err
 }
 
+// otherWay is the other usual port for sending at the same server, just as well encrypted. Many hosting
+// companies block port 465 on their servers, and some networks block 587.
+func (s *Server) otherWay() *Server {
+	switch {
+	case s.Port == 465 && s.Security == SecurityTLS:
+		return &Server{s.Host, 587, SecuritySTARTTLS}
+	case s.Port == 587 && s.Security == SecuritySTARTTLS:
+		return &Server{s.Host, 465, SecurityTLS}
+	}
+	return nil
+}
+
+// otherWayAfter is how long the port of the mailbox may stay silent before the other one is tried too.
+const otherWayAfter = 3 * time.Second
+
+// dialSending connects to the server for sending, and says over which port. When none answers, the
+// error is that of the port of the mailbox.
+func dialSending(ctx context.Context, s *Server) (net.Conn, *Server, error) {
+	other := s.otherWay()
+	if other == nil {
+		conn, err := dial(ctx, s)
+		return conn, s, err
+	}
+	type try struct {
+		conn net.Conn
+		at   *Server
+		err  error
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tries := make(chan try, 2)
+	start := func(at *Server) {
+		go func() {
+			conn, err := dial(ctx, at)
+			tries <- try{conn, at, err}
+		}()
+	}
+	start(s)
+	busy, both := 1, false
+	wait := time.NewTimer(otherWayAfter)
+	defer wait.Stop()
+	var failed error
+	for {
+		select {
+		case <-wait.C:
+		case got := <-tries:
+			busy--
+			if got.err == nil {
+				if busy > 0 {
+					go func() { // the slower one can still connect
+						if late := <-tries; late.err == nil {
+							_ = late.conn.Close()
+						}
+					}()
+				}
+				return got.conn, got.at, nil
+			}
+			if got.at == s {
+				failed = got.err
+			}
+		}
+		if !both {
+			both = true
+			busy++
+			start(other)
+		} else if busy == 0 {
+			return nil, nil, failed
+		}
+	}
+}
+
 func dialSMTP(ctx context.Context, m *Mailbox, password string) (*smtp.Client, error) {
-	conn, err := dial(ctx, m.SMTP)
+	conn, at, err := dialSending(ctx, m.SMTP)
 	if err != nil {
 		return nil, err
 	}
 	var c *smtp.Client
 	err = guarded(ctx, 2*dialTimeout, conn.Close, func() error {
-		switch m.SMTP.Security {
+		switch at.Security {
 		case SecurityTLS:
-			sc, err := secure(ctx, conn, m.SMTP, "smtp")
+			sc, err := secure(ctx, conn, at, "smtp")
 			if err != nil {
 				return err
 			}
 			c = smtp.NewClient(sc)
 		case SecuritySTARTTLS:
-			if c, err = smtp.NewClientStartTLS(conn, tlsConfig(m.SMTP, "smtp")); err != nil {
+			if c, err = smtp.NewClientStartTLS(conn, tlsConfig(at, "smtp")); err != nil {
 				return err
 			}
 		default:
@@ -188,7 +259,7 @@ func dialSMTP(ctx context.Context, m *Mailbox, password string) (*smtp.Client, e
 			return err
 		}
 		if ok, _ := c.Extension("AUTH"); !ok {
-			if m.SMTP.Security == SecurityNone {
+			if at.Security == SecurityNone {
 				return nil // a relay on this computer
 			}
 			return errors.New("the mail server for sending does not let anyone sign in there")

@@ -1,3 +1,5 @@
+import { withMic } from './audioSession'
+
 /** Which microphone Atrium listens to. It is about what is connected here, so it does not sync. */
 const KEY = 'atrium.microphone'
 
@@ -29,7 +31,12 @@ export function chooseMic(id: string): void {
  * exactly that one: Chromium gives the one of the system to who only prefers another. With `video`
  * the camera opens too, so a browser asks one question for both.
  */
-export async function openMic(
+export const openMic = (
+  audio: MediaTrackConstraints,
+  video?: MediaTrackConstraints,
+): Promise<MediaStream> => withMic(() => open(audio, video))
+
+async function open(
   audio: MediaTrackConstraints,
   video?: MediaTrackConstraints,
 ): Promise<MediaStream> {
