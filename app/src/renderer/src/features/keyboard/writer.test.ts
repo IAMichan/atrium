@@ -204,7 +204,11 @@ describe('fingers on the own keyboard', () => {
     touches.down(1, x, y, size)
     vi.advanceTimersByTime(500)
     touches.move(1, [[x + 44, y - 40]])
-    expect(touches.bubbles[0]?.variants?.slice(0, 3)).toEqual(['e', 'é', 'è'])
+    expect(touches.bubbles.find((b) => b.on)?.bubble?.variants?.slice(0, 3)).toEqual([
+      'e',
+      'é',
+      'è',
+    ])
     touches.up(1)
     expect(field.text).toBe('É')
   })

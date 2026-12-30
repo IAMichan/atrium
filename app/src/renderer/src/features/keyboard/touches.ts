@@ -26,9 +26,16 @@ const ENDS_WORD = 2
 /** A finger rolls a little while it goes up. Only further than this it goes to another key. */
 const ROLL = 0.35
 
+/** So many letters can be in sight at once: the one before fades while the next is there. */
+const PLACES = 3
+
 /** The letter above a finger, or what a held key has under it. */
 export interface Bubble {
   finger: number
+  /** Which of the places on the screen it has. */
+  place: number
+  /** As it was pressed: it is still in sight when Shift is off again. */
+  capital: boolean
   key: Key
   variants: string[] | null
   picked: number
@@ -76,6 +83,8 @@ export class Touches {
   private readonly fingers = new Map<number, Finger>()
   private size: Size = { width: 1, height: 1 }
   private shiftTapped = -Infinity
+  private readonly places = Array<Bubble | null>(PLACES).fill(null)
+  private lastPlace = 0
   /** The way of the swipe in pixels. */
   private drawn: Point[] = []
 
@@ -84,8 +93,10 @@ export class Touches {
   get pressed(): string[] {
     return this.live.filter((f) => f.mode !== 'swipe').map((f) => f.key.id)
   }
-  get bubbles(): Bubble[] {
-    return this.live.flatMap((f) => f.bubble ?? [])
+  /** The last letter of every place, and whether a finger is still on it. */
+  get bubbles(): { bubble: Bubble | null; on: boolean }[] {
+    const live = this.live.map((f) => f.bubble)
+    return this.places.map((bubble) => ({ bubble, on: !!bubble && live.includes(bubble) }))
   }
   get movesCursor(): boolean {
     return this.live.some((f) => f.mode === 'cursor')
@@ -341,7 +352,7 @@ export class Touches {
     const at = Math.floor((finger.x - bubble.left) / bubble.cell)
     const picked = Math.max(0, Math.min(bubble.variants.length - 1, at))
     if (picked === bubble.picked) return
-    finger.bubble = { ...bubble, picked }
+    finger.bubble = this.places[bubble.place] = { ...bubble, picked }
     haptic()
     this.tools.changed()
   }
@@ -369,7 +380,19 @@ export class Touches {
     const all = cell * (variants?.length ?? 1)
     // The first one stands above the key itself, as long as the rest fits.
     const left = Math.max(0, Math.min(middle - cell / 2, width - all))
-    return { finger: finger.id, key, variants, picked: 0, left, cell }
+    // A finger keeps its place, another one takes the place that was used the longest ago.
+    const place = finger.bubble?.place ?? (this.lastPlace = (this.lastPlace + 1) % PLACES)
+    const { id, capital } = finger
+    return (this.places[place] = {
+      finger: id,
+      place,
+      capital: capital && this.tools.writer.layer === 'letters',
+      key,
+      variants,
+      picked: 0,
+      left,
+      cell,
+    })
   }
 }
 

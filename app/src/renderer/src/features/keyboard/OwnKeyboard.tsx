@@ -1,7 +1,6 @@
 import {
   memo,
   useCallback,
-  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -203,13 +202,16 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
     onLevel: (level) => root.current?.style.setProperty('--level', level.toFixed(2)),
   })
 
-  // Most of the work, so the letter itself is on the screen first.
-  const version = useDeferredValue(writer.version)
+  const version = useAfterPaint(writer.version)
   const suggestions = useMemo(
     () => (panel === 'keys' ? writer.suggestions() : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [panel, writer, version],
   )
+  // Known before the next finger comes down: at the start of a word every word counts.
+  useEffect(() => {
+    if (panel === 'keys' && writer.layer === 'letters') writer.keyCosts()
+  }, [panel, writer, version])
   const emoji = panel !== 'keys'
   return createPortal(
     <div
@@ -300,21 +302,48 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
   )
 }
 
+/** Follows a number once the screen shows what changed with it, for work that can wait for that. */
+function useAfterPaint(now: number): number {
+  const [painted, setPainted] = useState(now)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => setPainted(now))
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [now])
+  return painted
+}
+
+/** Whole sentences take the room there is. Words always have three places, so they do not jump. */
+const SENTENCES = new Set<Suggestion['kind']>(['answer', 'back', 'reply'])
+const COLUMNS = [0, 1, 2]
+
 function Suggestions(props: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
+  const { items, onPick } = props
+  const fill = items.length > 0 && !items.some((s) => SENTENCES.has(s.kind))
   return (
     <div className="keys-suggest">
-      {props.items.map((s) => (
-        <button
-          type="button"
-          key={`${s.kind} ${s.text}`}
-          className={s.first ? 'first' : s.kind === 'phrase' ? 'phrase' : ''}
-          onClick={() => props.onPick(s)}
-        >
-          {(s.kind === 'undo' || s.kind === 'back') && BACK}
-          {s.typed ? `“${s.text}”` : (s.label ?? s.text)}
-          <Tick />
-        </button>
-      ))}
+      {COLUMNS.map((i) => {
+        const s = items[i]
+        if (!s) return fill && <span key={i} />
+        // By place: only the text changes at a letter, not the button.
+        return (
+          <button
+            type="button"
+            key={i}
+            className={s.first ? 'first' : s.kind === 'phrase' ? 'phrase' : ''}
+            onClick={() => onPick(s)}
+          >
+            {(s.kind === 'undo' || s.kind === 'back') && BACK}
+            {s.typed ? `“${s.text}”` : (s.label ?? s.text)}
+            <Tick />
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -410,8 +439,8 @@ function Keys(props: {
         onPointerCancel={(e) => touches.cancel(e.pointerId)}
         onClick={typeLifted}
       />
-      {touches.bubbles.map((b) => (
-        <KeyBubble key={b.finger} bubble={b} capital={layer === 'letters' && shift > 0} />
+      {touches.bubbles.map(({ bubble, on }, place) => (
+        <KeyBubble key={place} bubble={bubble} on={on} />
       ))}
     </div>
   )
@@ -464,11 +493,13 @@ const KeyCap = memo(function KeyCap(props: {
   )
 })
 
-function KeyBubble({ bubble, capital }: { bubble: Bubble; capital: boolean }) {
-  const { key, variants, picked, left, cell } = bubble
+/** It stays on the page, so a letter comes and goes without anything around it drawn again. */
+const KeyBubble = memo(function KeyBubble(props: { bubble: Bubble | null; on: boolean }) {
+  if (!props.bubble) return null
+  const { key, variants, picked, left, cell, capital } = props.bubble
   return (
     <div
-      className={`key-bubble${variants ? ' many' : ''}`}
+      className={`key-bubble${variants ? ' many' : ''}${props.on ? ' on' : ''}`}
       style={{ left, bottom: `${((ROWS - key.row) / ROWS) * 100}%` }}
       aria-hidden="true"
     >
@@ -479,7 +510,7 @@ function KeyBubble({ bubble, capital }: { bubble: Bubble; capital: boolean }) {
       ))}
     </div>
   )
-}
+})
 
 /** Emoji, on the spot where a phone switches between languages: this one knows both at once. */
 function FaceButton(props: { emoji: boolean; onTap: () => void; onHold: () => void }) {
