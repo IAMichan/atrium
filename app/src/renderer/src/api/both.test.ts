@@ -118,6 +118,23 @@ describe('lists', () => {
     expect(ids((await get<{ chats: { id: string }[] }>('/v1/chats')).chats)).toEqual(['c1', 's1'])
   })
 
+  it('counts what is shared once, also of an account on both', async () => {
+    main.routes['GET /v1/shared/counts'] = { media: 5, files: 2, links: 1 }
+    aside.routes['GET /v1/shared/counts'] = (_: unknown, url: URL) =>
+      url.searchParams.get('account_id') === 'sc'
+        ? { media: 1, files: 0, links: 3 }
+        : { media: 100, files: 100, links: 100 }
+    await get('/v1/chats')
+    expect(await get('/v1/shared/counts')).toEqual({ media: 6, files: 2, links: 4 })
+  })
+
+  it('has the groups in common of both sides', async () => {
+    main.routes['GET /v1/contacts/p/groups'] = [chat('c1', 'wa')]
+    aside.routes['GET /v1/contacts/p/groups'] = [chat('c1', 'wa'), chat('s1', 'sc')]
+    await get('/v1/chats')
+    expect(ids(await get<{ id: string }[]>('/v1/contacts/p/groups'))).toEqual(['c1', 's1'])
+  })
+
   it('goes on with each side until both have no more', async () => {
     const pages = (own: string) => (_: unknown, url: URL) => {
       const n = Number(url.searchParams.get('cursor') ?? 0)

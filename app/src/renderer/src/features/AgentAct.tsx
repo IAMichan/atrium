@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AgentAct, AgentActEvent, AgentRequest } from '@/api/types'
+import type { AgentAct, AgentActEvent, AgentRequest, GroupPermissions } from '@/api/types'
 import { TRIGGER_WARNING, actCopy, importWarning, nameList } from '@/lib/agentAct'
 import { thenLines, whenLines } from '@/lib/chatRules'
 import { repeatText } from '@/lib/invite'
@@ -104,6 +104,7 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.view_once && <Part label="View once" text="They can open it one time" />}
       {act.picture && <img className="agent-picture" src={act.picture} alt="" />}
       {act.kind === 'location' && act.name && <Part label="Place" text={act.name} />}
+      {act.kind === 'chat_event' && act.name && <Part label="Event" text={act.name} />}
       {(act.kind === 'work_status' || act.kind === 'join') && act.name && (
         <Part label="Account" text={act.name} />
       )}
@@ -129,13 +130,47 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.kind === 'import_history' && (
         <p className="dlg-note">{importWarning(!!act.ask_phone)}</p>
       )}
-      {act.at ? <Part label="When" text={describeWhen(act.at, Date.now())} /> : null}
+      {act.at ? (
+        <Part
+          label="When"
+          // An event can be a year away, so with the whole date.
+          text={act.kind === 'chat_event' ? formatBuild(act.at) : describeWhen(act.at, Date.now())}
+        />
+      ) : null}
+      {act.until ? <Part label="Ends" text={formatBuild(act.until)} /> : null}
+      {act.permissions && <PermissionParts change={act.permissions} />}
       {act.kind === 'create_group' && act.people && (
         <Part label="People" text={nameList(act.people)} />
       )}
+      {act.kind === 'pin' && act.seconds ? (
+        <Part label="How long" text={formatSpan(act.seconds * 1000)} />
+      ) : null}
       {act.kind === 'disappearing' && act.seconds ? (
         <Part label="After" text={formatSpan(act.seconds * 1000)} />
       ) : null}
+    </>
+  )
+}
+
+function PermissionParts({ change }: { change: Partial<GroupPermissions> }) {
+  const who = (admins: boolean): string => (admins ? 'Only admins' : 'Everyone in the group')
+  return (
+    <>
+      {change.admins_send !== undefined && (
+        <Part label="Who sends messages" text={who(change.admins_send)} />
+      )}
+      {change.admins_edit !== undefined && (
+        <Part label="Who changes the group" text={who(change.admins_edit)} />
+      )}
+      {change.admins_add !== undefined && (
+        <Part label="Who adds people" text={who(change.admins_add)} />
+      )}
+      {change.approve !== undefined && (
+        <Part
+          label="Who wants to join"
+          text={change.approve ? 'An admin lets them in' : 'They come in right away'}
+        />
+      )}
     </>
   )
 }

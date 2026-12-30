@@ -18,6 +18,7 @@ export function recentChats(
         c.chats[0] &&
         c.kind !== 'channel' &&
         !c.archived &&
+        !c.locked && // also while it is open: the widget stays when it closes
         !c.request &&
         !c.blocked &&
         !c.lowPriority &&

@@ -1,6 +1,6 @@
 import type { MailMessage } from '@/api/mail'
 import type { Message } from '@/api/types'
-import { chatList, isStatusChat } from '@/lib/chatList'
+import { chatList, hasLocked, isLockedChat, isStatusChat } from '@/lib/chatList'
 import {
   buildCached,
   conversationKey,
@@ -20,11 +20,13 @@ import type { AppState } from './types'
 type Sources = Pick<AppState, 'chats' | 'contacts'> & {
   /** For the network whose photo to show. */
   prefs?: Pick<AppState['prefs'], 'personPhotos'>
+  /** The passcode was typed for the locked chats. Until then they are nowhere. */
+  lockedOpen?: boolean
 }
 let built: (Pick<Sources, 'chats' | 'contacts'> & ReturnType<typeof conversationList>) | undefined
 
-/** The inbox, rail, palette and keyboard navigation all use the same order. */
-export function allConversations(state: Sources, now: number): Conversation[] {
+/** Also those behind the lock, for what is not shown. */
+export function everyConversation(state: Sources, now: number): Conversation[] {
   const { chats } = state
   const contacts = withPhotos(state.contacts, state.prefs?.personPhotos)
   if (
@@ -39,8 +41,32 @@ export function allConversations(state: Sources, now: number): Conversation[] {
   return built.list
 }
 
+const withoutLocked = new WeakMap<Conversation[], Conversation[]>()
+
+/** The inbox, rail, palette and keyboard navigation all use the same order. */
+export function allConversations(state: Sources, now: number): Conversation[] {
+  const all = everyConversation(state, now)
+  if (state.lockedOpen || !hasLocked(state.chats)) return all
+  let rest = withoutLocked.get(all)
+  if (!rest) withoutLocked.set(all, (rest = all.filter((c) => !c.locked)))
+  return rest
+}
+
+/** Whether a chat is behind the lock now: only that it is there may be shown. */
+export const isShut = (state: Pick<AppState, 'chats' | 'lockedOpen'>, chatId: string): boolean =>
+  !state.lockedOpen && isLockedChat(state.chats, chatId)
+
+/** The same for a conversation, or for one account of it. */
+export function isShutKey(state: Pick<AppState, 'chats' | 'lockedOpen'>, key: string): boolean {
+  if (state.lockedOpen || !hasLocked(state.chats)) return false
+  if (key.startsWith('chat:')) return isLockedChat(state.chats, key.slice(5))
+  const { groups, byKey } = chatList(state.chats)
+  return (groups[byKey.get(key) ?? -1] ?? []).some((c) => c.locked)
+}
+
 /** The same object as in the inbox list, and the same one again until something in it changes. */
 export function conversationByKey(state: Sources, key: string, now: number): Conversation | null {
+  if (isShutKey({ chats: state.chats, lockedOpen: !!state.lockedOpen }, key)) return null
   const { groups, byKey } = chatList(state.chats)
   const contacts = withPhotos(state.contacts, state.prefs?.personPhotos)
   const at = byKey.get(key)

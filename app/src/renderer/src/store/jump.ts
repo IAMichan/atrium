@@ -8,7 +8,7 @@ import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { addDays } from '@/lib/time'
 import { upsertMessages, type PastWindow } from './reducers'
-import { conversationByKey, mergeTimeline } from './selectors'
+import { conversationByKey, isShut, mergeTimeline } from './selectors'
 import type { Get, Set } from './slice'
 import type { Actions, AppState, TimelineMeta } from './types'
 
@@ -244,6 +244,8 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
           get().openChat(message.chat_id)
           return
         }
+        // Its messages come after the passcode, so there is nothing to jump to yet.
+        if (isShut(get(), message.chat_id)) return get().openChat(message.chat_id)
         get().openChat(message.chat_id, true)
         const key = get().activeKey
         const conversation = key ? conversationByKey(get(), key, Date.now()) : null

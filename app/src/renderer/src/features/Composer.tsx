@@ -9,6 +9,8 @@ import {
   Code,
   EyeOff,
   CalendarClock,
+  CalendarDays,
+  Phone,
   Image as ImageIcon,
   ImagePlus,
   Italic,
@@ -979,13 +981,19 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       else if (canAdd && caps.attachments) togglePanel('gif')
     }
   })
-  /** Puts the link to a new meeting in the text; nothing is sent yet. */
-  const addMeeting = async (): Promise<void> => {
+  /** Puts the link to a new meeting or call in the text; nothing is sent yet. */
+  const addMeeting = async (video?: boolean): Promise<void> => {
     try {
-      const { link } = await getClient().makeMeeting(chat.account_id, t('Meeting'))
+      const { link } = await getClient().makeMeeting(chat.account_id, t('Meeting'), video)
       if (input.current) insertText(input.current, link)
     } catch (e) {
-      showToast(bridgeError(e, 'Could not make a meeting'), { tone: 'error' })
+      showToast(
+        bridgeError(
+          e,
+          caps.call_link ? 'Could not make a link to a call' : 'Could not make a meeting',
+        ),
+        { tone: 'error' },
+      )
     }
   }
 
@@ -1006,7 +1014,11 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       onContact: then(() => openDialog({ type: 'send-contacts', chatId: chat.id })),
       onSecret: chat.network === T3CODE ? undefined : then(secret),
       onSchedule: then(schedule),
-      onMeeting: then(() => void addMeeting()),
+      onMeeting: (video) => {
+        close()
+        void addMeeting(video)
+      },
+      onEvent: then(() => openDialog({ type: 'event', chatId: chat.id })),
     }
   }
   const quoted = editing ?? replyTo
@@ -1552,10 +1564,25 @@ function PlusMenu(props: AddActions & { chat: Chat; canSchedule: boolean }) {
           <span className="hint">Only in Atrium</span>
         </button>
       )}
-      {chat.capabilities.meeting && (
-        <button type="button" className="menu-item" onClick={props.onMeeting}>
+      {chat.capabilities.events && (
+        <button type="button" className="menu-item" onClick={props.onEvent}>
+          <CalendarDays size={15} /> Event
+        </button>
+      )}
+      {chat.capabilities.meeting && !chat.capabilities.call_link && (
+        <button type="button" className="menu-item" onClick={() => props.onMeeting()}>
           <Video size={15} /> Link to a new meeting
         </button>
+      )}
+      {chat.capabilities.call_link && (
+        <>
+          <button type="button" className="menu-item" onClick={() => props.onMeeting(false)}>
+            <Phone size={15} /> Link to a voice call
+          </button>
+          <button type="button" className="menu-item" onClick={() => props.onMeeting(true)}>
+            <Video size={15} /> Link to a video call
+          </button>
+        </>
       )}
       <button
         type="button"

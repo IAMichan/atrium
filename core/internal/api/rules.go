@@ -85,24 +85,42 @@ func (s *Server) setAlertWords(w http.ResponseWriter, r *http.Request) (any, err
 
 // shared lists the photos and videos, files or links of all chats, or of the ones asked for.
 func (s *Server) shared(_ http.ResponseWriter, r *http.Request) (any, error) {
-	q := r.URL.Query()
-	in := store.SharedQuery{Kind: q.Get("kind"), Text: q.Get("q"), AccountID: q.Get("account_id"), Cursor: q.Get("cursor"), Limit: queryInt(r, "limit")}
+	in, err := sharedQuery(r)
+	if err != nil {
+		return nil, err
+	}
 	if !slices.Contains([]string{store.SharedMedia, store.SharedFiles, store.SharedLinks}, in.Kind) {
 		return nil, badRequest("kind is media, files or links")
-	}
-	if n := q.Get("network"); n != "" {
-		in.Networks = strings.Split(n, ",")
-	}
-	in.ChatIDs = strings.FieldsFunc(q.Get("chat_ids"), func(c rune) bool { return c == ',' })
-	if len(in.ChatIDs) > 20 {
-		return nil, badRequest("chat_ids holds at most 20 chats")
-	}
-	if len(in.Text) > 200 || len(in.Networks) > 50 {
-		return nil, badRequest("That is too long to look for")
 	}
 	msgs, next, err := s.Store.Shared(r.Context(), in)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{"messages": msgs, "next_cursor": next}, nil
+}
+
+// sharedCounts tells how much there is of each kind for the same question.
+func (s *Server) sharedCounts(_ http.ResponseWriter, r *http.Request) (any, error) {
+	in, err := sharedQuery(r)
+	if err != nil {
+		return nil, err
+	}
+	in.Cursor = ""
+	return s.Store.CountShared(r.Context(), in)
+}
+
+func sharedQuery(r *http.Request) (store.SharedQuery, error) {
+	q := r.URL.Query()
+	in := store.SharedQuery{Kind: q.Get("kind"), Text: q.Get("q"), AccountID: q.Get("account_id"), Cursor: q.Get("cursor"), Limit: queryInt(r, "limit")}
+	if n := q.Get("network"); n != "" {
+		in.Networks = strings.Split(n, ",")
+	}
+	in.ChatIDs = strings.FieldsFunc(q.Get("chat_ids"), func(c rune) bool { return c == ',' })
+	if len(in.ChatIDs) > 20 {
+		return in, badRequest("chat_ids holds at most 20 chats")
+	}
+	if len(in.Text) > 200 || len(in.Networks) > 50 {
+		return in, badRequest("That is too long to look for")
+	}
+	return in, nil
 }

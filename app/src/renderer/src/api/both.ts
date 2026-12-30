@@ -15,6 +15,7 @@ import type {
   Reminder,
   Scheduled,
   SearchResult,
+  SharedCounts,
   StreamEvent,
 } from './types'
 
@@ -48,6 +49,7 @@ const NO_MORE = '-'
 /** Paths about one thing, which is on one of the two. */
 const ONE = /^\/v1\/(?:chats|messages|accounts|scheduled|reminders|logins|calls)\/([^/]+)/
 const MEDIA = /^\/v1\/media\/[^/]+/
+const GROUPS_OF = /^GET \/v1\/contacts\/[^/]+\/groups$/
 const CONTACT = /^\/v1\/contacts\/(?!(?:suggestions|merge)$)([^/]+)(\/unmerge|\/photo)?$/
 /** Both have to know: aside keeps a copy of it, or does its own part of the work. */
 const TELL_BOTH =
@@ -272,6 +274,7 @@ export class Both implements Transport {
       return res
     }
     if (TELL_BOTH.test(route)) return this.tellBoth(path, init)
+    if (GROUPS_OF.test(route)) return this.groupsOf(path, init)
     if (CONTACT.test(url.pathname)) return this.contact(path, url, init)
     switch (route) {
       case 'GET /v1/networks':
@@ -285,6 +288,8 @@ export class Both implements Transport {
       case 'GET /v1/shared':
       case 'GET /v1/calls/history':
         return this.feed(url, init)
+      case 'GET /v1/shared/counts':
+        return this.counts(url, init)
       case 'GET /v1/search':
         return this.search(url, init)
       case 'GET /v1/contacts':
@@ -324,7 +329,7 @@ export class Both implements Transport {
       /^(GET|PATCH) \/v1\/chats$|^(GET|PATCH|POST|PUT) \/v1\/contacts(\/|$)|^(GET|POST) \/v1\/history$|^(GET|PUT) \/v1\/style$|^POST \/v1\/logins$/.test(
         route,
       ) ||
-      /^GET \/v1\/(networks|messages|shared|calls|calls\/history|search|reminders|scheduled|bookmarks|statuses\/seen|stats\/chats)$/.test(
+      /^GET \/v1\/(networks|messages|shared|shared\/counts|calls|calls\/history|search|reminders|scheduled|bookmarks|statuses\/seen|stats\/chats)$/.test(
         route,
       )
     )
@@ -774,6 +779,51 @@ export class Both implements Transport {
       this.places.set(next, { cursors, left: rest })
     }
     return answer({ messages, next_cursor: next } satisfies Feed)
+  }
+
+  /** An account on both would count twice, so aside only counts the accounts that it alone has. */
+  private async counts(url: URL, init: Init): Promise<Response> {
+    const ids = listed(url.searchParams.get('chat_ids'))
+    const [there, own] = this.split(ids)
+    const network = url.searchParams.get('network')
+    const accounts = own.length
+      ? [null]
+      : ids.length
+        ? []
+        : [...this.mine.values()].filter((a) => !network || a.network === network).map((a) => a.id)
+    const [res, ...more] = await Promise.all([
+      ids.length && !there.length
+        ? null
+        : this.main.fetch(withParams(url, { chat_ids: there.join(',') || null }), init),
+      ...accounts.map((account_id) =>
+        this.read<SharedCounts>(
+          withParams(url, { chat_ids: own.join(',') || null, account_id }),
+          init,
+        ),
+      ),
+    ])
+    if (res && !res.ok) return res
+    const sum: SharedCounts = res
+      ? await jsonOf<SharedCounts>(res)
+      : { media: 0, files: 0, links: 0 }
+    for (const c of more) {
+      sum.media += c?.media ?? 0
+      sum.files += c?.files ?? 0
+      sum.links += c?.links ?? 0
+    }
+    return answer(sum)
+  }
+
+  private async groupsOf(path: string, init: Init): Promise<Response> {
+    const [res, own] = await Promise.all([
+      this.main.fetch(path, init),
+      this.read<Chat[]>(path, init),
+    ])
+    // Somebody that only aside knows.
+    if (!res.ok && !(res.status === 404 && own)) return res
+    const list = res.ok ? await jsonOf<Chat[]>(res) : []
+    const there = new Set(list.map((c) => c.id))
+    return answer([...list, ...this.ownChats(own ?? []).filter((c) => !there.has(c.id))])
   }
 
   private async search(url: URL, init: Init): Promise<Response> {

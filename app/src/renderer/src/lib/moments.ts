@@ -28,6 +28,7 @@ const PREVIEW_LENGTH = 200
 export function gist(m: Message): string {
   if (m.deleted) return 'Message deleted'
   const text = m.text.replace(/\s+/g, ' ').trim()
+  if (m.event) return `Event: ${m.event.name}`
   if (text) return text
   if (m.poll) return `Poll: ${m.poll.question}`
   if (m.location) return m.location.name || 'Location'

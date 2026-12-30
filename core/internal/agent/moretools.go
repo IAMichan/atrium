@@ -325,8 +325,54 @@ var moreGroupTools = []tool{
 	},
 	{
 		group: "Groups", name: "create_meeting", title: "Make a meeting link", level: LevelAsk,
-		help:   "Makes a Microsoft Teams meeting that can start right away and gives its link. Nobody gets it until you send it. To plan a meeting put the link in create_event.",
-		params: []param{accountID, need(text("subject", "The name of the meeting, at most 200 characters."))},
-		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject"),
+		help: "Makes a Microsoft Teams meeting, or a WhatsApp call that people join with a link, and gives the link. It can start right away. " +
+			"Nobody gets it until you send it. To plan a meeting put the link in create_event. Needs meeting in \"can\" of get_chat.",
+		params: []param{accountID, need(text("subject", "The name of the meeting, at most 200 characters. WhatsApp does not show it.")), yesNo("video", "Only for WhatsApp: a video call. Otherwise it is one with only sound.")},
+		run:    simple("POST", "/accounts/%s/meetings", []string{"account_id"}, "subject", "video"),
+	},
+	{
+		group: "Groups", name: "get_group_permissions", title: "Get what members may do", level: LevelRead, reads: true,
+		help:   "What only the admins of a group can do: edit it, send messages, add members, and whether an admin has to let in who joins. Needs permissions in \"can\" of get_chat.",
+		params: []param{chatID}, run: get("/chats/%s/permissions", "chat_id"),
+	},
+	{
+		group: "Groups", name: "set_group_permissions", title: "Change what members may do", level: LevelAsk, public: true,
+		help: "Changes who can do what in a group. Only an admin can. Give only what changes. Needs permissions in \"can\" of get_chat.",
+		params: []param{
+			chatID, yesNo("admins_edit", "Only admins change the name, the photo and the description."), yesNo("admins_send", "Only admins send messages."),
+			yesNo("admins_add", "Only admins add members."), yesNo("approve", "An admin has to let in who joins."),
+		},
+		run: simple("PATCH", "/chats/%s/permissions", []string{"chat_id"}, "admins_edit", "admins_send", "admins_add", "approve"),
+	},
+	{
+		group: "Groups", name: "list_shared_groups", title: "List groups in common", level: LevelRead, reads: true,
+		help:   "The groups that the user and a contact are both in, on every network.",
+		params: []param{contactID}, run: get("/contacts/%s/groups", "contact_id"),
+	},
+	{
+		group: "Messages", name: "list_pinned_messages", title: "List pinned messages", level: LevelRead, reads: true,
+		help:   "The messages that are pinned for everyone in a chat. Not the same as list_saved_messages, which only the user sees.",
+		params: []param{chatID}, run: get("/chats/%s/pins", "chat_id"),
+	},
+	{
+		group: "Messages", name: "pin_message", title: "Pin a message", level: LevelAsk, public: true,
+		help:   "Pins a message on top of a chat for everyone, or takes the pin away. Needs pin in \"can\" of get_chat. To keep a message only for the user take save_message.",
+		params: []param{messageID, whole("days", "1, 7 or 30. Without it 7."), yesNo("unpin", "Take the pin away instead.")},
+		run: func(ctx context.Context, c *client, a args) (any, error) {
+			route := path("/messages/%s/pin", a.str("message_id"))
+			if a.flag("unpin") {
+				return c.call(ctx, "DELETE", route, nil)
+			}
+			return c.call(ctx, "PUT", route, map[string]any{"seconds": a.num("days", 7) * 24 * 3600})
+		},
+	},
+	{
+		group: "Messages", name: "send_event", title: "Plan an event in a chat", level: LevelAsk, public: true,
+		help: "Sends an event to a chat, where people can say whether they come. It does not go in the calendar of the user: that is create_event. Needs events in \"can\" of get_chat.",
+		params: []param{
+			chatID, need(text("name", "At most 100 characters.")), need(moment("start", "When it starts.")), moment("end", "Optional: when it ends."),
+			text("place", "Optional: where it is."), text("notes", "Optional: more about it."), text("link", "Optional: a web address to join, such as from create_meeting."),
+		},
+		run: simple("POST", "/chats/%s/events", []string{"chat_id"}, "name", "start", "end", "place", "notes", "link"),
 	},
 }

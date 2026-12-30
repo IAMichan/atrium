@@ -10,7 +10,7 @@ screens is a small program in Swift for what a web page cannot do.
 
 - A widget for the home screen and the lock screen, with your unread messages and latest chats.
 - Siri, Shortcuts and the search of the device open a chat, start a new one or search in Atrium. So does the menu when you hold the icon.
-  They know the names of your six latest chats, and none when Atrium has a passcode.
+  They know the names of your six latest chats, and none when Atrium has a passcode. A chat that you locked is never in it.
 - Notifications show the photo of who wrote, and the photo or sticker that came in.
 - When you read a chat somewhere else its notification goes away, also while Atrium is closed. iOS decides when a closed
   app may do this: mostly at once, sometimes later. It does not do it after you swiped the app away, until you open it again.

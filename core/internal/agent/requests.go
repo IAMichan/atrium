@@ -158,6 +158,8 @@ type Act struct {
 	Name     string   `json:"name,omitempty"`
 	People   []string `json:"people,omitempty"`
 	At       int64    `json:"at,omitempty"`
+	// Until is when an event in a chat ends.
+	Until int64 `json:"until,omitempty"`
 	// Seconds is a time for disappearing messages; 0 turns them off.
 	Seconds int64 `json:"seconds,omitempty"`
 	Report  bool  `json:"report,omitempty"`
@@ -172,6 +174,8 @@ type Act struct {
 	Rule *model.ChatRule `json:"rule,omitempty"`
 	// WorkStatus is what changes of what colleagues see.
 	WorkStatus *model.WorkStatusPatch `json:"work_status,omitempty"`
+	// Permissions is what changes of what only admins can do in a group.
+	Permissions *model.GroupPermissionsPatch `json:"permissions,omitempty"`
 }
 
 func (a *Act) inCalendar() bool { return a != nil && (a.Event != nil || a.EventWas != nil) }

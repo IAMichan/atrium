@@ -9,6 +9,7 @@ import { readProblem } from '@/lib/readProblem'
 import { useOtherComputer } from '../sync/elsewhere'
 import { CaptureSetting } from './Capture'
 import { Group, Problem, Row, Switch } from './kit'
+import { NetworkPrivacy } from './NetworkPrivacy'
 import { PasscodeSettings } from './Passcode'
 
 /** Names of the networks where no chat has the feature, so the setting changes nothing there. */
@@ -202,6 +203,7 @@ export function PrivacySettings() {
           </select>
         </Row>
       </Group>
+      <NetworkPrivacy />
       <Group title="Lock and screen">
         <PasscodeSettings />
         <Switch

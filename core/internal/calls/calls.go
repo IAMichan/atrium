@@ -50,6 +50,7 @@ var (
 	ErrGone      = errors.New("this call is over")
 	ErrElsewhere = errors.New("this call was already answered somewhere else")
 	ErrNoAdding  = errors.New("nobody can be added to this call")
+	ErrNoHands   = errors.New("nobody can raise a hand in this call")
 )
 
 // Line is the network side of one call. Its methods are never called while the Call is locked.
@@ -71,6 +72,12 @@ type Line interface {
 // Adder is a Line that can ask more people to join. Whether it can right now is in model.Call.CanAdd.
 type Adder interface {
 	Add(ctx context.Context, people []string) error
+}
+
+// Raiser is a Line that can raise the hand of the user. Whether it can right now is in
+// model.Call.CanRaise, and the line itself sets model.Call.Hand.
+type Raiser interface {
+	Raise(up bool) error
 }
 
 // The states of a person in a group call.
@@ -387,6 +394,18 @@ func (c *Call) Add(ctx context.Context, client string, people []string) error {
 		return ErrNoAdding
 	}
 	return line.Add(ctx, people)
+}
+
+// Raise raises the hand of the user, or puts it down.
+func (c *Call) Raise(client string, up bool) error {
+	if err := c.owned(client); err != nil {
+		return err
+	}
+	line, ok := c.line.(Raiser)
+	if info := c.Info(); !ok || !info.CanRaise {
+		return ErrNoHands
+	}
+	return line.Raise(up)
 }
 
 // Send passes on what the app has: sound, pictures and signals. A signal that comes a second time,

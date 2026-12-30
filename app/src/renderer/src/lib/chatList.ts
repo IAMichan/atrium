@@ -55,6 +55,26 @@ export function chatList(chats: Chats): ChatList {
   return list
 }
 
+const anyLocked = new WeakMap<Chats, boolean>()
+
+/** Whether there is a chat that only opens with the passcode. */
+export function hasLocked(chats: Chats): boolean {
+  let any = anyLocked.get(chats)
+  if (any === undefined) {
+    any = chatList(chats).all.some((c) => c.locked)
+    anyLocked.set(chats, any)
+  }
+  return any
+}
+
+/** The chat itself is locked, or it is part of the conversation with a person that is. */
+export function isLockedChat(chats: Chats, id: string): boolean {
+  const chat = chats[id]
+  if (!chat || !hasLocked(chats)) return false
+  const { groups, byKey } = chatList(chats)
+  return (groups[byKey.get(conversationKey(chat)) ?? -1] ?? [chat]).some((c) => c.locked)
+}
+
 /**
  * A message or a read receipt normally changes one chat, not which chats belong together.
  * Share the positions in that case. A new chat or a move to another person needs a fresh list.

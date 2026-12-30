@@ -15,6 +15,8 @@ export interface Notice {
   /** A newer one with the same tag takes its place. */
   tag: string
   face?: Face
+  /** Of a locked chat: it does not say which. */
+  locked?: boolean
   /** The account a chat is on, to tell several on one network apart. */
   accountId?: string
   /** The address of a meeting that begins. */

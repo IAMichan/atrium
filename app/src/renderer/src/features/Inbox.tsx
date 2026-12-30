@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   BarChart3,
   BellOff,
+  CalendarDays,
   Bot,
   Camera,
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
   CircleAlert,
   File as FileIcon,
   ListFilter,
+  LockKeyhole,
   Mail,
   MailOpen,
   MapPin,
@@ -78,6 +80,7 @@ import { td } from '@/lib/i18n'
 import { healthLines } from '@/lib/health'
 import { keysOf, showCombo } from '@/lib/hotkeys'
 import { formatShortcut, hasMod } from '@/lib/keys'
+import { hasLocked } from '@/lib/chatList'
 import { labelsOf } from '@/lib/labels'
 import { isHidden, type Conversation, type InboxTab } from '@/lib/merge'
 import { mixRows } from '@/lib/mixed'
@@ -94,6 +97,7 @@ import { isTouch } from '@/lib/screen'
 import { formatRelative, formatWake } from '@/lib/time'
 import { touchGesture, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
+import { closeLockedChats } from '@/store/lockedChats'
 import { mixedMail, mixedMore, mixedView, selectedConversations } from '@/store/selectors'
 import { groupCount } from './CommunitiesPage'
 import { InboxEdge } from './InboxEdge'
@@ -105,6 +109,7 @@ import { openRowPhoto, RowPhoto } from './RowPhoto'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
+import { LockedAway } from './lock/UnlockChats'
 import { showPlace, useOtherComputer } from './sync/elsewhere'
 import { useSwipeActions, type SwipeAction, type SwipeSides } from './SwipeActions'
 
@@ -123,6 +128,7 @@ const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
   { id: 'low', label: 'Low priority', icon: ArrowDownToLine },
   { id: 'requests', label: 'Requests', icon: UserPlus },
   { id: 'archived', label: 'Archived', icon: Archive },
+  { id: 'locked', label: 'Locked chats', icon: LockKeyhole },
 ]
 
 const TITLES: Record<InboxTab, string> = {
@@ -137,6 +143,7 @@ const TITLES: Record<InboxTab, string> = {
   low: 'Low priority',
   requests: 'Message requests',
   archived: 'Archived',
+  locked: 'Locked chats',
 }
 
 const EMPTY: Record<InboxTab, { title: string; text: string }> = {
@@ -160,6 +167,7 @@ const EMPTY: Record<InboxTab, { title: string; text: string }> = {
   low: { title: 'Nothing here', text: 'Low priority chats stay out of your inbox and wait here.' },
   requests: { title: 'No requests', text: 'Messages from people you do not know show up here.' },
   archived: { title: 'No archived chats', text: 'Press E on a chat to archive it.' },
+  locked: { title: 'No locked chats', text: 'Lock a chat from its menu, under More.' },
 }
 
 /** The same without a keyboard. */
@@ -237,6 +245,7 @@ export function Inbox() {
   const selecting = useStore((s) => s.selected.length > 0)
   const hints = useJumpHints()
   const phone = usePhone()
+  const shut = useStore((s) => s.tab === 'locked' && !s.lockedOpen && hasLocked(s.chats))
   const [menu, setMenu] = useState<MenuState | null>(null)
 
   const counts = useMemo(() => {
@@ -473,6 +482,16 @@ export function Inbox() {
             ) : (
               <h1 className="truncate">{title}</h1>
             )}
+            {tab === 'locked' && !shut && items.length > 0 && (
+              <button
+                className="icon-btn small"
+                aria-label="Lock again"
+                title="Lock again"
+                onClick={closeLockedChats}
+              >
+                <LockKeyhole size={16} />
+              </button>
+            )}
             {phone && !communityFilter && (
               <button
                 className="inbox-new"
@@ -522,7 +541,8 @@ export function Inbox() {
             </button>
           </div>
         )}
-        {loaded && items.length === 0 && (
+        {loaded && shut && <LockedAway />}
+        {loaded && !shut && items.length === 0 && (
           <div className="empty">
             <h2>{empty.title}</h2>
             <p>{empty.text}</p>
@@ -664,6 +684,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
   const showing =
     inboxes.filter((a) => !hiddenAccounts.includes(a.id)).length + (hasMail && mailInInbox ? 1 : 0)
   const active = MORE.find((m) => m.id === tab)
+  const anyLocked = useStore((s) => hasLocked(s.chats))
   const hints: Partial<Record<InboxTab, number>> = {
     requests: counts.requests,
     low: counts.low,
@@ -738,26 +759,28 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
           </>
         ) : (
           <>
-            {MORE.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                className="menu-item"
-                aria-pressed={tab === id}
-                onClick={() => {
-                  close()
-                  setTab(tab === id ? 'all' : id)
-                }}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{label}</span>
-                {tab === id ? (
-                  <Check size={14} className="menu-check" aria-hidden="true" />
-                ) : (
-                  !!hints[id] && <span className="hint">{hints[id]}</span>
-                )}
-                <Tick />
-              </button>
-            ))}
+            {MORE.filter((m) => m.id !== 'locked' || anyLocked || tab === 'locked').map(
+              ({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  className="menu-item"
+                  aria-pressed={tab === id}
+                  onClick={() => {
+                    close()
+                    setTab(tab === id ? 'all' : id)
+                  }}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span>{label}</span>
+                  {tab === id ? (
+                    <Check size={14} className="menu-check" aria-hidden="true" />
+                  ) : (
+                    !!hints[id] && <span className="hint">{hints[id]}</span>
+                  )}
+                  <Tick />
+                </button>
+              ),
+            )}
             <div className="menu-sep" role="separator" />
             <button
               className="menu-item"
@@ -866,6 +889,7 @@ const KINDS: [RegExp, LucideIcon][] = [
   [/^File\b/, FileIcon],
   [/^Poll\b/, BarChart3],
   [/^Location\b/, MapPin],
+  [/^Event\b/, CalendarDays],
 ]
 
 interface Preview {

@@ -632,7 +632,10 @@ func (s *Service) show(ctx, pictures context.Context, chat *model.Chat, via stri
 		m.Alert = w.msg.Alert
 		news.msg = m
 	}
-	photo := s.photo(chat, w.msg)
+	var photo []byte
+	if !chat.Locked {
+		photo = s.photo(chat, w.msg)
+	}
 	sent := sync.OnceValue(func() string { return s.leave(pictures, news.msg) }) // one for all browsers
 	return func(d Device) *note {
 		if len(s.notShown([]Device{d}, w.id())) == 0 {
@@ -644,7 +647,7 @@ func (s *Service) show(ctx, pictures context.Context, chat *model.Chat, via stri
 			n.Ring, n.until = d.takesReads(), time.Now().Add(ringFor)
 			w.rung[d.Endpoint] = true
 		}
-		if d.Preview && d.showsPictures() {
+		if d.Preview && d.showsPictures() && !chat.Locked {
 			n.Photo = sent()
 		}
 		if plain, err := n.plain(d.most()); err == nil && photo != nil {

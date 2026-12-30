@@ -47,6 +47,20 @@ func TestSharedOfAllChats(t *testing.T) {
 	}
 }
 
+func TestCountsOfWhatIsShared(t *testing.T) {
+	ts := serve(t)
+	var all, one map[string]int
+	if code := call(t, ts, "GET", "/v1/shared/counts", nil, &all); code != 200 || all["media"] == 0 || all["files"] == 0 || all["links"] == 0 {
+		t.Errorf("%d %v", code, all)
+	}
+	var page struct{ Messages []model.Message }
+	call(t, ts, "GET", "/v1/shared?kind=media", nil, &page)
+	call(t, ts, "GET", "/v1/shared/counts?chat_ids="+page.Messages[0].ChatID, nil, &one)
+	if one["media"] == 0 || one["media"] > all["media"] {
+		t.Errorf("one chat has %d of %d", one["media"], all["media"])
+	}
+}
+
 func TestSharedOfOneChat(t *testing.T) {
 	ts := serve(t)
 	var page struct{ Messages []model.Message }

@@ -23,6 +23,7 @@ it('gives the first chats, without what the person put aside', () => {
     chat('old', { archived: true }),
     chat('stranger', { request: true }),
     chat('blocked', { blocked: true }),
+    chat('secret', { locked: true }),
     chat('low', { lowPriority: true }),
     chat('later', { snoozedUntil: 5 }),
     chat('news', { kind: 'channel' }),

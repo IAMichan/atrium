@@ -73,6 +73,7 @@ export const useStore = create<AppState>()((set, get) => {
     selection: null,
     shownDeleted: NONE_SHOWN,
     editing: null,
+    lockedOpen: false,
     timelines: {},
     historyEnd: {},
     login: { step: null, network: null, busy: false, error: null },

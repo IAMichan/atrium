@@ -27,7 +27,7 @@ import type { Agenda, Appointment, DayItem, Said } from '@/lib/today'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
 import { MergedMark, useCalendarNames } from './calendar/merge'
-import { conversationKeyOfChat } from '@/store/selectors'
+import { conversationKeyOfChat, isShut } from '@/store/selectors'
 import { attempt, Line, LineTool, MailLine, Section } from './mail/pages/kit'
 import { PlannedLine } from './mail/pages/lines'
 
@@ -120,6 +120,7 @@ function DayLine({ item }: { item: DayItem }) {
 
 function ReminderLine({ r }: { r: Reminder }) {
   const chat = useStore((s) => s.chats[r.chat_id]?.title)
+  const shut = useStore((s) => isShut(s, r.chat_id))
   const now = useNow()
   const late = r.at < now
   const done = async (): Promise<void> => {
@@ -129,7 +130,7 @@ function ReminderLine({ r }: { r: Reminder }) {
       return { reminders: rest }
     })
   }
-  const name = displayName(r.chat_title ?? chat ?? '')
+  const name = shut ? 'Locked chat' : displayName(r.chat_title ?? chat ?? '')
   return (
     <Line
       at={formatClock(r.at)}
@@ -138,7 +139,7 @@ function ReminderLine({ r }: { r: Reminder }) {
           <BellRing size={17} />
         </span>
       }
-      title={r.note || r.text || 'The chat'}
+      title={shut ? 'Reminder' : r.note || r.text || 'The chat'}
       sub={late ? `${name} · since ${formatMoment(r.at, now)}` : name}
       onOpen={() => void useStore.getState().openReminder(r)}
     >
@@ -149,6 +150,8 @@ function ReminderLine({ r }: { r: Reminder }) {
 
 export function PlannedChat({ m }: { m: Scheduled }) {
   const chat = useStore((s) => s.chats[m.chat_id]?.title)
+  const shut = useStore((s) => isShut(s, m.chat_id))
+  const text = shut ? 'Message' : m.text
   const { openDialog, openChat } = useStore.getState()
   return (
     <Line
@@ -158,15 +161,17 @@ export function PlannedChat({ m }: { m: Scheduled }) {
           {m.error ? <TriangleAlert size={17} /> : <SendHorizontal size={17} />}
         </span>
       }
-      title={displayName(chat ?? '') || 'Chat'}
-      sub={m.error ? `${td(m.error)} · ${m.text}` : `Goes out · ${m.text}`}
+      title={shut ? 'Locked chat' : displayName(chat ?? '') || 'Chat'}
+      sub={m.error ? `${td(m.error)} · ${text}` : `Goes out · ${text}`}
       warn={!!m.error}
       onOpen={() => openChat(m.chat_id)}
     >
       <LineTool
         icon={AlarmClock}
         label="Another time"
-        onClick={() => openDialog({ type: 'reschedule', id: m.id })}
+        onClick={() =>
+          openDialog(shut ? { type: 'unlock-chats' } : { type: 'reschedule', id: m.id })
+        }
       />
       <LineTool
         icon={SendHorizontal}

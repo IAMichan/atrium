@@ -376,6 +376,9 @@ something else: a page may not look at the clipboard later to take it off, and c
 to skip it. The app does both. A document opens in the page, not in a window of its own: it stays in the sandbox
 that keeps it away from your chats.
 
+An event that somebody sends in a chat goes into your calendar here where the browser has your calendars. Locked
+chats, pins, group permissions and the privacy settings of WhatsApp itself work the same as in the app.
+
 Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
 that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.
 

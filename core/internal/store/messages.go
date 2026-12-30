@@ -24,7 +24,9 @@ SELECT m.id, m.chat_id, c.account_id, c.network, m.sender_id,
 	m.extra, m.thread_root, m.bookmarked_at,
 	(SELECT COUNT(*) FROM messages t WHERE t.thread_root <> '' AND t.thread_root = m.id AND t.deleted = 0),
 	CASE WHEN m.deleted = 1 OR m.kind = 'view_once' THEN EXISTS (SELECT 1 FROM deleted_messages d WHERE d.message_id = m.id) ELSE 0 END,
-	m.rowid
+	m.rowid,
+	COALESCE((SELECT p.at FROM message_pins p WHERE p.message_id = m.id AND p.until > unixepoch() * 1000), 0),
+	COALESCE((SELECT g.tag FROM member_tags g WHERE g.chat_id = m.chat_id AND g.person_id = m.sender_id), '')
 FROM messages m
 JOIN chats c ON c.id = m.chat_id
 LEFT JOIN identities i ON i.network = c.network AND i.remote_id = m.sender_id
@@ -40,7 +42,7 @@ func scanMessage(sc interface{ Scan(...any) error }) (*model.Message, error) {
 		&m.Timestamp, &m.Kind, &m.Text, &m.HTML, &att, &replyID,
 		&replySender, &replyText, &replyMe, &replyChat, &replyAtt,
 		&m.EditedAt, &deleted, &m.Status, &m.Error, &m.ClientTxnID, &chatTitle,
-		&extra, &m.ThreadRoot, &m.BookmarkedAt, &m.ThreadCount, &m.Kept, &m.Order)
+		&extra, &m.ThreadRoot, &m.BookmarkedAt, &m.ThreadCount, &m.Kept, &m.Order, &m.PinnedAt, &m.Sender.Tag)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +101,7 @@ func setExtra(m *model.Message, raw string) {
 	}
 	m.Poll, m.Location, m.Previews = x.Poll, x.Location, x.Previews
 	m.Forwarded, m.Contacts, m.Call = x.Forwarded, x.Contacts, x.Call
-	m.Buttons, m.Invite = x.Buttons, x.Invite
+	m.Buttons, m.Invite, m.Event = x.Buttons, x.Invite, x.Event
 	if x.Secret != nil && m.Kind == model.KindSecret {
 		m.Secret = &model.Secret{Kind: x.Secret.Kind, Raw: x.Secret.Raw}
 	}
@@ -120,6 +122,7 @@ type messageExtra struct {
 	Buttons   []model.Button      `json:"buttons,omitempty"`
 	Invite    *model.Invite       `json:"invite,omitempty"`
 	Secret    *storedSecret       `json:"secret,omitempty"`
+	Event     *model.ChatEvent    `json:"event,omitempty"`
 }
 
 func truncate(s string, n int) string {
@@ -471,6 +474,7 @@ type NewMessage struct {
 	Call         *model.CallRecord
 	Buttons      []model.Button
 	Invite       *model.Invite
+	Event        *model.ChatEvent
 	// Secret is set by the store itself, see takeSecret.
 	Secret *storedSecret
 }
@@ -480,6 +484,11 @@ type NewMessage struct {
 func (n *NewMessage) SetCall(r model.CallRecord) {
 	n.Kind, n.Call, n.Text, n.HTML = model.KindCall, &r, r.Text(n.IsMe), ""
 	n.CountUnread = n.CountUnread && !n.IsMe && r.News()
+}
+
+// SetEvent turns the message into an event. Its text is the name, for search and the list of chats.
+func (n *NewMessage) SetEvent(e model.ChatEvent) {
+	n.Kind, n.Event, n.Text, n.HTML = model.KindEvent, &e, e.Name, ""
 }
 
 // SetContacts turns the message into a shared contact: the cards replace the
@@ -495,10 +504,10 @@ func (n *NewMessage) SetContacts(cards []model.ContactCard) {
 
 // extraJSON is the content of the extra column: the parts few messages have.
 func (n NewMessage) extraJSON() string {
-	if n.Poll == nil && n.Location == nil && len(n.Previews) == 0 && n.Forwarded == nil && len(n.Contacts) == 0 && n.SenderAvatar == "" && n.Call == nil && len(n.Buttons) == 0 && n.Invite == nil && n.Secret == nil {
+	if n.Poll == nil && n.Location == nil && len(n.Previews) == 0 && n.Forwarded == nil && len(n.Contacts) == 0 && n.SenderAvatar == "" && n.Call == nil && len(n.Buttons) == 0 && n.Invite == nil && n.Secret == nil && n.Event == nil {
 		return ""
 	}
-	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite, n.Secret})
+	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite, n.Secret, n.Event})
 	return string(raw)
 }
 
@@ -863,7 +872,7 @@ func (s *Store) SearchChats(ctx context.Context, q string, limit int) ([]*model.
 	like := "%" + escapeLike(q) + "%"
 	// Find the page in the title index. Only its chats need a preview and the other joins.
 	return s.queryChats(ctx, s.r, chatSelect+` WHERE c.rowid IN (
-		SELECT rowid FROM chats c WHERE c.hidden = 0 AND (c.title LIKE ?1 ESCAPE '\' OR
+		SELECT rowid FROM chats c WHERE c.hidden = 0 AND `+notLocked+` AND (c.title LIKE ?1 ESCAPE '\' OR
 			c.custom_title LIKE ?1 ESCAPE '\' OR c.community LIKE ?1 ESCAPE '\' OR `+namedDM+`)
 		ORDER BY c.last_activity_at DESC LIMIT ?) ORDER BY c.last_activity_at DESC`, like, limit)
 }

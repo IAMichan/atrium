@@ -199,10 +199,14 @@ func (c *teamsClient) makeMeeting(ctx context.Context, subject string) (string, 
 }
 
 // MakeMeeting makes an online meeting that can start right away, and gives the link to join it.
-func (m *Manager) MakeMeeting(ctx context.Context, accountID, subject string) (string, error) {
+// On a network with calls of its own it is a link to one of those, which has no name.
+func (m *Manager) MakeMeeting(ctx context.Context, accountID, subject string, video bool) (string, error) {
 	_, ul, err := m.connectedLogin(ctx, accountID)
 	if err != nil {
 		return "", err
+	}
+	if c, ok := m.linkCaller(ul); ok {
+		return c.callLink(ctx, video)
 	}
 	maker, ok := ul.Client.(meetingMaker)
 	if !ok {

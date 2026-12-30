@@ -16,6 +16,7 @@ import type {
   Call,
   CallQuery,
   Chat,
+  ChatEvent,
   ChatFilter,
   ChatPatch,
   ChatRule,
@@ -33,6 +34,7 @@ import type {
   Edit,
   FileOptions,
   FoundAddress,
+  GroupPermissions,
   GroupSpec,
   HandsfreePatch,
   HandsfreeStatus,
@@ -52,11 +54,13 @@ import type {
   OpenedSecret,
   Outgoing,
   Person,
+  PrivacySettings,
   Receipt,
   Reminder,
   Scheduled,
   SearchResult,
   SendMessageBody,
+  SharedCounts,
   SharedQuery,
   Space,
   Stats,
@@ -296,8 +300,13 @@ export function createHttpClient(
       post<Chat>(account(id, '/groups'), body),
     /** What an invite link leads to. Nobody notices. */
     lookAtInvite: (id: string, link: string) => post<Invite>(account(id, '/invites'), { link }),
-    makeMeeting: (id: string, subject: string) =>
-      post<{ link: string }>(account(id, '/meetings'), { subject }),
+    /** Where a network has calls and no meetings, it is a link to a call, with `video` or without. */
+    makeMeeting: (id: string, subject: string, video?: boolean) =>
+      post<{ link: string }>(account(id, '/meetings'), { subject, video }),
+    /** What others see of an account. The network keeps it, also for the phone. */
+    privacy: (id: string) => get<PrivacySettings>(account(id, '/privacy')),
+    setPrivacy: (id: string, change: Partial<PrivacySettings>) =>
+      patch<PrivacySettings>(account(id, '/privacy'), change),
     joinGroup: (id: string, link: string) => post<void>(account(id, '/join'), { link }),
 
     stickerPacks: (id: string) => get<StickerPack[]>(account(id, '/sticker-packs')),
@@ -423,6 +432,13 @@ export function createHttpClient(
     /** With `reset` the network makes a new link, and the old one stops working. */
     inviteLink: (id: string, reset = false) =>
       post<{ link: string }>(chat(id, '/invite-link'), { reset }),
+    permissions: (id: string) => get<GroupPermissions>(chat(id, '/permissions')),
+    setPermissions: (id: string, change: Partial<GroupPermissions>) =>
+      patch<Chat>(chat(id, '/permissions'), change),
+    /** What stands beside your own name in a group; empty takes it away. */
+    setMemberTag: (id: string, tag: string) => put<Chat>(chat(id, '/tag'), { tag }),
+    /** The messages that are pinned in a chat, the last pinned one first. */
+    pins: (id: string) => get<{ messages: Message[] }>(chat(id, '/pins')).then((r) => r.messages),
     setTopic: (id: string, topic: string) => put<Chat>(chat(id, '/topic'), { topic }),
     renameGroup: (id: string, name: string) => post<Chat>(chat(id, '/rename'), { name }),
     setChatAvatar: (id: string, image: Blob) =>
@@ -492,6 +508,10 @@ export function createHttpClient(
       chatId: string,
       body: Outgoing & { question: string; options: string[]; multiple: boolean },
     ) => post<Message>(chat(chatId, '/polls'), body),
+    sendEvent: (
+      chatId: string,
+      event: Pick<ChatEvent, 'name' | 'start' | 'end' | 'place' | 'notes' | 'link'>,
+    ) => post<Chat>(chat(chatId, '/events'), event),
     sendLocation: (chatId: string, body: Outgoing & { lat: number; lng: number; name?: string }) =>
       post<Message>(chat(chatId, '/location'), body),
     /** Looks up an address or the name of a place. Only for a person who presses Search. */
@@ -543,6 +563,9 @@ export function createHttpClient(
     unreact: (id: string, key: string) => del<Message>(message(id, `/reactions/${enc(key)}`)),
     bookmark: (id: string, on: boolean) =>
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
+    /** Pins a message for everyone in the chat, for so many seconds. */
+    pinMessage: (id: string, seconds: number) => put<void>(message(id, '/pin'), { seconds }),
+    unpinMessage: (id: string) => del(message(id, '/pin')),
     /** Gets new Instagram stories; WhatsApp sends its updates by itself. Can take a while. */
     refreshStatuses: () => post<void>('/v1/statuses/refresh'),
     /** Until when the updates of each person were looked at, here or in the app of the network. */
@@ -571,6 +594,9 @@ export function createHttpClient(
     /** Photos and videos, files or links of all chats, newest first. */
     shared: (query: SharedQuery) =>
       get<{ messages: Message[]; next_cursor: string }>('/v1/shared', { ...query }),
+    /** How much of each kind there is. */
+    sharedCounts: (query: Pick<SharedQuery, 'q' | 'network' | 'chat_ids'>) =>
+      get<SharedCounts>('/v1/shared/counts', { ...query }),
     pushKey: () => get<{ key: string }>('/v1/push').then((r) => r.key),
     pushDevice: (endpoint: string) =>
       post<{
@@ -625,7 +651,7 @@ export function createHttpClient(
     setCall: (
       id: string,
       client: string,
-      body: { muted?: boolean; camera?: boolean; screen?: boolean },
+      body: { muted?: boolean; camera?: boolean; screen?: boolean; hand?: boolean },
     ) => patch<void>(call(id), { client, ...body }),
     /** Waits until there is sound, a picture or a signal. Empty when there was none for a while. */
     callMedia: async (id: string, client: string, acked: number, signal: AbortSignal) =>
@@ -674,6 +700,8 @@ export function createHttpClient(
         `/v1/contacts/${enc(id)}/photo`,
         identity ? { account_id: identity.account_id, remote_id: identity.remote_id } : {},
       ),
+    /** The groups that you and this person are both in. */
+    contactGroups: (id: string) => get<Chat[]>(`/v1/contacts/${enc(id)}/groups`),
     suggestions: () => get<MergeSuggestion[]>('/v1/contacts/suggestions'),
     dismissSuggestion: (id: string) => post<void>(`/v1/contacts/suggestions/${enc(id)}/dismiss`),
 

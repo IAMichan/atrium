@@ -334,6 +334,13 @@ const ENTRIES: SettingEntry[] = [
     title: 'Hide that I am typing',
     words: 'typing indicator incognito',
   },
+  {
+    id: 'wa-privacy',
+    section: 'privacy',
+    title: 'Privacy settings of WhatsApp',
+    words:
+      'last seen online profile photo about groups calls blue ticks disappearing timer who can see me',
+  },
   { id: 'hide-deleted', section: 'privacy', title: 'Hide deleted messages', words: 'removed' },
   {
     id: 'app-lock',

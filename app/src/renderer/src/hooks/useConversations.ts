@@ -10,10 +10,11 @@ export function useAllConversations(): Conversation[] {
   const chats = useStore((s) => s.chats)
   const contacts = useStore((s) => s.contacts)
   const personPhotos = useStore((s) => s.prefs.personPhotos)
+  const lockedOpen = useStore((s) => s.lockedOpen)
   const now = useNow()
   return useMemo(
-    () => allConversations({ chats, contacts, prefs: { personPhotos } }, now),
-    [chats, contacts, personPhotos, now],
+    () => allConversations({ chats, contacts, lockedOpen, prefs: { personPhotos } }, now),
+    [chats, contacts, lockedOpen, personPhotos, now],
   )
 }
 
