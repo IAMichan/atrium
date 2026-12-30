@@ -108,14 +108,14 @@ func pause(ctx context.Context, d time.Duration) {
 	}
 }
 
-func dial(ctx context.Context, login *sync.WebLogin, path string, header http.Header, onPing func()) (*websocket.Conn, int, error) {
+func dial(ctx context.Context, web *http.Client, login *sync.WebLogin, path string, header http.Header, onPing func()) (*websocket.Conn, int, error) {
 	if header == nil {
 		header = http.Header{}
 	}
 	header.Set("Authorization", "Bearer "+login.Token)
 	ctx, cancel := context.WithTimeout(ctx, helloTime)
 	defer cancel()
-	opts := &websocket.DialOptions{HTTPClient: sync.WebHTTP(), HTTPHeader: header}
+	opts := &websocket.DialOptions{HTTPClient: web, HTTPHeader: header}
 	if onPing != nil {
 		opts.OnPingReceived = func(context.Context, []byte) bool { onPing(); return true }
 	}
@@ -138,7 +138,7 @@ func (h *Host) connect(ctx context.Context, login *sync.WebLogin) string {
 	sealed := crypt.SealRecord(login.DataKey, login.UserID, proto.RelayLabelID, label(login.DeviceName, h.AlwaysOn))
 	dead := time.AfterFunc(silence, cancel)
 	defer dead.Stop()
-	conn, status, err := dial(ctx, login, "/v1/relay/host", http.Header{proto.RelayLabelHeader: {base64.StdEncoding.EncodeToString(sealed)}},
+	conn, status, err := dial(ctx, sync.WebHTTP(), login, "/v1/relay/host", http.Header{proto.RelayLabelHeader: {base64.StdEncoding.EncodeToString(sealed)}},
 		func() { dead.Reset(silence) })
 	if err != nil {
 		h.Log.Debug().Err(err).Int("status", status).Msg("Browser access: no connection")
@@ -179,7 +179,7 @@ func (h *Host) answer(ctx context.Context, login *sync.WebLogin, path string, pa
 	defer giveUp()
 	dead := time.AfterFunc(patience, giveUp)
 	defer dead.Stop()
-	conn, _, err := dial(wctx, login, path, http.Header{proto.RelayVisitorHeader: {"1"}}, func() {
+	conn, _, err := dial(wctx, sync.WebHTTP(), login, path, http.Header{proto.RelayVisitorHeader: {"1"}}, func() {
 		if patience == silence {
 			dead.Reset(silence)
 		}

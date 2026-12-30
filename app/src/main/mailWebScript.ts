@@ -258,6 +258,25 @@ function recipients(kind) {
   const people = input && input.isContentEditable ? all('[contenteditable=false]', input).filter((el) => !el.parentElement.closest('[contenteditable=false]')).length : emails.length
   return { found: !!input, emails, people, typed: !!input && input.isContentEditable && isTyped(input) }
 }
+/** Everybody in a field, with a name when the page shows one. What is still only typed counts too. */
+function draftPeople(kind) {
+  const field = recipientInput(kind)
+  if (!field) return []
+  if (!field.isContentEditable) return recipients(kind).emails.map((email) => ({ name: '', email }))
+  const pill = '[contenteditable=false]'
+  const bare = (s) => clean(clean(s).replace(EMAIL, '').replace(/[<>;,()\[\]]/g, ' '))
+  const out = all(pill, field)
+    .filter((el) => !el.parentElement.closest(pill))
+    .map((el) => ({ name: bare(el.innerText).slice(0, 200), email: emailsIn(el)[0] || '' }))
+  const walk = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
+  let typed = ''
+  while (walk.nextNode()) if (!walk.currentNode.parentElement.closest(pill)) typed += walk.currentNode.data
+  for (const part of clean(typed).split(/[;,]/)) {
+    const email = (part.match(EMAIL) || [''])[0].toLowerCase()
+    if (email || bare(part)) out.push({ name: bare(part).slice(0, 200), email })
+  }
+  return out.filter((p) => p.name || p.email)
+}
 
 // Messages
 
@@ -746,6 +765,27 @@ return {
       signed: !!body && !!body.querySelector('[id^=Signature],[id*=_Signature],.gmail_signature'),
     }
   },
+  /** The draft that is open, as it would go out. null while its form is not there. */
+  draft(whole) {
+    const body = bodyEditor()
+    const form = body && formOf(body)
+    if (!form || form === document.body) return null
+    const subject = subjectField()
+    const html = whole ? withLatePictures(body).innerHTML : ''
+    const files = all('[role=listbox] [role=option]', form).filter((el) => shown(el) && !body.contains(el) && !el.closest('[contenteditable=true],[role=menu],[role=dialog]'))
+    return {
+      fresh: !known.has(body),
+      open: Math.max(1, editors().filter((el) => BODY.test(attr(el, 'aria-label'))).length),
+      to: draftPeople('to'),
+      cc: draftPeople('cc'),
+      bcc: draftPeople('bcc'),
+      subject: subject ? subject.value : '',
+      text: body.innerText.slice(0, 1100000),
+      html: html.length < 6000000 ? html : '',
+      files: files.map((el) => clean(attr(el, 'title') || (all('[title]', el).find((e) => e.title) || {}).title || el.innerText).slice(0, 300)).filter(Boolean),
+      busy: all('[role=progressbar],[aria-busy=true]', form).some((el) => shown(el) && !body.contains(el)),
+    }
+  },
   /** The signature of the page, or null when there is none (yet). Only before anything is written. */
   sign(answer) {
     const body = bodyEditor()
@@ -1022,6 +1062,7 @@ export type MailCall =
   | 'escape'
   | 'search'
   | 'compose'
+  | 'draft'
   | 'sign'
   | 'dropSign'
   | 'setSubject'

@@ -7,6 +7,7 @@ import {
   emailsIn,
   formatAddress,
   forwardSubject,
+  isWebDraft,
   listedMail,
   mailPeople,
   matchPeople,
@@ -47,6 +48,13 @@ describe('mail in a web mailbox', () => {
     expect(webMailOf('web:w1:a:b~0123456789abcdef')).toEqual({ mailbox: 'w1', key: 'a:b' })
     expect(listedMail('web:w1:a:b~0123456789abcdef')).toBe('web:w1:a:b')
     expect(listedMail('m1')).toBe('m1')
+  })
+  it('keeps a draft apart from its conversation', () => {
+    const draft = 'web:w1:a:b~dddddddddddddddd'
+    expect(webMailOf(draft)).toEqual({ mailbox: 'w1', key: 'a:b' })
+    expect(listedMail(draft)).toBe(draft)
+    const ids = [draft, 'web:w1:a:b', 'web:w1:a:b~0123456789abcdef', 'm1~dddddddddddddddd']
+    expect(ids.map(isWebDraft)).toEqual([true, false, false, false])
   })
 })
 

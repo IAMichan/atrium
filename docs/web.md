@@ -155,6 +155,7 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   - Mail you write keeps its formatting and goes out with the signature that you see under it. Up to 10 files, 25 MB
     together, can go along, and a mail that you forward keeps its files. Nothing is sent when the page does
     not show every file, or addresses an answer to other people than you see.
+  - A draft that you started in Outlook has **Send** above it too. The app sends it as it is there.
   - A folder shows what Atrium has read of it, and its newest 100 conversations are read again when you open
     it. Junk is only read when you open it, which takes a few seconds the first time, and a search
     leaves it out.
@@ -541,7 +542,8 @@ The start screen, which the phone shows before Atrium itself is there, has the c
   then. Did you add it earlier or choose another theme? Remove it from the home screen and add it
   again; you then sign in again.
 
-The icon that you choose in **Settings, Appearance, App icon** shows on the tab of the browser. The icon
+The icon that you choose in **Settings, Appearance, App icon** shows everywhere in Atrium
+itself, also while it starts, and on the tab of the browser. The icon
 on a home screen, or of an Atrium that the browser installed as an app, stays the original: the browser
 takes that one from the server when you add it, and the server does not know what you chose. In the
 desktop app the icon changes in the taskbar, next to the clock and on the shortcuts (Windows and Linux),

@@ -52,9 +52,12 @@ import {
   sameSign,
   signatureIn,
   stepTo,
+  draftPeople,
+  draftVersion,
   tidy,
   typedIn,
   type ComposeFacts,
+  type DraftFacts,
   type Extent,
   type MailPiece,
   type PageSign,
@@ -108,6 +111,14 @@ const SEND_NEEDS_MS = 20_000
 /** How often to look in the sent mail when the page says nothing, and how long between two looks. */
 const SENT_LOOKS = 3
 const SENT_AGAIN_MS = 2000
+/** The people and the files of a draft can come a moment after its text. */
+const DRAFT_STEP_MS = 250
+const DRAFT_LOOKS = 3
+const DRAFT_EMPTY_MS = 2500
+/** A draft that did not open to write in by then has a button for that. */
+const DRAFT_BUTTON_MS = 3000
+/** How long a draft that looks different may take to become the one that was read. */
+const DRAFT_SAME_MS = 6000
 /** A signature can come a moment after the mail opens. */
 const SIGN_MS = 2500
 const PICTURE_MS = 8000
@@ -286,10 +297,12 @@ export class MailJob {
       case 'search':
         return this.search(job.text ?? '', job.limit ?? 25, job.folder, job.path)
       case 'read':
+        if (job.draft) return this.readDraft(job.key ?? '')
         if (job.whole) return this.whole(job.key ?? '', job.near)
         return this.read(job.key ?? '', job.near)
       case 'send':
       case 'draft':
+        if (job.draft) return this.sendDraft(job.key ?? '', job.version ?? '')
         if (!job.mail) throw new Error('There is no mail to write.')
         if (job.action === 'send') this.patience = PATIENCE_MS
         if (job.key) {
@@ -2514,6 +2527,130 @@ export class MailJob {
       )
     }
     return { done: true, to, signature: signed }
+  }
+
+  /**
+   * Opens the draft of a conversation. Only the folder with drafts will do: the same conversation in
+   * another folder is the mail that it answers. `version`: what it has to be, as far as it gets there.
+   */
+  private async openDraft(
+    key: string,
+    version?: string,
+  ): Promise<{ row: MailRow; draft: DraftFacts }> {
+    if (this.page.kind === 'gmail') throw this.noFiles()
+    // A page that has it open already can show how it was before.
+    this.state.at = 'new'
+    const first = await this.openFolder('drafts')
+    const { rows } = await this.collect(
+      first,
+      (found) => found.has(key),
+      this.by(FIND_MS),
+      0,
+      'visible',
+    )
+    const row = rows.find((one) => one.key === key)
+    if (!row) throw new Final(`That draft is not in ${this.box.name} any more.`)
+    this.goOn()
+    const look = (): Promise<[DraftFacts | null, { here: boolean } | null]> =>
+      Promise.all([
+        this.page.call<DraftFacts>('draft', false),
+        this.page.call<{ here: boolean }>('message', this.page.kind, key),
+      ])
+    const [shown, was] = await look()
+    if (!shown?.fresh || !was?.here) await this.pressRow(key)
+    const from = Date.now()
+    let last: DraftFacts | null = null
+    let before = ''
+    let calm = 0
+    let shownAt = 0
+    let asked = false
+    const draft = await this.page.poll(
+      async () => {
+        this.goOn()
+        const [now, open] = await look()
+        if (!now?.fresh || !open?.here) {
+          calm = 0
+          if (!asked && open?.here && Date.now() - from > DRAFT_BUTTON_MS) {
+            asked = !!(await this.page.call<boolean>('button', COMMANDS.goOnWriting))
+          }
+          return null
+        }
+        shownAt ||= Date.now()
+        const is = draftVersion(now)
+        calm = is === before && !now.busy ? calm + 1 : 1
+        before = is
+        if (calm < DRAFT_LOOKS) return null
+        last = now
+        const since = Date.now() - shownAt
+        if (version && is !== version && since < DRAFT_SAME_MS) return null
+        return draftPeople(now).length > 0 || since > DRAFT_EMPTY_MS ? now : null
+      },
+      this.by(FIND_MS),
+      DRAFT_STEP_MS,
+    )
+    const found = draft ?? last
+    if (!found) throw new Error(`${this.box.name} did not open that draft. Open it there.`)
+    return { row, draft: found }
+  }
+
+  /** A draft with everybody who gets it, which only its own form shows. */
+  private async readDraft(key: string): Promise<MailWebWhole> {
+    const { row, draft } = await this.openDraft(key)
+    const [whole, talk] = await Promise.all([
+      this.page.call<DraftFacts>('draft', true),
+      this.page.talk(key),
+    ])
+    const known = talk?.parts.filter((part) => part.draft).at(-1)
+    const subject = tidy(draft.subject)
+    const names = draft.files.length > 0 ? draft.files : (known?.files ?? []).map((f) => f.name)
+    const part: MailWebPart = {
+      ...{ id: key, from: known?.from ?? { name: '', email: '' } },
+      ...{ to: draft.to, cc: draft.cc, bcc: draft.bcc, version: draftVersion(draft) },
+      ...{ date: row.date, subject, snippet: tidy(draft.text).slice(0, 200) },
+      ...{ html: whole?.html ?? '', text: draft.text, draft: true, unread: false },
+      files: names.map(
+        (name) => known?.files.find((f) => f.name === name) ?? { name, type: '', size: 0 },
+      ),
+    }
+    // The next job must not find it open: a page that is left with it could save it again.
+    this.state.at = 'new'
+    return wholeOf(subject, [part])
+  }
+
+  /** Sends a draft as it is, when it is still what somebody read. Whatever goes wrong, it stays. */
+  private async sendDraft(key: string, version: string): Promise<{ done: true }> {
+    this.patience = PATIENCE_MS
+    try {
+      let { draft } = await this.openDraft(key, version)
+      // Without words only what was there before tells which of the sent mail is this one.
+      let before: Map<string, number> | undefined
+      if (!tidy(draft.text)) {
+        before = datesOf(await this.openFolder('sent'))
+        draft = (await this.openDraft(key, version)).draft
+      }
+      if (draft.open > 1) {
+        throw new Final('There are several drafts in this conversation. Send it in Outlook.')
+      }
+      if (draftPeople(draft).length === 0) {
+        throw new Final('This draft has no recipients. Add one in Outlook first.')
+      }
+      if (draftVersion(draft) !== version) {
+        throw new Final('This draft was changed in the meantime. Look at it again.')
+      }
+      const shared = sharedAddress(this.box)
+      if (shared) {
+        const page = await this.page.call<ComposeFacts>('compose')
+        if (!page?.emails.includes(shared)) {
+          throw new Final(`The page does not show that this draft goes out from ${shared}.`)
+        }
+      }
+      await this.press({ key, subject: '', text: draft.text, ...(before && { before }) }, true)
+      return { done: true }
+    } catch (error) {
+      if (this.state.pressedSend || !(error instanceof Error)) throw error
+      if (!error.message.includes('Nothing was sent')) error.message += ' Nothing was sent.'
+      throw error
+    }
   }
 
   /** Saves the mail that is open. False when the page does not say that it did. */

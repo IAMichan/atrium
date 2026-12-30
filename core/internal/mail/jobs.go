@@ -60,7 +60,11 @@ type Job struct {
 	// Keys are several messages of this mailbox to change at once, instead of Key.
 	Keys []JobKey `json:"keys,omitempty"`
 	// Whole asks for all messages of the conversation, with who wrote them and their HTML.
-	Whole    bool   `json:"whole,omitempty"`
+	Whole bool `json:"whole,omitempty"`
+	// Draft says that it is about the draft in the conversation of Key: to read it, or to send it as it
+	// is there. That only happens when it still is the Version that somebody read.
+	Draft    bool   `json:"draft,omitempty"`
+	Version  string `json:"version,omitempty"`
 	Limit    int    `json:"limit,omitempty"`  // how many messages
 	Page     int    `json:"page,omitempty"`   // of a list in Gmail, to go on with
 	Folder   string `json:"folder,omitempty"` // the role of the folder to look in; a search without it goes through all

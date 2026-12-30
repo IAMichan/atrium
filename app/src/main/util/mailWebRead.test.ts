@@ -27,6 +27,8 @@ import {
   unreadRows,
   wholeInbox,
   type ComposeFacts,
+  type DraftFacts,
+  draftVersion,
   type FolderFact,
   type PageFacts,
 } from './mailWebRead'
@@ -436,6 +438,34 @@ describe('the draft of a mail that did not go', () => {
     const inbox = folder({ title: 'Postvak IN - 8 items (3 ongelezen)' })
     expect(draftsFolder(facts({ folders: [inbox, drafts] }))).toMatchObject({ total: 3 })
     expect(draftsFolder(facts({ folders: [inbox] }))).toBeNull()
+  })
+})
+
+describe('what a draft says', () => {
+  const jan = { name: 'Jan', email: 'Jan@example.com' }
+  const draft: DraftFacts = {
+    ...{ fresh: true, open: 1, busy: false, html: '', files: ['b.pdf', 'a.pdf'] },
+    ...{ to: [jan, { name: 'Bea', email: '' }], cc: [], bcc: [] },
+    ...{ subject: 'Plan', text: 'Hello Jan,\n\nSee you' },
+  }
+  const version = draftVersion(draft)
+  it('is the same when the page only draws it in another way', () => {
+    expect(version).toMatch(/^[0-9a-f]{64}$/)
+    for (const same of [
+      { text: 'Hello Jan,\u200b\n \nSee\u00a0you\n' },
+      { files: ['a.pdf', 'b.pdf'], html: '<p>x</p>' },
+      { to: [draft.to[1]!, { name: '', email: 'jan@example.com' }] },
+    ]) {
+      expect(draftVersion({ ...draft, ...same })).toBe(version)
+    }
+  })
+  it('is another one with other people, words or files', () => {
+    for (const change of [
+      ...[{ to: [jan] }, { to: [], cc: draft.to }, { bcc: [jan] }, { subject: 'Plan 2' }],
+      ...[{ text: 'Hello Jan, see you' }, { files: ['a.pdf'] }],
+    ]) {
+      expect(draftVersion({ ...draft, ...change })).not.toBe(version)
+    }
   })
 })
 

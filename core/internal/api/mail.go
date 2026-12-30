@@ -255,6 +255,15 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		_, err = s.Mail.SaveDraft(r.Context(), out)
 		return nil, err
 	})
+	route("POST /v1/mail/messages/{id}/send", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Version string `json:"version"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return nil, s.Mail.SendWebDraft(r.Context(), r.PathValue("id"), in.Version)
+	})
 	route("POST /v1/mail/jobs/{id}", s.finishMailJob)
 	route("POST /v1/mail/jobs/{id}/take", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, s.Mail.Jobs().Take(r.PathValue("id"))

@@ -120,11 +120,11 @@ func (s *Service) Pictures(ctx context.Context, id string) (*Message, error) {
 	if !t.parts[i].HiddenPictures || t.parts[i].asked {
 		return &t.parts[i].Message, nil
 	}
-	whole := WebID(boxID, key)
+	whole := talkID(id)
 	mark := t.parts[i].mark
 	got := s.talks.reading.DoChan("pictures "+whole+mark, func() (any, error) {
 		raw, err := s.jobs.Run(context.WithoutCancel(ctx), Job{MailboxID: boxID, Action: JobPictures, Key: key,
-			Near: s.nearOf(ctx, boxID, key), CIDs: pictureIDs(t.parts[i].html)})
+			Near: s.nearOf(ctx, id), CIDs: pictureIDs(t.parts[i].html)})
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +145,11 @@ func (s *Service) Pictures(ctx context.Context, id string) (*Message, error) {
 	return s.Get(ctx, id)
 }
 
-func (s *Service) nearOf(ctx context.Context, mailboxID, key string) *Near {
+func (s *Service) nearOf(ctx context.Context, id string) *Near {
+	if isWebDraft(id) {
+		return nearDrafts()
+	}
+	mailboxID, key, _ := SplitWebID(id)
 	if n := s.WebNear(ctx, mailboxID, key); n != (Near{}) {
 		return &n
 	}
@@ -205,7 +209,7 @@ func (s *Service) webFile(ctx context.Context, id, part string) (*Attachment, []
 	if a.Size > maxWebFile {
 		return nil, nil, invalid("This file is larger than %d MB. Open the mail in its page", maxWebFile>>20)
 	}
-	raw, err := s.jobs.Run(ctx, Job{MailboxID: boxID, Action: JobFile, Key: key, Name: a.Name, Near: s.nearOf(ctx, boxID, key)})
+	raw, err := s.jobs.Run(ctx, Job{MailboxID: boxID, Action: JobFile, Key: key, Name: a.Name, Near: s.nearOf(ctx, id)})
 	if err != nil {
 		return nil, nil, err
 	}

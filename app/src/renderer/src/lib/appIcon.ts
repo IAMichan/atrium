@@ -19,6 +19,7 @@ export const ACCENT_ICON = 'accent'
 /** The green that the others in the logo are lighter and darker versions of. */
 const BASE = '#058479'
 const base = toOklch(BASE)
+const COLORS = /#[0-9a-f]{6}\b/g
 /** Sizes of a Windows icon, and of the picture next to the clock at every scale of the screen. */
 const SIZES = [16, 24, 32, 48, 64, 128, 256]
 const DOCK_SIZE = 512
@@ -31,11 +32,10 @@ export const isIconColor = (value: string): boolean =>
   value === ORIGINAL_ICON || value === ACCENT_ICON || accentHex(value) !== null
 
 /**
- * The logo in this colour. Every colour in it keeps its place between light and dark, so the depth
- * of the drawing stays. The colour itself stays dark enough for the white arch on it.
+ * Gives every colour of the logo its colour in this icon. Each keeps its place between light and
+ * dark, so the depth of the drawing stays. The colour itself stays dark enough for the white arch.
  */
-export function appIconSvg(hex: string, style: IconStyle): string {
-  if (hex === BASE && style === 'color') return original
+function painter(hex: string, style: IconStyle) {
   const wanted = toOklch(hex)
   const l = Math.min(0.66, Math.max(0.32, wanted.l))
   const tint = (color: string): string => {
@@ -66,14 +66,35 @@ export function appIconSvg(hex: string, style: IconStyle): string {
             '#0b9d8e': mix('#1d2025', body, 0.2),
           }
         : {}
+  return { body, arch: own.white ?? 'white', paint: (color: string) => own[color] ?? tint(color) }
+}
+
+/** The logo in this colour. */
+export function appIconSvg(hex: string, style: IconStyle): string {
+  if (hex === BASE && style === 'color') return original
+  const icon = painter(hex, style)
   const arch = original.lastIndexOf('<path')
-  const paint = (part: string): string =>
-    part.replace(/#[0-9a-f]{6}\b/g, (color) => own[color] ?? tint(color))
+  const paint = (part: string): string => part.replace(COLORS, icon.paint)
   // The arch is the only white part that takes a colour; the others are light on the edge.
   return (
     paint(original.slice(0, arch)) +
-    original.slice(arch).replace('fill="white"', `fill="${own.white ?? 'white'}"`)
+    original.slice(arch).replace('fill="white"', `fill="${icon.arch}"`)
   )
+}
+
+/**
+ * The same colours as variables, for the logo that is part of the page while Atrium starts
+ * (LogoLoading). Null is the original: the page then has the colours itself.
+ */
+export function logoVars(hex: string, style: IconStyle): Record<string, string | null> {
+  const icon = hex === BASE && style === 'color' ? null : painter(hex, style)
+  const vars: Record<string, string | null> = {
+    '--logo-arch': icon && icon.arch,
+    '--logo-ring': icon && icon.body,
+  }
+  for (const [color] of original.matchAll(COLORS))
+    vars[`--logo-${color.slice(1)}`] = icon && icon.paint(color)
+  return vars
 }
 
 export const svgUrl = (svg: string): string => `data:image/svg+xml,${encodeURIComponent(svg)}`

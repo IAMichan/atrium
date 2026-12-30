@@ -9,6 +9,7 @@ const since =
 /**
  * The logo while Atrium starts: the arch draws itself, folds into the speech bubble and leaves
  * again. The shapes are those of atrium.svg; a line that runs through each of them uncovers it.
+ * The colours are variables, because the page draws it before React is there (logoVars).
  */
 export function LogoLoading({ size = 72 }: { size?: number }) {
   const svg = useRef<SVGSVGElement>(null)
@@ -27,23 +28,23 @@ export function LogoLoading({ size = 72 }: { size?: number }) {
     >
       <defs>
         <linearGradient id="load-sky" x2=".55" y2="1">
-          <stop stopColor="#2bb5a5" />
-          <stop offset=".48" stopColor="#058479" />
-          <stop offset="1" stopColor="#043f3d" />
+          <stop stopColor="var(--logo-2bb5a5, #2bb5a5)" />
+          <stop offset=".48" stopColor="var(--logo-058479, #058479)" />
+          <stop offset="1" stopColor="var(--logo-043f3d, #043f3d)" />
         </linearGradient>
         <radialGradient id="load-glow" cx="1" cy=".9" r=".8">
-          <stop stopColor="#0b9d8e" />
-          <stop offset="1" stopColor="#058479" stopOpacity="0" />
+          <stop stopColor="var(--logo-0b9d8e, #0b9d8e)" />
+          <stop offset="1" stopColor="var(--logo-058479, #058479)" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="load-light" x2="0" y2="1">
           <stop stopColor="white" stopOpacity=".45" />
           <stop offset=".55" stopColor="white" stopOpacity="0" />
-          <stop offset="1" stopColor="#02292a" stopOpacity=".4" />
+          <stop offset="1" stopColor="var(--logo-02292a, #02292a)" stopOpacity=".4" />
         </linearGradient>
         <linearGradient id="load-ribbon" x1="0" y1="1" x2=".86" y2=".12">
-          <stop stopColor="#e6fff7" />
-          <stop offset=".48" stopColor="#7cf0d8" />
-          <stop offset="1" stopColor="#0b6a62" />
+          <stop stopColor="var(--logo-e6fff7, #e6fff7)" />
+          <stop offset=".48" stopColor="var(--logo-7cf0d8, #7cf0d8)" />
+          <stop offset="1" stopColor="var(--logo-0b6a62, #0b6a62)" />
         </linearGradient>
         <mask id="load-arch" maskUnits="userSpaceOnUse" width="64" height="64">
           <path className="load-line arch" pathLength="1" d="M18 50V30A14 14 0 0 1 46 30V37" />
@@ -64,7 +65,7 @@ export function LogoLoading({ size = 72 }: { size?: number }) {
       </g>
       <g mask="url(#load-arch)">
         <path
-          fill="white"
+          fill="var(--logo-arch, white)"
           d="M12 46V30A20 20 0 0 1 52 30V36L40 30A8 8 0 0 0 24 30V38L14 47Q12 48.8 12 46Z"
         />
       </g>

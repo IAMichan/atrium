@@ -195,6 +195,10 @@ export interface MailActions {
   clearMailSelection(): void
   markMail(ids: readonly string[], change: { unread?: boolean; starred?: boolean }): Promise<void>
   moveMail(ids: readonly string[], to: { role: MailRole } | { folder: MailFolder }): Promise<void>
+  /** A draft of a web mailbox went out, so it is with the drafts no more. */
+  webDraftSent(id: string): void
+  /** Reads a mail again that can be different by now. */
+  rereadMail(id: string): void
   /** Takes mail out of the inbox until a moment; 0 puts it back. */
   snoozeMail(ids: readonly string[], until: number): Promise<void>
 
@@ -1602,6 +1606,20 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         }
         return { messages }
       })
+    },
+
+    webDraftSent(id) {
+      // The next draft does not open by itself: nobody asked to go on with that one.
+      if (mail().openId === id) get().closeMessageMail()
+      const ids = new Set([id])
+      takeOut(ids)
+      patch((m) => ({ bodies: omit(m.bodies, id) }))
+      outAgain(ids)
+    },
+
+    rereadMail(id) {
+      patch((m) => ({ bodies: omit(m.bodies, id) }))
+      if (mail().openId === id) void get().loadMailBody(id, true)
     },
 
     async moveMail(wanted, to) {

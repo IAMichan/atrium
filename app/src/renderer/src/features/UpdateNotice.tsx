@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { Toast, Toasts } from '@/components/Toast'
 import { useUpdate } from '@/hooks/useUpdate'
 import { REPO_URL } from '@/lib/app'
@@ -128,7 +128,7 @@ function Notice({ id, title, detail, news, action, busy = false, run }: NoticePr
       {id !== null && id !== dismissed && (
         <Toast
           look="card"
-          picture={<Logo size={36} />}
+          picture={<AppLogo size={36} />}
           title={title}
           text={detail}
           link={news ? { label: 'What’s new', href: news } : undefined}

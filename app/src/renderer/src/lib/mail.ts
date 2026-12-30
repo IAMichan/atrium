@@ -43,6 +43,12 @@ export function webMailOf(id: string): { mailbox: string; key: string } | null {
   return mailbox && key ? { mailbox, key } : null
 }
 
+/**
+ * The draft in a conversation of a web mailbox, as the folder with drafts lists it. The conversation
+ * itself can be in the inbox, with the mail that it answers.
+ */
+export const isWebDraft = (id: string): boolean => /^web:.+~d{16}$/.test(id)
+
 /** Whether the page of this mailbox can give files, move mail to a folder and flag it: Outlook, not Gmail. */
 export const pageDoesMore = (box: Pick<Mailbox, 'provider'> | undefined): boolean =>
   !!box && box.provider !== 'gmail-web'
@@ -59,7 +65,7 @@ export const inAtrium = (
 
 /** What a list has for a mail: an older mail in the page of a web mailbox goes with its conversation. */
 export function listedMail(id: string): string {
-  const web = webMailOf(id)
+  const web = isWebDraft(id) ? null : webMailOf(id)
   return web ? `web:${web.mailbox}:${web.key}` : id
 }
 
@@ -177,12 +183,21 @@ export const sameMail = (a: MailMessage, b: MailMessage): boolean =>
     a.subject === b.subject &&
     a.from.email === b.from.email)
 
+/** Everybody who gets a mail, as far as that is known. */
+export const everybody = ({
+  to = [],
+  cc = [],
+  bcc = [],
+}: Pick<MailMessage, 'to' | 'cc' | 'bcc'>): MailAddress[] => [...to, ...cc, ...bcc]
+
 export const personName = (a: MailAddress): string => a.name?.trim() || a.email
 
 /** "Noor Visser <noor@example.com>", quoted where a name would break the list. */
 export function formatAddress({ name, email }: MailAddress): string {
   const n = name?.trim()
   if (!n || n === email) return email
+  // Inside an organisation the page of a web mailbox can know only the name.
+  if (!email) return n
   return `${/[,;<>"@()]/.test(n) ? `"${n.replace(/["\\]/g, '')}"` : n} <${email}>`
 }
 
