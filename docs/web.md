@@ -535,6 +535,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   only copies bytes between the two. When there is none ready, the server asks the computer for one
   (`/v1/relay/accept/{id}`). Older browsers first ask for a ticket that works once
   (`/v1/relay/ticket`); that still works, and so does an older app on the computer.
+- Before it passes anything on, the server tells the computer which sign-in the browser uses. The
+  computer ties the notifications of that browser to it, so they stop when it is signed out.
 - Two small scripts of their own run before the app. `app/src/renderer/src/web/look-first.ts` sets the
   theme and colours of last time before anything is drawn. `app/src/renderer/src/web/start.ts` shows
   the picture of the chat list, and connects to the computer of last time while the browser still

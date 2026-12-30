@@ -257,6 +257,7 @@ func testAPI() http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = fmt.Fprint(w, testList)
 	})
+	mux.HandleFunc("GET /who", func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprint(w, webaccess.Visitor(r.Context())) })
 	mux.HandleFunc("POST /ignore", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	return mux
 }
@@ -357,6 +358,74 @@ func TestBrowsersWithoutATicket(t *testing.T) {
 }
 
 // A browser that says so gets lists packed; one from before that gets them as they are.
+// The first browser gets the connection that was ready, the others one that is opened for them, and
+// one comes with a ticket.
+func TestTheServerSaysWhichBrowserItIs(t *testing.T) {
+	t.Parallel()
+	_, login := connected(t)
+	other := newComputer(t, "Laptop", testAPI())
+	if err := other.eng.SignIn(context.Background(), login.Server, "alex", password, ""); err != nil {
+		t.Fatal(err)
+	}
+	second := other.eng.WebLogin()
+	if second.DeviceID == login.DeviceID {
+		t.Fatal("the same sign-in twice")
+	}
+	for i, from := range []*sync.WebLogin{second, login, second} {
+		b := greet(t, login, login.DeviceID, join(t, login.Server, from.Token, login.DeviceID))
+		if code, out := b.request(1, `{"method":"GET","path":"/who"}`, nil); code != 200 || string(out) != from.DeviceID {
+			t.Errorf("browser %d: %d %q, want %q", i, code, out, from.DeviceID)
+		}
+	}
+	if code, out := open(t, second, login.DeviceID).request(1, `{"method":"GET","path":"/who"}`, nil); code != 200 || string(out) != second.DeviceID {
+		t.Errorf("with a ticket: %d %q", code, out)
+	}
+}
+
+// An app from before this header gets the message of the browser first, as it expects.
+func TestAnOlderComputerHearsNothingNew(t *testing.T) {
+	t.Parallel()
+	c, login := connected(t)
+	if err := c.eng.SetWebAccess(false); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "the computer is off", c.state("", 0))
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	auth := http.Header{"Authorization": {"Bearer " + login.Token}}
+	line, _, err := websocket.Dial(ctx, login.Server+"/v1/relay/host", &websocket.DialOptions{HTTPHeader: auth})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = line.CloseNow() }()
+	var conn *websocket.Conn
+	until(t, "the computer is there", func() bool {
+		var hosts []proto.RelayHost
+		return call(t, login, "GET", "/v1/relay/hosts", nil, &hosts) == 200 && len(hosts) == 1
+	})
+	browser := join(t, login.Server, login.Token, login.DeviceID)
+	if err = browser.Write(ctx, websocket.MessageBinary, []byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	for conn == nil {
+		_, raw, err := line.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var n proto.RelayNotice
+		if _ = json.Unmarshal(raw, &n); n.Open == "" {
+			continue
+		}
+		if conn, _, err = websocket.Dial(ctx, login.Server+"/v1/relay/accept/"+n.Open, &websocket.DialOptions{HTTPHeader: auth}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() { _ = conn.CloseNow() }()
+	if typ, got, err := conn.Read(ctx); err != nil || typ != websocket.MessageBinary || string(got) != "hello" {
+		t.Fatalf("%v %q %v", typ, got, err)
+	}
+}
+
 func TestPackedAnswers(t *testing.T) {
 	t.Parallel()
 	_, login := connected(t)
