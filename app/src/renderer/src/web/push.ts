@@ -8,7 +8,7 @@ import { isEventLink, openEventLink } from '@/lib/openEventLink'
 import { openNotifiedChat, whenThere } from '@/lib/openNotified'
 import { onAskEventPush, onShown } from '@/lib/shown'
 import { useStore } from '@/store'
-import { isAppleTouch } from './installed'
+import { isAppleTouch, isInstalled } from './installed'
 import { loadSession, staysSignedIn } from './session'
 
 // Notifications while Atrium is not open. The browser makes an address and a key, and the person's
@@ -22,15 +22,60 @@ export type PushSupport =
   /** The sign-in ends with the tab, so there is nobody to notify after it. */
   | 'stay'
   | 'blocked'
+  /** The same on an iPhone or iPad, where the settings of the device decide and not a browser. */
+  | 'blocked-ios'
   | 'none'
-
-const isInstalled = (): boolean => matchMedia('(display-mode: standalone)').matches
 
 export function pushSupport(): PushSupport {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
     return isAppleTouch() && !isInstalled() ? 'install' : 'none'
   if (!staysSignedIn()) return 'stay'
-  return Notification.permission === 'denied' ? 'blocked' : 'ok'
+  if (Notification.permission !== 'denied') return 'ok'
+  return isAppleTouch() ? 'blocked-ios' : 'blocked'
+}
+
+/** Calls back when somebody may have changed what is allowed, in the settings of the browser or phone. */
+export function watchPushSupport(changed: () => void): () => void {
+  const back = (): void => {
+    if (document.visibilityState === 'visible') changed()
+  }
+  window.addEventListener('focus', back)
+  document.addEventListener('visibilitychange', back)
+  return () => {
+    window.removeEventListener('focus', back)
+    document.removeEventListener('visibilitychange', back)
+  }
+}
+
+const pushAllowed = (): boolean => Notification.permission === 'granted'
+
+/**
+ * Asks the person, unless they said yes before. Safari can answer "denied" to the question while the
+ * person did allow it, so what the browser has written down counts as well.
+ */
+async function allowed(): Promise<boolean> {
+  if (pushAllowed()) return true
+  const answer = await Notification.requestPermission()
+  return answer === 'granted' || pushAllowed()
+}
+
+/** How long the browser gets to make an address. Some never answer, and the switch would wait forever. */
+const ADDRESS_WITHIN = 20_000
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            'The notification service of this device does not answer. Close Atrium completely, open it again and try once more.',
+          ),
+        ),
+      ADDRESS_WITHIN,
+    )
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
 async function subscription(): Promise<PushSubscription | null> {
@@ -80,17 +125,16 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => {
 export async function pushOn(want: PushWish): Promise<void> {
   const session = loadSession()
   if (!session) throw new Error('Sign in again first')
-  if ((await Notification.requestPermission()) !== 'granted')
-    throw new Error('The browser does not allow notifications for Atrium')
+  if (!(await allowed())) throw new Error('The browser does not allow notifications for Atrium')
   const key = bytesOf(await getClient().pushKey())
-  const { pushManager } = await navigator.serviceWorker.ready
-  let sub = await pushManager.getSubscription()
+  const { pushManager } = await inTime(navigator.serviceWorker.ready)
+  let sub = await inTime(pushManager.getSubscription())
   if (sub && !sameKey(sub.options.applicationServerKey, key)) {
     // Made for another computer. An address belongs to one of them.
     await sub.unsubscribe()
     sub = null
   }
-  sub ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  sub ??= await inTime(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }))
   await tell(sub, session.deviceId, want)
 }
 

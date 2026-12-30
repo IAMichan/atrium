@@ -3654,6 +3654,8 @@
   "On an iPhone or iPad this works from the home screen: press Share, then Add to Home Screen, open Atrium there and sign in with “Stay signed in”.": "Op een iPhone of iPad werkt dit vanaf het beginscherm: tik op Deel en dan op Zet op beginscherm, open Atrium daar en log in met “Ingelogd blijven”.",
   "Sign out and in again with “Stay signed in” first. Without it this browser forgets you when the tab closes.": "Log eerst uit en weer in met “Ingelogd blijven”. Zonder dat vergeet deze browser je zodra het tabblad sluit.",
   "This browser blocks notifications of Atrium. Allow them in the settings of the browser for this page.": "Deze browser blokkeert meldingen van Atrium. Sta ze toe in de instellingen van de browser voor deze pagina.",
+  "This device blocks notifications of Atrium. Open the Settings app, choose Notifications, then Atrium, and turn on Allow Notifications.": "Dit apparaat blokkeert meldingen van Atrium. Open de app Instellingen, kies Berichtgeving, dan Atrium, en zet Sta berichtgeving toe aan.",
+  "The notification service of this device does not answer. Close Atrium completely, open it again and try once more.": "De meldingendienst van dit apparaat antwoordt niet. Sluit Atrium helemaal af, open het weer en probeer het nog eens.",
   "This browser cannot show notifications while Atrium is closed.": "Deze browser kan geen meldingen tonen terwijl Atrium dicht is.",
   "This Atrium cannot send notifications yet": "Deze Atrium kan nog geen meldingen sturen",
   "On this device": "Op dit apparaat",

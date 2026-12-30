@@ -3654,6 +3654,8 @@
   "On an iPhone or iPad this works from the home screen: press Share, then Add to Home Screen, open Atrium there and sign in with “Stay signed in”.": "En un iPhone o iPad esto funciona desde la pantalla de inicio: pulsa Compartir, luego Añadir a pantalla de inicio, abre Atrium allí e inicia sesión con «Mantener la sesión iniciada».",
   "Sign out and in again with “Stay signed in” first. Without it this browser forgets you when the tab closes.": "Primero cierra la sesión y vuelve a iniciarla con «Mantener la sesión iniciada». Sin eso, este navegador te olvida al cerrar la pestaña.",
   "This browser blocks notifications of Atrium. Allow them in the settings of the browser for this page.": "Este navegador bloquea las notificaciones de Atrium. Permítelas en los ajustes del navegador para esta página.",
+  "This device blocks notifications of Atrium. Open the Settings app, choose Notifications, then Atrium, and turn on Allow Notifications.": "Este dispositivo bloquea las notificaciones de Atrium. Abre la app Ajustes, elige Notificaciones, luego Atrium, y activa Permitir notificaciones.",
+  "The notification service of this device does not answer. Close Atrium completely, open it again and try once more.": "El servicio de notificaciones de este dispositivo no responde. Cierra Atrium por completo, ábrelo de nuevo e inténtalo otra vez.",
   "This browser cannot show notifications while Atrium is closed.": "Este navegador no puede mostrar notificaciones con Atrium cerrado.",
   "This Atrium cannot send notifications yet": "Este Atrium todavía no puede enviar notificaciones",
   "On this device": "En este dispositivo",
