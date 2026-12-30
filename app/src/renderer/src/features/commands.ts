@@ -635,6 +635,7 @@ export const MAIL_PAGES: [MailPageId, string, string, MailKey?][] = [
 
 const SETTINGS: [SettingsSection, string][] = [
   ['accounts', 'Accounts'],
+  ['devices', 'Devices'],
   ['appearance', 'Appearance'],
   ['privacy', 'Privacy'],
   ['notifications', 'Notifications'],
@@ -642,6 +643,7 @@ const SETTINGS: [SettingsSection, string][] = [
   ['rules', 'Labels and rules'],
   ['shortcuts', 'Actions and shortcuts'],
   ['extras', 'AI and speech'],
+  ['sync', 'Your Atrium account'],
   ['system', 'System'],
   ['about', 'About'],
 ]

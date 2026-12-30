@@ -41,14 +41,15 @@ server of your own.
 
 ## Using it
 
-- **In the app**: Settings, Cloud and browser, **Turn on…**. Then make it the
-  **Main place for your chats** on the same page and connect your networks.
+- **In the app**: Settings, Devices, **Turn on…**. Then move your accounts there, all at once on the same page or one at a
+  time in Settings, Accounts, with **Always keep it working…**. With the first one the Cloud becomes the
+  **Main place for your chats** by itself. To connect a new network there, make it the main place first.
 - **On another device**: sign in to the same account. When your accounts are in the Cloud, the app shows
   those chats by itself, and so does the browser. The app does not when networks are connected on that
   computer, when you chose This computer before, or when you have more than one always-on Atrium: choose
-  it then in the [map](web.md#what-shows-where) or as the **Main place for your chats**.
+  it then under [Accounts](web.md#what-shows-where) or as the **Main place for your chats**.
 - **In the browser**: sign in. When none of your computers can be reached, the page offers it. It is
-  also in Settings, Cloud and browser.
+  also in Settings, Devices.
 
 Networks with a sign-in page of their own, such as Instagram and Slack, need a window that only the
 app can open: connect those from the app, or move them there.
@@ -60,7 +61,7 @@ or goes out until you press **Unlock** on one of your devices. No device unlocks
 server. It also forgets the sign-ins of your other calendars and of your mailboxes there, with their rules and planned
 mail. The mail itself stays at your provider. Take back an app password or the access at
 Microsoft yourself if you no longer need it. When you
-sign it out under **Your computers**, or replace the key of your account, it stops and keeps the
+sign it out in Settings, Devices, or replace the key of your account, it stops and keeps the
 chats for 30 days, so you can turn it on again. After that they are removed. Your computers follow by
 themselves: they show the Cloud again when you turned it on again, and their own chats when you turned
 it off. Deleting your account turns it off as well. Backups of the server can keep the sealed copy for
@@ -70,7 +71,7 @@ some days longer.
 
 Networks that are only connected on a computer, such as Snapchat, can show in one list with those of the
 Cloud or of another Atrium. Turn on **Also show the chats of this computer** in the More menu of the side
-bar, or in Settings, Cloud and browser. It is on by itself when a computer starts to show the Cloud. In
+bar, or in Settings, Devices, **Main place for your chats**. It is on by itself when a computer starts to show the Cloud. In
 the browser the same switch names your computer, such as **Also show the chats of ASUS**.
 
 Nothing is copied to the Cloud: the app asks both, and each network stays where it is connected. An
@@ -87,7 +88,7 @@ computer come below a line.
 ### The chats of more computers
 
 The chats of your other computers can show at the same time, up to four of them, with or without the
-Cloud. Turn them on in the map in Settings, Cloud and browser. Each of them needs **Open this computer elsewhere**
+Cloud. Turn on their accounts in Settings, Accounts. Each of them needs **Open this computer elsewhere**
 and has to be on; one that is off comes in by itself later, and the rest works meanwhile.
 
 - An account that is on more of them shows once. The Cloud goes first, then this computer, then the others.
@@ -120,7 +121,7 @@ networks. Other settings travel with your Atrium account, sealed: see [what sync
 
 ### Moving the accounts of a computer
 
-Settings, Cloud and browser, **Move your accounts** takes the accounts of the desktop app to the Cloud,
+Settings, Devices, **Move your accounts** takes the accounts of the desktop app to the Cloud,
 or to an [always-on Atrium](always-on.md) of your own. You choose which networks. Their sign-ins,
 chats, messages and planned messages go along, so you connect nothing again.
 
@@ -137,7 +138,7 @@ chats, messages and planned messages go along, so you connect nothing again.
 - Your rules for chats and the words that always notify do not go along. Set them again there.
 - A network goes as a whole, and only when it is not connected there yet. Signal and Snapchat
   stay on the computer. You can connect Signal there as well: it counts as one more linked device.
-- Mailboxes and calendars move apart from the networks, in Settings, Accounts: see [mail.md](mail.md#in-the-cloud)
+- Mailboxes and calendars move apart from the networks, on the same page or one at a time in Settings, Accounts: see [mail.md](mail.md#in-the-cloud)
   and [calendar.md](calendar.md#in-the-cloud).
 - There is no button to move them back. Turning the Cloud off signs the networks out; connect them on
   the computer again after that.

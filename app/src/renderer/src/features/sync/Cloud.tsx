@@ -23,7 +23,7 @@ export function CloudTerms() {
         network can see it as a new device.
       </li>
       <li>
-        Move mailboxes and calendars under Accounts. To move an Outlook web mailbox, sign in at
+        Move mailboxes and calendars there under Devices. To move an Outlook web mailbox, sign in at
         Microsoft in the desktop app. Web pages and cookies stay on your computer.
       </li>
       <li>
@@ -91,7 +91,7 @@ export function CloudSettings({
   const hint = {
     on: IN_BROWSER
       ? 'Your chats work while your computers are off. Connect your networks under Accounts while this browser shows the Cloud, or move your accounts there from the app on your computer.'
-      : 'Your chats work while your computers are off. Move your accounts there below, or connect them there: make the Cloud the main place for your chats, or open Atrium in the browser.',
+      : 'Your chats work while your computers are off. Move your accounts there below, or one at a time under Accounts. In the browser you can also connect them there right away.',
     locked: cloud.paused
       ? 'You locked it. Your chats are still there, encrypted. No messages come in until you unlock it.'
       : 'The server started again and waits for the key. An open Atrium gives it by itself within a few minutes.',

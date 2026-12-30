@@ -117,7 +117,7 @@ Your computer can do what the key is for, also when you talk to Atrium in the br
 
 1. In Settings, Hands-free, download the [speech model](#at-your-computer). It turns what you say into text.
 2. In Settings, AI and speech, choose **Claude Code** under **What to use**, or a model on this computer. It works out commands that Atrium does not know, once you turn on **Understand more with AI** in the browser. Claude Code cannot turn speech into text, so it does not replace the speech model.
-3. In Settings, Cloud and browser, turn on **Open this computer elsewhere**.
+3. In Settings, Devices, turn on **Open this computer elsewhere**.
 
 The computer has to be on and awake, with Atrium running. What you say goes from the browser to that computer over the [encrypted connection](web.md), and not through the Cloud. A sentence that Atrium does not know does come from the Cloud, which has your chats. The first sentence can take a few seconds longer, while the speech model loads. With a key in the Cloud, the Cloud always uses that.
 

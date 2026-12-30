@@ -8,15 +8,15 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
-  Cloud,
+  CircleUserRound,
   Info,
   Keyboard,
   ListFilter,
   Lock,
   Monitor,
+  MonitorSmartphone,
   Palette,
   PenLine,
-  RefreshCw,
   Sparkles,
   Users,
   type LucideIcon,
@@ -34,8 +34,8 @@ export interface SettingEntry {
 
 export const SECTION_TITLES: Record<SettingsSection, string> = {
   accounts: 'Accounts',
-  sync: 'Account and sync',
-  cloud: 'Cloud and browser',
+  sync: 'Your Atrium account',
+  devices: 'Devices',
   appearance: 'Appearance',
   privacy: 'Privacy',
   notifications: 'Notifications',
@@ -50,8 +50,8 @@ export const SECTION_TITLES: Record<SettingsSection, string> = {
 
 export const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   accounts: Users,
-  sync: RefreshCw,
-  cloud: Cloud,
+  sync: CircleUserRound,
+  devices: MonitorSmartphone,
   appearance: Palette,
   privacy: Lock,
   notifications: Bell,
@@ -66,9 +66,9 @@ export const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
 
 /** One line under the title of a page: what you find there. */
 export const SECTION_HINTS: Partial<Record<SettingsSection, string>> = {
-  accounts: 'The networks you chat on.',
-  sync: 'Optional: the same settings and labels on all your computers.',
-  cloud: 'Where your chats run, and where else you can open them.',
+  accounts: 'Everything you connected, and where you see it.',
+  sync: 'Optional: you sign in with it on all your devices, and they get the same settings and labels.',
+  devices: 'Where Atrium runs, and where you open it.',
   appearance: 'Colours, sizes and layout. You see every change at once.',
   privacy: 'What others can see about you.',
   notifications: 'When Atrium asks for your attention, and how.',

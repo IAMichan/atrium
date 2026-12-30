@@ -359,7 +359,7 @@ function OfferPasskey({ session, onDone }: { session: WebSession; onDone: () => 
       {bio && <p>{`Your device asks for ${biometricsName()}.`}</p>}
       <p>
         The passkey also opens your encrypted data, so only make one on a device that is yours. You
-        can remove it in Settings, Account and sync.
+        can remove it in Settings, Your Atrium account.
       </p>
       {error && <Problem text={error} />}
       <button
@@ -488,7 +488,7 @@ function NoComputer({
       {cloud?.state === 'off' && cloud.full && <p>The Cloud is full right now. Try again later.</p>}
       <ol className="web-steps">
         <li>Turn the computer on and open Atrium.</li>
-        <li>Go to Settings, Cloud and browser.</li>
+        <li>Go to Settings, Devices.</li>
         <li>Turn on “Open this computer elsewhere”.</li>
       </ol>
       {error && <Problem text={error} />}

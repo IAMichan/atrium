@@ -353,8 +353,8 @@ function ForgotPassword({
 
       <h3 className="sync-h">If another computer is still signed in</h3>
       <p className="sync-step">
-        Open Atrium there, go to Settings, Account and sync and choose Change password. It does not
-        ask for the old password.
+        Open Atrium there, go to Settings, Your Atrium account and choose Change password. It does
+        not ask for the old password.
       </p>
 
       <h3 className="sync-h">If you have neither</h3>
