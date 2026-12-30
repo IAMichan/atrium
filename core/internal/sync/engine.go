@@ -819,6 +819,8 @@ type Status struct {
 	WebState   string `json:"web_state,omitempty"`
 	WebClients int    `json:"web_clients,omitempty"`
 	WebMail    bool   `json:"web_mail"` // and the mailboxes too
+	// WebHidden is what of this computer no browser gets, see Engine.WebHidden.
+	WebHidden []string `json:"web_hidden"`
 	// WebMailAsk is until when a browser waits for a yes to mail there, in Unix milliseconds; 0 when none does.
 	WebMailAsk int64 `json:"web_mail_ask,omitempty"`
 	// Follow is the other Atrium that the app here shows; nil for the chats of this computer.
@@ -870,6 +872,7 @@ func (e *Engine) publishStatus() {
 func (e *Engine) Status(ctx context.Context) Status {
 	s := e.snapshot()
 	s.MailSignIn = []MailSignIn{}
+	s.WebHidden = e.WebHidden()
 	if s.ConnectHere == nil {
 		s.ConnectHere = []NetworkEntry{}
 	}

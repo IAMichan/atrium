@@ -43,7 +43,7 @@ func (s *Store) GeneralStyle(ctx context.Context, like *model.Chat) (*style.Prof
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT c.id FROM chats c
 		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = c.other_remote_id AND c.kind = 'dm'
-		WHERE c.hidden = 0 AND c.account_id <> '' AND c.read_only = 0 AND COALESCE(i.is_self, 0) = 0
+		WHERE c.hidden = 0 AND c.account_id <> '' AND c.read_only = 0 AND COALESCE(i.is_self, 0) = 0 AND `+withoutSQL(ctx, "c.account_id")+`
 			AND (?1 = '' OR c.network = ?1 AND c.kind = ?2)
 		ORDER BY c.last_activity_at DESC LIMIT ?3`, network, kind, styleChats)
 	if err != nil {
@@ -73,7 +73,7 @@ func (s *Store) sameTalk(ctx context.Context, chat *model.Chat) ([]string, error
 	}
 	same, err := s.ContactChats(ctx, chat.ContactID)
 	for _, c := range same {
-		if c.Kind == "dm" && c.ID != chat.ID {
+		if c.Kind == "dm" && c.ID != chat.ID && !leftOut(ctx, c.AccountID) {
 			ids = append(ids, c.ID)
 		}
 	}

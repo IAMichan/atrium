@@ -180,6 +180,8 @@ type Service struct {
 	Sessions func(ctx context.Context) ([]string, error)
 	// MailOn says whether browsers may use the mailboxes too; nil is yes.
 	MailOn func() bool
+	// Hides says whether a browser gets nothing of an account, mailbox or calendar account; nil is never.
+	Hides func(ctx context.Context, session, id string) bool
 	// Unread gives which of these mails are still there and unread; nil without mail here.
 	Unread func(ctx context.Context, ids []string) ([]string, error)
 	// Events gives what begins between two moments; nil without calendars here.
@@ -324,6 +326,23 @@ func (s *Service) Forget(ctx context.Context, mailOnly bool) error {
 	return nil
 }
 
+// hides remembers the answers for one round of notifications.
+func (s *Service) hides(ctx context.Context) func(d Device, id string) bool {
+	known := map[[2]string]bool{}
+	return func(d Device, id string) bool {
+		if s.Hides == nil {
+			return false
+		}
+		key := [2]string{d.Session, id}
+		out, ok := known[key]
+		if !ok {
+			out = s.Hides(ctx, d.Session, id)
+			known[key] = out
+		}
+		return out
+	}
+}
+
 // Has says whether a browser gets notifications.
 func (s *Service) Has(ctx context.Context, endpoint string) (*Device, error) {
 	list, err := s.devices(ctx)
@@ -458,6 +477,10 @@ func (s *Service) tell(chatID string, list []*waiting) {
 	devices, err := s.devices(ctx)
 	if err != nil {
 		return
+	}
+	if account, err := s.Store.ChatAccountID(ctx, chatID); err == nil {
+		hides := s.hides(ctx)
+		devices = slices.DeleteFunc(devices, func(d Device) bool { return hides(d, account) })
 	}
 	list = slices.DeleteFunc(list, func(w *waiting) bool {
 		if w.call != nil && w.call.Info().State != calls.Ringing {

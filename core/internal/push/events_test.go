@@ -101,3 +101,21 @@ func TestAnEventWaitsForWhoIsSignedIn(t *testing.T) {
 		w.expect(note{Title: "Stand-up", Body: e.Start.UTC().Format("15:04"), Event: "event:a"})
 	})
 }
+
+func TestABrowserThatLeavesACalendarOut(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		e := Event{ID: "a", Title: "Stand-up", Account: "work", Start: time.Now().Add(5 * time.Minute)}
+		same := e
+		same.ID, same.Account = "b", "home"
+		only := Event{ID: "c", Title: "Dentist", Account: "work", Start: e.Start}
+		w.Events = func(context.Context, time.Time, time.Time) ([]Event, error) { return []Event{e, same, only}, nil }
+		w.Hides = func(_ context.Context, _, id string) bool { return id == "work" }
+		d := w.phone.device("phone", true)
+		d.Before, d.Zone, d.Events = 10, "UTC", true
+		w.add(d)
+		go w.WatchEvents(t.Context())
+		time.Sleep(time.Minute)
+		w.expect(note{Title: "Stand-up", Body: e.Start.UTC().Format("15:04"), Event: "event:b"})
+	})
+}

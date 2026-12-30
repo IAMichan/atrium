@@ -84,6 +84,25 @@ show. An orange one needs something from you, and says what.
 - **Moving something to the cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
   network onto the cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
 
+### Choosing what may be there
+
+On the map you choose for each network account, mailbox and calendar account whether it shows. Click its name: with a
+check mark it shows, struck through it does not.
+
+- **In the browser** you choose for that browser only, from the cloud and from your computers. Your other phones and
+  browsers stay as they are.
+- **In the app**, under **On your phone**, you choose what of this computer no phone, browser or other computer gets.
+  A browser cannot undo it, and only sees how many there are. For what is in the cloud you choose in each browser.
+- What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
+  the counts or the notifications. Your computer or the cloud keeps to it, not the page.
+- What you connect later shows by itself, until you leave it out.
+- While this computer keeps a network account to itself, the browser does not show the statistics of a year and
+  Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
+- It needs the newest Atrium on that computer or in the cloud. With an older one the names cannot be clicked.
+
+The app itself has no such choice for what is on that computer: under **On this computer** you switch the cloud on and off
+as a whole.
+
 The browser keeps your choice, and the name of the computer with the number of mailboxes that are only there, to
 say what is missing while it is off. That goes when you sign out.
 

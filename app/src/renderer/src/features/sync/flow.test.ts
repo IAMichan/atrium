@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Desk } from '@/lib/home'
-import { webMailState, wires } from './flow'
+import { flows, toggled, webMailState, wires } from './flow'
 
 describe('the mail of a computer in a browser', () => {
   const cloud = { id: 'cloud', hasMail: true }
@@ -61,5 +61,25 @@ describe('the lines of the map', () => {
     const above = { left: 0, right: 300, top: 0, bottom: 60 }
     const [one] = wires([row('a', 30, 100)], above, { mail })
     expect(one?.path).toBe('M30 120H20Q10 120 10 110V60')
+  })
+})
+
+describe('what is left out', () => {
+  const item = (id: string, on?: boolean) => ({
+    id,
+    name: id,
+    ...(on !== undefined && { pick: { on, set: () => Promise.resolve() } }),
+  })
+  it('lets nothing flow once all of it is left out', () => {
+    expect(flows({ state: 'on', items: [item('a', false), item('b', true)] })).toBe('on')
+    expect(flows({ state: 'on', items: [item('a', false)] })).toBe('off')
+    expect(flows({ state: 'ask', items: [item('a', false)] })).toBe('ask')
+    // An Atrium that cannot leave anything out, or that has nothing yet.
+    expect(flows({ state: 'on', items: [item('a')] })).toBe('on')
+    expect(flows({ state: 'on', items: [] })).toBe('on')
+  })
+  it('keeps each one once', () => {
+    expect(toggled(['a', 'b'], 'a', true)).toEqual(['b', 'a'])
+    expect(toggled(['a', 'b'], 'a', false)).toEqual(['b'])
   })
 })

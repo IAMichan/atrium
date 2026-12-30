@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	gosync "sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -286,11 +287,16 @@ func run(o options) error {
 	}
 
 	// Notifications for browsers that asked for them. It sends nothing until one did.
+	var limits atomic.Pointer[api.Server]
 	pusher := &push.Service{Log: log.With().Str("component", "push").Logger(), Store: st,
 		On:     func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
 		MailOn: func() bool { return o.alwaysOn || syncer.WebMail() },
-		Photo:  md.Read,
-		Leave:  syncer.LeavePicture,
+		Hides: func(ctx context.Context, session, id string) bool {
+			srv := limits.Load() // it comes later than this
+			return srv == nil || srv.HiddenFrom(ctx, session, id)
+		},
+		Photo: md.Read,
+		Leave: syncer.LeavePicture,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
 			list, err := syncer.Devices(ctx)
 			for _, d := range list {
@@ -321,11 +327,22 @@ func run(o options) error {
 	if calendars != nil {
 		pusher.Events = func(ctx context.Context, from, to time.Time) ([]push.Event, error) {
 			list, err := calendars.Soon(ctx, from, to)
+			if err != nil || len(list) == 0 {
+				return nil, err
+			}
+			all, err := calendars.Overview(ctx)
+			if err != nil {
+				return nil, err
+			}
+			accounts := map[string]string{} // by calendar
+			for _, c := range all.Calendars {
+				accounts[c.ID] = c.AccountID
+			}
 			out := make([]push.Event, len(list))
 			for i, e := range list {
-				out[i] = push.Event{ID: e.ID, Title: e.Title, Place: e.Place, Link: e.Link, Start: time.UnixMilli(e.Start)}
+				out[i] = push.Event{ID: e.ID, Account: accounts[e.CalendarID], Title: e.Title, Place: e.Place, Link: e.Link, Start: time.UnixMilli(e.Start)}
 			}
-			return out, err
+			return out, nil
 		}
 		go pusher.WatchEvents(ctx)
 	}
@@ -397,11 +414,12 @@ func run(o options) error {
 			return err
 		}
 		remote := srv.Remote()
+		limits.Store(srv)
 		voice.Start(ctx)
 		go watchSignedIn(ctx, syncer, fail)
 		log.Info().Msg("Atrium is on. It takes connections of your own account only, through the sync server")
 		// Nothing listens here: no port, and so nothing to reach from outside.
-		(&webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: remote, AlwaysOn: true}).Run(ctx)
+		(&webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: remote, AlwaysOn: true, Shows: srv.EventFor}).Run(ctx)
 		log.Info().Msg("Shutting down")
 		if err = context.Cause(ctx); !errors.Is(err, context.Canceled) {
 			return err
@@ -450,7 +468,8 @@ func run(o options) error {
 		}
 	}
 	// Optional: reading along in a browser. It connects to nothing until the person turns it on.
-	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote()}
+	limits.Store(srv)
+	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote(), Shows: srv.EventFor}
 	go web.Run(ctx)
 	if !o.demo {
 		go srv.KeepCloud(ctx)

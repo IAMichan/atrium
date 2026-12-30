@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,7 +49,8 @@ func (s *Server) calendarsHere(ctx context.Context) bool {
 		return false
 	}
 	list, err := s.Calendar.Accounts(ctx)
-	return err == nil && len(list) > 0
+	kept := s.keptHere()
+	return err == nil && slices.ContainsFunc(list, func(a calendar.Account) bool { return !slices.Contains(kept, a.ID) })
 }
 
 // askPlace asks the followed Atrium about its calendars. What was known stays when it does not answer.

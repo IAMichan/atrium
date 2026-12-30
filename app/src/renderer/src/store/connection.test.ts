@@ -193,6 +193,28 @@ describe('loadAll', () => {
   })
 })
 
+it('lets go of the chats that may not be in this browser any more, also archived ones', async () => {
+  vi.useFakeTimers()
+  try {
+    const own = fullChat('own', { account_id: 'tg' })
+    setClient({
+      ...fakeClient(),
+      accounts: async () => [{ id: 'tg' }],
+      chats: async ({ filter }: { filter: ChatFilter }) => ({
+        chats: filter === 'inbox' ? [own] : [],
+      }),
+    } as unknown as AtriumClient)
+    const gone = fullChat('gone', { account_id: 'wa', archived: true })
+    useStore.setState({ loaded: true, chats: { own, gone } })
+    // Both Atriums say it.
+    for (const seq of [1, 2]) useStore.getState().handleEvent({ type: 'web.limit', seq, data: {} })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(Object.keys(useStore.getState().chats)).toEqual(['own'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 describe('handleEvent', () => {
   const notify = vi.fn()
   const copyText = vi.fn()

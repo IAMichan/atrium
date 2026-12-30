@@ -5957,5 +5957,12 @@
   "It does not answer right now.": "Die antwoordt nu niet.",
   "Phone and browsers": "Telefoon en browsers",
   "This phone": "Deze telefoon",
-  "The Cloud": "De Cloud"
+  "The Cloud": "De Cloud",
+  "Press a name to leave it out here, or to bring it back. What is added later shows by itself.": "Druk op een naam om die hier weg te laten of terug te halen. Wat er later bij komt, zie je vanzelf.",
+  "1 stays on that computer. You chose that there.": "1 blijft op die computer. Dat heb je daar gekozen.",
+  "{0} stay on that computer. You chose that there.": "{0} blijven op die computer. Dat heb je daar gekozen.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.": "Klik op een naam om die van al je telefoons en browsers weg te houden of weer toe te laten. Wat je later koppelt, gaat vanzelf mee.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.": "Klik op een naam om die van al je telefoons en browsers weg te houden of weer toe te laten. Wat je later koppelt, gaat vanzelf mee. Wat je van de Cloud ziet, kies je op de telefoon of in de browser zelf.",
+  "Leave out {0}": "{0} weglaten",
+  "Show {0} again": "{0} weer tonen"
 }

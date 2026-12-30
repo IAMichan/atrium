@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Settings, Cloud and browser now starts with a map: what is in the Cloud and on each computer, with a line to your screen for everything that shows there. You switch chats and mail on and off in it, choose which computer stands beside the Cloud, see what is still needed, and in the app drag a mailbox or network to the Cloud. A line under your mailboxes in the browser says whether the mail of your computer is there too ([docs/web.md](docs/web.md#what-shows-where)).
+- Choose for each network account, mailbox and calendar whether it may be on your phone. Click its name on the map in Settings, Cloud and browser. In the browser you choose for that browser; in the app, under **On your phone**, you keep something of your computer off all of them. What you leave out is not sent there at all, also not in the search or in notifications ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
 - WhatsApp voice messages you send now show when the other person played them. In groups, open Message info to see who listened and when.
 
 - In the browser you can add a mailbox to the Cloud: Gmail with an app password, or any other with IMAP and a password. You also change that password there. Microsoft and web mailboxes still need the app ([docs/web.md](docs/web.md#mail)).

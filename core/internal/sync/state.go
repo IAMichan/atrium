@@ -302,9 +302,10 @@ func (d *db) saveRecs(recs []*rec) error {
 	return tx.Commit()
 }
 
-// reset forgets everything about a sync account but keeps the settings document and the backgrounds.
+// reset forgets everything about a sync account but keeps the settings document and the backgrounds, and
+// what may not go to a browser: that is about this computer.
 func (d *db) reset() error {
-	_, err := d.sql.Exec(`DELETE FROM recs; DELETE FROM meta;`)
+	_, err := d.sql.Exec(`DELETE FROM recs; DELETE FROM meta WHERE k <> '` + metaWebHidden + `';`)
 	return err
 }
 

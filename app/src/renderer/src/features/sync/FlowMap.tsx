@@ -1,7 +1,9 @@
 import {
   Calendar,
+  Check,
   Cloud,
   CloudUpload,
+  EyeOff,
   Laptop,
   Lock,
   Mail,
@@ -22,6 +24,8 @@ import { BoxMark } from '../mail/BoxMark'
 import { Problem } from '../settings-parts/kit'
 import { useSubmit } from './authKit'
 import {
+  flows,
+  isIn,
   wires,
   type FlowItem,
   type FlowKind,
@@ -30,6 +34,7 @@ import {
   type FlowStream,
   type Wire,
 } from './flow'
+import { syncError } from './forms'
 
 const KINDS: Record<FlowKind, { title: string; icon: LucideIcon }> = {
   chats: { title: 'Chats', icon: MessageCircle },
@@ -64,10 +69,13 @@ export interface FlowScreen {
 export function FlowMap({
   places,
   screen,
+  hint,
   children,
 }: {
   places: readonly FlowPlace[]
   screen: FlowScreen
+  /** How to choose what shows, when that is possible here. */
+  hint?: string
   /** Above the map, such as the choice of the screen. */
   children?: ReactNode
 }) {
@@ -75,7 +83,12 @@ export function FlowMap({
   const target = useRef<HTMLDivElement>(null)
   const [lines, setLines] = useState<Wire[]>([])
   const [dragged, setDragged] = useState<FlowItem | null>(null)
-  const { busy, error, run } = useSubmit()
+  const { busy, error, setError, run } = useSubmit()
+  // These do not wait for each other, so that you can choose quickly.
+  const choose = (what: () => Promise<void>): void => {
+    setError(null)
+    what().catch((e: unknown) => setError(syncError(e)))
+  }
 
   useLayoutEffect(() => {
     const box = root.current
@@ -125,15 +138,18 @@ export function FlowMap({
       index={places.indexOf(p)}
       busy={busy}
       run={run}
+      choose={choose}
       dragged={dragged}
       onDrag={setDragged}
     />
   )
+  const canPick = places.some((p) => p.streams.some((s) => s.items.some((i) => i.pick)))
   const clouds = places.filter((p) => p.cloud)
   const own = places.filter((p) => !p.cloud)
   return (
     <section className="flow" id="s-map" aria-label="What shows where">
       {children}
+      {hint && canPick && <p className="flow-hint">{hint}</p>}
       <div className={`flow-map${clouds.length && own.length ? ' sides' : ''}`} ref={root}>
         <svg className="flow-lines" aria-hidden="true">
           {lines.map((l, i) => (
@@ -182,10 +198,11 @@ function Device({
     <div className="flow-device" data-screen={kind} ref={box} aria-hidden="true">
       {kinds.map((k) => {
         const { icon: Icon, title } = KINDS[k]
-        const on = streams.filter((s) => s.kind === k && s.state === 'on')
-        const marks = on.flatMap((s) => s.items).filter((i) => i.box ?? i.network)
+        const on = streams.filter((s) => s.kind === k && flows(s) === 'on')
+        const items = on.flatMap((s) => s.items).filter(isIn)
+        const marks = items.filter((i) => i.box ?? i.network)
         const rest = marks.length - MARKS
-        const plain = marks.length > 0 ? 0 : on.reduce((n, s) => n + s.items.length, 0)
+        const plain = marks.length > 0 ? 0 : items.length
         return (
           <div key={k} className="flow-port" data-port={k} data-on={on.length > 0 || undefined}>
             <span className="flow-app">
@@ -214,12 +231,14 @@ function Mark({ item }: { item: FlowItem }) {
 }
 
 type Run = (what: () => Promise<void>) => Promise<unknown>
+type Choose = (what: () => Promise<void>) => void
 
 function Place({
   place,
   index,
   busy,
   run,
+  choose,
   dragged,
   onDrag,
 }: {
@@ -227,6 +246,7 @@ function Place({
   index: number
   busy: boolean
   run: Run
+  choose: Choose
   dragged: FlowItem | null
   onDrag: (item: FlowItem | null) => void
 }) {
@@ -280,6 +300,7 @@ function Place({
           place={place.name}
           busy={busy}
           run={run}
+          choose={choose}
           onDrag={onDrag}
         />
       ))}
@@ -294,6 +315,7 @@ function Stream({
   place,
   busy,
   run,
+  choose,
   onDrag,
 }: {
   stream: FlowStream
@@ -302,9 +324,11 @@ function Stream({
   place: string
   busy: boolean
   run: Run
+  choose: Choose
   onDrag: (item: FlowItem | null) => void
 }) {
   const { title, icon: Icon } = KINDS[s.kind]
+  const state = flows(s)
   const [all, setAll] = useState(false)
   const shown = all ? s.items : s.items.slice(0, NAMES)
   const more = s.items.length - shown.length
@@ -314,7 +338,7 @@ function Stream({
       className="flow-stream"
       data-wire={wire}
       data-kind={s.kind}
-      data-state={s.state}
+      data-state={state}
       data-place={index}
       role="group"
       aria-label={[title, place].join(', ')}
@@ -322,7 +346,7 @@ function Stream({
       <div className="flow-head">
         <Icon size={16} aria-hidden="true" />
         <b>{title}</b>
-        {!s.onChange && <span className="sr-only">{STATES[s.state]}</span>}
+        {!s.onChange && <span className="sr-only">{STATES[state]}</span>}
         {s.onChange && (
           <label className="toggle flow-switch">
             <input
@@ -343,7 +367,7 @@ function Stream({
       {s.items.length > 0 && (
         <ul className="flow-items">
           {shown.map((item) => (
-            <Item key={item.id} item={item} onDrag={onDrag} />
+            <Item key={item.id} item={item} choose={choose} onDrag={onDrag} />
           ))}
           {more > 0 && (
             <li>
@@ -373,9 +397,39 @@ function Stream({
   )
 }
 
-function Item({ item, onDrag }: { item: FlowItem; onDrag: (item: FlowItem | null) => void }) {
+function Item({
+  item,
+  choose,
+  onDrag,
+}: {
+  item: FlowItem
+  choose: Choose
+  onDrag: (item: FlowItem | null) => void
+}) {
   const mark = <Mark item={item} />
   const name = <bdi className="truncate">{item.name}</bdi>
+  const { pick } = item
+  if (pick)
+    return (
+      <li>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={pick.on}
+          className="flow-item pick"
+          title={pick.on ? `Leave out ${item.name}` : `Show ${item.name} again`}
+          onClick={() => choose(() => pick.set(!pick.on))}
+        >
+          {mark}
+          {name}
+          {pick.on ? (
+            <Check size={13} aria-hidden="true" />
+          ) : (
+            <EyeOff size={13} aria-hidden="true" />
+          )}
+        </button>
+      </li>
+    )
   if (!item.move)
     return (
       <li className="flow-item" title={item.stays}>

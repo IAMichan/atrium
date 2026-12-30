@@ -1202,6 +1202,11 @@ export interface SyncStatus {
   web_access?: boolean
   /** The mailboxes on it too. */
   web_mail?: boolean
+  /**
+   * The ids of the accounts, mailboxes and calendar accounts that no browser gets. An older core
+   * cannot leave anything out.
+   */
+  web_hidden?: string[]
   /** A browser asks for that, until this time (Unix ms). */
   web_mail_ask?: number
   web_state?: 'connecting' | 'online' | 'unsupported'

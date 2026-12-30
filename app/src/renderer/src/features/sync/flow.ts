@@ -24,7 +24,22 @@ export interface FlowItem {
   stays?: string
   /** Opens the window that moves it to the Cloud. */
   move?: () => void
+  /** The person chooses whether it shows on that screen. */
+  pick?: { on: boolean; set: (on: boolean) => Promise<void> }
 }
+
+/** It is not left out. */
+export const isIn = (item: FlowItem): boolean => item.pick?.on !== false
+
+/** The ids that are left out, with this one among them or not. */
+export function toggled(ids: readonly string[], id: string, out: boolean): string[] {
+  const rest = ids.filter((other) => other !== id)
+  return out ? [...rest, id] : rest
+}
+
+/** How the line of a stream looks: without anything that may go, nothing flows. */
+export const flows = ({ state, items }: Pick<FlowStream, 'state' | 'items'>): FlowState =>
+  state === 'on' && items.length > 0 && !items.some(isIn) ? 'off' : state
 
 export interface FlowStream {
   kind: FlowKind

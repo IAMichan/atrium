@@ -5,6 +5,7 @@ import type { CalendarOverview } from '@/api/calendar'
 import type { Mailbox } from '@/api/mail'
 import type { Account, Health } from '@/api/types'
 import { webShowsBoth } from '@/features/sync/both'
+import { toggled } from '@/features/sync/flow'
 import { lookInCloud } from '@/lib/cloudKeys'
 import type { Can } from '@/lib/helper'
 import {
@@ -18,7 +19,15 @@ import {
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
 import { computers, type Computer } from './account'
-import { keepDesk, lastDesk, mailFrom, NO_DESK, setMailFrom } from './desk'
+import {
+  hiddenHere,
+  keepDesk,
+  lastDesk,
+  mailFrom,
+  NO_DESK,
+  setHiddenHere,
+  setMailFrom,
+} from './desk'
 import { sessionEnded } from './runtime'
 import type { WebSession } from './session'
 import { Tunnel } from './tunnel'
@@ -29,6 +38,24 @@ import { Tunnel } from './tunnel'
  * are in one of the two. Mailboxes can be in both: a computer that shows this Atrium has them together,
  * and otherwise those of the Atrium itself show. AI help comes from that computer too, or from another one when only that has it.
  */
+
+interface Named {
+  id: string
+  name: string
+}
+
+/** What does not come to this browser. */
+interface Hidden {
+  /** This browser can leave things out there. */
+  can: boolean
+  /** What it left out, and which of that is on that Atrium. */
+  ids: string[]
+  accounts: Account[]
+  mailboxes: Mailbox[]
+  calendars: Named[]
+  /** How much that computer keeps to itself, whatever a browser wants. */
+  kept: { chats: number; mail: number; calendars: number }
+}
 
 /** What GET /v1/web says. */
 interface Info {
@@ -45,6 +72,8 @@ interface Info {
   mailboxes?: boolean
   /** The always-on Atrium whose mail that computer shows with its own. */
   mail_with?: string
+  /** Not there in an older Atrium. */
+  hidden?: Hidden
 }
 
 interface Candidate {
@@ -58,6 +87,7 @@ interface Candidate {
   calendars?: boolean
   mailboxes?: boolean
   mailWith?: string
+  hidden?: Hidden
 }
 
 /** What is on one of the Atriums of the person, for the map in the settings. */
@@ -67,11 +97,28 @@ export interface Surveyed extends Computer {
   mail: MailState
   ask?: MailAsk
   mailWith?: string
+  /** Also what this browser leaves out, just as the two below. */
   accounts: Account[]
   /** Its own, not those of the Cloud that it shows as well. */
   boxes: Mailbox[]
-  calendars: { id: string; name: string }[]
+  calendars: Named[]
+  /** This browser can leave things out there. */
+  canHide: boolean
+  kept?: Hidden['kept']
 }
+
+/** With what was left out in its own place again. */
+function withHidden<T extends { id: string }>(
+  shown: readonly T[],
+  hidden: readonly T[] | undefined,
+  order: (a: T, b: T) => number,
+): T[] {
+  const more = (hidden ?? []).filter((h) => !shown.some((s) => s.id === h.id))
+  return more.length ? [...shown, ...more].sort(order) : [...shown]
+}
+
+const sameIds = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id) => b.includes(id))
 
 const LOOK_MS = 20_000
 /** While the computer asks the person whether mail may be here. */
@@ -192,6 +239,8 @@ export class Home {
   private names = new Map<string, string>()
   /** The map is asking every computer, so their connections stay. */
   private surveys = 0
+  /** Choices of what to leave out go one after the other. */
+  private saving: Promise<void> = Promise.resolve()
 
   constructor(
     private session: WebSession,
@@ -356,7 +405,7 @@ export class Home {
 
   private async surveyOne(c: Computer): Promise<Surveyed> {
     const tunnel = this.tunnelTo(c.id)
-    const { mail, ask, mailWith, calendars, mailboxes } = await this.ask(tunnel)
+    const { mail, ask, mailWith, calendars, mailboxes, hidden } = await this.ask(tunnel)
     const list = async <T>(wants: boolean, path: string, none: T): Promise<T> => {
       if (!wants || mail === 'away') return none
       try {
@@ -378,9 +427,78 @@ export class Home {
       mail,
       ask,
       mailWith,
-      accounts,
-      boxes: boxes.filter((b) => c.alwaysOn || !b.in_cloud),
-      calendars: overview.accounts.map(({ id, name }) => ({ id, name })),
+      accounts: withHidden(
+        accounts,
+        hidden?.accounts,
+        (a, b) => (a.created_at ?? 0) - (b.created_at ?? 0),
+      ),
+      boxes: withHidden(boxes, hidden?.mailboxes, (a, b) => a.position - b.position).filter(
+        (b) => c.alwaysOn || !b.in_cloud,
+      ),
+      calendars: withHidden<Named>(overview.accounts, hidden?.calendars, (a, b) =>
+        a.name.localeCompare(b.name),
+      ).map(({ id, name }) => ({ id, name })),
+      canHide: hidden?.can ?? false,
+      kept: hidden?.kept,
+    }
+  }
+
+  /**
+   * Leaves an account, mailbox or calendar account of `at` out of this browser, or brings it back. Every
+   * Atrium gets the same list: a mailbox of the Cloud also comes in through a computer.
+   */
+  leaveOut(id: string, out: boolean, at: string): Promise<void> {
+    setHiddenHere(toggled(hiddenHere() ?? [], id, out))
+    const done = this.saving.then(async () => {
+      try {
+        await this.tellHidden(this.tunnelTo(at))
+      } catch (error) {
+        setHiddenHere(toggled(hiddenHere() ?? [], id, !out))
+        throw error
+      }
+      void this.tellOthers(at)
+    })
+    this.saving = done.catch(() => undefined)
+    return done
+  }
+
+  private async tellHidden(tunnel: Tunnel): Promise<void> {
+    const res = await tunnel.fetch('/v1/web/hidden', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: hiddenHere() ?? [] }),
+      signal: AbortSignal.timeout(ANSWER_MS),
+    })
+    if (!res.ok) throw new Error(`status ${res.status}`)
+  }
+
+  /** One that is off hears it when it is on again, see agree. */
+  private async tellOthers(than: string): Promise<void> {
+    this.surveys += 1
+    try {
+      const others = (await computers(this.session)).filter((c) => c.id !== than)
+      await Promise.allSettled(others.map((c) => this.tellHidden(this.tunnelTo(c.id))))
+    } catch {
+      // The same: at the next look.
+    } finally {
+      this.surveys -= 1
+      if (!this.busy) this.tidy()
+    }
+  }
+
+  /** Lets an Atrium leave out what was chosen in this browser, before anything of it shows. */
+  private async agree(tunnel: Tunnel, hidden: Hidden | undefined): Promise<void> {
+    if (!hidden?.can) return
+    const mine = hiddenHere()
+    if (!mine) {
+      if (hidden.ids.length) setHiddenHere(hidden.ids)
+      return
+    }
+    if (sameIds(mine, hidden.ids)) return
+    try {
+      await this.tellHidden(tunnel)
+    } catch (error) {
+      console.error('Could not say what to leave out', error)
     }
   }
 
@@ -463,6 +581,7 @@ export class Home {
         return { id: tunnel.host, tunnel, mail: 'old', window: false }
       if (!res.ok) throw new Error(`status ${res.status}`)
       const info = (await res.json()) as Info
+      await this.agree(tunnel, info.hidden)
       return {
         id: tunnel.host,
         tunnel,
@@ -474,6 +593,7 @@ export class Home {
         calendars: info.calendars,
         mailboxes: info.mailboxes,
         mailWith: info.mail_with,
+        hidden: info.hidden,
       }
     } catch {
       return { id: tunnel.host, tunnel, mail: 'away', window: false }
@@ -545,6 +665,10 @@ export class Home {
         if (event.type === 'calendar.changed') {
           if (!useHome.getState().cloudCalendars) useCalendar.getState().changed()
           void this.look() // they may have moved
+        } else if (event.type === 'web.limit') {
+          if (!useHome.getState().cloudCalendars) useCalendar.getState().changed()
+          if (mailHere() && !useHome.getState().cloudMail) void store().loadMail()
+          void this.look()
         } else if (event.type.startsWith('mail.')) {
           if (mailHere() && !useHome.getState().cloudMail) store().mailEvent(event)
         } else if (event.type === 'hello' && (event.data as { resync?: boolean }).resync) {

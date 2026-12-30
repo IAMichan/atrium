@@ -43,6 +43,8 @@ type Host struct {
 	// AlwaysOn is an Atrium on a server (atriumd serve). It says so in its label, so the app and
 	// the browser can offer it as the place where all chats come from.
 	AlwaysOn bool
+	// Shows gives an event as this browser may see it, and false when it may not; nil is everything.
+	Shows func(ctx context.Context, session, typ string, data any) (any, bool)
 
 	clients atomic.Int64
 }

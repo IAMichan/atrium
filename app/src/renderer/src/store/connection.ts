@@ -68,6 +68,7 @@ let initialLoadStarted = false
 /** Events that arrive while a full load is in flight; applied again on top of its snapshot. */
 let loadsInFlight = 0
 let duringLoad: StreamEvent[] = []
+let limitTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
  * Stream events wait here and are applied together, once per frame. A burst of hundreds of
@@ -498,6 +499,22 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       if (event.type === 'source.changed') {
         // Everything on screen came from somewhere else. Unsent text goes out or is kept first.
         location.reload()
+        return
+      }
+      if (event.type === 'web.limit') {
+        // Something may not be here any more, or may be here again. Both Atriums can say so at once.
+        clearTimeout(limitTimer)
+        limitTimer = setTimeout(() => {
+          void get()
+            .loadAll()
+            .then(() =>
+              set((s) => ({
+                chats: Object.fromEntries(
+                  Object.entries(s.chats).filter(([, chat]) => s.accounts[chat.account_id]),
+                ),
+              })),
+            )
+        }, 250)
         return
       }
       if (event.type === 'calendar.changed') {
