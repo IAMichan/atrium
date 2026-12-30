@@ -14,6 +14,7 @@ async function load(): Promise<void> {
   await breathe()
   for (const _ of words.loading(lists.map((l) => l.default as unknown as WordList))) await breathe()
   words.useLearned(readLearned())
+  for (const _ of words.warmingUp()) await breathe()
 }
 
 /** Only for somebody who types with it. It types without them until they are there. */

@@ -133,6 +133,10 @@
   background: var(--key-line);
 }
 
+.keys-suggest > span {
+  flex: 1 1 0;
+}
+
 .own-keys .keys-suggest .first {
   background: var(--key-bg);
   color: var(--key-text);
@@ -197,6 +201,7 @@
   background: var(--key-bg);
   font-size: 22.5px;
   line-height: 1;
+  transition: background-color 120ms ease-out 30ms;
 }
 
 .key:not(.char) > span {
@@ -221,6 +226,7 @@
 
 .key.pressed > span {
   background: var(--key-pressed);
+  transition: none;
 }
 
 /* The space bar is held: now it moves the cursor. */
@@ -263,6 +269,15 @@
   font-size: 32px;
   line-height: 1;
   pointer-events: none;
+  /* A quick tap is shorter than the eye can follow, so the letter stays a moment longer. */
+  opacity: 0;
+  transition: opacity 70ms linear 50ms;
+  will-change: opacity;
+}
+
+.key-bubble.on {
+  opacity: 1;
+  transition: none;
 }
 
 .key-bubble b {

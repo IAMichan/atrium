@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'i18n/**/*.test.ts'],
+    setupFiles: ['./vitest.setup.mts'],
     env: { TZ: 'Europe/Amsterdam' },
     // The first import of a test can take seconds on a busy computer: Vite still has to read the files.
     testTimeout: 20_000,

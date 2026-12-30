@@ -516,6 +516,14 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     const line = [...typed.getClientRects()].at(-1)
     if (line) box.scrollTop += line.top - box.getBoundingClientRect().top - 6
   }, [rest])
+  // The browser scrolls to the cursor itself, but Safari leaves the last line half in sight.
+  useLayoutEffect(() => {
+    const field = input.current
+    const box = field?.parentElement
+    if (!field || !box || rest || document.activeElement !== field) return
+    if (field.selectionStart !== field.value.length || box.scrollHeight <= box.clientHeight) return
+    box.scrollTop = box.scrollHeight
+  }, [text, rest])
 
   const change = (value: string, at: number): void => {
     let next = value
