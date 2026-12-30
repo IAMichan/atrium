@@ -24,7 +24,7 @@ const page = (answer?: boolean, focused = true) => ({
 
 interface Shown {
   tag: string
-  data?: { batch?: number; loose?: boolean }
+  data?: { batch?: number; loose?: boolean; ring?: boolean }
   close: () => void
 }
 
@@ -156,6 +156,32 @@ describe('the messages of a chat', () => {
       vi.advanceTimersByTime(1000)
       expect(there.map((one) => one.close.mock.calls.length)).toEqual([1, 0, 0])
       expect(showNotification).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a ringing call on the screen until it is over, and then that it was missed', async () => {
+    await push([], CHROME, { title: 'Sanne', chat: 'c1', loose: true, ring: true })
+    expect(showNotification.mock.calls[0]?.at(1)).toMatchObject({
+      tag: 'c1',
+      requireInteraction: true,
+      data: { ring: true },
+    })
+    await push([], CHROME, { title: 'Sanne', chat: 'c1' })
+    expect(showNotification.mock.calls[1]?.at(1)).not.toHaveProperty('requireInteraction')
+
+    vi.useFakeTimers()
+    try {
+      const there = [
+        { tag: 'c1', data: { ring: true }, close: vi.fn() },
+        { tag: 'c1', data: {}, close: vi.fn() },
+        { tag: 'c2', data: { ring: true }, close: vi.fn() },
+      ]
+      await push([], CHROME, { chat: 'c1', read: true, ring: true, batch: -1 }, there)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(there.map((one) => one.close.mock.calls.length)).toEqual([1, 0, 0])
+      expect(showNotification).toHaveBeenCalledTimes(2)
     } finally {
       vi.useRealTimers()
     }

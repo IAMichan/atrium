@@ -25,7 +25,13 @@ export function notify(
   const show = (icon?: string, photo?: string): void =>
     window.atrium?.notify(
       isLocked()
-        ? { title: 'Atrium', body: whenLocked, chatId, ...(payload.tag && { tag }) }
+        ? {
+            title: 'Atrium',
+            body: whenLocked,
+            chatId,
+            ...(payload.tag && { tag }),
+            ...(payload.stays && { stays: true }),
+          }
         : { ...payload, ...(icon && { icon }), ...(photo && { photo }) },
     )
   const mine = (count += 1)

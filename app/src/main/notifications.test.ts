@@ -91,6 +91,13 @@ describe('Notifications', () => {
     }
   })
 
+  it('keeps a call that rings on the screen, and nothing else', () => {
+    const all = new Notifications(folder)
+    for (const raw of [{ ...note('c'), stays: true }, note('c')])
+      all.show(parseNotification(raw)!, () => undefined)
+    expect(made.map((n) => n.options.timeoutType)).toEqual(['never', undefined])
+  })
+
   it('opens what was clicked', () => {
     const open = vi.fn()
     new Notifications(folder).show(note('c'), open)

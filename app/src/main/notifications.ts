@@ -32,6 +32,7 @@ export function parseNotification(raw: unknown): NotifyPayload | null {
     tag: isText(p.tag, 500) && p.tag ? p.tag : p.chatId,
     icon: isText(p.icon, MAX_ICON) && p.icon.startsWith(PNG) ? p.icon : undefined,
     photo: isText(p.photo, MAX_PHOTO) && p.photo.startsWith(JPEG) ? p.photo : undefined,
+    ...(p.stays === true && { stays: true }),
   }
 }
 
@@ -93,6 +94,7 @@ export class Notifications {
       icon: picture ? nativeImage.createFromDataURL(picture) : undefined,
       // The renderer plays its own sound.
       silent: true,
+      ...(p.stays && { timeoutType: 'never' as const }),
       ...(pictures && { toastXml: toast(p, pictures.photo, pictures.icon) }),
     })
     if (pictures)

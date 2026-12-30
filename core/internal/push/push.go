@@ -39,6 +39,11 @@ const (
 	// knownFor is how long an answer about the signed-in browsers counts.
 	knownFor = 5 * time.Minute
 	atOnce   = 4
+	// ringEvery is how long after one notification of a call that rings the next one comes. A browser
+	// makes one short sound for each, and push services slow down who sends many.
+	ringEvery = 8 * time.Second
+	// ringFor is how long a push service holds one for a phone that is off: a late one is no use.
+	ringFor = time.Minute
 )
 
 // Mail arrives in batches. Check for changes to it in batches too.
@@ -131,6 +136,9 @@ type note struct {
 	Cleared []int64 `json:"cleared,omitempty"`
 	// Loose is about something that does not count as unread, such as a call that rings.
 	Loose bool `json:"loose,omitempty"`
+	// Ring is about a call that rings now, so it stays on the screen. With Read the ringing is over. Only
+	// for browsers that can be told so.
+	Ring bool `json:"ring,omitempty"`
 
 	// until is when it is no news any more; zero is after keep.
 	until time.Time
@@ -138,6 +146,9 @@ type note struct {
 
 // topic is what a newer notification takes the place of. sw.js makes its tag the same way.
 func (n note) topic() string {
+	if n.Ring && n.Read {
+		return n.Chat + "#ring" // it may not take the place of that the call was missed
+	}
 	if n.Message != "" {
 		return n.Chat + "#" + n.Message
 	}
@@ -218,8 +229,10 @@ type chatQueue struct {
 
 type waiting struct {
 	msg    *model.Message
-	unread bool        // it counted as unread when it came in
-	call   *calls.Call // what rings, when msg is about that
+	unread bool            // it counted as unread when it came in
+	call   *calls.Call     // what rings, when msg is about that
+	rung   map[string]bool // the browsers that were told that it rings, by endpoint
+	over   bool            // it rings no more
 }
 
 // id is what a page calls it that showed it itself.
@@ -446,10 +459,48 @@ func (s *Service) Ringing(c *calls.Call) {
 	if !Wanted(m, chat, time.Now()) {
 		return
 	}
+	w := &waiting{msg: m, call: c, rung: map[string]bool{}}
+	s.ring(chat.ID, w)
+	go s.keepRinging(chat.ID, w)
+}
+
+func (s *Service) ring(chatID string, w *waiting) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	q := s.queue(chat.ID)
-	q.list = append(q.list, &waiting{msg: m, call: c})
+	if q := s.queue(chatID); !slices.Contains(q.list, w) {
+		q.list = append(q.list, w)
+	}
+}
+
+// keepRinging tells of a call again and again until somebody answers or the caller gives up, as a phone
+// does: a single notification is easy to miss. Then it takes the notification away.
+func (s *Service) keepRinging(chatID string, w *waiting) {
+	for last := time.Now(); ; {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+		if w.call.Info().State != calls.Ringing {
+			s.ring(chatID, &waiting{msg: w.msg, call: w.call, rung: w.rung, over: true})
+			return
+		}
+		if time.Since(last) >= ringEvery {
+			last = time.Now()
+			s.ring(chatID, w)
+		}
+	}
+}
+
+// stopRinging takes the notification of a call away in the browsers that got it.
+func (s *Service) stopRinging(ctx context.Context, chatID string, devices []Device, w *waiting) {
+	s.toAll(ctx, devices, func(d Device) []note {
+		if !w.rung[d.Endpoint] || !d.takesReads() {
+			return nil
+		}
+		// A worker of before Ring looks for this batch, and finds nothing.
+		return []note{{Chat: chatID, Read: true, Ring: true, Batch: -1}}
+	}).Wait()
 }
 
 // Wanted says whether a message is one to notify about. The app decides the same way for its own
@@ -483,6 +534,10 @@ func (s *Service) tell(chatID string, list []*waiting) {
 		devices = slices.DeleteFunc(devices, func(d Device) bool { return hides(d, account) })
 	}
 	list = slices.DeleteFunc(list, func(w *waiting) bool {
+		if w.over {
+			s.stopRinging(ctx, chatID, devices, w)
+			return true
+		}
 		if w.call != nil && w.call.Info().State != calls.Ringing {
 			return true // answered or given up in the meantime
 		}
@@ -558,6 +613,10 @@ func (s *Service) show(ctx, pictures context.Context, chat *model.Chat, via stri
 		}
 		n := news.note(d.Preview, wordsIn(d.Lang))
 		n.Loose = !w.unread
+		if w.call != nil {
+			n.Ring, n.until = d.takesReads(), time.Now().Add(ringFor)
+			w.rung[d.Endpoint] = true
+		}
 		if d.Preview && d.showsPictures() {
 			n.Photo = sent()
 		}

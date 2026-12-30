@@ -64,6 +64,8 @@ export interface NotifyPayload {
   icon?: string
   /** The photo that somebody sent, whole, as a JPEG data address. */
   photo?: string
+  /** It stays on the screen until it is taken away, where the system can do that. For a call that rings. */
+  stays?: boolean
 }
 
 /** Settings that belong to the computer instead of the window. */
