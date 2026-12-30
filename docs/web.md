@@ -94,7 +94,7 @@ show. An orange one needs something from you, and says what.
   account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
   at that moment connect again.
 - **Moving something to the Cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
-  network onto the Cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
+  network onto the Cloud, or click the cloud beside its name. Atrium first asks what you want to move. A lock means that it has to stay.
 
 ### Choosing what may be there
 
@@ -104,16 +104,24 @@ check mark it shows, struck through it does not.
 - **In the browser** you choose for that browser only, from the Cloud and from your computers. Your other phones and
   browsers stay as they are.
 - **In the app**, under **Phone and browsers**, you choose what of this computer no phone, browser or other computer gets.
-  A browser cannot undo it, and only sees how many there are. For what is in the Cloud you choose in each browser.
+  For what is in the Cloud you choose there too, while the app shows the Cloud: no phone or browser gets it, but your
+  computers still do. A browser cannot undo either of them, and only sees how many there are.
+- **In the app**, under **This computer**, you choose what Atrium on this computer shows: of this computer itself, of
+  the Cloud and of the other computers that show there. Your phones, browsers and other computers stay as they are. AI
+  agents and hands-free on this computer do not get what you leave out. It is still kept up to date, so it is there
+  at once when you bring it back. Signing out of your account brings everything back.
+- Your other computers are on the map of phones and browsers too, but what they keep to themselves you only change in
+  Atrium on that computer.
 - What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
   the counts or the notifications. Your computer or the Cloud keeps to it, not the page.
 - What you connect later shows by itself, until you leave it out.
 - While this computer keeps a network account to itself, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
-- It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked.
+- It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked. To choose
+  for all phones and browsers what they get of the Cloud, the sync server has to be updated as well.
 
-The app itself has no such choice for what is on that computer: under **This computer** you switch the Cloud on and off
-as a whole.
+The choice for all phones and browsers is not in the browser. Whoever gets into one could otherwise bring back what you
+kept away from it. A browser only has the choice for itself.
 
 The browser keeps your choice, and the name of the computer with the number of mailboxes that are only there, to
 say what is missing while it is off. That goes when you sign out.

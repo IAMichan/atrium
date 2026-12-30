@@ -3,6 +3,7 @@ import type { CalendarProvider } from './calendar'
 import type {
   MailAnswer,
   MailInvite,
+  Mailbox,
   MailLeaving,
   MailRepeats,
   MailRule,
@@ -1348,6 +1349,29 @@ export interface SyncSource {
   id: string
   name: string
   always_on?: boolean
+}
+
+/** What there is on this computer and on the others that show here. One that does not answer is missing. */
+export interface SyncShown {
+  /** The accounts, mailboxes and calendar accounts that the app on this computer does not show. */
+  ids: string[]
+  places: SyncShownPlace[]
+}
+
+export interface SyncShownPlace {
+  /** Empty is this computer. */
+  id: string
+  /** Things can be left out of it here. An older Atrium cannot do that. */
+  can: boolean
+  accounts: Account[]
+  mailboxes: Mailbox[]
+  calendars: { id: string; name: string }[]
+  /** Browsers get its mail. */
+  web_mail: boolean
+  /** What the Cloud gives to no phone or browser. Without it that cannot be chosen from here. */
+  keeps?: string[]
+  /** How much that computer keeps to itself. */
+  kept?: { chats: number; mail: number; calendars: number }
 }
 
 /** Something about the server the person must know about until they accept it. */

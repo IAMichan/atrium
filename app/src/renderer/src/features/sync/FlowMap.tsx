@@ -421,16 +421,26 @@ function Item({
 }) {
   const mark = <Mark item={item} />
   const name = <bdi className="truncate">{item.name}</bdi>
-  const { pick } = item
+  const { pick, move, stays } = item
+  const drag = move && {
+    draggable: true,
+    onDragStart: (e: DragEvent) => {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(DRAG, item.id)
+      onDrag(item)
+    },
+    onDragEnd: () => onDrag(null),
+  }
   if (pick)
     return (
-      <li>
+      <li className="flow-pick">
         <button
           type="button"
           role="checkbox"
           aria-checked={pick.on}
           className="flow-item pick"
           title={pick.on ? `Leave out ${item.name}` : `Show ${item.name} again`}
+          {...drag}
           onClick={() => choose(() => pick.set(!pick.on))}
         >
           {mark}
@@ -441,17 +451,34 @@ function Item({
             <EyeOff size={13} aria-hidden="true" />
           )}
         </button>
+        {move && (
+          <button
+            type="button"
+            className="flow-move"
+            title={`Move ${item.name} to the Cloud`}
+            aria-label={`Move ${item.name} to the Cloud`}
+            onClick={move}
+          >
+            <CloudUpload size={14} aria-hidden="true" />
+          </button>
+        )}
+        {stays && (
+          <span className="flow-stays" title={stays}>
+            <Lock size={12} aria-hidden="true" />
+            <span className="sr-only">{stays}</span>
+          </span>
+        )}
       </li>
     )
-  if (!item.move)
+  if (!move)
     return (
-      <li className="flow-item" title={item.stays}>
+      <li className="flow-item" title={stays}>
         {mark}
         {name}
-        {item.stays && (
+        {stays && (
           <>
             <Lock size={12} aria-hidden="true" />
-            <span className="sr-only">{item.stays}</span>
+            <span className="sr-only">{stays}</span>
           </>
         )}
       </li>
@@ -461,15 +488,9 @@ function Item({
       <button
         type="button"
         className="flow-item"
-        draggable
+        {...drag}
         title={`Move ${item.name} to the Cloud`}
-        onDragStart={(e) => {
-          e.dataTransfer.effectAllowed = 'move'
-          e.dataTransfer.setData(DRAG, item.id)
-          onDrag(item)
-        }}
-        onDragEnd={() => onDrag(null)}
-        onClick={item.move}
+        onClick={move}
       >
         {mark}
         {name}

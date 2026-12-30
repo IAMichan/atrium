@@ -1,6 +1,7 @@
 package webaccess_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -64,5 +65,63 @@ func TestTheComputerKeepsAMailboxToItself(t *testing.T) {
 	}())
 	if !strings.Contains(w.Body.String(), box) {
 		t.Errorf("the app on the computer lost it: %s", w.Body)
+	}
+}
+
+// What the app on this computer does not show is still there for a browser.
+func TestTheAppLeavesAMailboxOut(t *testing.T) {
+	t.Parallel()
+	eng, _, srv := realAPI(t)
+	if err := eng.SetWebAccess(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.SetWebMail(true); err != nil {
+		t.Fatal(err)
+	}
+	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Host = "127.0.0.1"
+		r.Header.Set("Authorization", "Bearer a token of the test")
+		srv.Handler().ServeHTTP(w, r)
+	})
+	const box = "mdemo-home"
+	if code, out := ask(app, "PUT", "/v1/sync/shown", `{"ids":["`+box+`"]}`); code != http.StatusNoContent {
+		t.Fatalf("%d %s", code, out)
+	}
+	for _, path := range []string{"/v1/mail/mailboxes", "/v1/mail/messages"} {
+		if code, out := ask(app, "GET", path, ""); code != 200 || strings.Contains(out, box) || !strings.Contains(out, "mdemo-") {
+			t.Errorf("%s: %d %.300s", path, code, out)
+		}
+		if _, out := ask(srv.Remote(), "GET", path, ""); !strings.Contains(out, box) {
+			t.Errorf("a browser lost it in %s", path)
+		}
+	}
+	// The window needs all of them: a web mailbox that is missing loses its sign-in.
+	var boxes []struct {
+		ID     string
+		Hidden bool
+	}
+	_, out := ask(app, "GET", "/v1/mail/mailboxes?hidden=1", "")
+	if err := json.Unmarshal([]byte(out), &boxes); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, b := range boxes {
+		if b.Hidden != (b.ID == box) {
+			t.Errorf("%s: %v", b.ID, b.Hidden)
+		}
+		found = found || b.ID == box
+	}
+	if !found {
+		t.Error("it is not in the list with all of them")
+	}
+	if _, out := ask(app, "GET", "/v1/sync/shown", ""); !strings.Contains(out, `"ids":["`+box+`"]`) || strings.Count(out, `"id":"`+box+`"`) != 1 {
+		t.Errorf("the map does not have it: %.400s", out)
+	}
+	if code, _ := ask(srv.Remote(), "PUT", "/v1/sync/shown", `{"ids":[]}`); code != http.StatusForbidden {
+		t.Errorf("a browser changes it: %d", code)
+	}
+	ask(app, "PUT", "/v1/sync/shown", `{"ids":[]}`)
+	if _, out := ask(app, "GET", "/v1/mail/mailboxes", ""); !strings.Contains(out, box) {
+		t.Error("it does not come back")
 	}
 }

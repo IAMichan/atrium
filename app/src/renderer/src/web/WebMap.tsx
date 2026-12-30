@@ -4,6 +4,7 @@ import { FlowMap, type FlowScreen } from '@/features/sync/FlowMap'
 import { besideHere, setBeside, useBoth } from '@/features/sync/both'
 import {
   FILLS_IN,
+  keptText,
   webMailState,
   type FlowItem,
   type FlowPlace,
@@ -122,14 +123,14 @@ export function WebMap() {
           state: chats.length === 0 ? 'none' : withMain ? 'on' : 'off',
           items: inUse || withMain ? choices(chats) : chats,
           why:
-            (inUse || withMain ? keptText(p.kept?.chats) : undefined) ??
+            (inUse || withMain ? keptText(p.kept?.chats, p.alwaysOn) : undefined) ??
             (!p.main && withMain && chats.length > 0 ? FILLS_IN : undefined),
           ...(!p.main && chats.length > 0 && { onChange: (on: boolean) => showChats(p, on) }),
         },
         {
           kind: 'mail',
           items: choices(p.boxes.map((box) => ({ id: box.id, name: box.name, box }))),
-          why: keptText(p.kept?.mail),
+          why: keptText(p.kept?.mail, p.alwaysOn),
           ...mailOf(p.main && state === 'other' ? 'with' : state, p, {
             // Without mail in the Cloud there is nothing else to show.
             canHide: beside && cloud.hasMail,
@@ -142,7 +143,7 @@ export function WebMap() {
           kind: 'calendars',
           state: calendars.length === 0 ? 'none' : showsCalendars ? 'on' : 'off',
           items: showsCalendars ? choices(calendars) : calendars,
-          ...(showsCalendars && { why: keptText(p.kept?.calendars) }),
+          ...(showsCalendars && { why: keptText(p.kept?.calendars, p.alwaysOn) }),
           ...(beside &&
             cloudCalendars &&
             calendars.length > 0 && { why: 'The calendars of the Cloud show instead.' }),
@@ -254,14 +255,6 @@ export function WebMap() {
       hint="Press a name to leave it out here, or to bring it back. What is added later shows by itself."
     />
   )
-}
-
-/** What the computer does not give to any browser. It only says how much. */
-function keptText(count: number | undefined): string | undefined {
-  if (!count) return undefined
-  return count === 1
-    ? '1 stays on that computer. You chose that there.'
-    : `${count} stay on that computer. You chose that there.`
 }
 
 /** What is missing while a computer is off. */

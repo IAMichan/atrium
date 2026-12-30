@@ -232,5 +232,9 @@ func (h *Host) answer(ctx context.Context, login *sync.WebLogin, path string, pa
 			}
 		}()
 	}
-	newSession(h, conn, ch).run(WithVisitor(ctx, visitor.Session), plain)
+	from := WithVisitor(ctx, visitor.Session)
+	if visitor.Kind == proto.RelayComputer {
+		from = WithComputer(from)
+	}
+	newSession(h, conn, ch).run(from, plain)
 }

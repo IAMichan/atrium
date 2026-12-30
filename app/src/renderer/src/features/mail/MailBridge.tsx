@@ -77,8 +77,9 @@ function MainMail(): null {
   // As one text: a new unread count is no reason to tell the shell anything.
   const boxes = useStore((s) =>
     JSON.stringify(
-      s.mail.boxes
+      [...s.mail.boxes, ...s.mail.hiddenWeb]
         .filter((b) => b.kind === 'web')
+        .sort((a, b) => a.position - b.position)
         .map<MailWebBox>((b, _, web) => ({
           id: b.id,
           name: b.name,

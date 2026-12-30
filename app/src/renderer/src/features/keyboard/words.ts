@@ -193,6 +193,8 @@ const withCapitals = (typed: string, word: string): string => {
   return first !== first.toLowerCase() ? word.replace(/\p{L}/u, (c) => c.toUpperCase()) : word
 }
 
+/** Typing errors, long and short, that take a real search. */
+const WARM_UP = 'gebakjess morgrn vergaderimg somethimg wekr tomorriw planninf becausr'.split(' ')
 /** So many words are loaded at once. */
 const STEP = 6000
 const SPOKEN = /\p{L}[\p{L}'’]*/gu
@@ -296,6 +298,20 @@ export class Words {
     void this.byStart
     this.busy = false
     this.changes += 1
+  }
+
+  /**
+   * Looks for a few words that nobody asked for. The first searches take the browser many times as
+   * long as the ones after, and would hold up the first words that somebody types.
+   */
+  *warmingUp(): Generator<void> {
+    for (const typed of WARM_UP) {
+      this.correct(typed, [...typed].map(middleOf))
+      yield
+      this.complete(typed.slice(0, 2), 3)
+      this.letterCosts(typed.slice(0, 1))
+      yield
+    }
   }
 
   private *loadingOne(list: WordList): Generator<void> {

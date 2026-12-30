@@ -23,6 +23,8 @@ const (
 	metaWebAccess = "web_access"
 	metaWebMail   = "web_mail"
 	metaWebHidden = "web_hidden"
+	metaAppHidden = "app_hidden"
+	metaCloudKept = "cloud_kept"
 	metaBeside    = "beside"
 	metaFollow    = "follow"
 )
@@ -106,6 +108,51 @@ func (e *Engine) SetWebHidden(ids []string) error {
 	}
 	e.publishStatus()
 	return nil
+}
+
+// AppHidden are the ids of the accounts, mailboxes and calendar accounts that the app on this computer
+// does not show, wherever they are. ever is false when nothing was ever chosen. Signing out forgets it.
+func (e *Engine) AppHidden() (ids []string, ever bool) {
+	raw := e.st.meta(metaAppHidden)
+	ids = []string{}
+	_ = json.Unmarshal([]byte(raw), &ids)
+	return ids, raw != ""
+}
+
+func (e *Engine) SetAppHidden(ids []string) error {
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	raw, err := json.Marshal(append([]string{}, ids...))
+	if err != nil {
+		return err
+	}
+	return e.st.setMeta(metaAppHidden, string(raw))
+}
+
+type cloudKept struct {
+	Host string   `json:"host"`
+	IDs  []string `json:"ids"`
+}
+
+// CloudKept is what the Cloud keeps off every phone and browser, as it said last. This computer needs it
+// because a browser can also see the mail of the Cloud through here.
+func (e *Engine) CloudKept(host string) []string {
+	var k cloudKept
+	if host == "" || json.Unmarshal([]byte(e.st.meta(metaCloudKept)), &k) != nil || k.Host != host {
+		return nil
+	}
+	return k.IDs
+}
+
+// SetCloudKept says whether that was something else before.
+func (e *Engine) SetCloudKept(host string, ids []string) (changed bool, err error) {
+	if ids = slices.Compact(slices.Sorted(slices.Values(ids))); slices.Equal(ids, e.CloudKept(host)) {
+		return false, nil
+	}
+	raw, err := json.Marshal(cloudKept{host, ids})
+	if err != nil {
+		return false, err
+	}
+	return true, e.st.setMeta(metaCloudKept, string(raw))
 }
 
 // States of WebMailAsk.

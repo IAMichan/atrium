@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 // remoteRoutes is what a browser may use that is signed in to the same Atrium account and
@@ -215,6 +216,7 @@ var webRoutes = map[string]bool{
 	"GET /v1/web":                true,
 	"POST /v1/web/window/{call}": true,
 	"PUT /v1/web/hidden":         true, // only about its own screen, see limits.go
+	"PUT /v1/web/kept":           true, // only for the app on a computer, see setKept
 	"POST /v1/web/mail/ask":      true, // only asks: the yes is in PUT /v1/sync/options, which stays closed
 }
 
@@ -343,7 +345,10 @@ func (s *Server) mailboxesHere(ctx context.Context) bool {
 		return false
 	}
 	list, err := s.Options.Mail.Mailboxes(ctx)
-	kept := s.keptHere()
+	if err != nil {
+		return false
+	}
+	kept, err := s.ownKept(ctx)
 	return err == nil && slices.ContainsFunc(list, func(m mail.Mailbox) bool { return !slices.Contains(kept, m.ID) })
 }
 
@@ -366,10 +371,16 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 				return nil, err
 			}
 			out["hidden"] = hidden
+			if s.AlwaysOn && webaccess.FromComputer(r.Context()) {
+				if out["keeps"], err = s.cloudKept(r.Context()); err != nil {
+					return nil, err
+				}
+			}
 		}
 		return whole{out}, nil
 	})
 	route("PUT /v1/web/hidden", s.setHidden)
+	route("PUT /v1/web/kept", s.setKept)
 	route("POST /v1/web/mail/ask", func(http.ResponseWriter, *http.Request) (any, error) {
 		if !s.canAskForMail() {
 			return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}

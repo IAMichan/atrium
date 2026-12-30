@@ -23,11 +23,13 @@ type elsewhere struct {
 	paths  []string
 	list   []webaccess.Source
 	says   []string // the events that Listen gives, all with the number that was asked for
+	agreed int      // how often it heard what not to show
 }
 
 func (e *elsewhere) On() bool                                            { return e.on }
 func (e *elsewhere) Sources(context.Context) ([]webaccess.Source, error) { return e.list, nil }
 func (e *elsewhere) Reach(context.Context) error                         { return e.err }
+func (e *elsewhere) Agree(context.Context) error                         { e.agreed++; return e.err }
 func (e *elsewhere) Listen(_ context.Context, since uint64, each func(webaccess.Event) error) error {
 	for _, typ := range e.says {
 		if err := each(webaccess.Event{Type: typ, Seq: since}); err != nil {
