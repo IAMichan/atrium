@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isOwnSoundId, MAX_SECONDS, toWav, trimSound } from './ownSounds'
+import { isOwnSoundId, MAX_SECONDS, shorten, toWav, trimSound } from './ownSounds'
 
 const RATE = 1000
 const tone = (seconds: number, loud: number): Float32Array =>
@@ -19,6 +19,15 @@ it('keeps a short sound whole, and fades out a long one', () => {
   const long = trimSound([tone(60, 0.2)], RATE)!
   expect(long).toHaveLength(MAX_SECONDS * RATE)
   expect(Math.abs(long.at(-1)!)).toBe(0)
+})
+
+it('cuts off a sound that was stored when they could be longer', async () => {
+  const of = (seconds: number): Blob =>
+    new Blob([toWav(new Float32Array(seconds * 44_100).fill(0.2), 44_100)])
+  const long = await shorten(of(10))
+  expect((long.size - 44) / 2 / 44_100).toBeCloseTo(MAX_SECONDS)
+  const short = of(2)
+  expect(await shorten(short)).toBe(short)
 })
 
 it('makes one channel of two', () => {

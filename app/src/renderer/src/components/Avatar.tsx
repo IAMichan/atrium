@@ -1,5 +1,5 @@
 import { UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { NetworkID } from '@/api/types'
 import { getClient } from '@/api/session'
 import { avatarColor, initials } from '@/lib/colors'
@@ -21,6 +21,10 @@ interface Props {
 
 /** Network logos grow with the avatar but stay small enough to leave the face free. */
 const badgeSize = (avatar: number): number => Math.min(24, Math.max(14, Math.round(avatar * 0.45)))
+
+/** More than one logo share a capsule, smaller, so that each stays whole. */
+const sharedBadgeSize = (avatar: number): number =>
+  Math.max(10, Math.round(badgeSize(avatar) * 0.72))
 
 /**
  * When avatars failed to load, so a row that scrolls back in does not retry them at once. After a
@@ -77,6 +81,11 @@ export function usePhoto(
 
 export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: Props) {
   const { src, onError } = usePhoto(url, size)
+  const all = networks ?? []
+  // There is room for three: from four on the last place says how many more there are.
+  const shown = all.length > 3 ? all.slice(0, 2) : all
+  const more = all.length - shown.length
+  const shared = shown.length > 1
   const content = (
     <>
       <span
@@ -103,11 +112,23 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: P
           (initials(name) ?? <UserRound size={Math.round(size * 0.52)} strokeWidth={2} />)
         )}
       </span>
-      {networks && networks.length > 0 && (
-        <span className="avatar-badges">
-          {networks.slice(0, 3).map((id) => (
-            <NetworkBadge key={id} id={id} size={badgeSize(size)} />
+      {shown.length > 0 && (
+        <span className={shared ? 'avatar-badges shared' : 'avatar-badges'}>
+          {shown.map((id) => (
+            <NetworkBadge
+              key={id}
+              id={id}
+              size={shared ? sharedBadgeSize(size) : badgeSize(size)}
+            />
           ))}
+          {more > 0 && (
+            <span
+              className="more-networks"
+              style={{ '--badge': `${sharedBadgeSize(size)}px` } as CSSProperties}
+            >
+              +{more}
+            </span>
+          )}
         </span>
       )}
     </>

@@ -14,8 +14,11 @@ export interface OwnSound {
 }
 
 export const MAX_OWN_SOUNDS = 12
-/** A longer one is cut off: it is a sign that something came in, not a song. */
-export const MAX_SECONDS = 10
+/**
+ * A longer one is cut off. Chrome on Android stops the music of other apps for a sound of more than
+ * 5 seconds, and only makes it softer for a shorter one.
+ */
+export const MAX_SECONDS = 4.9
 /** Of the file that is chosen. All of it is unpacked in memory, also what is cut off. */
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const RATE = 44_100
@@ -49,11 +52,10 @@ export async function loadOwnSounds(): Promise<void> {
     s.getAll(),
   )
   if (!stored) return
-  show(
-    stored.flatMap(({ id, name, blob }) =>
-      isOwnSoundId(id) && blob instanceof Blob ? [{ id, name: String(name), blob }] : [],
-    ),
+  const known = stored.flatMap(({ id, name, blob }) =>
+    isOwnSoundId(id) && blob instanceof Blob ? [{ id, name: String(name), blob }] : [],
   )
+  show(await Promise.all(known.map(async (s) => ({ ...s, blob: await shorten(s.blob) }))))
 }
 
 /** Samples between -1 and 1 as a 16 bit mono WAV, which every browser plays. */
@@ -79,10 +81,22 @@ export function toWav(samples: Float32Array, rate: number): Uint8Array<ArrayBuff
   return bytes
 }
 
+/** Cuts off a sound that was stored when they could be longer. */
+export async function shorten(wav: Blob): Promise<Blob> {
+  if (wav.size <= 44 + MAX_SECONDS * RATE * 2) return wav
+  const view = new DataView(await wav.arrayBuffer())
+  const samples = Float32Array.from(
+    { length: (view.byteLength - 44) >> 1 },
+    (_, i) => view.getInt16(44 + i * 2, true) / 32_767,
+  )
+  const short = trimSound([samples], RATE)
+  return short ? new Blob([toWav(short, RATE)], { type: 'audio/wav' }) : wav
+}
+
 /** One channel of at most MAX_SECONDS, not louder than LOUDEST. Null when there is nothing to hear. */
 export function trimSound(channels: readonly Float32Array[], rate: number): Float32Array | null {
   const whole = channels[0]?.length ?? 0
-  const count = Math.min(whole, MAX_SECONDS * rate)
+  const count = Math.min(whole, Math.floor(MAX_SECONDS * rate))
   const out = new Float32Array(count)
   let peak = 0
   for (let i = 0; i < count; i += 1) {

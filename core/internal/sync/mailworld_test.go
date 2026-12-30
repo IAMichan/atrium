@@ -42,7 +42,7 @@ import (
 
 var world = struct {
 	mu    sync.Mutex
-	hosts map[string]string // name:port -> address here
+	hosts map[string]string // name:port -> address here; "silent" never answers
 	cert  tls.Certificate
 }{hosts: map[string]string{}}
 
@@ -96,6 +96,10 @@ func socks(c net.Conn) {
 	world.mu.Lock()
 	to := world.hosts[fmt.Sprintf("%s:%d", host, port)]
 	world.mu.Unlock()
+	if to == "silent" {
+		_, _ = c.Read(b) // until the caller gives up
+		return
+	}
 	out, err := net.Dial("tcp", to)
 	if to == "" || err != nil {
 		_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
@@ -110,6 +114,7 @@ func socks(c net.Conn) {
 // mailHost is a mail server that writes down every password it is shown.
 type mailHost struct {
 	mem *imapmemserver.Server
+	out *smtp.Server
 
 	mu       sync.Mutex
 	password string
@@ -176,8 +181,10 @@ func startMail(t *testing.T, password string, names ...string) *mailHost {
 		Caps: imap.CapSet{imap.CapIMAP4rev1: {}}, Logger: quiet,
 	})
 	out := smtp.NewServer(smtp.BackendFunc(func(*smtp.Conn) (smtp.Session, error) { return &smtpSession{h}, nil }))
+	h.out = out
 	out.ErrorLog = quiet
 	conf := &tls.Config{Certificates: []tls.Certificate{world.cert}}
+	out.TLSConfig = conf
 	listen := func(port int) net.Listener {
 		ln, err := tls.Listen("tcp", "127.0.0.1:0", conf)
 		if err != nil {

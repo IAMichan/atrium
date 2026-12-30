@@ -352,6 +352,41 @@ textarea::placeholder {
   border: 2px solid var(--ring, var(--bg));
 }
 
+/* A person on more than one network: the logos side by side in one cut-out of the page. */
+.avatar-badges.shared {
+  bottom: -5px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--ring, var(--bg));
+}
+
+/* Three are about as wide as the photo, so they sit in the middle below it. */
+.avatar-badges.shared:has(> :nth-child(3)) {
+  right: 50%;
+  bottom: -7px;
+  translate: 50%;
+}
+
+.avatar-badges.shared .net-badge {
+  margin-left: 0;
+  border: 0;
+}
+
+/* As large as a logo, so that the capsule is as wide as with three. */
+.more-networks {
+  display: grid;
+  place-items: center;
+  width: calc(var(--badge) * var(--logo-scale, 1));
+  height: calc(var(--badge) * var(--logo-scale, 1));
+  color: var(--soft);
+  font-size: calc(var(--badge) * 0.78 * var(--logo-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+
 .net-badge {
   background: var(--tile);
   display: inline-flex;

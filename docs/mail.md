@@ -139,6 +139,8 @@ Planned mail goes out and rules work at any time.
 - **You need a connection.** Without the internet, or while the cloud is off or locked, that mail does not show.
 - **What stays:** web mailboxes, because they need the page in the app, and servers on your computer, in your own
   network or without encryption, because the cloud only reaches mail servers on the internet.
+- **Sending** uses the port of the mailbox. Many hosting companies block port 465 on their servers; when it does not
+  answer, Atrium uses port 587 of the same mail server, also encrypted, and the other way around.
 - **A new mailbox** goes to the cloud at once while the app shows the chats of there. Turn off **Put it in the Cloud**
   in the window to keep it on the computer. You sign in or type the password in the app. When the cloud does not take
   it, the mailbox works on the computer and Atrium says why.
