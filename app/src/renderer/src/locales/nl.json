@@ -5881,5 +5881,14 @@
   "Words it learned": "Geleerde woorden",
   "It remembers words you use often, on this phone only and until you sign out.": "Het onthoudt woorden die je vaak gebruikt, alleen op deze telefoon en tot je uitlogt.",
   "Forgotten": "Vergeten",
-  "Forget": "Vergeet"
+  "Forget": "Vergeet",
+  "Say something…": "Zeg iets…",
+  "Writing down what you said…": "Bezig met uitschrijven…",
+  "Atrium cannot hear you here. The keyboard of your phone can.": "Atrium kan je hier niet horen. Het toetsenbord van je telefoon wel.",
+  "Your phone does not let Atrium listen. Its own keyboard can.": "Je telefoon laat Atrium niet luisteren. Het eigen toetsenbord kan het wel.",
+  "Your phone can write down what you say. Google can get the recording.": "Je telefoon kan uitschrijven wat je zegt. Google kan de opname krijgen.",
+  "Use it": "Gebruiken",
+  "Use that one": "Gebruik dat",
+  "Dictate with the speech of your phone": "Dicteren met de spraak van je telefoon",
+  "Only when there is no speech model on your computer and no AI key in the Cloud. Apple or Google can get the recording then.": "Alleen als er geen spraakmodel op je computer is en geen AI-sleutel in de Cloud. Apple of Google kan de opname dan krijgen."
 }

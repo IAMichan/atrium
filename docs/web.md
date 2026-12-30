@@ -467,8 +467,15 @@ mainly use with your fingers, and it goes along to your other devices.
   After a day it suggests the date. Tap in a word to put it right. Slide to the left from delete to erase
   whole words, and tap the button with ↩ to get back what you erased. Hold a letter on the top row for its number.
   It reads the chat for this on your phone only, and forgets it when you close the chat.
+- It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
+  more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
+- It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
-  cloud. Without one of these it says so.
+  cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
+  the recording. An iPhone asks whether that is fine, elsewhere Atrium does, and you can turn it off in Settings, Writing. An iPhone does
+  not always allow it for an app on the home screen: then one tap opens the keyboard of the phone, which has a microphone of its own.
+  Say **new line**, **new paragraph**, **question mark** or **exclamation mark** for those, and **scratch that** to take back
+  the last sentence. In Dutch: **nieuwe regel**, **nieuwe alinea**, **vraagteken**, **uitroepteken**, **komma**, **punt** and **wis dat**.
 - In mail that you write, and in fields for passwords, codes, numbers and addresses, you keep the
   keyboard of your phone. That can fill in passwords and codes, which a web app cannot.
 - It does not have what Apple keeps for its own keyboard: what your iPhone learned from you, other languages, Genmoji and

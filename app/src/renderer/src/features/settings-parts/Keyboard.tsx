@@ -70,6 +70,12 @@ export function KeyboardSettings() {
               onChange={(on) => setKeyboardOptions({ [option]: on })}
             />
           ))}
+          <Switch
+            title="Dictate with the speech of your phone"
+            hint="Only when there is no speech model on your computer and no AI key in the Cloud. Apple or Google can get the recording then."
+            checked={options.phoneSpeech}
+            onChange={(phoneSpeech) => setKeyboardOptions({ phoneSpeech })}
+          />
           <Replacements list={options.replacements} />
           <Forget />
         </>

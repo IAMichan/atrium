@@ -46,7 +46,10 @@ type Counts = Record<string, number>
 export interface Learned {
   words: Counts
   pairs: Record<string, Counts>
+  /** How far beside the middle of a key this person taps, and from how many taps that is known. */
+  aim?: Aim
 }
+export type Aim = readonly [x: number, y: number, taps: number]
 
 /** What was said in the chat that is open. */
 export interface ChatText {
@@ -58,6 +61,22 @@ export interface ChatText {
 
 const count = (counts: Counts, key: string, times = 1): void => {
   counts[key] = (counts[key] ?? 0) + times
+}
+/** Which word came after which. */
+function pairsOf(texts: readonly string[]): Record<string, Counts> {
+  const pairs: Record<string, Counts> = noCounts()
+  for (const text of texts) {
+    let before = ''
+    for (const part of text.replace(LINK, '. ').match(/[\p{L}'’-]+|[.!?\n]+/gu) ?? []) {
+      const key = part.toLowerCase().replace(/’/g, "'")
+      if (/^[.!?\n]/.test(part)) before = ''
+      else {
+        count((pairs[before] ??= noCounts()), key)
+        before = key
+      }
+    }
+  }
+  return pairs
 }
 /** Without the names that every object has: "constructor" is a word like any other. */
 const noCounts = <T>(from: Record<string, T> = {}): Record<string, T> =>
@@ -150,6 +169,10 @@ const VERBS = new Set(
 const HE = new Set(['hij', 'zij', 'ze', 'men', 'iemand', 'niemand', 'iedereen'])
 /** How much a text looks like Dutch before there is one. */
 const LEAN = 0.8
+/** The way somebody taps is only believed slowly, and never more than this. */
+const AIM_AFTER = 80
+const AIM_KEEPS = 600
+const MOST_AIM = 0.3
 /** After this many times a word of your own counts as a word. */
 const LEARNED = 3
 const NEVER = 99
@@ -216,6 +239,9 @@ export class Words {
   learned: Learned = { words: noCounts(), pairs: noCounts() }
   /** Of the chat that is open: its own words, and what this person writes after what. */
   private here: Learned = { words: noCounts(), pairs: noCounts() }
+  /** What this person wrote in all chats. */
+  private past: Learned = { words: noCounts(), pairs: noCounts() }
+  private owns: { at: number; after: Map<string, Counts> } = { at: -1, after: new Map() }
   private lean = LEAN
 
   private readonly byKey = new Map<string, Word>()
@@ -288,7 +314,7 @@ export class Words {
   /** The names and words of a chat are right as well, and it tells the language to expect. */
   useChat(chat: ChatText | null): void {
     const words: Counts = noCounts()
-    const pairs: Record<string, Counts> = noCounts()
+    const pairs = pairsOf((this.ready && chat?.mine) || [])
     this.lean = LEAN
     const add = (text: string, times: number): void => {
       const key = text.toLowerCase().replace(/’/g, "'")
@@ -303,23 +329,54 @@ export class Words {
       const said = chat.texts.map((t) => t.replace(LINK, ' ').match(SPOKEN) ?? [])
       for (const text of said) for (const w of text) if (w.length > 2) add(w, 1)
       for (const name of chat.names) for (const w of name.match(SPOKEN) ?? []) add(w, SAID)
-      for (const text of chat.mine) {
-        let before = ''
-        for (const part of text.replace(LINK, '. ').match(/[\p{L}'’-]+|[.!?\n]+/gu) ?? []) {
-          const key = part.toLowerCase()
-          if (/^[.!?\n]/.test(part)) before = ''
-          else {
-            count((pairs[before] ??= noCounts()), key)
-            before = key
-          }
-        }
-      }
       const lately = said.slice(-12).flat()
       if (lately.length > 3)
         this.lean = Math.max(-2, Math.min(2, this.dutchness(lately.slice(-60)) / 8 + LEAN / 2))
     }
     this.here = { words, pairs }
     this.changes += 1
+  }
+
+  /** What this person wrote before, in all chats: the words they use, and what they write after what. */
+  useHistory(texts: readonly string[]): void {
+    const words: Counts = noCounts()
+    for (const text of texts)
+      for (const w of text.replace(LINK, ' ').match(SPOKEN) ?? []) {
+        const key = w.toLowerCase().replace(/’/g, "'")
+        count(words, key)
+        const word = words[key] === LEARNED ? this.wordOf(w) : null
+        // Of a word in no list the way it is written here is all there is.
+        if (word && Math.min(word.nl, word.en) >= COST.unknown) word.text = w
+      }
+    // Once can be anything, and every word here is looked at while you type.
+    for (const key of Object.keys(words)) if (words[key] === 1) delete words[key]
+    this.past = { words, pairs: pairsOf(texts) }
+    this.changes += 1
+  }
+
+  /** How far this person taps beside the middle of a key, in widths and heights of one. */
+  get aim(): Point {
+    const [x, y, taps] = this.learned.aim ?? [0, 0, 0]
+    const sure = Math.min(1, taps / AIM_AFTER)
+    const most = (off: number): number => Math.max(-MOST_AIM, Math.min(MOST_AIM, off)) * sure
+    return [most(x), most(y)]
+  }
+  /** A word that came out right tells where the finger was for each of its letters. */
+  learnAim(written: string, taps: readonly (Point | null)[]): void {
+    const codes = codesOf(lettersOf(written))
+    if (codes.length !== taps.length) return
+    let [x, y, n] = this.learned.aim ?? [0, 0, 0]
+    for (const [i, tap] of taps.entries()) {
+      if (!tap) continue
+      const dx = tap[0] - KEY_X[codes[i]!]!
+      const dy = tap[1] - KEY_Y[codes[i]!]!
+      // Another letter was hit: that says nothing about the way of tapping.
+      if (Math.abs(dx) > 0.9 || Math.abs(dy) > 0.9) continue
+      n = Math.min(AIM_KEEPS, n + 1)
+      x += (dx - x) / n
+      y += (dy - y) / n
+    }
+    this.learned.aim = [x, y, n]
   }
 
   /** More than nothing for Dutch, less for English. */
@@ -508,7 +565,7 @@ export class Words {
   }
 
   useLearned(learned: Learned): void {
-    this.learned = { words: noCounts(learned.words), pairs: noCounts() }
+    this.learned = { words: noCounts(learned.words), pairs: noCounts(), aim: learned.aim }
     for (const [before, after] of Object.entries(learned.pairs))
       this.learned.pairs[before] = noCounts(after)
     this.changes += 1
@@ -533,16 +590,22 @@ export class Words {
 
   /** Of this person, or of the chat that is open. */
   private isOwn(key: string): boolean {
-    return this.isLearned(key) || (this.here.words[key] ?? 0) >= SAID
+    return (
+      this.isLearned(key) ||
+      (this.here.words[key] ?? 0) >= SAID ||
+      (this.past.words[key] ?? 0) >= LEARNED
+    )
   }
   /** What this person wrote after a word. */
   private ownAfter(before: string): Counts {
-    const learned = this.learned.pairs[before]
-    const here = this.here.pairs[before]
-    if (!learned || !here) return learned ?? here ?? {}
-    const both = noCounts(learned)
-    for (const [key, times] of Object.entries(here)) count(both, key, times)
-    return both
+    if (this.owns.at !== this.changes) this.owns = { at: this.changes, after: new Map() }
+    const known = this.owns.after.get(before)
+    if (known) return known
+    const all: Counts = noCounts()
+    for (const { pairs } of [this.learned, this.here, this.past])
+      for (const [key, times] of Object.entries(pairs[before] ?? {})) count(all, key, times)
+    this.owns.after.set(before, all)
+    return all
   }
 
   /** Is it a word in the languages that are on? */
@@ -587,6 +650,7 @@ export class Words {
     const own = this.ownAfter(before)
     const all = total(own)
     const { words: here } = this.here
+    const { words: past } = this.past
     const more = moreAfter(before)
     return (word) => {
       let chance =
@@ -594,6 +658,7 @@ export class Words {
         (1 - this.dutch) * Math.exp(-(en.get(word) ?? Math.min(word.en + more, 19)))
       chance += Math.min(0.002, (this.learned.words[word.key] ?? 0) * 0.0001)
       chance += Math.min(0.002, (here[word.key] ?? 0) * 0.0004)
+      chance += Math.min(0.002, (past[word.key] ?? 0) * 0.0001)
       chance += (0.35 * (own[word.key] ?? 0)) / (all + 6)
       return -Math.log(chance)
     }
@@ -611,6 +676,7 @@ export class Words {
     for (const key of [
       ...Object.keys(this.learned.words),
       ...Object.keys(this.here.words),
+      ...Object.keys(this.past.words),
       ...Object.keys(this.ownAfter(before)),
     ]) {
       const word = this.byKey.get(key)
@@ -623,10 +689,11 @@ export class Words {
   private readTaps(typed: string, taps?: readonly (Point | null)[] | null): Taps {
     const codes = codesOf(lettersOf(typed))
     const where = taps?.length === codes.length && taps.every((p) => p !== null) ? taps : null
+    const [offX, offY] = this.aim
     return {
       codes,
-      x: Float64Array.from(codes, (c, i) => where?.[i]?.[0] ?? KEY_X[c]!),
-      y: Float64Array.from(codes, (c, i) => where?.[i]?.[1] ?? KEY_Y[c]!),
+      x: Float64Array.from(codes, (c, i) => (where?.[i] ? where[i][0] - offX : KEY_X[c]!)),
+      y: Float64Array.from(codes, (c, i) => (where?.[i] ? where[i][1] - offY : KEY_Y[c]!)),
     }
   }
 
