@@ -277,7 +277,7 @@ const ENTRIES: SettingEntry[] = [
   {
     id: 'cloud',
     section: 'cloud',
-    title: 'Atrium in the cloud',
+    title: 'Cloud',
     words: 'server always on laptop computer off web hosted',
   },
   {

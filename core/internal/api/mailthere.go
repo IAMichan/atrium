@@ -193,7 +193,7 @@ func (s *Server) moveMailboxes(w http.ResponseWriter, r *http.Request) (any, err
 	// What started goes on when the app closes the window.
 	ctx := context.WithoutCancel(r.Context())
 	if s.shown() == "" {
-		return nil, badRequest("Mailboxes can only move to an always-on Atrium that this app shows")
+		return nil, badRequest("Mailboxes can only move to the Cloud while this app shows its chats")
 	}
 	if !s.Mail.CanMoveThere(ctx) {
 		return nil, badRequest(mail.ErrNoMail.Error())

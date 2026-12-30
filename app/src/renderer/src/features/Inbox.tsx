@@ -1,4 +1,5 @@
 import { glide, setGlide } from '@/lib/glide'
+import { withPlaces } from '@/lib/places'
 import { haptic } from '@/lib/haptics'
 import { Tick } from '@/components/Tick'
 import { AccountAvatar } from '@/components/AccountAvatar'
@@ -1361,7 +1362,7 @@ function Health() {
         const state = account?.state
         const signIn = state === 'bad_credentials' || state === 'logged_out'
         return (
-          <span key={line.accountId} title={td(account?.state_message ?? '')}>
+          <span key={line.accountId} title={td(withPlaces(account?.state_message ?? ''))}>
             <span className={`status-dot ${line.level}`} />
             <span className={line.reason ? undefined : 'truncate'}>{line.text}</span>
             {line.place && (

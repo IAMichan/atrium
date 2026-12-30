@@ -91,7 +91,7 @@ export function SignedOut({ onRecoveryKey, initial = 'create' }: Props) {
         <Lock size={13} aria-hidden="true" />
         <span>
           Optional and end-to-end encrypted: the sync server cannot read your data. Your chats and
-          network sign-ins stay on this computer, unless you turn on Atrium in the cloud.
+          network sign-ins stay on this computer, unless you turn on the Cloud.
         </span>
       </p>
     </div>

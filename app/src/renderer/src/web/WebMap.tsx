@@ -14,6 +14,7 @@ import { usePhone } from '@/hooks/useNarrow'
 import { accountLabel } from '@/lib/accounts'
 import { useHome } from '@/lib/home'
 import { movedTo } from '@/lib/moved'
+import { placeInText, placeTitle } from '@/lib/places'
 import { startAgain } from '@/lib/page'
 import { useStore } from '@/store'
 import { hiddenHere, NO_DESK } from './desk'
@@ -163,7 +164,7 @@ export function WebMap() {
         }
       return {
         id: p.id,
-        name: p.name,
+        name: placeTitle(p.name),
         cloud: p.alwaysOn,
         note: p.alwaysOn ? 'Works while your computers are off' : 'On now',
         streams: !p.main && !main.alwaysOn ? streams.slice(0, 1) : streams,
@@ -216,7 +217,9 @@ export function WebMap() {
 
   const screen = useMemo((): FlowScreen => {
     const name = desk?.name
-    const more = [main?.name ?? '', ...chosen.filter((c) => c.id !== main?.id).map((c) => c.name)]
+    const more = [main, ...chosen.filter((c) => c.id !== main?.id)].map((c) =>
+      placeInText(c?.name ?? ''),
+    )
     const together =
       more.length > 1
         ? `You see ${more.slice(0, -1).join(', ')} and ${more.at(-1)} together.`
@@ -297,7 +300,7 @@ function mailOf(
     case 'apart':
       return {
         state: 'ask',
-        why: 'That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “On your phone”.',
+        why: 'That computer does not show the Cloud yet, so the two cannot be together. Choose “Put them together” there: Settings, Cloud and browser, “Phone and browsers”.',
       }
     case 'ask':
       return {

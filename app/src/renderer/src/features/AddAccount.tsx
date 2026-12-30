@@ -11,7 +11,7 @@ import { useStore } from '@/store'
 import { LookAround } from './Sample'
 import { ConnectHere } from './coder/ConnectHere'
 import { SyncWelcome } from './sync'
-import { BOTH_LABEL, toggleBoth, useBoth } from './sync/both'
+import { toggleBoth, useBoth } from './sync/both'
 import {
   CookieLogin,
   Display,
@@ -204,7 +204,7 @@ function Overview({
             ? 'Snapchat does not work in the Cloud. Connect it in the Atrium app on your computer, and show the chats of that computer here as well.'
             : 'Snapchat does not work in the Cloud, only on this computer.'}{' '}
           <button type="button" className="link-btn" onClick={() => toggleBoth(both)}>
-            {BOTH_LABEL}
+            {both.label}
           </button>
         </p>
       )}

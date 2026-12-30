@@ -1,5 +1,6 @@
 import type { Account, Network } from '@/api/types'
 import { movedTo } from './moved'
+import { placeTitle } from './places'
 import { joinNames, networkInfo } from './networks'
 import { td } from './i18n'
 import { formatQuiet } from './time'
@@ -46,7 +47,9 @@ export function accountStatusText(account: Account, networkName: string, now: nu
       return `${networkName} needs you to sign in again`
     case 'logged_out': {
       const place = movedTo(account)
-      return place ? `${networkName} works in “${place}” now` : `${networkName} was signed out`
+      return place
+        ? `${networkName} works in “${placeTitle(place)}” now`
+        : `${networkName} was signed out`
     }
     default:
       return account.state_message ? `${networkName} disconnected` : `${networkName} status unknown`
@@ -87,7 +90,7 @@ export function healthLines(
     lines.push({
       accountId: moved[0]!.id,
       level: 'warn',
-      text: `Now in “${place}”: ${joinNames(names)}`,
+      text: `Now in “${placeTitle(place)}”: ${joinNames(names)}`,
       reason: true,
       reconnect: false,
       place,

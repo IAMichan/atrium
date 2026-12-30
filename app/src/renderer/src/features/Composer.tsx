@@ -58,6 +58,7 @@ import { isComposing } from '@/lib/keys'
 import { later } from '@/lib/later'
 import { isTouch } from '@/lib/screen'
 import { movedTo } from '@/lib/moved'
+import { placeTitle } from '@/lib/places'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
@@ -269,7 +270,7 @@ export function Composer(props: Props) {
   if (place) {
     return (
       <GateBar
-        text={`This account works in “${place}” now. The chats here are from before it moved.`}
+        text={`This account works in “${placeTitle(place)}” now. The chats here are from before it moved.`}
         actions={[{ label: 'Show these chats', primary: true, run: () => void showPlace(place) }]}
       />
     )

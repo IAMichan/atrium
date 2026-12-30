@@ -212,7 +212,7 @@ func (s *Sender) set(fn func(st *Status)) {
 var errOld = &Refused{"That Atrium has an older version. Update it first"}
 
 // ErrOffline says that the host did not answer.
-var ErrOffline = &Refused{"The Atrium in the cloud cannot be reached right now. Try again in a moment"}
+var ErrOffline = &Refused{"The Cloud cannot be reached right now. Try again in a moment"}
 
 // call asks the host and reads the answer into out. A refusal of the host is a *Refused.
 func (s *Sender) call(ctx context.Context, h Host, method, path string, in, out any) error {

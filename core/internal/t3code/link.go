@@ -127,7 +127,7 @@ func randomID() string {
 func checkAddress(u *url.URL, server bool) error {
 	if server {
 		if err := mail.PublicAddress(u); err != nil {
-			return errors.New("this Atrium runs in the cloud, so it needs the address of T3 Connect or another https address on the internet")
+			return errors.New("the Cloud needs the address of T3 Connect or another https address on the internet")
 		}
 		return nil
 	}

@@ -132,8 +132,8 @@ export function MoveToCloud({ id }: { id?: string }) {
       {!places && !problem && <Loading />}
       {places && !places.can && (
         <p>
-          The Atrium that this app shows cannot have mailboxes right now. It has to be the one in
-          the cloud, it has to be on, and it may need an update first.
+          Mailboxes cannot go to the Cloud right now. The Cloud has to be on, this app has to show
+          its chats, and it may need an update first.
         </p>
       )}
       {places?.can && !go.length && !choices.length && (

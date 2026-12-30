@@ -173,7 +173,7 @@ func (s *Server) putKey(w http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Server) aiAddress(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || len(raw) > 2000 || u.RawQuery != "" || u.Fragment != "" || s.outside.safe(u) != nil {
-		return "", badRequest("In the cloud the AI service needs an https:// address on the internet.")
+		return "", badRequest("In the Cloud the AI service needs an https:// address on the internet.")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }

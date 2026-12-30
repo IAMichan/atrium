@@ -30,7 +30,7 @@ type folderKey struct {
 	Sealed []byte `json:"sealed"`
 }
 
-var errOldKey = &cloudError{409, "old_key", "The key of your account was replaced, and the chats in the cloud still have the old one. Turn it on from the computer where you replaced the key. Or turn it off first: that removes those chats."}
+var errOldKey = &cloudError{409, "old_key", "The key of your account was replaced, and the chats in the Cloud still have the old one. Turn the Cloud on from the computer where you replaced the key. Or turn it off first: that removes those chats."}
 
 func sealKey(id string, cloudKey, key []byte) []byte {
 	return crypt.SealLocal(cloudKey, "cloud-folder|"+id, key)

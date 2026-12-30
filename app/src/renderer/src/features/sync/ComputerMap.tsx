@@ -6,6 +6,7 @@ import type { SyncCloud, SyncSource, SyncStatus } from '@/api/types'
 import { accountLabel } from '@/lib/accounts'
 import { td } from '@/lib/i18n'
 import { movedTo } from '@/lib/moved'
+import { isCloudName, placeInText, placeTitle } from '@/lib/places'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
 import { canGoToCloud, canMoveFromMap } from '../mail/toCloud'
@@ -164,13 +165,13 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
             .map((n) => ({ id: n.key, name: n.handle || n.name, network: n.network }))
 
     const list: FlowPlace[] = []
-    const unnamed = 'The Cloud'
+    const unnamed = 'Cloud'
     if (cloudId) {
       const name = host?.name ?? (follow?.id === cloudId ? follow.name : unnamed)
       const mail = boxes.filter((b) => b.in_cloud).map((b) => ({ id: b.id, name: b.name, box: b }))
       list.push({
         id: cloudId,
-        name,
+        name: placeTitle(name),
         cloud: true,
         note: 'Works while your computers are off',
         streams: [
@@ -285,7 +286,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
         const reached = around.sources.some((f) => f.id === s.id)
         list.push({
           id: s.id,
-          name: s.name,
+          name: placeTitle(s.name),
           cloud: s.always_on ?? false,
           away: !reached,
           note: reached ? 'On now' : 'It cannot be reached right now.',
@@ -328,9 +329,9 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   const screen = useMemo((): FlowScreen => {
     if (at === 'here') {
       const names = [
-        ...(follow ? [follow.name] : []),
+        ...(follow ? [placeInText(follow.name)] : []),
         ...(!follow || follow.here ? [td('this computer')] : []),
-        ...beside.map((b) => b.name),
+        ...beside.map((b) => placeInText(b.name)),
       ]
       return {
         kind: 'computer',
@@ -339,7 +340,9 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           names.length > 1
             ? `You see ${names.slice(0, -1).join(', ')} and ${names.at(-1)} together.`
             : follow
-              ? `You see the chats of ${follow.name}.`
+              ? isCloudName(follow.name)
+                ? 'You see the chats of the Cloud.'
+                : `You see the chats of ${follow.name}.`
               : 'You see what is on this computer.',
       }
     }
@@ -373,8 +376,8 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           value={at}
           onChange={setAt}
           options={[
-            { value: 'here', label: 'On this computer' },
-            { value: 'phone', label: 'On your phone' },
+            { value: 'here', label: 'This computer' },
+            { value: 'phone', label: 'Phone and browsers' },
           ]}
         />
       </FlowMap>

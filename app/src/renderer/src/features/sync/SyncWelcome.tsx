@@ -15,7 +15,7 @@ export function SyncWelcome() {
         <b>Already use Atrium on another computer?</b>
         <span>
           Sign in to bring your settings, labels and mailboxes here, and your chats if they are in
-          the cloud. This is optional.
+          the Cloud. This is optional.
         </span>
       </div>
       <button

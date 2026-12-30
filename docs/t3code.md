@@ -25,7 +25,7 @@ T3 Code has to be open on the computer with your projects.
 You choose between **Read and steer** and **Only read**. With the second one Atrium gets a key that
 cannot do more, whatever happens to it.
 
-When the app shows the chats of [the cloud](cloud.md) or an [always-on Atrium](always-on.md), that one
+When the app shows the chats of [the Cloud](cloud.md) or an [always-on Atrium](always-on.md), that one
 has to reach your computer. Turn on **T3 Connect** in the settings of T3 Code first; Atrium then uses
 that address by itself. An address without encryption (`http://`) only works for this computer and your
 own network.
@@ -57,16 +57,16 @@ The name of the chat, pinning and reading go to T3 Code as well.
 - An agent can only get other access while it does not work.
 - You cannot edit or delete a message, or react to it.
 - **A browser that opens one of your computers can only read** the agents there. In the browser you steer
-  them when your chats are in the cloud or on an always-on Atrium. See
+  them when your chats are in the Cloud or on an always-on Atrium. See
   [web.md](web.md#what-a-browser-cannot-do).
 
 ## Before you connect it to a server
 
 An agent can change files and run commands on your computer. Whoever can steer it can do so too.
 
-- Atrium keeps a key to T3 Code with the sign-ins of your networks. Without the cloud it stays on your
+- Atrium keeps a key to T3 Code with the sign-ins of your networks. Without the Cloud it stays on your
   computer.
-- In the cloud or on an always-on Atrium the key is on that server. Whoever takes over the running
+- In the Cloud or on an always-on Atrium the key is on that server. Whoever takes over the running
   server, or a device that is signed in to your Atrium account, could let your agents work. If that is
   too much, choose **Only read**, or connect T3 Code only in an app that shows the chats of its own
   computer.

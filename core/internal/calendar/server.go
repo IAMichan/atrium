@@ -75,7 +75,7 @@ func periodOf(from time.Time) string { return from.Format(dayShape) + zoneOf(fro
 
 // --- what a server may reach ------------------------------------------------------------------------
 
-var errInside = invalid("An always-on Atrium only reaches calendars on the internet, and this address is not. This calendar can only be on your computer")
+var errInside = invalid("The Cloud only reaches calendars on the internet, and this address is not. This calendar can only be on your computer")
 
 // internetOnly keeps an address that somebody filled in away from the network of the server.
 func internetOnly() *http.Client {

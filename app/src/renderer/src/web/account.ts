@@ -418,7 +418,7 @@ async function callCloud(
     return { available: true, ...answer }
   } catch (e) {
     if (e instanceof ApiError && e.code === 'offline')
-      throw new Error('Atrium in the cloud cannot be reached right now. Try again in a moment.', {
+      throw new Error('The Cloud cannot be reached right now. Try again in a moment.', {
         cause: e,
       })
     throw e
@@ -439,7 +439,7 @@ export async function cloudStatus(s: WebSession): Promise<SyncCloud> {
 
 async function cloudAddress(): Promise<string> {
   const { cloud } = await authInfo()
-  if (!cloud) throw new Error('This sync server does not offer Atrium in the cloud')
+  if (!cloud) throw new Error('This sync server does not offer the Cloud')
   return cloud
 }
 

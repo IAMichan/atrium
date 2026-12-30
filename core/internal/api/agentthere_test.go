@@ -189,7 +189,7 @@ func TestAnAgentWorksInTheChatsOnTheScreen(t *testing.T) {
 
 	// What belongs to this computer says so, and nothing of it happens here in silence.
 	for name, args := range map[string]map[string]any{"list_triggers": nil, "move_accounts": {"source": "beeper"}} {
-		if text, failed := c.tool(name, args); !failed || !strings.Contains(text, "Which chats this app shows") {
+		if text, failed := c.tool(name, args); !failed || !strings.Contains(text, "Main place for your chats") {
 			t.Errorf("%s: %q", name, text)
 		}
 	}

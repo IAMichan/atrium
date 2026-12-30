@@ -68,7 +68,7 @@ the folder: stop the container before `login` or `erase`.
 
 - **In the browser**: sign in on the address of your sync server. The always-on Atrium is at the
   top of the list. Add account connects a network there.
-- **In the app**: Settings, Cloud and browser, **Which chats this app shows**. Choose the always-on
+- **In the app**: Settings, Cloud and browser, **Main place for your chats**. Choose the always-on
   Atrium and every window shows its chats. Choose This computer to go back; nothing is lost or
   copied either way. A computer without networks of its own shows it by itself after you sign in,
   when it is the only one and has accounts.
@@ -97,7 +97,7 @@ server the app shows no chats and no mail of there, and tells about new mail onl
 
 AI agents on the computer work in the chats that the app shows, so in those of the always-on Atrium.
 What they may do, and the questions they ask you, stay on the computer: see
-[ai-agents.md](ai-agents.md#with-atrium-in-the-cloud).
+[ai-agents.md](ai-agents.md#with-the-cloud).
 
 ## Stopping
 
