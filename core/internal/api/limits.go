@@ -354,6 +354,10 @@ func (p *pruner) hides(kind, id string) bool {
 	case "calls":
 		c, err := p.s.Backend.Calls().Get(id)
 		return err == nil && p.ids[c.Info().AccountID]
+	case "media":
+		// The address of a file says nothing about its chat, and somebody can still have it from before.
+		only, err := p.s.Store.MediaOnlyOn(p.ctx, id, p.ids)
+		return err != nil || only
 	}
 	return false
 }
