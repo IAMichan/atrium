@@ -37,5 +37,4 @@ how an app works can cost the whole developer account (2.3.1).
 One set for iPhone (6.9 inch: 1320 × 2868) and one for iPad (13 inch: 2064 × 2752), 1 to 10 of each, png or jpg without
 transparency. They are in `screenshots/`, made in the simulator with `atriumd serve -demo` and Settings, Appearance, Logo colours on
 **Letters**. Only made-up people may be in them, and no logos of others.
-In these the name of the network at the top of a chat was hidden for the picture, and the app does show it. Pictures have to show the app
-as it is (2.3.3), so decide before you send them in whether you want them again with that name.
+They have to show the app as it is (2.3.3): the names of networks stay in them as text.
