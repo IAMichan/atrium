@@ -102,7 +102,9 @@ export function createConversationActions(
     if (unread.length === 0) return
     set((s) => {
       const changes: Record<string, Chat> = {}
-      for (const { chat } of unread) changes[chat.id] = { ...chat, unread_count: 0, mentions: 0 }
+      // Not the chat of the conversation: that can say what is still being sent, see listedChats.
+      for (const { chat } of unread)
+        changes[chat.id] = { ...(s.chats[chat.id] ?? chat), unread_count: 0, mentions: 0 }
       return { chats: updateChats(s.chats, changes) }
     })
     for (const { key, chat } of unread) {
@@ -484,7 +486,10 @@ export function createConversationActions(
       if (!conversation || !chat) return
       set((s) => ({
         chats: updateChats(s.chats, {
-          [chat.id]: { ...chat, unread_count: Math.max(1, chat.unread_count) },
+          [chat.id]: {
+            ...(s.chats[chat.id] ?? chat),
+            unread_count: Math.max(1, chat.unread_count),
+          },
         }),
         activeKey: s.activeKey === conversation.key ? null : s.activeKey,
       }))

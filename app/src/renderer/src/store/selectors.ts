@@ -12,12 +12,15 @@ import {
 } from '@/lib/merge'
 import { ALL_INBOXES, viewKey, webMailOf, type MailView } from '@/lib/mail'
 import { mailOfRow, mixRows } from '@/lib/mixed'
+import { listedChats, ownNewest } from '@/lib/listed'
 import { withPhotos } from '@/lib/personPhoto'
 import { keepSame } from '@/lib/same'
 import { byTime } from './reducers'
 import type { AppState } from './types'
 
 type Sources = Pick<AppState, 'chats' | 'contacts'> & {
+  /** For what was just sent here, see `listedChats`. */
+  messages?: AppState['messages']
   /** For the network whose photo to show. */
   prefs?: Pick<AppState['prefs'], 'personPhotos'>
   /** The passcode was typed for the locked chats. Until then they are nowhere. */
@@ -27,7 +30,7 @@ let built: (Pick<Sources, 'chats' | 'contacts'> & ReturnType<typeof conversation
 
 /** Also those behind the lock, for what is not shown. */
 export function everyConversation(state: Sources, now: number): Conversation[] {
-  const { chats } = state
+  const chats = listedChats(state.chats, state.messages)
   const contacts = withPhotos(state.contacts, state.prefs?.personPhotos)
   if (
     built?.chats === chats &&
@@ -67,12 +70,13 @@ export function isShutKey(state: Pick<AppState, 'chats' | 'lockedOpen'>, key: st
 /** The same object as in the inbox list, and the same one again until something in it changes. */
 export function conversationByKey(state: Sources, key: string, now: number): Conversation | null {
   if (isShutKey({ chats: state.chats, lockedOpen: !!state.lockedOpen }, key)) return null
-  const { groups, byKey } = chatList(state.chats)
+  const chats = listedChats(state.chats, state.messages)
+  const { groups, byKey } = chatList(chats)
   const contacts = withPhotos(state.contacts, state.prefs?.personPhotos)
   const at = byKey.get(key)
   if (at !== undefined) return buildCached(groups[at]!, contacts, now).conversation
   // A single account of a merged conversation can also be opened on its own.
-  const single = key.startsWith('chat:') ? state.chats[key.slice(5)] : undefined
+  const single = key.startsWith('chat:') ? chats[key.slice(5)] : undefined
   return single && !isStatusChat(single) ? buildCached([single], contacts, now).conversation : null
 }
 
@@ -89,10 +93,9 @@ export function selectedConversations(
 export function sentLast(state: Pick<AppState, 'chats' | 'messages'>): SentLast {
   const out: Record<string, number> = {}
   for (const id in state.messages) {
-    // An answer in a thread is not part of the timeline.
-    const last = state.messages[id]?.findLast((m) => !m.thread_root && !m.deleted)
-    if (!last?.sender.is_me || last.status === 'failed') continue
-    if (last.timestamp > (state.chats[id]?.last_message?.timestamp ?? 0)) out[id] = last.timestamp
+    const last = ownNewest(state.messages[id])
+    if (last && last.timestamp > (state.chats[id]?.last_message?.timestamp ?? 0))
+      out[id] = last.timestamp
   }
   return out
 }

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { listedChats } from '@/lib/listed'
 import { filterConversations, type Conversation, type InboxTab, type SentLast } from '@/lib/merge'
 import { keepSame } from '@/lib/same'
 import { useStore } from '@/store'
@@ -7,7 +8,7 @@ import { allConversations, conversationByKey, inboxFilter, sentLast } from '@/st
 import { useNow } from './useNow'
 
 export function useAllConversations(): Conversation[] {
-  const chats = useStore((s) => s.chats)
+  const chats = useStore((s) => listedChats(s.chats, s.messages))
   const contacts = useStore((s) => s.contacts)
   const personPhotos = useStore((s) => s.prefs.personPhotos)
   const lockedOpen = useStore((s) => s.lockedOpen)
