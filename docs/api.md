@@ -224,7 +224,7 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 
 ### Chats
 
-`GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `limit` (default 200, at most 1000) and `cursor`. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
+`GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `account_id`, `label_id`, `limit` (default 200, at most 1000) and `cursor`. All filters apply before paging. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
 
 `Chat.kind` is `dm`, `group` or `status`. A `status` chat holds the status updates (stories) of everyone on an account, one message per update; show it apart from the conversations. `POST /v1/chats/{id}/read` with `receipt: false` looks at them without telling the people who posted them.
 

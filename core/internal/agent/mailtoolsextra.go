@@ -254,15 +254,11 @@ var mailToolsExtra = []tool{
 		"What waits to go out or has a time: mail in the outbox (state review when it was prepared with prepare_mail and waits for a yes, waiting, failed, or unsure when it may have been sent), with its text and rev, snoozed mail, and sent mail that waits for an answer (state due when the time passed).",
 		object(nil, nil), hints(true, false),
 		func(ctx context.Context, c *client, _ extraInput) (any, error) {
-			out := map[string]any{}
-			for name, path := range map[string]string{"outbox": "/mail/outbox", "snoozed": "/mail/snoozed", "waiting_for_answer": "/mail/followups"} {
-				got, err := c.call(ctx, "GET", path, nil)
-				if err != nil {
-					return nil, err
-				}
-				out[name] = got
+			var outbox, snoozed, followups any
+			if err := c.readAll(ctx, read{"/mail/outbox", &outbox}, read{"/mail/snoozed", &snoozed}, read{"/mail/followups", &followups}); err != nil {
+				return nil, err
 			}
-			return out, nil
+			return map[string]any{"outbox": outbox, "snoozed": snoozed, "waiting_for_answer": followups}, nil
 		}),
 	extraTool("change_planned_mail", "Change planned mail",
 		"Gives a mail in the outbox another time, sends it now, or cancels it. A mail from prepare_mail you only send or plan when the user said so. Cancelling keeps the text with the drafts. A new time and sending now can need the yes of the user, just like send_mail.",
@@ -317,12 +313,11 @@ var mailToolsExtra = []tool{
 		"The rules for new mail, in the order in which they work, and a log of the last things they did.",
 		object(nil, nil), hints(true, false),
 		func(ctx context.Context, c *client, _ extraInput) (any, error) {
-			rules, err := c.call(ctx, "GET", "/mail/rules", nil)
-			if err != nil {
+			var rules, log any
+			if err := c.readAll(ctx, read{"/mail/rules", &rules}, read{"/mail/rules/log", &log}); err != nil {
 				return nil, err
 			}
-			log, err := c.call(ctx, "GET", "/mail/rules/log", nil)
-			return map[string]any{"rules": rules, "log": log}, err
+			return map[string]any{"rules": rules, "log": log}, nil
 		}),
 	extraTool("try_mail_rule", "Try a mail rule",
 		"Says which mail in the inbox a rule would hit, without changing anything. Do this before save_mail_rule.",
@@ -362,15 +357,17 @@ var mailToolsExtra = []tool{
 		"The templates, and with mailbox_id the signature of that mailbox. Mail that you write, send or schedule gets the signature by itself. A picture in it, such as a logo, is a line \"[image: name]\" in the text.",
 		object(nil, props{"mailbox_id": typed("string", mailboxHelp)}), hints(true, false),
 		func(ctx context.Context, c *client, in extraInput) (any, error) {
-			list, err := c.call(ctx, "GET", "/mail/templates", nil)
-			if err != nil {
+			var list, signature any
+			parts := []read{{"/mail/templates", &list}}
+			if in.MailboxID != "" {
+				parts = append(parts, read{path("/mail/mailboxes/%s/signature", in.MailboxID), &signature})
+			}
+			if err := c.readAll(ctx, parts...); err != nil {
 				return nil, err
 			}
 			out := map[string]any{"templates": list}
 			if in.MailboxID != "" {
-				if out["signature"], err = c.call(ctx, "GET", "/mail/mailboxes/"+url.PathEscape(in.MailboxID)+"/signature", nil); err != nil {
-					return nil, err
-				}
+				out["signature"] = signature
 			}
 			return out, nil
 		}),

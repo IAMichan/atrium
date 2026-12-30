@@ -245,8 +245,6 @@ var accountTools = []tool{
 
 // --- reading -----------------------------------------------------------------
 
-const scanPages = 25 // of 200 chats, when a filter is not one of the API
-
 var readTools = []tool{
 	{
 		group: "Reading", name: "list_chats", title: "List chats", level: LevelRead, reads: true,
@@ -315,17 +313,20 @@ var readTools = []tool{
 		},
 		run: func(ctx context.Context, c *client, a args) (any, error) {
 			route := path("/messages/%s", a.str("message_id"))
-			out, err := c.call(ctx, "GET", route, nil)
-			msg, ok := out.(map[string]any)
-			if err != nil || !ok {
-				return out, err
-			}
-			for _, part := range []string{"thread", "edits", "reads"} {
-				if a.flag(part) {
-					if msg[part], err = c.call(ctx, "GET", route+"/"+part, nil); err != nil {
-						return nil, err
-					}
+			var msg map[string]any
+			parts := []read{{route, &msg}}
+			extra := map[string]*any{}
+			for _, name := range []string{"thread", "edits", "reads"} {
+				if a.flag(name) {
+					extra[name] = new(any)
+					parts = append(parts, read{route + "/" + name, extra[name]})
 				}
+			}
+			if err := c.readAll(ctx, parts...); err != nil || msg == nil {
+				return nil, err
+			}
+			for name, value := range extra {
+				msg[name] = *value
 			}
 			return msg, nil
 		},
@@ -461,18 +462,21 @@ func writingStyle(ctx context.Context, c *client, a args) (any, error) {
 
 func listChats(ctx context.Context, c *client, a args) (any, error) {
 	limit := min(max(a.num("limit", 30), 1), 200)
+	account, label := a.str("account_id"), a.str("label_id")
 	page := func(limit int, cursor string) (map[string]any, error) {
-		out, err := c.call(ctx, "GET", query("/chats", "filter", a.str("filter"), "network", a.str("network"), "limit", fmt.Sprint(limit), "cursor", cursor), nil)
+		out, err := c.call(ctx, "GET", query("/chats", "filter", a.str("filter"), "network", a.str("network"),
+			"account_id", account, "label_id", label, "limit", fmt.Sprint(limit), "cursor", cursor), nil)
 		found, _ := out.(map[string]any)
 		return found, err
 	}
-	account, label := a.str("account_id"), a.str("label_id")
 	if account == "" && label == "" {
 		return page(limit, a.str("cursor"))
 	}
 	found, cursor := []any{}, ""
-	for range scanPages {
-		out, err := page(200, cursor)
+	// One extra match tells us whether there are more. Only older cores need another page.
+	size := limit + 1
+	for left := 5000; left > 0; {
+		out, err := page(size, cursor)
 		if err != nil {
 			return nil, err
 		}
@@ -491,6 +495,8 @@ func listChats(ctx context.Context, c *client, a args) (any, error) {
 		if cursor = asString(out["next_cursor"]); cursor == "" {
 			break
 		}
+		left -= size
+		size = min(200, left)
 	}
 	return map[string]any{"chats": found, "more": cursor != ""}, nil
 }
@@ -503,17 +509,21 @@ func unreadMessages(ctx context.Context, c *client, a args) (any, error) {
 	}
 	page, _ := out.(map[string]any)
 	chats, _ := page["chats"].([]any)
-	for _, v := range chats {
+	pages := make([]struct{ Messages []any }, len(chats))
+	parts := make([]read, len(chats))
+	for i, v := range chats {
 		chat, _ := v.(map[string]any)
 		n, _ := chat["unread_count"].(json.Number)
 		unread, _ := n.Int64()
-		got, err := c.call(ctx, "GET", query("/messages", "chat_ids", asString(chat["id"]), "limit", fmt.Sprint(min(max(unread, 1), int64(each)))), nil)
-		if err != nil {
-			return nil, err
-		}
-		if m, ok := got.(map[string]any); ok {
-			chat["messages"] = m["messages"]
-		}
+		limit := min(max(unread, 1), int64(each))
+		parts[i] = read{query("/messages", "chat_ids", asString(chat["id"]), "limit", fmt.Sprint(limit)), &pages[i]}
+	}
+	if err := c.readAll(ctx, parts...); err != nil {
+		return nil, err
+	}
+	for i, v := range chats {
+		chat, _ := v.(map[string]any)
+		chat["messages"] = pages[i].Messages
 		delete(chat, "last_message")
 		delete(chat, "last_reaction")
 	}

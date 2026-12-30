@@ -646,11 +646,16 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 	if err != nil {
 		return err
 	}
+	return w.syncSelected(ctx, f, full, data)
+}
+
+func (w *worker) syncSelected(ctx context.Context, f Folder, full bool, data *imap.SelectData) error {
 	if data != nil && f.Role == RoleInbox {
 		w.inboxNext = data.UIDNext
 	}
 	// The folder may have changed since the caller read it.
-	if f, err = w.s.db.folder(ctx, f.ID); err != nil {
+	f, err := w.s.db.folder(ctx, f.ID)
+	if err != nil {
 		return err
 	}
 	first := false
@@ -1268,15 +1273,20 @@ func (w *worker) fetchUIDs(ctx context.Context, f Folder, uids []imap.UID, limit
 	}
 	slices.Sort(uids)
 	uids = uids[max(0, len(uids)-limit):]
+	_, n, err := w.storeUIDs(ctx, f, uids)
+	return n, err
+}
+
+func (w *worker) storeUIDs(ctx context.Context, f Folder, uids []imap.UID) ([]Message, int, error) {
 	list, err := w.fetch(ctx, f, imap.UIDSetNum(uids...))
 	if err != nil {
-		return 0, err
+		return nil, 0, err
 	}
 	added, err := w.s.db.putMessages(ctx, list)
 	if err == nil && len(added) > 0 {
 		w.s.publishChanged(w.box.ID, f.ID)
 	}
-	return len(added), err
+	return list, len(added), err
 }
 
 // search lets the server look, also in mail that is not on this computer. What it finds is stored,
@@ -1285,26 +1295,43 @@ func (w *worker) search(ctx context.Context, f Folder, search Search, limit int)
 	if f.ID == "" {
 		return nil, ErrOffline // it never connected
 	}
-	if _, ok := w.synced[f.ID]; !ok {
+	// A folder that has never been opened can be searched before its first sync.
+	// With no matches there is no need to download its newest 500 headers.
+	_, synced := w.synced[f.ID]
+	searchFirst := !synced && f.uidValidity == 0 && f.Role != RoleInbox && w.selected != f.path
+	if !synced && !searchFirst {
 		if err := w.syncFolder(ctx, f, true); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := w.open(f); err != nil {
-		return nil, err
-	}
-	f, err := w.s.db.folder(ctx, f.ID)
+	data, err := w.open(f)
 	if err != nil {
 		return nil, err
+	}
+	if data != nil && data.NumMessages == 0 {
+		return nil, nil
 	}
 	found, err := w.c.UIDSearch(search.criteria(w.box.Email), nil).Wait()
 	if err != nil {
 		return nil, err
 	}
 	uids := found.AllUIDs()
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	if searchFirst {
+		if err := w.syncSelected(ctx, f, true, data); err != nil {
+			return nil, err
+		}
+	}
+	f, err = w.s.db.folder(ctx, f.ID)
+	if err != nil {
+		return nil, err
+	}
 	slices.Sort(uids)
 	uids = uids[max(0, len(uids)-limit):]
-	if _, err = w.fetchUIDs(ctx, f, slices.Clone(uids), limit); err != nil {
+	hits, err := w.searchHits(ctx, f, uids)
+	if err != nil {
 		return nil, err
 	}
 	// The first lines of the newest ones show in the list.
@@ -1312,8 +1339,8 @@ func (w *worker) search(ctx context.Context, f Folder, search Search, limit int)
 	var need []Message
 	size := int64(0)
 	for _, uid := range slices.Backward(uids) {
-		m, err := scanMessage(w.s.db.r.QueryRowContext(ctx, `SELECT `+messageCols+` FROM messages x WHERE x.folder_id = ? AND x.uid = ?`, f.ID, uint32(uid)))
-		if err != nil {
+		m, ok := hits[uid]
+		if !ok {
 			continue
 		}
 		ids = append(ids, m.ID)
@@ -1327,6 +1354,37 @@ func (w *worker) search(ctx context.Context, f Folder, search Search, limit int)
 		_, err = w.fetchBodies(ctx, f, need)
 	}
 	return ids, err
+}
+
+// searchHits looks up just the matches, fetching any missing headers from the server.
+func (w *worker) searchHits(ctx context.Context, f Folder, uids []imap.UID) (map[imap.UID]Message, error) {
+	rows, err := w.s.db.r.QueryContext(ctx, `SELECT id, uid, size, has_body, snippet FROM messages
+		WHERE folder_id = ? AND uid IN (SELECT value FROM json_each(?))`, f.ID, asJSON(uids))
+	if err != nil {
+		return nil, err
+	}
+	hits := make(map[imap.UID]Message, len(uids))
+	for rows.Next() {
+		var m Message
+		if err = rows.Scan(&m.ID, &m.uid, &m.size, &m.hasBody, &m.Snippet); err != nil {
+			break
+		}
+		hits[imap.UID(m.uid)] = m
+	}
+	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	missing := slices.DeleteFunc(slices.Clone(uids), func(uid imap.UID) bool { _, ok := hits[uid]; return ok })
+	if len(missing) > 0 {
+		list, _, err := w.storeUIDs(ctx, f, missing)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range list {
+			hits[imap.UID(m.uid)] = m
+		}
+	}
+	return hits, nil
 }
 
 func (w *worker) setFlags(ctx context.Context, f Folder, list []Message, flag imap.Flag, on bool) error {

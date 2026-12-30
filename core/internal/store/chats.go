@@ -214,10 +214,12 @@ func (s *Store) queryChats(ctx context.Context, db *sql.DB, q string, args ...an
 }
 
 type ChatFilter struct {
-	Filter  string // inbox, unread, later, archived, all
-	Network string
-	Limit   int
-	Cursor  string
+	Filter    string // inbox, unread, later, archived, all
+	Network   string
+	AccountID string
+	LabelID   string
+	Limit     int
+	Cursor    string
 }
 
 // ListChats returns visible chats, pinned first, then by activity.
@@ -255,6 +257,14 @@ func (s *Store) ListChats(ctx context.Context, f ChatFilter) ([]*model.Chat, str
 	if f.Network != "" {
 		where = append(where, "c.network = ?")
 		args = append(args, f.Network)
+	}
+	if f.AccountID != "" {
+		where = append(where, "c.account_id = ?")
+		args = append(args, f.AccountID)
+	}
+	if f.LabelID != "" {
+		where = append(where, "c.id IN (SELECT chat_id FROM chat_labels WHERE label_id = ?)")
+		args = append(args, f.LabelID)
 	}
 	offset := 0
 	if after, ok := parseChatCursor(f.Cursor); ok {

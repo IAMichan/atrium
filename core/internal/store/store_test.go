@@ -48,6 +48,29 @@ func add(t *testing.T, s *Store, n NewMessage) *model.Message {
 	return must[*model.Message](t)(s.InsertMessage(context.Background(), n))
 }
 
+func TestChatFiltersApplyBeforePaging(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	must[*model.Label](t)(s.SaveLabel(ctx, model.Label{ID: "work", Name: "Work"}))
+	for _, id := range []string{"a", "b", "c", "d"} {
+		network := "whatsapp"
+		if id == "d" {
+			network = "telegram"
+		}
+		chat := dm(t, s, network, id, id)
+		if id != "c" {
+			must[*model.Chat](t)(s.SetChatLabels(ctx, chat.ID, []string{"work"}))
+		}
+	}
+	f := ChatFilter{AccountID: "a-whatsapp", LabelID: "work", Limit: 1}
+	for _, id := range []string{"cb", "ca"} {
+		got, next, err := s.ListChats(ctx, f)
+		if err != nil || len(got) != 1 || got[0].ID != id || (next == "") != (id == "ca") {
+			t.Fatalf("want %s, got %+v, cursor %q, err %v", id, got, next, err)
+		}
+		f.Cursor = next
+	}
+}
+
 func TestPagingNeverSkipsEqualTimestamps(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")
