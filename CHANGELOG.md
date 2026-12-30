@@ -485,6 +485,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
 - On an iPhone, an iPad and in Firefox, the notification of a mail that you read on another screen now also goes away while Atrium is closed, together with the next notification that comes in. That already worked for chats ([docs/web.md](docs/web.md#notifications)).
 - Notifications in the browser and on a phone no longer stop for good when the browser loses its address for them, or when you go to another Atrium, such as the Cloud. They turn on again when you open Atrium, with what you chose before ([docs/web.md](docs/web.md#notifications)).
 - Moving a mailbox such as Gmail to the Cloud no longer fails with "The mail server does not answer (outgoing mail)" when the server there cannot use port 465: Atrium then sends over port 587 of the same mail server, also encrypted. The reason why a mailbox did not move is now wholly in your language.

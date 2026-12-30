@@ -590,6 +590,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
 
+  // Both the large preview and the strip already load the video metadata.
+  const videoSize = (target: EventTarget): void => {
+    if (!(target instanceof HTMLVideoElement)) return
+    const { src, videoWidth: width, videoHeight: height } = target
+    if (!width || !height) return
+    setFiles((current) => {
+      const item = current.find((f) => f.preview === src)
+      if (!item || item.size) return current
+      return current.map((f) => (f === item ? { ...f, size: { width, height } } : f))
+    })
+  }
+
   // The pictures of files that were not sent stay in memory until they are let go.
   const waiting = useRef(files)
   useEffect(() => {
@@ -1021,7 +1033,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   )
 
   return (
-    <div className="composer-wrap" ref={root}>
+    <div className="composer-wrap" ref={root} onLoadedMetadataCapture={(e) => videoSize(e.target)}>
       {dragging && <div className="drop-hint">Drop to send via {via}</div>}
       {active &&
         stage &&

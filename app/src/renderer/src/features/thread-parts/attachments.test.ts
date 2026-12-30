@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Attachment, LinkPreview, Message } from '@/api/types'
 import { MediaTile } from '../MediaTile'
-import { albumCell, AttachmentList, LinkCard } from './Attachments'
+import { albumCell, AttachmentList, LinkCard, singleSize } from './Attachments'
 import { sendFrame } from './VideoPoster'
 
 const setPoster = vi.fn(async () => undefined)
@@ -111,6 +111,21 @@ describe('a file card', () => {
 })
 
 describe('pictures', () => {
+  it('uses the shape of the loaded frame when the network omitted or swapped the dimensions', () => {
+    const portrait = { width: 247.5, aspectRatio: '0.5625' }
+    const video = attachment({ kind: 'video' })
+    expect(singleSize(video, 9 / 16)).toEqual(portrait)
+    expect(singleSize({ ...video, width: 1920, height: 1080 }, 9 / 16)).toEqual(portrait)
+    expect(singleSize(video, 16 / 9).width).toBe(420)
+    expect(singleSize(video, 1)).toEqual({ width: 420, aspectRatio: '1' })
+  })
+
+  it('keeps the reserved size for a rounded thumbnail and caps very tall photos', () => {
+    const photo = attachment({ kind: 'image', width: 1080, height: 1920 })
+    expect(singleSize(photo, 256 / 455)).toEqual(singleSize(photo))
+    expect(singleSize({ ...photo, width: 200, height: 2000 }).width).toBe(44)
+  })
+
   it('shows a tile for one that is gone', () => {
     const html = show(away({ kind: 'image', state: 'gone', retry_ref: undefined }))
     expect(html).toContain('media-gone')
