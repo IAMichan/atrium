@@ -353,7 +353,7 @@ func run(o options) error {
 	var backend api.Backend
 	var moveOut *move.Sender
 	var moveIn *move.Receiver
-	source := &webaccess.Client{Log: log, Engine: syncer}
+	source := &webaccess.Client{Log: log, Engine: syncer, Kept: func() { hub.Publish("web.limit", map[string]string{}) }}
 	others := webaccess.NewBeside(source)
 	if o.demo {
 		if backend, err = demo.New(ctx, st, md); err != nil {

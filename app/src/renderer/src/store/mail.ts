@@ -82,6 +82,8 @@ export interface MailState {
   /** The mailboxes were read at least once. Before that nothing may be concluded from an empty list. */
   loaded: boolean
   boxes: readonly Mailbox[]
+  /** Web mailboxes that were left out of the app. Their pages keep going, with their sign-in. */
+  hiddenWeb: readonly Mailbox[]
   folders: Record<string, MailFolder[]>
   /** Every message in some list. Rows read their own, so a change renders one row. */
   messages: Record<string, MailMessage>
@@ -248,6 +250,7 @@ export function initialMail(): MailState {
   return {
     loaded: false,
     boxes: [],
+    hiddenWeb: [],
     folders: {},
     messages: {},
     lists: {},
@@ -1147,18 +1150,28 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     async loadMail() {
       if (get().soloKey || !mailHere()) return
       let boxes: Mailbox[]
+      let hiddenWeb: Mailbox[]
+      let hidden: Set<string>
       try {
-        boxes = await getClient().mail.mailboxes()
+        const api = getClient().mail
+        const all = isWebVersion ? await api.mailboxes() : await api.allMailboxes()
+        boxes = all.filter((b) => !b.hidden)
+        hidden = new Set(all.filter((b) => b.hidden).map((b) => b.id))
+        hiddenWeb = all.filter((b) => b.hidden && b.kind === 'web')
       } catch {
         return // A core without mail; the chats work as always.
       }
       // Reconnecting can skip mail.removed and go straight to the cloud copy.
       const old = mail().view
       const kinds = new Map(boxes.map((b) => [b.id, b.kind]))
+      const pages = mail().web
       for (const b of mail().boxes) {
-        if (kinds.has(b.id) && kinds.get(b.id) !== b.kind) dropBox(b.id)
+        if (kinds.has(b.id) ? kinds.get(b.id) !== b.kind : hidden.has(b.id)) dropBox(b.id)
       }
-      patch({ boxes: sortBoxes(boxes.map(counted)), loaded: true })
+      const web = { ...mail().web }
+      for (const b of hiddenWeb) if (pages[b.id]) web[b.id] = pages[b.id]!
+      // How a page is comes only when it changes, so that stays for when its mailbox is back.
+      patch({ boxes: sortBoxes(boxes.map(counted)), hiddenWeb, web, loaded: true })
       moreChanged()
       clearNotices()
       const { view, folders } = mail()
@@ -1782,7 +1795,15 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     mailWebState(state) {
       patch((m) => ({ web: { ...m.web, [state.id]: state } }))
       const box = mail().boxes.find((b) => b.id === state.id)
-      if (!box || state.unread === null || !leads(get())) return
+      if (state.unread === null || !leads(get())) return
+      if (!box) {
+        // It does not show here, but a phone or browser may have it.
+        if (mail().hiddenWeb.some((b) => b.id === state.id))
+          getClient()
+            .mail.setUnread(state.id, state.unread)
+            .catch(() => undefined)
+        return
+      }
       // The page also counts what is snoozed here, so its numbers are compared with each other.
       const had = toldUnread(box)
       const said = box.page_unread ?? had

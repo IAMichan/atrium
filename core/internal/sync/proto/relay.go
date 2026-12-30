@@ -13,7 +13,13 @@ const RelayVisitorHeader = "X-Atrium-Visitor"
 // RelayVisitor is that message. Only the server can say this: a browser could give another name.
 type RelayVisitor struct {
 	Session string `json:"session"` // its sign-in, the id of the device
+	// Kind is where that sign-in is: RelayComputer for the app, or something else. An older server
+	// does not say it.
+	Kind string `json:"kind,omitempty"`
 }
+
+// RelayComputer is the Kind of an app on a computer.
+const RelayComputer = "computer"
 
 // RelayLabelID is the record id the name is sealed under.
 const RelayLabelID = "relay-label"

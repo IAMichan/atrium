@@ -70,6 +70,18 @@ export interface FlowStream {
 export const FILLS_IN =
   'What is also elsewhere shows once. Chats and older messages that are only here are added.'
 
+/** What a computer or the Cloud gives to no phone or browser. It only says how much. */
+export function keptText(count: number | undefined, cloud: boolean): string | undefined {
+  if (!count) return undefined
+  if (cloud)
+    return count === 1
+      ? '1 stays off all phones and browsers. You chose that in Atrium on a computer.'
+      : `${count} stay off all phones and browsers. You chose that in Atrium on a computer.`
+  return count === 1
+    ? '1 stays on that computer. You chose that there.'
+    : `${count} stay on that computer. You chose that there.`
+}
+
 export interface FlowPlace {
   id: string
   name: string

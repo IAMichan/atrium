@@ -316,10 +316,10 @@ func writeForm(form *multipart.Writer, fields map[string]string, meta store.Medi
 
 // agentTarget is where a call of an agent goes: this computer, or the Atrium whose chats are on the
 // screen.
-func (s *Server) agentTarget(api http.Handler, call agentCall, body []byte) http.Handler {
+func (s *Server) agentTarget(api *http.ServeMux, call agentCall, body []byte) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.following() || !opensThere(call.pattern) && !s.calendarOpensThere(r.Context(), call.pattern, r.URL.Path) {
-			api.ServeHTTP(w, r)
+			s.shownHere(api).ServeHTTP(w, r)
 			return
 		}
 		r, stop, err := s.toThere(r, call, body)

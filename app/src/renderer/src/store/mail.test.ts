@@ -66,6 +66,7 @@ const list = async (q: MailQuery) => {
 }
 const api = {
   mailboxes: vi.fn(async () => [box('b1')]),
+  allMailboxes: vi.fn((): Promise<Mailbox[]> => api.mailboxes()),
   folders: vi.fn(async () => folders),
   list: vi.fn((query: MailQuery, _signal?: AbortSignal) => list(query)),
   refresh: vi.fn(async () => undefined),
@@ -566,6 +567,31 @@ describe('mail events', () => {
       expect(get().mail.lists[key]).toBeUndefined()
     },
   )
+})
+
+describe('mailboxes that were left out', () => {
+  it('are nowhere, but the page of a web mailbox stays', async () => {
+    const web = box('w1', { kind: 'web', state: 'web' })
+    event('mail.mailbox', web)
+    get().openMail({ mailbox: 'w1', folder: '' })
+    const out = [
+      { ...web, hidden: true },
+      { ...box('b2'), hidden: true },
+    ]
+    api.allMailboxes.mockResolvedValueOnce([box('b1'), ...out])
+    await get().loadMail()
+    expect(get().mail.boxes.map((b) => b.id)).toEqual(['b1'])
+    expect(get().mail.hiddenWeb.map((b) => b.id)).toEqual(['w1'])
+    expect(get().mail.view.mailbox).toBeNull()
+    get().mailWebState({ id: 'w1', status: 'ready', unread: 3 })
+    expect(api.setUnread).toHaveBeenLastCalledWith('w1', 3) // for a phone
+
+    api.allMailboxes.mockResolvedValueOnce([box('b1'), web])
+    await get().loadMail()
+    expect(get().mail.boxes.map((b) => b.id)).toContain('w1')
+    expect(get().mail.hiddenWeb).toEqual([])
+    expect(get().mail.web.w1?.status).toBe('ready')
+  })
 })
 
 describe('web mailboxes', () => {

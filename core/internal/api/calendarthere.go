@@ -49,7 +49,10 @@ func (s *Server) calendarsHere(ctx context.Context) bool {
 		return false
 	}
 	list, err := s.Calendar.Accounts(ctx)
-	kept := s.keptHere()
+	if err != nil {
+		return false
+	}
+	kept, err := s.ownKept(ctx)
 	return err == nil && slices.ContainsFunc(list, func(a calendar.Account) bool { return !slices.Contains(kept, a.ID) })
 }
 

@@ -29,6 +29,7 @@ type line struct {
 func (l *line) On() bool                                            { return l.on.Load() }
 func (l *line) Sources(context.Context) ([]webaccess.Source, error) { return nil, nil }
 func (l *line) Reach(context.Context) error                         { return nil }
+func (l *line) Agree(context.Context) error                         { return nil }
 func (l *line) Listen(context.Context, uint64, func(webaccess.Event) error) error {
 	return webaccess.ErrOffline
 }

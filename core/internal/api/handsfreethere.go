@@ -83,6 +83,9 @@ func (c *shownChats) ownChat(ctx context.Context, id string) (*model.Chat, error
 		return nil, nil
 	}
 	chat, err := c.s.Store.GetChat(ctx, id)
+	if err == nil && c.s.appHidden()[chat.AccountID] {
+		err = store.ErrNotFound
+	}
 	if !c.s.following() {
 		return chat, err
 	}
@@ -106,6 +109,9 @@ func (c *shownChats) ownMessage(ctx context.Context, id string) (*model.Message,
 	}
 	m, err := c.s.Store.GetMessage(ctx, id)
 	if !c.s.following() {
+		if err == nil {
+			_, err = c.ownChat(ctx, m.ChatID)
+		}
 		return m, err
 	}
 	if errors.Is(err, store.ErrNotFound) {
@@ -121,8 +127,10 @@ func (c *shownChats) ownMessage(ctx context.Context, id string) (*model.Message,
 }
 
 func (c *shownChats) ListChats(ctx context.Context, f store.ChatFilter) ([]*model.Chat, string, error) {
+	hidden := c.s.appHidden()
 	if !c.s.following() {
-		return c.s.Store.ListChats(ctx, f)
+		list, next, err := c.s.Store.ListChats(ctx, f)
+		return slices.DeleteFunc(list, func(chat *model.Chat) bool { return hidden[chat.AccountID] }), next, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, thereWait)
 	defer cancel()
@@ -158,7 +166,7 @@ func (c *shownChats) ListChats(ctx context.Context, f store.ChatFilter) ([]*mode
 			return nil, "", err
 		}
 		for _, chat := range page {
-			if !there[chat.AccountID] {
+			if !there[chat.AccountID] && !hidden[chat.AccountID] {
 				out = append(out, chat)
 			}
 		}
@@ -220,7 +228,15 @@ func (c *shownChats) ListScheduled(ctx context.Context) ([]*model.Scheduled, err
 // chat that only this one has.
 func ofBoth[T any](ctx context.Context, c *shownChats, path string, own func(context.Context) ([]*T, error), of func(*T) (id, chat string, at int64)) ([]*T, error) {
 	if !c.s.following() {
-		return own(ctx)
+		list, err := own(ctx)
+		if len(c.s.appHidden()) == 0 {
+			return list, err
+		}
+		return slices.DeleteFunc(list, func(v *T) bool {
+			_, chatID, _ := of(v)
+			_, err := c.ownChat(ctx, chatID)
+			return chatID != "" && err != nil
+		}), err
 	}
 	out, err := fromThere[[]*T](ctx, c.s, path)
 	if err != nil || !c.here() {

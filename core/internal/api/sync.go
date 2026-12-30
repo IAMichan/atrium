@@ -68,6 +68,9 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/sync/sources", s.syncSources)
 	route("PUT /v1/sync/source", s.syncSetSource)
 	route("PUT /v1/sync/beside", s.syncSetBeside)
+	route("GET /v1/sync/shown", s.syncShown)
+	route("PUT /v1/sync/shown", s.syncSetShown)
+	route("PUT /v1/sync/kept", s.syncSetKept)
 }
 
 // syncErr turns what went wrong into something the app can show.
@@ -581,6 +584,7 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		if err := s.Sync.SetWebMail(*in.WebMail); err != nil {
 			return nil, err
 		}
+		s.limits.agreed.Store(nil) // the connection that is there may be from before
 		if !*in.WebMail {
 			if err := s.forgetPush(r.Context(), true); err != nil {
 				return nil, err

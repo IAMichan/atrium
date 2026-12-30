@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/sync/proto"
 )
 
 // What a session may do depends on where it is. The key and the token of a browser are in its storage,
@@ -55,6 +57,14 @@ func (k sessionKind) may(pattern string) error {
 		return &apiErr{403, "sign_in_again", "Sign out and sign in again to turn on the Cloud"}
 	}
 	return &apiErr{403, "only_on_computer", "This is only possible in the Atrium app on a computer"}
+}
+
+// visitor is how a computer hears where somebody that connects to it is (proto.RelayVisitor).
+func (k sessionKind) visitor() string {
+	if k == onComputer {
+		return proto.RelayComputer
+	}
+	return string(k)
 }
 
 // kindOf says where a request comes from. A page cannot leave these headers out, and the app does
