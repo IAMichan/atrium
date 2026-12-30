@@ -7,7 +7,7 @@ export interface PendingFile {
   file: File
   /** A photo or video to show, as a blob address. */
   preview: string | null
-  /** The size of a photo, read while it waits, so the message has its shape at once. */
+  /** The size of a photo or video, read while it waits, so the message has its shape at once. */
   size?: { width: number; height: number }
   caption: string
   /** The other person can open it once. */

@@ -1,6 +1,6 @@
 import { Film, Image as ImageIcon, ImageOff, MapPin, Play, Sticker } from 'lucide-react'
 import { displayName } from '@/lib/files'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Attachment, GeoLocation, LinkPreview, Message } from '@/api/types'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
@@ -25,13 +25,19 @@ import { VoicePlayer } from './VoicePlayer'
 const MAX_W = 420
 const MAX_H = 440
 
-/** Reserves the final size up front, so loading media never moves the timeline. */
-function singleSize(a: Attachment): CSSProperties {
+// A row can leave the screen and come back. Keep the shape we learned on the first load.
+const ratios = new WeakMap<Attachment, number>()
+
+/** Reserve the size the network gave us until the picture or video shows its actual shape. */
+export function singleSize(a: Attachment, ratio?: number) {
   if (a.round) return { width: ROUND, aspectRatio: '1' }
+  // A thumbnail can differ by a rounding pixel. Keep the reserved size in that case.
+  if (ratio && (!a.width || !a.height || Math.abs(ratio / (a.width / a.height) - 1) > 0.01)) {
+    return { width: Math.min(MAX_W, MAX_H * ratio), aspectRatio: String(ratio) }
+  }
   if (!a.width || !a.height) return { width: 280, aspectRatio: '4 / 3' }
-  const scale = Math.min(1, MAX_W / a.width, MAX_H / a.height)
   return {
-    width: Math.max(96, Math.round(a.width * scale)),
+    width: Math.min(MAX_W, MAX_H * (a.width / a.height), Math.max(96, a.width)),
     aspectRatio: `${a.width} / ${a.height}`,
   }
 }
@@ -105,20 +111,26 @@ function Waiting({ kind }: { kind: Attachment['kind'] }) {
 function Tile({
   attachment: a,
   message,
-  style,
   extra,
   width,
 }: {
   attachment: Attachment
   message: Message
-  style?: CSSProperties
   extra?: number
-  /** The width it is shown at; the viewer still opens the full size. */
-  width: number
+  /** Albums use a fixed grid. A single picture gets its own shape. */
+  width?: number
 }) {
   const { broken, gaveUp, failed, loadAgain } = useLoadAgain()
+  const [ratio, setRatio] = useState(() => ratios.get(a))
+  const measure = (w: number, h: number): void => {
+    if (width || !w || !h) return
+    ratios.set(a, w / h)
+    setRatio(w / h)
+  }
+  // Keep the same thumbnail URL when the measured shape replaces the estimate.
+  const requestWidth = width ?? singleSize(a).width
   // A GIF stays whole so it keeps moving; a video is not a picture.
-  const src = srcOf(a, a.kind === 'image' && a.mime !== 'image/gif' ? width : undefined)
+  const src = srcOf(a, a.kind === 'image' && a.mime !== 'image/gif' ? requestWidth : undefined)
   const video = a.kind === 'video'
   const loops = video && !!a.gif && !prefersStill()
   const gif = a.gif || a.mime === 'image/gif'
@@ -128,7 +140,13 @@ function Tile({
       type="button"
       className="media"
       data-attachment={a.id}
-      style={style}
+      style={width ? undefined : singleSize(a, ratio)}
+      onLoadCapture={({ target }) => {
+        if (target instanceof HTMLImageElement) measure(target.naturalWidth, target.naturalHeight)
+      }}
+      onLoadedMetadataCapture={({ target }) => {
+        if (target instanceof HTMLVideoElement) measure(target.videoWidth, target.videoHeight)
+      }}
       aria-label={gaveUp ? 'Try again' : `Open ${label}`}
       onClick={() => (gaveUp ? loadAgain() : openInViewer(message, a))}
     >
@@ -143,7 +161,7 @@ function Tile({
       ) : loops ? (
         <GifVideo src={src} onError={failed} />
       ) : video ? (
-        <VideoPoster attachment={a} width={width} onError={failed} />
+        <VideoPoster attachment={a} width={requestWidth} onError={failed} />
       ) : (
         <Photo id={a.id} src={src} onError={failed} />
       )}
@@ -184,14 +202,7 @@ function Grid({ items }: { items: Shot[] }) {
   const ask = useOpenOnArrival(items)
   if (items.length === 1) {
     const { attachment, message } = items[0] as Shot
-    return (
-      <Tile
-        attachment={attachment}
-        message={message}
-        style={singleSize(attachment)}
-        width={Number(singleSize(attachment).width) || MAX_W}
-      />
-    )
+    return <Tile key={attachment.url} attachment={attachment} message={message} />
   }
   const shown = items.slice(0, 6)
   return (
