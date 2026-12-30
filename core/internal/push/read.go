@@ -9,7 +9,7 @@ import (
 
 // takesReads says whether a browser can be told that a chat was read. Its page has to know about it.
 // Safari takes the permission away from a page that gets something and shows nothing, and Firefox stops
-// delivering after some of those, so there Atrium clears up when it opens.
+// delivering after some of those. They get recent reads with the next visible notification.
 func (d Device) takesReads() bool {
 	u, err := d.check()
 	return d.Reads && err == nil && !strings.HasSuffix(u.Hostname(), ".apple.com") && !strings.HasSuffix(u.Hostname(), ".mozilla.com")
@@ -20,35 +20,35 @@ func (d Device) takesReads() bool {
 func (s *Service) Read(chatID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.told[chatID] {
+	s.dropUnread(chatID)
+	if order := s.told[chatID]; order != 0 {
 		delete(s.told, chatID)
-		// Not right away: the notification itself may still be on its way.
-		time.AfterFunc(settle, func() { s.tellRead(chatID) })
+		s.cleared = append(s.cleared, order)
+		s.cleared = s.cleared[max(0, len(s.cleared)-64):]
+		s.queue(chatID).read = order
 	}
 }
 
-func (s *Service) tellRead(chatID string) {
-	if s.ctx.Err() != nil || !s.On() {
-		return
+// dropUnread drops pending messages but keeps calls that are still ringing. With mu held.
+func (s *Service) dropUnread(id string) {
+	if q := s.waiting[id]; q != nil {
+		q.list = slices.DeleteFunc(q.list, func(w *waiting) bool { return w.unread })
 	}
+}
+
+func (s *Service) tellRead(chatID string, order int64) {
 	ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 	defer cancel()
 	list, err := s.devices(ctx)
 	if err != nil || len(list) == 0 {
 		return
 	}
-	if chat, err := s.Store.GetChat(ctx, chatID); err == nil && chat.UnreadCount > 0 {
-		s.mu.Lock()
-		s.told[chatID] = true // something new came: that goes with the others once it is read
-		s.mu.Unlock()
-		return
-	}
 	s.toAll(ctx, list, func(d Device) []note {
 		if !d.takesReads() {
 			return nil
 		}
-		return []note{{Chat: chatID, Read: true}}
-	})
+		return []note{{Chat: chatID, Read: true, Batch: order}}
+	}).Wait()
 }
 
 // toldMail is a notification of mail that can still be on a screen.

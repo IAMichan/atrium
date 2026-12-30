@@ -115,7 +115,7 @@ func (p *phone) checkSignature(r *http.Request) {
 		Exp      int64
 	}
 	_ = json.Unmarshal(raw(p.t, parts[1]), &claims)
-	if claims.Aud != "https://fcm.googleapis.com" || claims.Exp < time.Now().Unix() || claims.Exp > time.Now().Add(24*time.Hour).Unix() {
+	if claims.Aud != "https://"+r.URL.Host || claims.Exp < time.Now().Unix() || claims.Exp > time.Now().Add(24*time.Hour).Unix() {
 		p.t.Errorf("claims %+v", claims)
 	}
 	s, err := readKey(b64.EncodeToString(p.key.Bytes())) // only for its curve
@@ -207,6 +207,16 @@ func start(t *testing.T) *world {
 	return w
 }
 
+// hold pauses the access check so a read, retraction or answer can win the race with delivery.
+func (w *world) hold() func() {
+	resume := make(chan struct{})
+	w.On = func() bool {
+		<-resume
+		return true
+	}
+	return func() { close(resume) }
+}
+
 func (w *world) says(text string) {
 	w.t.Helper()
 	w.n++
@@ -225,6 +235,7 @@ func (w *world) told(body string, before int) note {
 func (w *world) expect(want ...note) {
 	w.t.Helper()
 	time.Sleep(3 * settle) // what is wanted, and nothing more
+	synctest.Wait()        // synchronize with callbacks before the next change to the test data
 	got := w.phone.notes()
 	if len(got) != len(want) {
 		w.t.Fatalf("got %+v, want %+v", got, want)
@@ -278,6 +289,36 @@ func testAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
 	w.expect()
 }
 
+func TestChatPushWithoutDelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		w.add(w.phone.device("phone", true))
+		w.says("one")
+		w.says("two")
+		synctest.Wait() // finish all runnable work without advancing the clock
+		want := []note{w.told("Bob: one", 1), w.told("Bob: two", 0)}
+		if got := w.phone.notes(); !reflect.DeepEqual(got, want) {
+			t.Fatalf("before any timer fired got %+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestChatPushDuringRetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t)
+		w.add(w.phone.device("phone", true))
+		w.phone.answer(http.StatusServiceUnavailable)
+		w.says("one")
+		synctest.Wait() // the first send is waiting for Retry-After
+		w.says("two")
+		synctest.Wait()
+		if got := w.phone.notes(); len(got) != 0 {
+			t.Fatalf("a message overtook the retry: %+v", got)
+		}
+		w.expect(w.told("Bob: one", 1), w.told("Bob: two", 0))
+	})
+}
+
 func TestNotifications(t *testing.T) { synctest.Test(t, testNotifications) }
 
 func testNotifications(t *testing.T) {
@@ -298,17 +339,21 @@ func testNotifications(t *testing.T) {
 	w.expect(w.told("Bob: one", 2), w.told("Bob: two", 1), w.told("Bob: three", 0))
 
 	// What was read before the next one came does not come with it.
+	resume := w.hold()
 	w.says("read")
 	if _, err := w.Store.MarkChatRead(ctx, chat); err != nil {
 		t.Fatal(err)
 	}
 	w.says("not read")
+	resume()
 	w.expect(w.told("Bob: not read", 0))
 
+	resume = w.hold()
 	w.says("read at once")
 	if _, err := w.Store.MarkChatRead(ctx, chat); err != nil {
 		t.Fatal(err)
 	}
+	resume()
 	w.expect()
 
 	w.add(w.phone.device("phone", false))
@@ -449,6 +494,10 @@ func testCalls(t *testing.T) {
 		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
 	}
 	c := ring()
+	synctest.Wait()
+	if len(w.phone.notes()) != 1 {
+		t.Fatal("ringing waited for a timer")
+	}
 	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp", Loose: true})
 	c.Close(calls.NoAnswer)
 	n := store.NewMessage{ID: "call", ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true}
@@ -458,10 +507,12 @@ func testCalls(t *testing.T) {
 	}
 	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Missed call", Chat: w.bob.ID, Network: "whatsapp"})
 
+	resume := w.hold()
 	c = ring()
 	if err := c.Answer(ctx, "this-app"); err != nil {
 		t.Fatal(err)
 	}
+	resume()
 	w.expect()
 	c.Close(calls.Ended)
 }
@@ -609,10 +660,12 @@ func TestATakenBackMessageGivesNothing(t *testing.T) {
 func testATakenBackMessageGivesNothing(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	w.add(w.phone.device("phone", true))
+	resume := w.hold()
 	w.says("oops")
 	if _, err := w.Store.MarkMessageDeleted(ctx, "mb"); err != nil {
 		t.Fatal(err)
 	}
+	resume()
 	w.expect()
 }
 

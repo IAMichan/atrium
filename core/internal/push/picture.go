@@ -14,8 +14,8 @@ import (
 
 const (
 	maxPicture = 250 << 10
-	// leaveFor is how long a notification waits for its photo to be left on the server.
-	leaveFor = 10 * time.Second
+	// leaveFor is how long notifications of a chat wait for photos to reach the server.
+	leaveFor = 500 * time.Millisecond
 )
 
 // showsPictures says whether the browser of this address can have a photo in a notification. Safari and
@@ -42,7 +42,7 @@ func pictureID(m *model.Message) string {
 // the key: "name.key". Empty is no photo.
 func (s *Service) leave(ctx context.Context, m *model.Message) string {
 	id := pictureID(m)
-	if id == "" || s.Photo == nil || s.Leave == nil {
+	if id == "" || s.Photo == nil || s.Leave == nil || ctx.Err() != nil {
 		return ""
 	}
 	data, err := s.Photo(id)
@@ -56,8 +56,6 @@ func (s *Service) leave(ctx context.Context, m *model.Message) string {
 	if err != nil {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, leaveFor)
-	defer cancel()
 	name, err := s.Leave(ctx, sealed)
 	if err != nil || name == "" || len(name) > 100 {
 		s.Log.Debug().Err(err).Msg("A notification goes without its photo")

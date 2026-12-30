@@ -200,7 +200,7 @@ export async function testPush(): Promise<void> {
   if (sub) await getClient().testPush(sub.endpoint)
 }
 
-/** Atrium waits a few seconds before it sends a push message (core/internal/push/shown.go). */
+/** Tell Atrium right away so it can skip the push for this browser (core/internal/push/shown.go). */
 async function tellShown(ids: string[]): Promise<void> {
   const sub = await subscription()
   if (sub) await getClient().pushShown(sub.endpoint, ids)

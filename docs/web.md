@@ -308,14 +308,16 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
 - The Atrium you are connected to sends them, so that one has to be on. With an always-on Atrium or
   Atrium in the cloud your computers can be off.
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
-  that always notify do so here too. What you read elsewhere within a few seconds does not come.
+  that always notify do so here too. Atrium starts sending notifications of messages and calls right
+  away. Even if you read a message at once on another screen, a notification can already be on its way.
 - While you are busy in Atrium you see new messages and mail in Atrium itself, in the corner at the top, and not as a
   notification of the browser or phone as well. A mail has the photo or logo of its sender there, as in the list of mail. The corner of that picture
   shows where it came in: the logo of the network, with your own photo beside it when you have more accounts there, or the
   logo of the mailbox when you have more than one. A chat that is open shows nothing extra. The app on a computer does the same.
   You are busy in it while the mouse is on its window, or while you type in it. With the mouse on another screen, or after two minutes
-  without touching anything, you get the normal notification. The page tells your Atrium what it showed, so that one sends nothing to
-  this browser; that also works for Atrium in the cloud, once it has this version. A browser cannot see the mouse on its own tabs and
+  without touching anything, you get the normal notification. The page tells your Atrium what it showed so it can skip
+  a notification that has yet to go out. Safari has to show every notification it receives, so there you may
+  see one as well. A browser cannot see the mouse on its own tabs and
   address bar: there it counts as elsewhere, while the app knows its whole window.
 - Each message has its own notification, also when more come in one chat. In a group it starts with who wrote. The title also names
   the network, and the account when you have more on that network, such as “Sanne · WhatsApp · Work”. A phone or computer
@@ -328,10 +330,15 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
 - A push message takes no more than 4 KB, so the photo goes another way. Your Atrium makes it smaller, seals it with a new
   key and leaves it on the sync server; the key is only in the sealed push message. The server keeps it
   in memory for at most 12 hours, never on its disk, and cannot open it. View-once photos never go there,
-  and without **Show message text** none do. An older sync server does not have this: then there is no photo.
-- When you read a chat, here, in the app or on your phone, all its notifications go away within a few seconds, also
-  when Atrium is closed there. Safari and Firefox do not allow that while Atrium is closed: there they go away when
-  you open Atrium.
+  and without **Show message text** none do. If the upload or download takes more than half a second,
+  the notification comes without the photo. The photo is still in the chat. An older sync server does
+  not have this feature.
+- When you read a chat on your computer, phone or another screen, Atrium tells your other devices
+  right away to clear its notifications. Newer messages in the same chat stay.
+- A page that is still connected can do this in the background. When the page is asleep or closed,
+  Safari and Firefox cannot receive a read on its own. Atrium includes recent reads in the next regular
+  notification, so even on an iPhone the old ones can go away without opening Atrium. If nothing
+  more comes in, Atrium checks again when you return to it.
 - Notifications of mail go away in the same way, once you read, move or delete that mail here, in the app or in another
   mail program. One about more mails goes when none of them is unread any more. Your Atrium has to know that the mail was read:
   for a web mailbox that is when its page tells.

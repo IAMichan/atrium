@@ -14,10 +14,12 @@ func testWhatThePageShowedItself(t *testing.T) {
 	w.add(d)
 	says := func(text string) string {
 		w.says(text)
-		return "m" + string(rune('a'+w.n))
+		return w.told("", 0).Message
 	}
 
+	resume := w.hold()
 	w.Shown(d.Endpoint, []string{says("seen in Atrium")})
+	resume()
 	w.expect()
 
 	// Another browser showed it: this one still has to tell.
@@ -25,8 +27,10 @@ func testWhatThePageShowedItself(t *testing.T) {
 	w.expect(w.told("Bob: two", 0))
 
 	// Somebody who left after the first one hears of the second.
+	resume = w.hold()
 	w.Shown(d.Endpoint, []string{says("three")})
 	says("four")
+	resume()
 	w.expect(w.told("Bob: four", 0))
 }
 

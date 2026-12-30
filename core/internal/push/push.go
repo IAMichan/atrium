@@ -41,8 +41,7 @@ const (
 	atOnce   = 4
 )
 
-// settle is how long to wait before sending. What is read on another screen in the meantime needs
-// no notification.
+// Mail arrives in batches. Check for changes to it in batches too.
 const settle = 3 * time.Second
 
 // Device is a browser that gets notifications.
@@ -125,6 +124,10 @@ type note struct {
 	Photo string `json:"photo,omitempty"`
 	// Read takes the notifications of the chat or mail away; there is nothing to show then.
 	Read bool `json:"read,omitempty"`
+	// Batch stays the same for all messages of a chat until it is read.
+	Batch int64 `json:"batch,omitempty"`
+	// Cleared tells browsers that cannot take a read on its own which batches can go.
+	Cleared []int64 `json:"cleared,omitempty"`
 	// Loose is about something that does not count as unread, such as a call that rings.
 	Loose bool `json:"loose,omitempty"`
 
@@ -152,10 +155,12 @@ func (n note) plain() ([]byte, error) {
 		}
 		size := utf8.RuneCountInString(n.Body)
 		switch {
-		case out.Len() <= maxPlain || n.Icon == "" && n.IDs == nil && size < 20:
+		case out.Len() <= maxPlain || n.Icon == "" && len(n.Cleared) == 0 && n.IDs == nil && size < 20:
 			return out.Bytes(), nil
 		case n.Icon != "":
 			n.Icon = ""
+		case len(n.Cleared) > 0:
+			n.Cleared = n.Cleared[(len(n.Cleared)+1)/2:]
 		case n.IDs != nil:
 			n.IDs = nil
 		default:
@@ -190,15 +195,22 @@ type Service struct {
 	slots chan struct{}
 
 	mu      sync.Mutex
-	waiting map[string][]*waiting // by chat, oldest first
+	waiting map[string]*chatQueue // chats with a sender running, oldest message first
 	letters map[string]*letters   // by mailbox
-	told    map[string]bool       // chats that may have a notification now
-	mails   []*toldMail           // the same for mail, oldest first
-	shown   []shown               // what pages showed themselves, oldest first
-	looking bool                  // it will look soon which of those were read
+	told    map[string]int64      // last batch of each chat that can still be on screen
+	order   int64
+	cleared []int64     // recently read batches, oldest first
+	mails   []*toldMail // the same for mail, oldest first
+	shown   []shown     // what pages showed themselves, oldest first
+	looking bool        // it will look soon which of those were read
 	key     *signer
 	known   []string
 	knownAt time.Time
+}
+
+type chatQueue struct {
+	read int64
+	list []*waiting
 }
 
 type waiting struct {
@@ -217,8 +229,9 @@ func (w *waiting) id() string {
 
 // Start makes the service ready; it stops with ctx.
 func (s *Service) Start(ctx context.Context) {
-	s.ctx, s.slots, s.waiting = ctx, make(chan struct{}, atOnce), map[string][]*waiting{}
-	s.letters, s.told = map[string]*letters{}, map[string]bool{}
+	s.ctx, s.slots, s.waiting = ctx, make(chan struct{}, atOnce), map[string]*chatQueue{}
+	s.letters, s.told = map[string]*letters{}, map[string]int64{}
+	s.order = time.Now().UnixMicro()
 	if s.HTTP == nil {
 		s.HTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
@@ -356,20 +369,49 @@ func (s *Service) Incoming(m *model.Message, c *model.Chat) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c.UnreadCount <= 1 { // everything before this one was read
-		s.waiting[c.ID] = slices.DeleteFunc(s.waiting[c.ID], func(w *waiting) bool { return w.unread })
+		s.dropUnread(c.ID)
 	}
 	if !Wanted(m, c, time.Now()) {
 		return
 	}
-	s.wait(&waiting{msg: m, unread: c.UnreadCount > 0})
+	q := s.queue(c.ID)
+	q.list = append(q.list, &waiting{msg: m, unread: c.UnreadCount > 0})
 }
 
-// wait keeps it for a moment, with what else comes in that chat, so that they go in their order. With mu.
-func (s *Service) wait(w *waiting) {
-	id := w.msg.ChatID
-	s.waiting[id] = append(s.waiting[id], w)
-	if len(s.waiting[id]) == 1 {
-		time.AfterFunc(settle, func() { s.tell(id) })
+// queue starts delivery immediately, off the store's thread. With mu held.
+func (s *Service) queue(id string) *chatQueue {
+	q := s.waiting[id]
+	if q == nil {
+		q = &chatQueue{}
+		s.waiting[id] = q
+		go s.deliver(id, q)
+	}
+	return q
+}
+
+// deliver keeps sends in order for one chat, including a read while a message is in flight.
+func (s *Service) deliver(id string, q *chatQueue) {
+	for {
+		on := s.ctx.Err() == nil && s.On()
+		s.mu.Lock()
+		batch := *q
+		*q = chatQueue{}
+		s.mu.Unlock()
+
+		if on && batch.read != 0 {
+			s.tellRead(id, batch.read)
+		}
+		if on && len(batch.list) > 0 {
+			s.tell(id, batch.list)
+		}
+
+		s.mu.Lock()
+		if q.read == 0 && len(q.list) == 0 {
+			delete(s.waiting, id)
+			s.mu.Unlock()
+			return
+		}
+		s.mu.Unlock()
 	}
 }
 
@@ -386,7 +428,8 @@ func (s *Service) Ringing(c *calls.Call) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.wait(&waiting{msg: m, call: c})
+	q := s.queue(chat.ID)
+	q.list = append(q.list, &waiting{msg: m, call: c})
 }
 
 // Wanted says whether a message is one to notify about. The app decides the same way for its own
@@ -408,14 +451,7 @@ func Wanted(m *model.Message, c *model.Chat, now time.Time) bool {
 }
 
 // tell sends what came in a chat, with a notification for each message.
-func (s *Service) tell(chatID string) {
-	s.mu.Lock()
-	list := s.waiting[chatID]
-	delete(s.waiting, chatID)
-	s.mu.Unlock()
-	if len(list) == 0 || s.ctx.Err() != nil || !s.On() {
-		return
-	}
+func (s *Service) tell(chatID string, list []*waiting) {
 	ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 	defer cancel()
 	devices, err := s.devices(ctx)
@@ -431,13 +467,21 @@ func (s *Service) tell(chatID string) {
 	if len(list) == 0 {
 		return
 	}
+	var order int64
+	var first bool
 	if slices.ContainsFunc(list, func(w *waiting) bool { return w.unread }) {
 		s.mu.Lock()
-		s.told[chatID] = true // before looking: it can be read from here on
+		order = s.told[chatID]
+		if order == 0 {
+			first = true
+			s.order++
+			order = s.order
+			s.told[chatID] = order // before looking: it can be read from here on
+		}
 		s.mu.Unlock()
 	}
 	chat, err := s.Store.GetChat(ctx, chatID)
-	if err != nil || chat.UnreadCount == 0 { // read on another screen already
+	if first && (err != nil || chat.UnreadCount == 0) { // keep any earlier batch until Read clears it
 		s.mu.Lock()
 		delete(s.told, chatID)
 		s.mu.Unlock()
@@ -446,27 +490,33 @@ func (s *Service) tell(chatID string) {
 		return
 	}
 	quiet, via := s.labelQuiet(ctx, chat), s.via(ctx, chat)
+	// Photos in a burst share one deadline so a slow upload cannot hold up every message in turn.
+	pictures, stop := context.WithTimeout(ctx, leaveFor)
+	defer stop()
 	var all []func(Device) *note
 	for _, w := range list {
 		if w.unread && chat.UnreadCount == 0 || w.msg.Alert == nil && quiet {
 			continue
 		}
-		if show := s.show(ctx, chat, via, w); show != nil {
+		if show := s.show(ctx, pictures, chat, via, w); show != nil {
 			all = append(all, show)
 		}
 	}
 	s.toAll(ctx, devices, func(d Device) (notes []note) {
 		for _, show := range all {
 			if n := show(d); n != nil {
+				if d.Reads && !n.Loose {
+					n.Batch = order
+				}
 				notes = append(notes, *n)
 			}
 		}
 		return notes
-	})
+	}).Wait()
 }
 
 // show makes the notification of one message or call for each browser: nil for one that showed it itself.
-func (s *Service) show(ctx context.Context, chat *model.Chat, via string, w *waiting) func(Device) *note {
+func (s *Service) show(ctx, pictures context.Context, chat *model.Chat, via string, w *waiting) func(Device) *note {
 	news := news{chat: chat, via: via, msg: w.msg}
 	if w.call == nil {
 		m, err := s.Store.GetMessage(ctx, w.msg.ID) // it can be edited by now
@@ -477,7 +527,7 @@ func (s *Service) show(ctx context.Context, chat *model.Chat, via string, w *wai
 		news.msg = m
 	}
 	photo := s.photo(chat, w.msg)
-	sent := sync.OnceValue(func() string { return s.leave(ctx, news.msg) }) // one for all browsers
+	sent := sync.OnceValue(func() string { return s.leave(pictures, news.msg) }) // one for all browsers
 	return func(d Device) *note {
 		if len(s.notShown([]Device{d}, w.id())) == 0 {
 			return nil
@@ -530,11 +580,13 @@ func (s *Service) photo(c *model.Chat, m *model.Message) []byte {
 }
 
 // toAll sends to every browser that is still signed in what it is to show, one after another.
-func (s *Service) toAll(ctx context.Context, list []Device, show func(Device) []note) {
+// Chats wait for these sends before starting the next batch so messages cannot overtake each other.
+func (s *Service) toAll(ctx context.Context, list []Device, show func(Device) []note) *sync.WaitGroup {
+	var sends sync.WaitGroup
 	sessions, err := s.sessions(ctx)
 	if err != nil {
 		s.Log.Debug().Err(err).Msg("Notifications: could not see which browsers are signed in")
-		return
+		return &sends
 	}
 	for _, d := range list {
 		if !slices.Contains(sessions, d.Session) {
@@ -546,7 +598,7 @@ func (s *Service) toAll(ctx context.Context, list []Device, show func(Device) []
 			continue
 		}
 		s.slots <- struct{}{}
-		go func() {
+		sends.Go(func() {
 			defer func() { <-s.slots }()
 			for _, n := range notes {
 				ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
@@ -556,8 +608,9 @@ func (s *Service) toAll(ctx context.Context, list []Device, show func(Device) []
 					s.Log.Debug().Err(err).Msg("A notification was not sent")
 				}
 			}
-		}()
+		})
 	}
+	return &sends
 }
 
 func (s *Service) labelQuiet(ctx context.Context, c *model.Chat) bool {
@@ -622,6 +675,18 @@ func (s *Service) send(ctx context.Context, d Device, n note) error {
 	key, err := s.signer(ctx)
 	if err != nil {
 		return err
+	}
+	if !n.Read && d.Reads {
+		withReads := !d.takesReads()
+		s.mu.Lock()
+		read := n.Batch != 0 && s.told[n.Chat] != n.Batch
+		if withReads {
+			n.Cleared = slices.Clone(s.cleared)
+		}
+		s.mu.Unlock()
+		if read {
+			return nil // read while preparing the notification
+		}
 	}
 	plain, err := n.plain()
 	if err != nil {
