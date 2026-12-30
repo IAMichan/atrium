@@ -64,6 +64,7 @@ type cloudServer struct {
 	dir    string   // of the accounts
 	server string   // the sync server; accounts of other ones are refused
 	pages  []string // other addresses of its page that may ask here too
+	verify string   // token of the owner of the server for Guard by Infaris; empty is no file
 	max    int
 	limit  callers
 	memory int64 // GOMEMLIMIT of each account; 0 is no limit
@@ -105,11 +106,15 @@ func runCloud(ctx context.Context, o options, _ console) error {
 	if err != nil {
 		return err
 	}
+	verify, err := cloudVerify(os.Getenv("ATRIUM_CLOUD_GUARD_VERIFY"))
+	if err != nil {
+		return err
+	}
 	c, err := newCloud(ctx, log, filepath.Join(o.dataDir, "accounts"), server, most)
 	if err != nil {
 		return err
 	}
-	c.pages = pages
+	c.pages, c.verify = pages, verify
 	if !confine.Folders() {
 		log.Warn().Msg("This system has no Landlock, so the accounts are not kept out of the folders of each other. Use a kernel of Linux 5.19 or newer that has it on")
 	}
@@ -140,6 +145,17 @@ func cloudPages(list string) ([]string, error) {
 		out = append(out, originOf(page))
 	}
 	return out, nil
+}
+
+// cloudVerify reads the token with which the owner of the server shows Guard by Infaris that it is
+// theirs. It becomes part of a path, so only letters and digits.
+func cloudVerify(token string) (string, error) {
+	if len(token) > 128 || strings.ContainsFunc(token, func(r rune) bool {
+		return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	}) {
+		return "", errors.New("ATRIUM_CLOUD_GUARD_VERIFY must be only the token: letters and digits")
+	}
+	return token, nil
 }
 
 // originOf is an address the way a browser names the site of a page.
@@ -565,6 +581,13 @@ func (c *cloudServer) handler() http.Handler {
 	}
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /{$}", health)
+	if c.verify != "" {
+		mux.HandleFunc("GET /.well-known/guard-verify-"+c.verify+".txt", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, _ = io.WriteString(w, "guard-verify="+c.verify+"\n")
+		})
+	}
 	mux.HandleFunc("GET /v1/cloud", c.route(c.status))
 	mux.HandleFunc("PUT /v1/cloud", c.route(c.turnOn))
 	mux.HandleFunc("DELETE /v1/cloud", c.route(c.turnOff))

@@ -160,6 +160,7 @@ of the service. That is what makes the choice show up in the app and the browser
 | `ATRIUM_CLOUD_SYNC`                        | Address of the sync server. Only its accounts are accepted. Required.                      |
 | `ATRIUM_CLOUD_PAGES` | Other addresses on which people open the page of that sync server, separated by commas. Without them only the address in `ATRIUM_CLOUD_SYNC` can turn the Cloud on or off in a browser. |
 | `ATRIUM_CLOUD_MAX`                         | Most accounts (default 25). When it is full, nobody new can turn it on.                    |
+| `ATRIUM_CLOUD_GUARD_VERIFY` | Only when you let Guard by Infaris test your server: the token it gives, without `guard-verify=`. The service then shows the file that proves the server is yours. |
 | `ATRIUM_DATA`                              | The data folder.                                                                           |
 | `ATRIUM_CREDENTIALS_KEY` | Only when an older version of the service had it: it opens the sign-ins that were sealed with it. Remove it when every account has started once. |
 | `ATRIUM_MAX_FILE_MB`, `ATRIUM_MIN_FREE_MB` | Largest file that is kept, and the free space below which nothing is downloaded by itself. |
