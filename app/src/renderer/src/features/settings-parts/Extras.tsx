@@ -4,14 +4,14 @@ import type { SecretName } from '@shared/ipc'
 import { askAi, bridgeError } from '@/lib/ai'
 import { isOwnService, lookInCloud, moveToCloud, saveInCloud, useCloudKeys } from '@/lib/cloudKeys'
 import { ownHelper } from '@/lib/aiProvider'
-import { useHasAi } from '@/lib/helper'
+import { useCanComplete, useHasAi } from '@/lib/helper'
 import { td } from '@/lib/i18n'
 import { useVoiceText } from '@/lib/voiceText'
 import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
 import { useAnswers } from '../mail/ready'
 import { AgentSettings } from './Agents'
-import { ClaudeCode, LocalModel, checkUrl } from './AiProviders'
+import { ClaudeCode, CompleteModel, LocalModel, checkUrl } from './AiProviders'
 import { Group, Problem, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
 import { SpeechModelRow } from './SpeechModel'
 
@@ -235,7 +235,8 @@ function CheckConnection() {
 }
 
 /** Off until chosen: it asks while you write, without a click. */
-function CompleteMessages({ ready }: { ready: boolean }) {
+function CompleteMessages() {
+  const ready = useCanComplete()
   const on = useStore((s) => s.prefs.completeMessages)
   return (
     <Switch
@@ -401,7 +402,8 @@ export function ExtrasSettings() {
             />
           ))}
         <RepliesAhead ready={ai === true} />
-        <CompleteMessages ready={ai === true} />
+        <CompleteMessages />
+        {choice && <CompleteModel />}
         {(isWebVersion ? ai === true : secrets) && <AnswersAhead />}
       </Group>
       {helper ? (

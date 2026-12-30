@@ -65,6 +65,12 @@ interface Hidden {
   kept: { chats: number; mail: number; calendars: number }
 }
 
+/** The computers that do something with AI for this page. */
+interface Helpers {
+  helper: { tunnel: Tunnel; ai_url: string } | null
+  completer: Tunnel | null
+}
+
 /** What GET /v1/web says. */
 interface Info {
   /** It has a window that can do things for this page. */
@@ -177,6 +183,9 @@ export const isForHome = (path: string): boolean => /^\/v1\/(mail|web)(\/|\?|$)/
 /** What asks the AI of a computer. */
 const isForHelper = (path: string): boolean => /^\/v1\/web\/window\/ai(\?|$)/.test(path)
 
+/** What asks its model for the rest of a message. */
+const isForCompleter = (path: string): boolean => /^\/v1\/web\/window\/complete(\?|$)/.test(path)
+
 const isCalendar = (path: string): boolean => /^\/v1\/calendar(\/|\?|$)/.test(path)
 
 const isMail = (path: string): boolean => /^\/v1\/mail(\/|\?|$)/.test(path)
@@ -231,6 +240,8 @@ export class Home {
   private at: Tunnel | null = null
   /** The computer that does the AI help. */
   private helper: Tunnel | null = null
+  /** The computer with a model of its own for the rest of a message. */
+  private completer: Tunnel | null = null
   private helperAt = 0
   private known = new Map<string, Tunnel>()
   private stream: StreamHandle | null = null
@@ -288,6 +299,7 @@ export class Home {
 
   tunnelFor = (path: string): Tunnel => {
     if (this.helper && isForHelper(path)) return this.helper
+    if (this.completer && isForCompleter(path)) return this.completer
     if (isMail(path) && useHome.getState().cloudMail) return this.main
     const home = isForHome(path) || (isCalendar(path) && !useHome.getState().cloudCalendars)
     return (home && this.at) || this.main
@@ -574,25 +586,32 @@ export class Home {
 
   /**
    * Without an AI key in the cloud a computer does the AI help: the one in use when it has an AI, or
-   * else another one that does. The text goes there over the same sealed connection.
+   * else another one that does. The text goes there over the same sealed connection. A model that was
+   * chosen only for the rest of a message is on a computer too, also when the cloud has a key.
    */
   private async findHelper(): Promise<void> {
-    const wait = this.helper ? CHECK_MS : LOOK_MS
+    const wait = this.helper || this.completer ? CHECK_MS : LOOK_MS
     // The one that did it may be the one that just went off.
     if (Date.now() - this.helperAt < wait) return
     this.helperAt = Date.now()
     const cloud = this.alwaysOn ? (await lookInCloud()).keys?.ai : false
-    const found = cloud ? null : await this.askForAi()
-    this.helper = found?.tunnel ?? null
+    const found = await this.askForAi(!cloud, useStore.getState().prefs.completeMessages)
+    this.helper = found.helper?.tunnel ?? null
+    this.completer = found.completer
     this.tidy()
-    const helper = found && { host: found.tunnel.host, ai_url: found.ai_url }
+    const helper = found.helper && { host: found.helper.tunnel.host, ai_url: found.helper.ai_url }
+    const completer = found.completer?.host ?? null
+    const now = useHome.getState()
     // The same answer stays the same object, so nothing asks again because of it.
-    if (JSON.stringify(helper) !== JSON.stringify(useHome.getState().helper))
-      useHome.setState({ helper })
+    if (JSON.stringify(helper) !== JSON.stringify(now.helper)) useHome.setState({ helper })
+    if (completer !== now.completer) useHome.setState({ completer })
   }
 
-  private async askForAi(): Promise<{ tunnel: Tunnel; ai_url: string } | null> {
-    const ask = async (tunnel: Tunnel): Promise<{ tunnel: Tunnel; ai_url: string } | null> => {
+  /** Asks no more computers than it takes to find what is wanted. */
+  private async askForAi(ai: boolean, complete: boolean): Promise<Helpers> {
+    const found: Helpers = { helper: null, completer: null }
+    const enough = (): boolean => (!ai || !!found.helper) && (!complete || !!found.completer)
+    const ask = async (tunnel: Tunnel): Promise<Can | null> => {
       try {
         const res = await tunnel.fetch('/v1/web/window/can', {
           method: 'POST',
@@ -600,25 +619,32 @@ export class Home {
           body: '{}',
           signal: AbortSignal.timeout(AI_ANSWER_MS),
         })
-        const can = res.ok ? ((await res.json()) as Can) : null
-        return can?.ai ? { tunnel, ai_url: can.ai_url } : null
+        return res.ok ? ((await res.json()) as Can) : null
       } catch {
         return null
       }
     }
-    for (const tunnel of new Set([this.at, this.helper])) {
-      const found = tunnel && (await ask(tunnel))
-      if (found) return found
+    const take = (tunnel: Tunnel, can: Can | null): void => {
+      if (ai && can?.ai) found.helper ??= { tunnel, ai_url: can.ai_url }
+      if (can?.complete) found.completer ??= tunnel
     }
-    const others = (await this.others()).filter((tunnel) => tunnel !== this.helper)
-    return (await Promise.all(others.map(ask))).find((found) => found !== null) ?? null
+    if (enough()) return found
+    const known = new Set([this.at, this.helper, this.completer])
+    for (const tunnel of known) {
+      if (tunnel) take(tunnel, await ask(tunnel))
+      if (enough()) return found
+    }
+    const others = (await this.others()).filter((tunnel) => !known.has(tunnel))
+    const answers = await Promise.all(others.map(ask))
+    others.forEach((tunnel, i) => take(tunnel, answers[i] ?? null))
+    return found
   }
 
   /** Closes the connections to computers that do nothing for this page. */
   private tidy(): void {
     if (this.surveys > 0) return
     for (const [id, tunnel] of this.known) {
-      if (tunnel === this.at || tunnel === this.helper) continue
+      if (tunnel === this.at || tunnel === this.helper || tunnel === this.completer) continue
       if (this.extras.some((e) => e.tunnel === tunnel)) continue
       tunnel.close()
       this.known.delete(id)

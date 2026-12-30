@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"maunium.net/go/mautrix/event"
+	"maunium.net/go/mautrix/id"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -25,6 +26,10 @@ import (
 // quiet marks an edit that no person made, such as the HD version of a photo that comes after the
 // small one.
 func (mx *localMX) applyEdit(ctx context.Context, msgID string, evtType event.Type, nc *event.MessageEventContent, ts int64, quiet bool) error {
+	var forwarded *model.Forwarded
+	if fwd := extractForward(nc, func(userID string) string { return mx.ghostNameByMXID(ctx, id.UserID(userID)) }); fwd != nil {
+		nc, forwarded = fwd.Content, fwd.Forwarded
+	}
 	text, html := mx.editedText(ctx, msgID, capText(nc.Body), nc.FormattedBody), safeHTML(nc)
 	kind := ""
 	switch {
@@ -42,7 +47,7 @@ func (mx *localMX) applyEdit(ctx context.Context, msgID string, evtType event.Ty
 	}
 	if kind != "" {
 		if atts := mx.attachments(ctx, nc, kind); len(atts) > 0 {
-			n := store.NewMessage{ID: msgID, Kind: "media", Text: text, HTML: html, Attachments: atts, Mention: mentionsMe(nc)}
+			n := store.NewMessage{ID: msgID, Kind: "media", Text: text, HTML: html, Attachments: atts, Forwarded: forwarded, Mention: mentionsMe(nc)}
 			// A shared contact arrives as a vCard file.
 			if cards := mx.readVCards(atts[0]); len(cards) > 0 {
 				n.SetContacts(cards)
@@ -56,8 +61,11 @@ func (mx *localMX) applyEdit(ctx context.Context, msgID string, evtType event.Ty
 				return err
 			}
 		}
-		if quiet && text == "" {
-			return nil // only the file is new: the caption stays, and nobody edited anything
+		if quiet {
+			// Only the file is new: the caption stays, and nobody edited anything.
+			if was, err := mx.m.store.MessageText(ctx, msgID); text == "" || err == nil && was.Text == text {
+				return nil
+			}
 		}
 	} else if nc.MsgType == event.MsgNotice {
 		if clear := noticeText(text); clear != text {
@@ -72,7 +80,7 @@ func (mx *localMX) applyEdit(ctx context.Context, msgID string, evtType event.Ty
 			return err
 		}
 	} else if text != "" {
-		n := store.NewMessage{ID: msgID, Kind: "text", Text: text, HTML: html, Previews: mx.previews(nc), Mention: mentionsMe(nc)}
+		n := store.NewMessage{ID: msgID, Kind: "text", Text: text, HTML: html, Previews: mx.previews(nc), Forwarded: forwarded, Mention: mentionsMe(nc)}
 		if nc.MsgType == event.MsgLocation {
 			setPlace(&n, nc)
 		}
@@ -165,6 +173,16 @@ func (m *Manager) restoreTexts(ctx context.Context, nb *netBridge) {
 	}
 	if restored > 0 {
 		m.log.Info().Int("restored", restored).Msg("Made messages of lines that got their text later")
+	}
+}
+
+// restoreForwards takes the header of the connector out of forwarded messages. An earlier version
+// kept it as the text when the HD version of a photo came in. There is nothing to do the second time.
+func (m *Manager) restoreForwards(ctx context.Context, nb *netBridge) {
+	if n, err := m.store.RemoveForwardHeaders(ctx, nb.network); err != nil {
+		m.log.Warn().Err(err).Msg("Could not take the header out of forwarded messages")
+	} else if n > 0 {
+		m.log.Info().Int("messages", n).Msg("Took the header out of forwarded messages")
 	}
 }
 

@@ -1,8 +1,9 @@
 import type { AiChatParams } from '@shared/ipc'
 import { getClient } from '@/api/session'
-import { ownHelper } from '@/lib/aiProvider'
+import { ownCompleter, ownHelper } from '@/lib/aiProvider'
 import { td } from '@/lib/i18n'
 import { inCloud } from '@/lib/cloudKeys'
+import { useHome } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 
@@ -51,6 +52,26 @@ export async function askAi(instruction: string, text: string, soon = false): Pr
   return answer.catch((e: unknown) => {
     throw new Error(bridgeError(e, 'The AI service did not answer.'))
   })
+}
+
+/**
+ * The rest of a message, from the model that was chosen only for that. A browser asks the computer
+ * that has one, also with a key in the cloud. Without one it is a question like the others.
+ */
+export async function askToComplete(instruction: string, text: string): Promise<string> {
+  if (isWebVersion && useHome.getState().completer)
+    return (await getClient().webWindow<Said>('complete', { instruction, text })).text
+  const own = ownCompleter()
+  if (!own || !window.atrium) return askAi(instruction, text, true)
+  const messages: AiChatParams['messages'] = [
+    { role: 'system', content: instruction },
+    { role: 'user', content: text },
+  ]
+  return window.atrium
+    .aiChat({ baseUrl: own.url, model: own.model, messages, own: true, soon: true })
+    .catch((e: unknown) => {
+      throw new Error(bridgeError(e, 'The AI service did not answer.'))
+    })
 }
 
 export const translate = (text: string): Promise<string> =>

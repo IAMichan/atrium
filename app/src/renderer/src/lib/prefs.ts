@@ -247,6 +247,9 @@ export interface Prefs {
   claudeFolder: string
   /** The rest of a message shows while you write it. It asks without a click, so it starts off. */
   completeMessages: boolean
+  /** A model of its own for that, in a program as above. Empty: what gives the other AI help. */
+  completeUrl: string
+  completeModel: string
   /** Answers to choose from are there when a chat opens. It asks without a click, so it starts off. */
   repliesAhead: boolean
   transcribeModel: string
@@ -368,6 +371,8 @@ export const defaultPrefs: Prefs = {
   claudeModel: 'sonnet',
   claudeFolder: '',
   completeMessages: false,
+  completeUrl: 'http://localhost:11434/v1',
+  completeModel: '',
   repliesAhead: false,
   transcribeModel: 'whisper-1',
   voiceText: true,

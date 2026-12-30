@@ -39,6 +39,8 @@ describe('settings for an AI agent', () => {
       'claudeFolder',
       'claudeModel',
       'completeMessages',
+      'completeModel',
+      'completeUrl',
       'hiddenAccounts',
       'panelOpen',
       'proxy',
