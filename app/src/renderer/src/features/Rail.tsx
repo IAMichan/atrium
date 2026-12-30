@@ -212,6 +212,26 @@ type Unread = ReturnType<typeof useRail>['unread']
 const unreadOf = ({ id, account }: RailNetwork, unread: Unread): number | undefined =>
   account ? unread.byAccount.get(account) : unread.byNetwork.get(id)
 
+/** Only there while the core starts again. On a phone, without a side bar, a banner says it. */
+function CoreButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
+  const ready = useStore((s) => s.coreStatus === 'ready')
+  if (ready) return null
+  const text = 'The core stopped and is starting again. Your messages are safe.'
+  return (
+    <>
+      <span className="sr-only" role="status">
+        {text}
+      </span>
+      {/* A touch screen has no tooltip, so a press says it too. */}
+      <RailButton label={text} onClick={() => useStore.getState().showToast(text)} onTip={onTip}>
+        <span className="rail-new">
+          <span className="spinner" />
+        </span>
+      </RailButton>
+    </>
+  )
+}
+
 /** Only there while a new version waits. The main page has it, not every page beside it. */
 function UpdateButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
   const update = useWaitingUpdate()
@@ -596,6 +616,7 @@ function SideRail() {
         ))}
       </div>
       <div className="rail-foot">
+        <CoreButton onTip={setTip} />
         <UpdateButton onTip={setTip} />
         <MoreButton
           pages={others}
