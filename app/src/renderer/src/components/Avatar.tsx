@@ -22,6 +22,10 @@ interface Props {
 /** Network logos grow with the avatar but stay small enough to leave the face free. */
 const badgeSize = (avatar: number): number => Math.min(24, Math.max(14, Math.round(avatar * 0.45)))
 
+/** More than one logo share a capsule, smaller, so that each stays whole. */
+const sharedBadgeSize = (avatar: number): number =>
+  Math.max(10, Math.round(badgeSize(avatar) * 0.72))
+
 /**
  * When avatars failed to load, so a row that scrolls back in does not retry them at once. After a
  * while they get another chance: Atrium fetches photos again of which the file is gone.
@@ -77,6 +81,8 @@ export function usePhoto(
 
 export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: Props) {
   const { src, onError } = usePhoto(url, size)
+  const shown = networks?.slice(0, 3) ?? []
+  const shared = shown.length > 1
   const content = (
     <>
       <span
@@ -103,10 +109,14 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: P
           (initials(name) ?? <UserRound size={Math.round(size * 0.52)} strokeWidth={2} />)
         )}
       </span>
-      {networks && networks.length > 0 && (
-        <span className="avatar-badges">
-          {networks.slice(0, 3).map((id) => (
-            <NetworkBadge key={id} id={id} size={badgeSize(size)} />
+      {shown.length > 0 && (
+        <span className={shared ? 'avatar-badges shared' : 'avatar-badges'}>
+          {shown.map((id) => (
+            <NetworkBadge
+              key={id}
+              id={id}
+              size={shared ? sharedBadgeSize(size) : badgeSize(size)}
+            />
           ))}
         </span>
       )}
