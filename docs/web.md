@@ -557,6 +557,7 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   to make them smaller again and then to close them. Hold your finger on a GIF to add it to your favourites, or take it away. The
   GIFs you sent last and your favourites stay on that phone, until you sign out. So do the groups of
   GIFs, such as Trending, as they were the last time; what you search for is not kept.
+- A tap on the messages closes the keyboard. Your text stays in the message field.
 - When you go to another app while you write, Atrium on the home screen of an iPhone closes the keyboard.
   iOS would otherwise sometimes leave its bar with the arrows over the message field. Your text stays;
   tap the field to write on. The desktop app has no on-screen keyboard, so nothing changes there.
