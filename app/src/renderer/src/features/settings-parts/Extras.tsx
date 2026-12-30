@@ -122,7 +122,7 @@ export function SecretRow({
         {saved ? (
           <>
             <Check size={14} aria-hidden="true" />{' '}
-            {cloud ? 'Key saved in the cloud, for all your devices' : 'Key saved on this computer'}
+            {cloud ? 'Key saved in the Cloud, for all your devices' : 'Key saved on this computer'}
           </>
         ) : saved === false ? (
           cloud && here ? (
@@ -136,11 +136,11 @@ export function SecretRow({
       </span>
       {where === 'old' && !own && (
         <span className="secret-state">
-          Atrium in the cloud has an older version, so this key stays on this computer.
+          The Cloud has an older version of Atrium, so this key stays on this computer.
         </span>
       )}
       {where === 'away' && !own && (
-        <Problem text="Atrium in the cloud cannot be reached right now. Try again in a moment." />
+        <Problem text="The Cloud cannot be reached right now. Try again in a moment." />
       )}
       {error && <Problem text={error} />}
       {children}
@@ -301,7 +301,7 @@ export function ExtrasSettings() {
       title="AI key"
       hint={
         cloud && !own
-          ? 'Kept in the cloud with your chats, for the service address you chose. Your questions go to the service from there. If you change the address, save the key again. It is never shown again.'
+          ? 'Kept in the Cloud with your chats, for the service address you chose. Your questions go to the service from there. If you change the address, save the key again. It is never shown again.'
           : 'Stored encrypted by your operating system and kept for the service address you chose. If you change the address, save the key again. It is never shown again.'
       }
       address={address}

@@ -1,6 +1,7 @@
 import { getClient } from '@/api/session'
 import { useHome } from '@/lib/home'
 import { startAgain } from '@/lib/page'
+import { placeInText } from '@/lib/places'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { useSyncStatus } from './syncState'
@@ -47,10 +48,15 @@ export function renameBeside(all: readonly Named[]): void {
   if (now.some((c, i) => c.name !== was[i]?.name)) localStorage.setItem(BESIDE, JSON.stringify(now))
 }
 
+/** The name of that switch in the app. */
+export const OWN_LABEL = 'Also show the chats of this computer'
+
 interface BothChoice {
   /** The chats come from somewhere else, so there is something to put beside them. */
   can: boolean
   on: boolean
+  /** What the switch is called, in the menus and in the settings. */
+  label: string
   /** The page loads again when it worked. */
   set: (on: boolean) => Promise<void>
 }
@@ -64,6 +70,9 @@ export function useBoth(): BothChoice {
   if (isWebVersion)
     return {
       can: hosted,
+      label: desk?.name
+        ? `Also show the chats of ${placeInText(desk.name)}`
+        : 'Also show the chats of your computer',
       on: hosted && (webShowsBoth() || besideHere().some((c) => c.id === desk?.id)),
       set: async (on) => {
         if (on) localStorage.setItem(KEY, '1')
@@ -77,6 +86,7 @@ export function useBoth(): BothChoice {
     }
   return {
     can: !!follow && !sample,
+    label: OWN_LABEL,
     on: !!follow?.here && !sample,
     set: async (on) => {
       if (!follow) return
@@ -92,8 +102,3 @@ export function toggleBoth({ on, set }: BothChoice): void {
     useStore.getState().showToast('It cannot be reached right now.', { tone: 'error' }),
   )
 }
-
-/** What the switch is called, in the menus and in the settings. */
-export const BOTH_LABEL = isWebVersion
-  ? 'Also show the chats of your computer'
-  : 'Also show the chats of this computer'

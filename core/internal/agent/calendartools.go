@@ -209,7 +209,7 @@ func repeats(ctx context.Context, c *client, a args, was *ical.Repeats, body map
 func knowsSeries(ctx context.Context, c *client) error {
 	all, err := into[calendarList](ctx, c, "/calendar")
 	if err == nil && !all.Series {
-		err = errors.New("the always-on Atrium of the user has to be updated first: it cannot do this with an event that repeats yet")
+		err = errors.New("the Cloud of the user has to be updated first: it cannot do this with an event that repeats yet")
 	}
 	return err
 }
@@ -271,7 +271,7 @@ func setCalendarLogo(ctx context.Context, c *client, a args) (any, error) {
 		return nil, err
 	}
 	if all.Logos == nil {
-		return nil, errors.New("the always-on Atrium of the user has to be updated first: it cannot keep logos of calendars yet")
+		return nil, errors.New("the Cloud of the user has to be updated first: it cannot keep logos of calendars yet")
 	}
 	picture, err := readLogo(c, file)
 	if err != nil {

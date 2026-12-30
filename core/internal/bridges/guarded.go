@@ -182,7 +182,7 @@ func (p *blueskyLogin) SubmitUserInput(ctx context.Context, input map[string]str
 	cli := &xrpc.Client{Client: hc, Host: "https://" + input["domain"], UserAgent: &mautrix.DefaultUserAgent}
 	resp, err := atproto.ServerCreateSession(ctx, cli, &atproto.ServerCreateSession_Input{Identifier: input["username"], Password: input["password"]})
 	if errors.Is(err, egress.ErrInside) {
-		return nil, errors.New("Atrium in the cloud can only reach servers on the internet")
+		return nil, errors.New("the Cloud can only reach servers on the internet")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create session: %w", err)

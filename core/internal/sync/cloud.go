@@ -24,11 +24,11 @@ type Cloud struct {
 	proto.CloudStatus
 }
 
-var errNoCloud = errors.New("This sync server does not offer Atrium in the cloud")
+var errNoCloud = errors.New("This sync server does not offer the Cloud")
 
 func cloudErr(err error) error {
 	if isOffline(err) {
-		return errors.New("Atrium in the cloud cannot be reached right now. Try again in a moment.")
+		return errors.New("The Cloud cannot be reached right now. Try again in a moment.")
 	}
 	return err
 }

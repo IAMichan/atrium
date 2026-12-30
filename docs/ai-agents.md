@@ -62,16 +62,16 @@ Anyone who can write to you can put text in front of your agent. Atrium tells th
 
 What an agent reads goes to the company behind its model, unless the model runs on your computer. That includes what other people wrote to you.
 
-## With Atrium in the cloud
+## With the Cloud
 
-Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), Atrium in the cloud or another computer in Settings, Cloud and browser, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
+Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), the Cloud or another computer in Settings, Cloud and browser, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
 
 - Starting an agent by itself on a new message (`save_trigger`) and moving accounts only work with the chats of the computer itself.
 - Adding and removing an account, and cleaning up files, work with an always-on Atrium, not with another computer.
 - `check_writing` needs this version on the other side too.
 - When you change which chats the app shows, open questions of agents are dropped.
-- Agents work in your mail on the computer and in the mailboxes that you [moved to the cloud](mail.md#in-the-cloud), with the level for mail of the computer. A mailbox that you chose for agents stays chosen after it moved.
-- Without a connection agents can use the mail on the computer, but no chats and no mail of the cloud.
+- Agents work in your mail on the computer and in the mailboxes that you [moved to the Cloud](mail.md#in-the-cloud), with the level for mail of the computer. A mailbox that you chose for agents stays chosen after it moved.
+- Without a connection agents can use the mail on the computer, but no chats and no mail of the Cloud.
 
 ## The tools
 
@@ -105,7 +105,7 @@ Your [calendars](calendar.md) have a level of their own, so an agent that may re
 | Ask me | Also make, change and delete events. You see the whole event first, and what it was, and nothing happens without your yes. Showing or hiding a calendar in Atrium, or giving it another colour, happens at once |
 | Everything | The same, without asking |
 
-A change also goes to Google, iCloud or another provider, which can tell the other people in the event. An agent cannot invite people. It sees how many guests an event has, but not who they are or what they answered. The calendars are those that the app shows: of the computer that the agent runs on, or [in the cloud](calendar.md#in-the-cloud).
+A change also goes to Google, iCloud or another provider, which can tell the other people in the event. An agent cannot invite people. It sees how many guests an event has, but not who they are or what they answered. The calendars are those that the app shows: of the computer that the agent runs on, or [in the Cloud](calendar.md#in-the-cloud).
 
 `set_calendar_color` gives one or more calendars another colour, by name (such as `teal`) or as `#0d9488`, and `original` takes it back. It is the same choice as the palette next to a calendar: only in Atrium, on all your devices with your account, and you can undo it in the message that shows. `get_calendar_colors` tells the colours now. Both need the Atrium window to be open.
 

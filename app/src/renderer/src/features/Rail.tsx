@@ -53,7 +53,7 @@ import {
 } from './chatActions'
 import { AccountBadge, AccountIcon } from './AccountIcon'
 import { LabelIcon } from './labelIcon'
-import { BOTH_LABEL, toggleBoth, useBoth } from './sync/both'
+import { toggleBoth, useBoth } from './sync/both'
 import { placedName } from './sync/elsewhere'
 import { PhoneBar } from './PhoneBar'
 import { placeLabel } from './placeTitle'
@@ -401,7 +401,7 @@ function MoreButton(props: {
                 false,
                 showCombo(keysOf('newWindow', hotkeys)),
               )}
-            {both.can && item(BOTH_LABEL, Laptop, () => toggleBoth(both), both.on)}
+            {both.can && item(both.label, Laptop, () => toggleBoth(both), both.on)}
             {(canSplit() || hasPageWindow() || both.can) && (
               <div className="menu-sep" role="separator" />
             )}

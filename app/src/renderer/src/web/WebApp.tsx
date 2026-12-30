@@ -1,4 +1,4 @@
-import { ChevronRight, KeyRound, Laptop, Server } from 'lucide-react'
+import { ChevronRight, Cloud, KeyRound, Laptop } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -13,6 +13,7 @@ import { CloudTerms } from '@/features/sync/Cloud'
 import { useSignIn } from '@/features/sync/SecondStep'
 import type { SyncCloud } from '@/api/types'
 import { isPane, leads } from '@/lib/page'
+import { placeTitle } from '@/lib/places'
 import { reopen, watchWebUpdate } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import {
@@ -415,7 +416,7 @@ function NoComputer({
   if (cloud?.available && cloud.state === 'locked')
     return (
       <AuthCard
-        title="Atrium in the cloud is locked"
+        title="The Cloud is locked"
         sub={
           cloud.paused
             ? 'You locked it. Your chats are still there, encrypted. No messages come in until you unlock it.'
@@ -440,7 +441,7 @@ function NoComputer({
   if (cloud?.available && cloud.state === 'on')
     return (
       <AuthCard
-        title="Atrium in the cloud is starting"
+        title="The Cloud is starting"
         sub="This page goes on by itself as soon as it is there."
       >
         <span className="spinner" role="status" aria-label="Connecting" />
@@ -450,7 +451,7 @@ function NoComputer({
     )
   if (asking)
     return (
-      <AuthCard title="Turn on Atrium in the cloud?" onBack={() => setAsking(false)}>
+      <AuthCard title="Turn on the Cloud?" onBack={() => setAsking(false)}>
         <CloudTerms />
         {submit.error && <Problem text={submit.error} />}
         <button
@@ -474,19 +475,17 @@ function NoComputer({
       title={offer ? 'Your computer cannot be reached' : 'No computer to connect to'}
       sub={
         offer
-          ? 'Your chats are on your own computer. Turn it on, or let Atrium run in the cloud so that it no longer has to be on.'
+          ? 'Your chats are on your own computer. Turn it on, or use the Cloud so that it no longer has to be on.'
           : 'Your chats are on your own computer, so this page needs it to be on.'
       }
     >
       {offer && (
         <button className="btn primary" type="button" onClick={() => setAsking(true)}>
-          Use Atrium in the cloud
+          Use the Cloud
         </button>
       )}
       {offer && <p>Or use your computer:</p>}
-      {cloud?.state === 'off' && cloud.full && (
-        <p>Atrium in the cloud is full right now. Try again later.</p>
-      )}
+      {cloud?.state === 'off' && cloud.full && <p>The Cloud is full right now. Try again later.</p>}
       <ol className="web-steps">
         <li>Turn the computer on and open Atrium.</li>
         <li>Go to Settings, Cloud and browser.</li>
@@ -632,7 +631,7 @@ function Computers({
   const from = list.find((c) => c.id === leavingComputer())
   return (
     <AuthCard
-      title="Choose a computer"
+      title="Choose where your chats come from"
       sub="These have Atrium running right now."
       onBack={from && (() => pick(from.id))}
     >
@@ -641,13 +640,13 @@ function Computers({
           {list.map((c) => (
             <button key={c.id} type="button" onClick={() => pick(c.id)}>
               {c.alwaysOn ? (
-                <Server size={20} aria-hidden="true" />
+                <Cloud size={20} aria-hidden="true" />
               ) : (
                 <Laptop size={20} aria-hidden="true" />
               )}
               <span>
-                <b>{c.name}</b>
-                {c.alwaysOn && <small>Cloud</small>}
+                <b>{placeTitle(c.name)}</b>
+                {c.alwaysOn && <small>Works while your computers are off</small>}
               </span>
               <ChevronRight size={16} aria-hidden="true" />
             </button>

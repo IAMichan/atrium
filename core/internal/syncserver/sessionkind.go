@@ -52,7 +52,7 @@ func (k sessionKind) may(pattern string) error {
 		if pattern == "POST /v1/logout" {
 			return nil
 		}
-		return &apiErr{403, "sign_in_again", "Sign out and sign in again to turn on Atrium in the cloud"}
+		return &apiErr{403, "sign_in_again", "Sign out and sign in again to turn on the Cloud"}
 	}
 	return &apiErr{403, "only_on_computer", "This is only possible in the Atrium app on a computer"}
 }

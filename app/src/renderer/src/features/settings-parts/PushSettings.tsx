@@ -73,7 +73,7 @@ export function PushSettings() {
         hint={
           busy && !now.on
             ? 'Turning on. On some phones this takes a while; leave Atrium open.'
-            : 'Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer.'
+            : 'Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. The Cloud, your own server or your computer has to be on.'
         }
         checked={now.on}
         disabled={busy || !state}

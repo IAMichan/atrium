@@ -33,7 +33,7 @@ func dial(ctx context.Context, s *Server) (net.Conn, error) {
 // filled in, and there it may not lead into the network of the server.
 var onServer atomic.Bool
 
-var errInside = invalid("An always-on Atrium only reaches mail servers on the internet, over an encrypted connection. This mailbox can only be on your computer")
+var errInside = invalid("The Cloud only reaches mail servers on the internet, over an encrypted connection. This mailbox can only be on your computer")
 
 func (s *Server) outside() bool {
 	if s == nil || s.Security != SecurityTLS && s.Security != SecuritySTARTTLS {

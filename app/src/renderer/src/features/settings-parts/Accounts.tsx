@@ -8,6 +8,7 @@ import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
 import { accountLevel, accountStatusText } from '@/lib/health'
 import { movedTo } from '@/lib/moved'
+import { withPlaces } from '@/lib/places'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
@@ -188,7 +189,9 @@ function AccountRow({ account }: { account: Account }) {
             <span className={`status-dot ${level}`} /> {accountStatusText(account, name, now)}
           </span>
         )}
-        {level === 'warn' && account.state_message && <span>{td(account.state_message)}</span>}
+        {level === 'warn' && account.state_message && (
+          <span>{td(withPlaces(account.state_message))}</span>
+        )}
         {error && <Problem text={error} />}
       </div>
       <div className="srow-actions">

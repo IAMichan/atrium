@@ -20,7 +20,7 @@ import { PHONE_TABS, type PhoneTab } from '@/lib/phoneTabs'
 import { resolveTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { useAiReady } from './chatActions'
-import { BOTH_LABEL, toggleBoth, useBoth } from './sync/both'
+import { toggleBoth, useBoth } from './sync/both'
 
 interface TabProps {
   icon: LucideIcon
@@ -160,7 +160,7 @@ export function PhoneBar() {
                   useStore.setState({ view: 'ask', askIn: null }),
                 )}
               <div className="menu-sep" role="separator" />
-              {both.can && item(Laptop, BOTH_LABEL, () => toggleBoth(both), both.on)}
+              {both.can && item(Laptop, both.label, () => toggleBoth(both), both.on)}
               {item(Plus, 'Add account', () => useStore.getState().setView('add-account'))}
               {canTalk &&
                 item(AudioLines, talking ? 'Stop hands-free' : 'Hands-free', () =>

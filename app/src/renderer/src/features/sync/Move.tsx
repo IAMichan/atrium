@@ -5,6 +5,7 @@ import type { SyncMove, SyncMoveChoice, SyncSource } from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { td } from '@/lib/i18n'
 import { networkInfo } from '@/lib/networks'
+import { isCloudName, placeInText } from '@/lib/places'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { Modal } from '../dialogs/kit'
@@ -34,7 +35,7 @@ export function moveLine(m: SyncMove): { title: string; hint: string; percent?: 
     }
     case 'waiting':
       return {
-        title: `Waiting for ${m.to ?? ''}`,
+        title: isCloudName(m.to) ? 'Waiting for the Cloud' : `Waiting for ${m.to ?? ''}`,
         hint: `Everything was sent, but there is no answer yet. Until there is, ${list} stays off here, because a sign-in that is used in two places is signed out.`,
       }
     default:
@@ -51,7 +52,7 @@ export function moveLine(m: SyncMove): { title: string; hint: string; percent?: 
   }
 }
 
-/** Takes the accounts of this computer to the always-on Atrium. Only in the desktop app. */
+/** Takes the accounts of this computer to the Cloud. Only in the desktop app. */
 export function MoveAccounts() {
   const [move, setMove] = useState<SyncMove | null>(null)
   const [hosts, setHosts] = useState<SyncSource[]>([])
@@ -121,7 +122,11 @@ export function MoveAccounts() {
         hosts.map((h) => (
           <Row
             key={h.id}
-            title={`Move the accounts of this computer to ${h.name}`}
+            title={
+              isCloudName(h.name)
+                ? 'Move the accounts of this computer to the Cloud'
+                : `Move the accounts of this computer to ${h.name}`
+            }
             hint="Your sign-ins and chats go along, so you do not have to connect anything again. After that they work there and no longer on this computer."
           >
             <button className="btn" type="button" onClick={() => setTo(h)}>
@@ -155,7 +160,7 @@ export function MoveAccounts() {
       )}
       {taking && (
         <TakeBackDialog
-          name={move.to ?? ''}
+          name={placeInText(move.to ?? '')}
           onClose={() => {
             setTaking(false)
             look()
@@ -205,7 +210,11 @@ export function MoveDialog({
   return (
     <Modal
       label="Move your accounts"
-      title={`Move your accounts to ${to.name}?`}
+      title={
+        isCloudName(to.name)
+          ? 'Move your accounts to the Cloud?'
+          : `Move your accounts to ${to.name}?`
+      }
       onClose={onClose}
       onSubmit={() =>
         void run(async () => {

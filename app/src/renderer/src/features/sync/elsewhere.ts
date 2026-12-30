@@ -2,6 +2,7 @@ import { getClient } from '@/api/session'
 import type { Account } from '@/api/types'
 import type { RailNetwork } from '@/hooks/useRail'
 import { findPlace } from '@/lib/moved'
+import { placeTitle } from '@/lib/places'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { useSyncStatus } from './syncState'
@@ -32,7 +33,7 @@ export function placedName({
   aside,
   from,
 }: Pick<RailNetwork, 'name' | 'aside' | 'from'>): string {
-  if (from) return `${name} (${from})`
+  if (from) return `${name} (${placeTitle(from)})`
   if (!aside) return name
   return isWebVersion ? `${name} (on your computer)` : `${name} (on this computer)`
 }

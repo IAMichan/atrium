@@ -17,8 +17,8 @@ with Atrium running**.
 With more than one computer switched on you choose which one to open. The same page of the
 settings shows how many browsers are connected right now.
 
-To go to another computer later, use **Use another computer** under Settings, Cloud and browser in the
-browser. When that one cannot be reached, the back button brings you to the one you came from.
+To go to another computer or the Cloud later, use **Choose another** at **Main place for your chats** under
+Settings, Cloud and browser in the browser. When that one cannot be reached, the back button brings you to the one you came from.
 
 A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**. It
 is in the list of your computers in the app, where you can sign it out. That also ends its
@@ -65,46 +65,54 @@ Your settings, such as **Read privately**, are the same as in the app: a change 
 other at once. Until the page has them, nobody hears that you read or type; a chat that you open in
 that moment is marked as read right after.
 
-When all accounts of the computer you opened last moved [to the cloud](cloud.md#moving-the-accounts-of-a-computer)
+When all accounts of the computer you opened last moved [to the Cloud](cloud.md#moving-the-accounts-of-a-computer)
 or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
-computer again with **Use another computer** under Settings, Cloud and browser.
+computer again with **Choose another** at **Main place for your chats** under Settings, Cloud and browser.
 
 ## What shows where
 
-Settings, Cloud and browser starts with a map: the cloud and each computer, with their chats, mail and
-calendars, and a line to your screen for everything that shows on it. A dashed line is something that does not
+Settings, Cloud and browser uses the same few names everywhere:
+
+- **The Cloud** is Atrium on a server that the owner of your sync server runs. It works while your computers are off ([cloud.md](cloud.md)).
+- **A computer** has the Atrium app. What is on it shows elsewhere while it is on. It goes by its own name.
+- **Phone and browsers** show what is in the Cloud and on your computers, and have nothing of their own.
+- **The main place for your chats** is the one of these that a screen starts from. Rules and AI agents work with its
+  chats. The others stand beside it.
+
+The page starts with a map: the Cloud and each computer, with their chats, mail and calendars, and a line to your
+screen for everything that shows on it. A dashed line is something that does not
 show. An orange one needs something from you, and says what.
 
-- **In the browser** the map has the cloud and the computers that are on. With the switches you choose whether the
-  chats and the mail of your computer stand beside those of the cloud, in that browser only. When a computer has not
+- **In the browser** the map has the Cloud and the computers that are on. With the switches you choose whether the
+  chats and the mail of your computer stand beside those of the Cloud, in that browser only. When a computer has not
   allowed mail yet, ask it from there.
-- **In the app** it shows this computer, or with **On your phone** what your phone and browsers get from it. There you
-  allow chats and mail of this computer. When it does not show the cloud yet, **Put them together** does that, so
+- **In the app** it shows this computer, or with **Phone and browsers** what your phone and browsers get from it. There you
+  allow chats and mail of this computer. When it does not show the Cloud yet, **Put them together** does that, so
   that both can be on your phone.
 - **Renaming a computer** is only in the app on that computer: click the pencil beside its name, or **Rename** under
   Settings, Account and sync, **Your computers**. A browser cannot do it, because it cannot change the settings of the
   account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
   at that moment connect again.
-- **Moving something to the cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
-  network onto the cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
+- **Moving something to the Cloud** is only in the app, because the sign-ins are on the computer: drag a mailbox or
+  network onto the Cloud, or click it. Atrium first asks what you want to move. A lock means that it has to stay.
 
 ### Choosing what may be there
 
 On the map you choose for each network account, mailbox and calendar account whether it shows. Click its name: with a
 check mark it shows, struck through it does not.
 
-- **In the browser** you choose for that browser only, from the cloud and from your computers. Your other phones and
+- **In the browser** you choose for that browser only, from the Cloud and from your computers. Your other phones and
   browsers stay as they are.
-- **In the app**, under **On your phone**, you choose what of this computer no phone, browser or other computer gets.
-  A browser cannot undo it, and only sees how many there are. For what is in the cloud you choose in each browser.
+- **In the app**, under **Phone and browsers**, you choose what of this computer no phone, browser or other computer gets.
+  A browser cannot undo it, and only sees how many there are. For what is in the Cloud you choose in each browser.
 - What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
-  the counts or the notifications. Your computer or the cloud keeps to it, not the page.
+  the counts or the notifications. Your computer or the Cloud keeps to it, not the page.
 - What you connect later shows by itself, until you leave it out.
 - While this computer keeps a network account to itself, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
-- It needs the newest Atrium on that computer or in the cloud. With an older one the names cannot be clicked.
+- It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked.
 
-The app itself has no such choice for what is on that computer: under **On this computer** you switch the cloud on and off
+The app itself has no such choice for what is on that computer: under **This computer** you switch the Cloud on and off
 as a whole.
 
 The browser keeps your choice, and the name of the computer with the number of mailboxes that are only there, to
@@ -158,7 +166,7 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   without signing in to Microsoft on your phone. The desktop app has to be open to do this.
   - To keep using mail with that computer off, choose **Move to the Cloud…** in the desktop app and
     [sign in at Microsoft](mail.md#in-the-cloud). The desktop app receives the reply on a local port.
-    After the move the browser uses the cloud mailbox directly, without the Outlook page.
+    After the move the browser uses the Cloud mailbox directly, without the Outlook page.
   - **Open in Outlook** opens the site in a new tab, where Microsoft may ask you to sign in separately.
     Only the desktop app can show the Outlook page you signed in to there. Its cookies stay on that computer.
   - Mail you write keeps its formatting and goes out with the signature that you see under it. Up to 10 files, 25 MB
@@ -170,23 +178,23 @@ switch keeps working as well, and a computer with an older Atrium only has the s
     leaves it out.
 - Of a Gmail web mailbox you see the newest mail of its inbox and its trash, and a search finds what the app
   has read of the rest. Its page only opens in the app.
-- **[In the cloud](mail.md#in-the-cloud)** or on an always-on Atrium mailboxes work while your computers are off, and
+- **[In the Cloud](mail.md#in-the-cloud)** or on an always-on Atrium mailboxes work while your computers are off, and
   without the switch above: moving a mailbox there also opens it for your browsers.
 - With your chats there you can **add a mailbox** in the browser too. Choose Gmail with an app password,
   IMAP with a password, or **Shared Microsoft mailbox**. For a shared address, select an existing Microsoft
-  account in the cloud that has access to it. A new Microsoft sign-in still needs the desktop app.
-  The mailbox goes to the cloud, never to your computer. While the page shows only the mail of a computer that does not
-  show the chats of the cloud, add it in the app: the page would show the cloud's mail instead.
-- **Prepare answers to new mail**, in Settings, AI and speech, works here once there is an AI: with a key in the cloud, or
+  account in the Cloud that has access to it. A new Microsoft sign-in still needs the desktop app.
+  The mailbox goes to the Cloud, never to your computer. While the page shows only the mail of a computer that does not
+  show the chats of the Cloud, add it in the app: the page would show the Cloud's mail instead.
+- **Prepare answers to new mail**, in Settings, AI and speech, works here once there is an AI: with a key in the Cloud, or
   the AI of a computer that is on. You turn it on in each browser by itself, and it works while Atrium is open in it.
 - When your chats are there and your mail is still on a computer, the browser connects to both. While no computer with
   mail is on, the Mail page says so and the chats go on.
-- With mailboxes in both places, a computer that is on, allows mail in the browser and shows the chats of the cloud
-  gives them together. Without such a computer you see those in the cloud. When it goes off, the page goes on with
-  the mail of the cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
+- With mailboxes in both places, a computer that is on, allows mail in the browser and shows the chats of the Cloud
+  gives them together. Without such a computer you see those in the Cloud. When it goes off, the page goes on with
+  the mail of the Cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
 - Under the mailboxes a line says how that goes: that the mail of your computer is there too, that it is off and how many
   mailboxes are only there, or what it still needs. It opens [the map](#what-shows-where).
-- The mail of one computer at a time stands beside that of the cloud. Atrium takes the best one; choose another one in the
+- The mail of one computer at a time stands beside that of the Cloud. Atrium takes the best one; choose another one in the
   map. The chats of [more computers](#more-computers-at-once) can show at once.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
   mail**, see [below](#notifications).
@@ -196,10 +204,10 @@ switch keeps working as well, and a computer with an older Atrium only has the s
 Your [calendars](calendar.md) are there too, without a switch of their own: you see them, make, change and
 delete events, and choose what to show.
 
-- **On a computer**, that computer has to be on. When your chats are in the cloud or on an always-on Atrium, the
+- **On a computer**, that computer has to be on. When your chats are in the Cloud or on an always-on Atrium, the
   browser connects to the computer as well, as it does for mail. Connecting, signing in to and removing a
   calendar only works in the app.
-- **[In the cloud](calendar.md#in-the-cloud)** or on an always-on Atrium they work while your computers are
+- **[In the Cloud](calendar.md#in-the-cloud)** or on an always-on Atrium they work while your computers are
   off, and you connect and remove calendars in the browser too. Only signing in to Calendar by Infaris and
   Microsoft needs the app: their page comes back to an address on the computer that asked, which a web page
   cannot receive. The calendar shows in the browser right after.
@@ -207,7 +215,7 @@ delete events, and choose what to show.
 After you connect Microsoft Teams in the browser, Atrium says that you can connect its calendar in the app, and
 does not offer it there, for the same reason.
 
-The browser shows the calendars of the cloud when there are any, or when no computer with calendars can be
+The browser shows the calendars of the Cloud when there are any, or when no computer with calendars can be
 reached.
 
 The [notification before an event](calendar.md#use-it) shows in Atrium while you are busy in it. For one while
@@ -216,7 +224,7 @@ Atrium is open in the browser. The app on a computer gives them as long as it ru
 
 The requests come from your mail, so the browser has them once you allow mail there.
 
-## The chats of your computer beside those of the cloud
+## The chats of your computer beside those of the Cloud
 
 With your chats in the [cloud](cloud.md#the-chats-of-this-computer-beside-it) or on an always-on Atrium,
 turn on **Also show the chats of your computer** to see its networks, such as Snapchat, in the same list.
@@ -227,7 +235,7 @@ removed only at that computer, as always: a stolen browser cannot do that.
 ### More computers at once
 
 Turn on the chats of any other computer in [the map](#what-shows-where), also when your chats come from a computer
-instead of the cloud. Everything is in one list, which works the same as
+instead of the Cloud. Everything is in one list, which works the same as
 [in the app](cloud.md#the-chats-of-more-computers). The browser makes a sealed connection of its own to each of them
 and first says what you left out here. One that is off comes in by itself once it is on. **Show only this one**
 goes to that computer alone, as before.
@@ -237,8 +245,8 @@ goes to that computer alone, as before.
 Ask your messages, help with writing, translations, GIFs and voice messages as text need a key or a
 speech model that you set up in the app. The browser does not get those: it asks the computer, and
 the app there does it with your settings. That needs the window of Atrium to be running on it, also
-when it is hidden. With your chats in the cloud, voice messages as text need a computer that shows
-the same chats, or an AI key in the cloud.
+when it is hidden. With your chats in the Cloud, voice messages as text need a computer that shows
+the same chats, or an AI key in the Cloud.
 
 For AI help the browser takes the computer it already uses. When that one has no AI, it looks for another
 computer of your account that is on, with **Open this computer elsewhere** on and an AI chosen in it, such as
@@ -248,7 +256,7 @@ does not look for another computer: you choose its AI in the app itself.
 With **Have answers ready** on, in Settings, AI and speech or under the stars beside the message field, short
 answers are there when you open a chat, on a phone too. You turn it on in each browser by itself.
 
-A key that you [saved in the cloud](cloud.md#keys-and-settings) needs no computer: the cloud does it then.
+A key that you [saved in the Cloud](cloud.md#keys-and-settings) needs no computer: the Cloud does it then.
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
 Atrium draws a PDF itself, the same as in the app: zoom with the buttons, a pinch or Ctrl and the wheel,
@@ -305,35 +313,35 @@ These only work in the app on the computer, and the computer refuses them when a
 
 - connecting, signing in to or removing networks, and importing accounts. The PIN for old encrypted
   Messenger messages and the robot check of Signal are such a sign-in too
-- adding and signing in to mailboxes on a computer, also all at once with 1Password, moving them to the cloud, and
-  the page of a web mailbox. The sign-in is on the computer, and has to come from there. In the cloud or on an
+- adding and signing in to mailboxes on a computer, also all at once with 1Password, moving them to the Cloud, and
+  the page of a web mailbox. The sign-in is on the computer, and has to come from there. In the Cloud or on an
   always-on Atrium you can [add a mailbox with a password or a shared address](#mail) here. A shared Microsoft
   address uses a Microsoft account already connected there. Changing a password and removing the
   mailbox work here only when the page gets it straight from there, and not through a computer. Signing in at
   Microsoft needs the app: its page comes back to an address on the computer that asked
 - connecting, removing and signing in to calendars on a computer, and the list of mailboxes in Calendar by
-  Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the cloud only
+  Infaris. The passwords and keys of those accounts stay on the computer. For calendars in the Cloud only
   signing in to Calendar by Infaris and Microsoft needs the app
-- the keys of the AI service and GIF search, unless your chats are in the cloud, and the speech model
+- the keys of the AI service and GIF search, unless your chats are in the Cloud, and the speech model
 - choosing a model on the computer or Claude Code for AI help. Those programs run on that computer, so you
   choose them there. The browser then uses them through the app, also for **Suggest the rest of your
-  message**, which you turn on in each browser by itself. In a browser with chats from the cloud, the cloud
+  message**, which you turn on in each browser by itself. In a browser with chats from the Cloud, the Cloud
   does the AI help with the key that is kept there. Without a key there, your computer does it, also for
   [hands-free](hands-free.md#without-an-ai-key)
 - AI agents, backups and cleaning up files. Whether agents may send agent messages is one of
   those settings, because it is about the agents on that computer. Hiding agent messages in a chat works here
 - keeping view-once and disappearing messages, and showing who typed but sent nothing, unless your chats
-  are in the cloud or on an always-on Atrium: you see here whether they are on
-- [hands-free](hands-free.md#with-your-chats-in-the-cloud), unless your chats are in the cloud or on an always-on
+  are in the Cloud or on an always-on Atrium: you see here whether they are on
+- [hands-free](hands-free.md#with-your-chats-in-the-cloud), unless your chats are in the Cloud or on an always-on
   Atrium. On a computer it also reads mail and starts agents, so a browser that is signed in could otherwise do
-  that too. With the cloud it is about the chats there, without mail, agents, the page for a phone and its
+  that too. With the Cloud it is about the chats there, without mail, agents, the page for a phone and its
   notifications. A page has no speech model of its own, but can use the
   one of your computer while that is on. It has no shortcut from other apps, and may only use the
   microphone and the voice after you touched it, so it does not start by itself
 - searching all mail on the computer, and how the pages of web mailboxes stay awake
 - letting an agent of [T3 Code](t3code.md) work: writing to it, allowing something, starting or stopping it.
   An agent runs commands on that computer, so a browser that is signed in could otherwise do so too. You
-  can read it, and steer it here when your chats are in the cloud or on an always-on Atrium
+  can read it, and steer it here when your chats are in the Cloud or on an always-on Atrium
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 
 An account is made in the app, not here.
@@ -352,7 +360,7 @@ that you are sharing. The browsers of phones have no way to share a screen, so t
 The browser also decides how long it remembers that Atrium may use your microphone and camera. The
 desktop app does not ask; only macOS does, the first time and possibly again after an update, because Atrium
 has no certificate of Apple yet. With your chats in the [cloud](cloud.md) it is the same page, so what you allow there
-stays allowed when you go from your computer to the cloud. When a browser asks again in a later call, Atrium says so
+stays allowed when you go from your computer to the Cloud. When a browser asks again in a later call, Atrium says so
 once. To allow it for good:
 
 - **Chrome and Edge**: choose **Allow while visiting the site**, not **Allow this time**.
@@ -371,7 +379,7 @@ Did you say no before? A browser has this in its settings for the page, an iPhon
 Notifications, Atrium. Come back to Atrium after it and the switch is there again.
 
 - The Atrium you are connected to sends them, so that one has to be on. With an always-on Atrium or
-  Atrium in the cloud your computers can be off.
+  the Cloud your computers can be off.
 - A browser can lose its address for notifications, and that address belongs to one Atrium. When it is gone, or when you
   opened another Atrium, they turn on again by themselves as soon as you open Atrium in that browser, with what you chose
   before. Until then nothing comes. What you turned off yourself stays off.
@@ -412,12 +420,12 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
   for a web mailbox that is when its page tells.
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The Atrium that you are connected to sends these, so a computer has to be on with Atrium open. When your
-  chats are in the cloud or on an always-on Atrium, that one tells of mail in the [mailboxes that you moved
+  chats are in the Cloud or on an always-on Atrium, that one tells of mail in the [mailboxes that you moved
   there](mail.md#in-the-cloud), and not of those on a computer.
 - **Also before an event** tells of what begins in the calendars that you see, as long before as you chose in the
   calendar. A change of that time counts here once Atrium was open in this browser. It is there when the Atrium
-  that you are connected to has the calendars: the cloud, an always-on Atrium, or your computer while it is on. With
-  your chats in the cloud and your calendars still on a computer, [move them](calendar.md#in-the-cloud) first.
+  that you are connected to has the calendars: the Cloud, an always-on Atrium, or your computer while it is on. With
+  your chats in the Cloud and your calendars still on a computer, [move them](calendar.md#in-the-cloud) first.
   Android and computers have a button to join the meeting; Safari has no buttons. Leave it off when the calendar
   of your phone tells you already, or you hear everything twice.
 - A call rings on: the notification comes again every 8 seconds until somebody answers or the caller gives up. Tap it to
@@ -477,7 +485,7 @@ What you read, send, pin or archive is then the same on both, because there is o
 it. The first computer has to be on, with Atrium running. While it is off the other one shows no
 chats. Choose **This computer** to go back. Networks are connected and removed on the computer
 itself. Mail on a computer stays with that computer, and so does what AI agents may do: an agent works in the chats
-that the app beside it shows ([ai-agents.md](ai-agents.md#with-atrium-in-the-cloud)).
+that the app beside it shows ([ai-agents.md](ai-agents.md#with-the-cloud)).
 
 ## On a phone
 
@@ -541,7 +549,7 @@ mainly use with your fingers, and it goes along to your other devices.
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
-  cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
+  Cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
   the recording. An iPhone asks whether that is fine, elsewhere Atrium does, and you can turn it off in Settings, Writing. An iPhone does
   not always allow it for an app on the home screen: then one tap opens the keyboard of the phone, which has a microphone of its own.
   Say **new line**, **new paragraph**, **question mark** or **exclamation mark** for those, and **scratch that** to take back
@@ -578,7 +586,7 @@ desktop app the icon changes in the taskbar, next to the clock and on the shortc
 or in the Dock while Atrium is open (macOS).
 
 An [always-on Atrium](always-on.md) on a server of your own, or
-[Atrium in the cloud](cloud.md) where the sync server offers it, replaces the computer: then nothing
+[the Cloud](cloud.md) where the sync server offers it, replaces the computer: then nothing
 has to be on at home, and networks can be connected from the browser.
 
 ## Updates
@@ -674,7 +682,7 @@ The server signs a browser out after 30 days without use, and after 180 days in 
 refuses what a browser never has to do: change the password or the recovery key, approve or sign out
 devices, and delete the account. That goes for every session that was
 made in a browser, so one that is stolen cannot take over the account. Do those things in the app.
-Turning on [Atrium in the cloud](cloud.md) is only possible within 15 minutes after you signed in there: otherwise
+Turning on [the Cloud](cloud.md) is only possible within 15 minutes after you signed in there: otherwise
 sign out and in again, or do it in the app. Turning it off and locking it always work.
 When you sign out while the server cannot be reached, the page says so: remove the browser from the
 list of devices on your computer then.
@@ -714,7 +722,7 @@ works on the address where you made it. On another address, sign in another way 
 passkey there.
 
 With a server of your own, name the other addresses in `ATRIUM_CLOUD_PAGES` of
-[Atrium in the cloud](cloud.md#running-it) if you run that too, and in the allowed origins of the
+[the Cloud](cloud.md#running-it) if you run that too, and in the allowed origins of the
 service people sign in with.
 
 ### Moving to another address

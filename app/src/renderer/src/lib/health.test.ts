@@ -17,7 +17,7 @@ describe('accounts that moved', () => {
     const lines = healthLines(all, {}, 0)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({ place: 'Atrium in the cloud', reconnect: false })
-    expect(lines[0]!.text).toMatch(/^Now in “Atrium in the cloud”: WhatsApp.*Instagram$/)
+    expect(lines[0]!.text).toMatch(/^Now in “Cloud”: WhatsApp.*Instagram$/)
   })
 
   it('are not mixed up with an account that was signed out', () => {

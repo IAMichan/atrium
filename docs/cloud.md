@@ -1,6 +1,6 @@
-# Atrium in the cloud
+# The Cloud
 
-With Atrium in the cloud your chats keep working when all your computers are off. The owner of your
+With the Cloud your chats keep working when all your computers are off. The owner of your
 sync server runs an [always-on Atrium](always-on.md) for your account: your networks are connected
 there once, and every browser and computer shows the same chats.
 
@@ -16,15 +16,15 @@ set it up.
   messages to receive and send them. Whoever takes over the running server, or changes its
   program, could read along, and could read what your account syncs, including the passwords of
   mailboxes if you turned that on. It is not end-to-end encrypted in that sense. Without the
-  cloud, nobody but you can read anything.
+  Cloud, nobody but you can read anything.
 - **After the server starts again, one of your devices has to open Atrium.** Until then no messages
   come in and nothing you planned is sent. An open app or browser page gives the key back by itself,
-  within seconds while it shows the chats of the cloud, and otherwise within a few minutes. The service of
+  within seconds while it shows the chats of the Cloud, and otherwise within a few minutes. The service of
   Infaris starts again for an update once a day at most, in the morning, or in between for something urgent.
 - The networks see a new device that connects from a data centre. Some trust that less and may ask
   you to confirm it, or sign you out. The [risks per network](faq.md) are the same as in the app.
 - [T3 Code](t3code.md) works there through T3 Connect, while the computer with your projects is on. The
-  cloud then keeps a key with which agents can work on that computer: read
+  Cloud then keeps a key with which agents can work on that computer: read
   [what that means](t3code.md#before-you-connect-it-to-a-server) first.
 - Your [calendars](calendar.md#in-the-cloud) can be there too. Their events and sign-ins are then sealed like
   your chats, and readable for the running server in the same way.
@@ -41,12 +41,12 @@ server of your own.
 
 ## Using it
 
-- **In the app**: Settings, Cloud and browser, **Atrium in the cloud**. Then choose it under **Which
-  chats this app shows** and connect your networks.
-- **On another device**: sign in to the same account. When your accounts are in the cloud, the app shows
+- **In the app**: Settings, Cloud and browser, **Turn on…**. Then make it the
+  **Main place for your chats** on the same page and connect your networks.
+- **On another device**: sign in to the same account. When your accounts are in the Cloud, the app shows
   those chats by itself, and so does the browser. The app does not when networks are connected on that
   computer, when you chose This computer before, or when you have more than one always-on Atrium: choose
-  it then in the [map](web.md#what-shows-where) or under **Which chats this app shows**.
+  it then in the [map](web.md#what-shows-where) or as the **Main place for your chats**.
 - **In the browser**: sign in. When none of your computers can be reached, the page offers it. It is
   also in Settings, Cloud and browser.
 
@@ -62,35 +62,35 @@ mail. The mail itself stays at your provider. Take back an app password or the a
 Microsoft yourself if you no longer need it. When you
 sign it out under **Your computers**, or replace the key of your account, it stops and keeps the
 chats for 30 days, so you can turn it on again. After that they are removed. Your computers follow by
-themselves: they show the cloud again when you turned it on again, and their own chats when you turned
+themselves: they show the Cloud again when you turned it on again, and their own chats when you turned
 it off. Deleting your account turns it off as well. Backups of the server can keep the sealed copy for
 some days longer.
 
 ### The chats of this computer beside it
 
 Networks that are only connected on a computer, such as Snapchat, can show in one list with those of the
-cloud or of another Atrium. Turn on **Also show the chats of this computer** in the More menu of the side
-bar, or in Settings, Cloud and browser. It is on by itself when a computer starts to show the cloud. In
-the browser the same switch is **Also show the chats of your computer**.
+Cloud or of another Atrium. Turn on **Also show the chats of this computer** in the More menu of the side
+bar, or in Settings, Cloud and browser. It is on by itself when a computer starts to show the Cloud. In
+the browser the same switch names your computer, such as **Also show the chats of ASUS**.
 
-Nothing is copied to the cloud: the app asks both, and each network stays where it is connected. An
-account that is connected on both shows once, the one of the cloud. In the side bar the networks of the
+Nothing is copied to the Cloud: the app asks both, and each network stays where it is connected. An
+account that is connected on both shows once, the one of the Cloud. In the side bar the networks of the
 computer come below a line.
 
 - They work while that computer is on. In the browser it also needs **Open this computer elsewhere**.
-  Without the computer you see only the chats of the cloud.
+  Without the computer you see only the chats of the Cloud.
 - A person with accounts on both sides cannot be merged into one contact yet.
-- Statistics count the chats of the cloud, or those of the computer when you ask for one of those.
-- Rules and AI agents work with the chats of the cloud only, and a closed browser gets notifications
+- Statistics count the chats of the Cloud, or those of the computer when you ask for one of those.
+- Rules and AI agents work with the chats of the Cloud only, and a closed browser gets notifications
   only from there.
 
 ### The chats of more computers
 
 The chats of your other computers can show at the same time, up to four of them, with or without the
-cloud. Turn them on in the map in Settings, Cloud and browser. Each of them needs **Open this computer elsewhere**
+Cloud. Turn them on in the map in Settings, Cloud and browser. Each of them needs **Open this computer elsewhere**
 and has to be on; one that is off comes in by itself later, and the rest works meanwhile.
 
-- An account that is on more of them shows once. The cloud goes first, then this computer, then the others.
+- An account that is on more of them shows once. The Cloud goes first, then this computer, then the others.
 - Those others fill in what is missing: chats that the first one does not have, and the messages from before
   its oldest one. What you deleted inside that history does not come back.
 - A chat that you delete here goes from those computers as well when they are on. One that was off can bring it back.
@@ -102,25 +102,25 @@ and has to be on; one that is off comes in by itself later, and the rest works m
 
 ### Keys and settings
 
-While the app shows the chats of the cloud, the keys you save for GIFs and the AI service go there and
+While the app shows the chats of the Cloud, the keys you save for GIFs and the AI service go there and
 not on the computer. They work on every device, also in a browser with your computers off.
 
 - [Hands-free](hands-free.md#with-your-chats-in-the-cloud) in the browser uses the key of the AI service: what you say
-  goes there to become text. Without a key [your computer](hands-free.md#without-an-ai-key) can do it. Its settings are kept in the cloud, encrypted like your messages.
-- **No device gets a key back.** The cloud searches the GIFs and asks the AI service itself. So what
+  goes there to become text. Without a key [your computer](hands-free.md#without-an-ai-key) can do it. Its settings are kept in the Cloud, encrypted like your messages.
+- **No device gets a key back.** The Cloud searches the GIFs and asks the AI service itself. So what
   you send to that service, also from a mail, passes through the server, which does not keep it.
 - They are sealed there like your chats, and readable for the running server in the same way.
 - The address of the AI service belongs to its key. It has to be an `https://` address on the internet.
   A model on your own computer or network stays with that computer.
 - A key that is already on a computer stays there until you press **Use on all devices**.
-- Turning the cloud off removes the keys with everything else.
+- Turning the Cloud off removes the keys with everything else.
 
 An [always-on Atrium](always-on.md) of your own does the same. It keeps keys like the sign-ins of your
 networks. Other settings travel with your Atrium account, sealed: see [what syncs](sync.md#what-syncs-and-what-does-not).
 
 ### Moving the accounts of a computer
 
-Settings, Cloud and browser, **Move your accounts** takes the accounts of the desktop app to the cloud,
+Settings, Cloud and browser, **Move your accounts** takes the accounts of the desktop app to the Cloud,
 or to an [always-on Atrium](always-on.md) of your own. You choose which networks. Their sign-ins,
 chats, messages and planned messages go along, so you connect nothing again.
 
@@ -139,7 +139,7 @@ chats, messages and planned messages go along, so you connect nothing again.
   stay on the computer. You can connect Signal there as well: it counts as one more linked device.
 - Mailboxes and calendars move apart from the networks, in Settings, Accounts: see [mail.md](mail.md#in-the-cloud)
   and [calendar.md](calendar.md#in-the-cloud).
-- There is no button to move them back. Turning the cloud off signs the networks out; connect them on
+- There is no button to move them back. Turning the Cloud off signs the networks out; connect them on
   the computer again after that.
 - Both sides need this version of Atrium or newer.
 
@@ -158,7 +158,7 @@ of the service. That is what makes the choice show up in the app and the browser
 | Variable of the service                    |                                                                                            |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `ATRIUM_CLOUD_SYNC`                        | Address of the sync server. Only its accounts are accepted. Required.                      |
-| `ATRIUM_CLOUD_PAGES` | Other addresses on which people open the page of that sync server, separated by commas. Without them only the address in `ATRIUM_CLOUD_SYNC` can turn the cloud on or off in a browser. |
+| `ATRIUM_CLOUD_PAGES` | Other addresses on which people open the page of that sync server, separated by commas. Without them only the address in `ATRIUM_CLOUD_SYNC` can turn the Cloud on or off in a browser. |
 | `ATRIUM_CLOUD_MAX`                         | Most accounts (default 25). When it is full, nobody new can turn it on.                    |
 | `ATRIUM_DATA`                              | The data folder.                                                                           |
 | `ATRIUM_CREDENTIALS_KEY` | Only when an older version of the service had it: it opens the sign-ins that were sealed with it. Remove it when every account has started once. |
@@ -204,7 +204,7 @@ of the service. That is what makes the choice show up in the app and the browser
 - Every account has a random key for its folder. It is in the memory of the service, and the process
   of the account gets it through a pipe. On the disk it is only sealed, with a key that is made from
   the data key of the account (`<id>.key`). To unlock, a device sends that derived key and never the
-  data key itself: it opens what the cloud keeps and nothing else of the account.
+  data key itself: it opens what the Cloud keeps and nothing else of the account.
 - The databases are encrypted with AES-256 in XTS mode, other files with
   XChaCha20-Poly1305. The names of files say nothing. What can still be seen on the disk: how many
   files there are, how large, and when they changed. A changed file is noticed, a changed page of a
@@ -215,12 +215,12 @@ of the service. That is what makes the choice show up in the app and the browser
   never go through it, and neither do accounts that move there; they use the sealed connection of [web.md](web.md#how-it-works).
 - Every request is checked with the sync server. On and off also need the data key of the account, so
   a stolen session alone is not enough. Only turning it on sends that key. Turning it off sends a
-  signed proof, which the service has checked by the sync server. A session for the cloud takes such
+  signed proof, which the service has checked by the sync server. A session for the Cloud takes such
   a proof as well.
 - Update the service before the apps: an older service does not know the proof or the lock, so newer
   apps cannot turn it off there. The new service still takes what older apps send.
 - Turning it on from a browser is only possible within 15 minutes after signing in there. The session of the
-  cloud reads what the account syncs, so somebody with what an open browser keeps must not get one.
+  Cloud reads what the account syncs, so somebody with what an open browser keeps must not get one.
 - Every account has a process, a folder and a database of its own. On Linux the process can only
   open its own folder, and read what every program needs, such as certificates. It cannot start other
   programs, and gets no other settings of the service than it uses. On a kernel of Linux 6.12 or newer it cannot stop the

@@ -46,7 +46,7 @@ Synced, per item, so two computers can change different things at once:
 | Contacts | which people you merged, the name you gave them, and of which account you see the photo |
 | Bookmarks, reminders | a reminder that fired on one computer is gone on the others |
 | Scheduled messages | sent exactly once, by the computer that made them (see below) |
-| Settings and snippets | one key at a time, from a fixed list of known settings (look, notifications, privacy choices, snippets, per-chat choices). Settings that belong to one screen or computer (text size, compact mode, hotkeys, quiet hours) stay local unless you switch "Sync computer-specific settings" on. The address of an AI service, what gives the AI help on a computer and whether it completes your messages or has answers ready are never synced this way, and neither is anything that looks like a key, token or password: with your chats in the cloud [those are kept there](cloud.md#keys-and-settings). Which accounts you hide from All chats does sync. A key that is not on the list, or a value of the wrong kind, is refused when you save it and ignored when it arrives. Versions up to 0.3.0-beta.131 remove a setting they do not know; newer versions ignore such a removal |
+| Settings and snippets | one key at a time, from a fixed list of known settings (look, notifications, privacy choices, snippets, per-chat choices). Settings that belong to one screen or computer (text size, compact mode, hotkeys, quiet hours) stay local unless you switch "Sync computer-specific settings" on. The address of an AI service, what gives the AI help on a computer and whether it completes your messages or has answers ready are never synced this way, and neither is anything that looks like a key, token or password: with your chats in the Cloud [those are kept there](cloud.md#keys-and-settings). Which accounts you hide from All chats does sync. A key that is not on the list, or a value of the wrong kind, is refused when you save it and ignored when it arrives. Versions up to 0.3.0-beta.131 remove a setting they do not know; newer versions ignore such a removal |
 | Chat backgrounds | your own pictures. Each goes as a copy of at most 180 KB; the device where you added it keeps the larger one. When your account is almost full they wait, so that the rest still syncs |
 | Drafts | text only, not attachments. A draft you are typing in is never overwritten |
 | Mailboxes | provider, name, sender name, address, colour, logo, order, group, notifications, username, servers or web address, and whose sign-in a shared mailbox uses. Not the mail, and not the password unless you turn that on (see [Mailboxes](#mailboxes)) |
@@ -67,7 +67,7 @@ Not synced, on purpose:
   they stop on this computer ([cloud.md](cloud.md#moving-the-accounts-of-a-computer)).
 - **The sign-in of a web mailbox**, such as Outlook on the web (see [Mailboxes](#mailboxes)).
 - **Mail.** Every computer gets it from the mail server. Mailboxes that you [moved to the
-  cloud](mail.md#in-the-cloud) are there and not in this list: a computer that shows the chats of the cloud
+  Cloud](mail.md#in-the-cloud) are there and not in this list: a computer that shows the chats of the Cloud
   has them without signing in.
 - **Message history.** It comes from the networks, per computer, and what is
   available differs per network (some send history to a new device, some do not).
@@ -220,7 +220,7 @@ an account with a password" on the first step leads to that form.
   the person types it on the approving device; it is never shown there, and three
   wrong codes cancel the request. Atrium asks about it on every computer of the account;
   the one where you press **Enter the code** takes the request, the others can only deny it. That also works on a
-  computer that shows the chats of [Atrium in the cloud](cloud.md) while the cloud is locked or cannot be reached. The exchange is an ephemeral X25519 key
+  computer that shows the chats of [the Cloud](cloud.md) while the Cloud is locked or cannot be reached. The exchange is an ephemeral X25519 key
   agreement. The new device commits to its key and a nonce when it asks; the
   approving device pins that commitment before it offers its own key, and only
   then does the new device open it. A server in the middle cannot pick a key that
@@ -244,13 +244,13 @@ an account with a password" on the first step leads to that form.
   program running as you can still get at it.
 - **The data key stays on your devices.** It only leaves them sealed: for the server under your
   password or recovery key, and for a new device that you approve. The one exception is turning on
-  [Atrium in the cloud](cloud.md), which works with it in memory. Turning that off, unlocking it and
+  [the Cloud](cloud.md), which works with it in memory. Turning that off, unlocking it and
   deleting the account never send the key (tested with a sync server that names an address of its
   own).
 - **Sessions**: a device that has not been seen for 180 days (server setting) is
   signed out and asks for the password once. A browser is signed out after 30 days without use and
   180 days after it signed in. The server knows which sessions are of a browser and which are of the
-  cloud, and lets those only use the few routes they need (`sessionkind.go`). A new password that
+  Cloud, and lets those only use the few routes they need (`sessionkind.go`). A new password that
   signs out the others, and a recovery, also end their open connections at once.
 - **Transport**: the apps refuse plain `http` except for `localhost`. The server
   itself speaks plain HTTP and expects a proxy that ends TLS.
@@ -390,7 +390,7 @@ Environment:
 | `ATRIUM_SYNC_PAGE` | | Address where newer versions of that page stand, such as `https://page.example.org`. The server takes them [without a restart](web.md#a-new-page-without-a-restart). Empty: only the page in `ATRIUM_SYNC_WEB` |
 | `ATRIUM_SYNC_PAGE_KEYS` | | The public keys that those versions have to be signed with, comma separated |
 | `ATRIUM_SYNC_PUBLIC` | | The one address whose front page [search engines may list](web.md#search-engines), such as `https://atrium.example.org`. Empty: nothing is listed |
-| `ATRIUM_SYNC_CLOUD` | | Address of [Atrium in the cloud](cloud.md) for the accounts of this server. Empty: not offered |
+| `ATRIUM_SYNC_CLOUD` | | Address of [the Cloud](cloud.md) for the accounts of this server. Empty: not offered |
 | `ATRIUM_SYNC_MOVED` | | The old and the new address of the page in the browser, with a space between them. The old one then offers to [move browsers along](web.md#moving-to-another-address) |
 
 Limits that always apply: wrong passwords and wrong recovery keys are delayed

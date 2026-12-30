@@ -308,7 +308,7 @@ func (s *Server) giveTo(host string) calendar.Give {
 				break
 			}
 			if try == giveTries || ctx.Err() != nil {
-				return nil, &calendar.Invalid{Message: "The Atrium in the cloud cannot be reached right now. Try again in a moment"}
+				return nil, &calendar.Invalid{Message: "The Cloud cannot be reached right now. Try again in a moment"}
 			}
 			select {
 			case <-ctx.Done():
@@ -327,7 +327,7 @@ func (s *Server) giveTo(host string) calendar.Give {
 				return nil, calendar.ErrThere
 			}
 			if no.Error.Message == "" {
-				no.Error.Message = "The Atrium in the cloud could not take this calendar"
+				no.Error.Message = "The Cloud could not take this calendar"
 			}
 			return nil, &calendar.Invalid{Message: no.Error.Message}
 		}
@@ -413,7 +413,7 @@ func (s *Server) moveCalendars(w http.ResponseWriter, r *http.Request) (any, err
 	ctx := context.WithoutCancel(r.Context())
 	host := s.shown()
 	if host == "" {
-		return nil, badRequest("Calendars can only move to an always-on Atrium that this app shows")
+		return nil, badRequest("Calendars can only move to the Cloud while this app shows its chats")
 	}
 	if can, _ := s.askPlace(ctx, host); !can {
 		return nil, badRequest("That Atrium cannot have calendars. It may need an update first")

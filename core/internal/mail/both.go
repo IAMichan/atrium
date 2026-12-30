@@ -33,7 +33,7 @@ type Line interface {
 }
 
 // ErrUnreached is for an always-on Atrium that does not answer.
-var ErrUnreached = &errThere{"The Atrium in the cloud cannot be reached right now. Try again in a moment", ErrOffline}
+var ErrUnreached = &errThere{"The Cloud cannot be reached right now. Try again in a moment", ErrOffline}
 
 // ErrNoMail is for a computer, which keeps its mailboxes to itself, and for an older version.
 var ErrNoMail error = &Invalid{"That Atrium cannot have mailboxes. It may need an update first"}
@@ -261,7 +261,7 @@ func (b *Both) CanMoveThere(ctx context.Context) bool {
 func (b *Both) MoveThere(ctx context.Context, id string) error {
 	err := b.Release(ctx, id, &taker{b, b.host()})
 	if errors.Is(err, ErrDuplicate) {
-		return invalid("This mailbox is in the cloud already. Remove it from this computer")
+		return invalid("This mailbox is in the Cloud already. Remove it from this computer")
 	}
 	return err
 }
@@ -1190,8 +1190,8 @@ func surely[T any](ctx context.Context, b *Both, doubtful string, do func() (T, 
 }
 
 const (
-	doubtSent    = "The connection to the Atrium in the cloud was lost while sending; look in your sent mail before you try again"
-	doubtPlanned = "The connection to the Atrium in the cloud was lost; look at your planned mail before you try again"
+	doubtSent    = "The connection to the Cloud was lost while sending; look in your sent mail before you try again"
+	doubtPlanned = "The connection to the Cloud was lost; look at your planned mail before you try again"
 )
 
 // gather makes a mail complete for the side that sends it: what it answers and passes on can be on the

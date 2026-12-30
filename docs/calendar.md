@@ -158,34 +158,34 @@ as with a calendar address, that is the website of the server. An account at Goo
 shows the mark of that service, and any other keeps the calendar icon. **Logo**, next to an
 account there, puts a picture of yours in its place or takes the logo away, and then it stays away. Accounts that
 come along with Calendar by Infaris each have one of their own. Only you see it. It stays where the calendars are: on
-this computer, or in the cloud and then on all your devices. An [AI agent](ai-agents.md#calendar) can set it too.
+this computer, or in the Cloud and then on all your devices. An [AI agent](ai-agents.md#calendar) can set it too.
 
 ## Fast, also without internet
 
 Atrium keeps your events from 3 months back to about a year ahead on your computer, and shows them from
-there. Calendars in the cloud are kept there instead, and need a connection to it. It never waits for a server to open a page. In the background it asks Calendar by Infaris every
+there. Calendars in the Cloud are kept there instead, and need a connection to it. It never waits for a server to open a page. In the background it asks Calendar by Infaris every
 3 minutes what is new, iCal addresses every 15 minutes and the others every 5 minutes. It also looks when you
 open the calendar or come back to Atrium. Calendar by Infaris then looks at Google, iCloud and the others
 right away, so a calendar or event that you removed there goes away here too.
 
-## In the cloud
+## In the Cloud
 
-With [Atrium in the cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, your calendars can
+With [the Cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, your calendars can
 be there. They then work in the browser and on all your computers, also when those are off.
 
-- **Move them**: let the app show the chats of the cloud, then Settings, Accounts, **Move the calendars of
+- **Move them**: let the app show the chats of the Cloud, then Settings, Accounts, **Move the calendars of
   this computer to the Cloud**. The sign-ins go along, so you type nothing again. It is a move and not a copy:
   a sign-in of Infaris or Microsoft only works in one place.
-- **Connect them there**: while the app shows the chats of the cloud and this computer has no calendars of its
-  own, a new calendar goes to the cloud. In the browser you connect Google, iCloud, CalDAV and iCal addresses.
+- **Connect them there**: while the app shows the chats of the Cloud and this computer has no calendars of its
+  own, a new calendar goes to the Cloud. In the browser you connect Google, iCloud, CalDAV and iCal addresses.
   Calendar by Infaris and Microsoft need the app, because their page comes back to your computer.
-- **You see the calendars of one place.** Those of the cloud when there are any, otherwise those of the
+- **You see the calendars of one place.** Those of the Cloud when there are any, otherwise those of the
   computer. Calendars that are still on a computer are listed in Settings, Accounts, where you can move or
   remove them.
-- The cloud only reaches calendars on the internet. A server in your own network, or an address that starts with
+- The Cloud only reaches calendars on the internet. A server in your own network, or an address that starts with
   `http://` instead of `https://` for CalDAV, stays on the computer.
 - Whole days follow the time zone of the device on which you last opened the calendar.
-- There is no button to move them back. Remove them in the cloud and connect them on the computer.
+- There is no button to move them back. Remove them in the Cloud and connect them on the computer.
 
 ## Limits
 

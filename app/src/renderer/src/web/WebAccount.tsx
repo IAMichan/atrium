@@ -1,14 +1,15 @@
-import { Laptop, Server } from 'lucide-react'
+import { Cloud, Laptop } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { SyncCloud } from '@/api/types'
 import { Popover } from '@/components/Popover'
 import { Group, Row, Switch } from '@/features/settings-parts/kit'
 import { CloudSettings } from '@/features/sync/Cloud'
 import { Problem, useSubmit } from '@/features/sync/authKit'
-import { BOTH_LABEL, useBoth } from '@/features/sync/both'
+import { useBoth } from '@/features/sync/both'
 import { Passkeys } from '@/features/sync/Passkeys'
 import { TwoStep } from '@/features/sync/TwoStep'
 import { startAgain } from '@/lib/page'
+import { placeTitle } from '@/lib/places'
 import { useStore } from '@/store'
 import {
   cloudStatus,
@@ -160,9 +161,9 @@ export function WebCloud() {
   return (
     <>
       <WebMap />
-      <Group title="Computer" fold summary={mine?.name}>
+      <Group title="Main place for your chats" fold summary={mine && placeTitle(mine.name)}>
         <Row
-          title={mine?.name ?? 'Your computer'}
+          title={mine ? placeTitle(mine.name) : 'Your computer'}
           hint={
             mine?.alwaysOn
               ? 'Your chats come from the Cloud. You can connect networks to it from here.'
@@ -171,10 +172,10 @@ export function WebCloud() {
         >
           {others.length > 0 && (
             <Popover
-              label="Choose a computer"
+              label="Choose the main place"
               trigger={(p) => (
                 <button className="btn" type="button" {...p}>
-                  Use another computer
+                  Choose another
                 </button>
               )}
             >
@@ -191,11 +192,11 @@ export function WebCloud() {
                     }}
                   >
                     {c.alwaysOn ? (
-                      <Server size={16} aria-hidden="true" />
+                      <Cloud size={16} aria-hidden="true" />
                     ) : (
                       <Laptop size={16} aria-hidden="true" />
                     )}
-                    <span>{c.name}</span>
+                    <span>{placeTitle(c.name)}</span>
                   </button>
                 ))
               }
@@ -205,7 +206,7 @@ export function WebCloud() {
         {both.can && (
           <Switch
             id="show-both-web"
-            title={BOTH_LABEL}
+            title={both.label}
             hint="Puts the networks that are only connected on your computer, such as Snapchat, in one list with those of the Cloud. That computer has to be on, with “Open this computer elsewhere” turned on in its settings."
             checked={both.on}
             onChange={(on) => void both.set(on)}

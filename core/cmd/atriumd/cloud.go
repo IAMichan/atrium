@@ -634,7 +634,7 @@ func (c *cloudServer) explain(err error) *cloudError {
 		return &cloudError{ae.Status, ae.Code, ae.Message}
 	}
 	c.log.Error().Err(err).Msg("A request failed")
-	return &cloudError{http.StatusServiceUnavailable, "unavailable", "Atrium in the cloud cannot do this right now. Try again in a moment."}
+	return &cloudError{http.StatusServiceUnavailable, "unavailable", "The Cloud cannot do this right now. Try again in a moment."}
 }
 
 func (c *cloudServer) report(id string) (proto.CloudStatus, error) {
@@ -693,7 +693,7 @@ func (c *cloudServer) turnOn(r *http.Request, token string) (proto.CloudStatus, 
 	case now.State == proto.CloudDeleting:
 		return none, &cloudError{http.StatusConflict, "busy", "The chats of before are still being removed. Try again in a few minutes."}
 	case now.Full:
-		return none, &cloudError{http.StatusServiceUnavailable, "full", "Atrium in the cloud is full right now. Try again later."}
+		return none, &cloudError{http.StatusServiceUnavailable, "full", "The Cloud is full right now. Try again later."}
 	}
 	cloudKey := crypt.CloudKey(in.DataKey)
 	f, err := readFolderKey(c.keyFile(id))
@@ -773,7 +773,7 @@ func (c *cloudServer) unlock(r *http.Request, token string) (proto.CloudStatus, 
 		return now, err // nothing to unlock
 	}
 	if now.Paused && !in.Asked {
-		return none, &cloudError{http.StatusConflict, "locked", "Atrium in the cloud was locked. Unlock it in Settings, Cloud and browser."}
+		return none, &cloudError{http.StatusConflict, "locked", "The Cloud was locked. Unlock it in Settings, Cloud and browser."}
 	}
 	f, err := readFolderKey(c.keyFile(id))
 	if err != nil {
@@ -812,7 +812,7 @@ func (c *cloudServer) lock(r *http.Request, token string) (proto.CloudStatus, er
 	defer free()
 	if s := c.state(id); s == proto.CloudOn || s == proto.CloudLocked {
 		if !isSealed(c.path(id)) { // without the key that could not go on
-			return none, &cloudError{http.StatusConflict, "busy", "Atrium in the cloud is still encrypting what it had. Try again in a few minutes."}
+			return none, &cloudError{http.StatusConflict, "busy", "The Cloud is still encrypting what it had. Try again in a few minutes."}
 		}
 		if err = c.mark(id, "locked"); err != nil {
 			return none, err

@@ -19,7 +19,7 @@ export function CloudTerms() {
         computer shows them as soon as you sign in.
       </li>
       <li>
-        You connect your networks in the cloud, or move them there from the app on your computer. A
+        You connect your networks in the Cloud, or move them there from the app on your computer. A
         network can see it as a new device.
       </li>
       <li>
@@ -48,7 +48,7 @@ export function CloudTerms() {
 }
 
 /**
- * Turns Atrium in the cloud on and off, and locks it, in the app and in the browser. Not shown when the sync
+ * Turns the Cloud on and off, and locks it, in the app and in the browser. Not shown when the sync
  * server does not offer it.
  */
 export function CloudSettings({
@@ -90,8 +90,8 @@ export function CloudSettings({
   if (!cloud?.available) return null
   const hint = {
     on: IN_BROWSER
-      ? 'Your chats work while your computers are off. Connect your networks under Accounts while this browser shows the cloud, or move your accounts there from the app on your computer.'
-      : 'Your chats work while your computers are off. Move your accounts there below, or connect them there: choose it under “Which chats this app shows”, or open Atrium in the browser.',
+      ? 'Your chats work while your computers are off. Connect your networks under Accounts while this browser shows the Cloud, or move your accounts there from the app on your computer.'
+      : 'Your chats work while your computers are off. Move your accounts there below, or connect them there: make the Cloud the main place for your chats, or open Atrium in the browser.',
     locked: cloud.paused
       ? 'You locked it. Your chats are still there, encrypted. No messages come in until you unlock it.'
       : 'The server started again and waits for the key. An open Atrium gives it by itself within a few minutes.',
@@ -103,8 +103,8 @@ export function CloudSettings({
     deleting: 'Signing out of the networks and removing the chats. This can take a few minutes.',
   }[cloud.state]
   return (
-    <Group title="In the cloud">
-      <Row id="cloud" title="Atrium in the cloud" hint={hint}>
+    <Group title="Cloud">
+      <Row id="cloud" title={HOW[cloud.state]} hint={hint}>
         {(cloud.state === 'off' || cloud.state === 'stopped') && (
           <button
             className="btn primary"
@@ -158,17 +158,26 @@ export function CloudSettings({
   )
 }
 
+/** The title of the first row, so that it says at once how it is. */
+const HOW: Record<SyncCloud['state'], string> = {
+  on: 'The Cloud is on',
+  off: 'The Cloud is off',
+  locked: 'The Cloud is locked',
+  stopped: 'The Cloud stopped',
+  deleting: 'The Cloud is being removed',
+}
+
 type Question = 'on' | 'off' | 'lock'
 
 const QUESTIONS: Record<Question, { title: string; sub?: string; yes: string }> = {
-  on: { title: 'Turn on Atrium in the cloud?', yes: 'Turn on' },
+  on: { title: 'Turn on the Cloud?', yes: 'Turn on' },
   off: {
-    title: 'Turn off Atrium in the cloud?',
+    title: 'Turn off the Cloud?',
     sub: 'It signs out of the networks that are connected there and removes those chats, and the mailboxes and calendars you have there, from the server, for all your computers and browsers. What is on the networks, at your mail provider and in your calendars themselves and on this computer stays.',
     yes: 'Turn off and remove',
   },
   lock: {
-    title: 'Lock Atrium in the cloud?',
+    title: 'Lock the Cloud?',
     sub: 'Pauses it and removes nothing. The server forgets the key to your chats, so nobody can read them there. Until you unlock it, your own devices cannot show them either, no messages come in and nothing you planned is sent.',
     yes: 'Lock',
   },
@@ -187,7 +196,7 @@ function CloudDialog({
   const q = QUESTIONS[question]
   return (
     <Modal
-      label="Atrium in the cloud"
+      label="Cloud"
       title={q.title}
       sub={q.sub}
       onClose={onClose}

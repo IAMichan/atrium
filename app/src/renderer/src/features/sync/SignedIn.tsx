@@ -6,6 +6,7 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
 import { networkInfo } from '@/lib/networks'
+import { placeInText, placeTitle } from '@/lib/places'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { Group, Row, Switch } from '../settings-parts/kit'
@@ -499,7 +500,7 @@ function Devices({
           <Laptop size={20} aria-hidden="true" />
           <div className="srow-text">
             <b>
-              {d.name || 'Computer'}
+              {placeTitle(d.name) || 'Computer'}
               {d.current ? ' (this one)' : ''}
             </b>
             <span>
@@ -548,7 +549,7 @@ function Devices({
 /** "Connected on this computer and Laptop", from the names the core lists. */
 function connectedOn(devices: string[]): string {
   const here = devices.includes('This computer')
-  const others = devices.filter((d) => d !== 'This computer')
+  const others = devices.filter((d) => d !== 'This computer').map(placeInText)
   if (here && others.length === 0) return 'Connected on this computer'
   if (here) return `Connected on this computer and ${others.join(', ')}`
   if (others.length > 0) return `Connected on ${others.join(', ')}`

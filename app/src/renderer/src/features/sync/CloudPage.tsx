@@ -1,9 +1,10 @@
-import { Check, CircleAlert, Laptop, Server } from 'lucide-react'
+import { Check, CircleAlert, Cloud, Laptop } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { SyncSource, SyncStatus } from '@/api/types'
 import { LoadFailed } from '@/components/LoadFailed'
 import { later } from '@/lib/later'
+import { isCloudName, placeTitle } from '@/lib/places'
 import { useStore } from '@/store'
 import { Group, Row, Switch } from '../settings-parts/kit'
 import { CloudSettings } from './Cloud'
@@ -12,7 +13,7 @@ import { syncError } from './forms'
 import { MoveAccounts } from './Move'
 import { serverName } from './server'
 import { SyncNotReady } from './SyncNotReady'
-import { BOTH_LABEL } from './both'
+import { OWN_LABEL } from './both'
 import { refreshSyncStatus, useSyncStatus } from './syncState'
 
 const WebCloud =
@@ -33,7 +34,7 @@ function ComputerCloud() {
       <Group>
         <Row
           title="Sign in first"
-          hint="The cloud, the browser and your other computers work with your Atrium account."
+          hint="The Cloud, the browser and your other computers work with your Atrium account."
         >
           <button
             className="btn primary"
@@ -61,8 +62,8 @@ function ComputerCloud() {
 }
 
 /**
- * Chooses between the chats of this computer, those of another computer that is on, and those of an
- * always-on Atrium. With one of the others every computer shows the same accounts.
+ * Chooses the main place: this computer, another one that is on, or the Cloud. What else shows is
+ * chosen on the map. With the same main place every computer shows the same accounts.
  */
 function WhereFrom({ status }: { status: SyncStatus }) {
   const [found, setFound] = useState<SyncSource[]>([])
@@ -100,17 +101,22 @@ function WhereFrom({ status }: { status: SyncStatus }) {
   const choice = (id: string): React.ReactNode =>
     (follow?.id ?? '') === id ? (
       <span className="srow-actions sync-in-use">
-        <Check size={14} aria-hidden="true" /> In use
+        <Check size={14} aria-hidden="true" /> Main place
       </span>
     ) : (
       <div className="srow-actions">
         <button className="btn" type="button" disabled={busy} onClick={() => use(id)}>
-          Show these chats
+          Make this the main place
         </button>
       </div>
     )
   return (
-    <Group title="Which chats this app shows" fold summary={follow?.name ?? 'This computer'}>
+    <Group
+      title="Main place for your chats"
+      hint="Rules and AI agents work with the chats of the main place. The others stand beside it, as you chose on the map."
+      fold
+      summary={follow ? placeTitle(follow.name) : 'This computer'}
+    >
       <div className="srow account">
         <Laptop size={20} aria-hidden="true" />
         <div className="srow-text">
@@ -122,18 +128,20 @@ function WhereFrom({ status }: { status: SyncStatus }) {
       {list.map((s) => (
         <div className="srow account" key={s.id}>
           {s.always_on ? (
-            <Server size={20} aria-hidden="true" />
+            <Cloud size={20} aria-hidden="true" />
           ) : (
             <Laptop size={20} aria-hidden="true" />
           )}
           <div className="srow-text">
-            <b>{s.name}</b>
+            <b>{placeTitle(s.name)}</b>
             <span>
               {!found.some((f) => f.id === s.id)
                 ? 'It cannot be reached right now.'
-                : s.always_on
-                  ? 'The same accounts and chats on all your computers and in the browser. Networks are connected and messages are kept on that server; whoever manages it can read them.'
-                  : 'The same accounts and chats as on that computer, while it is on with Atrium running. End-to-end encrypted: the server only passes them on and cannot read them.'}
+                : isCloudName(s.name)
+                  ? 'The same accounts and chats on all your computers and in the browser, also while your computers are off. What is stored there is encrypted.'
+                  : s.always_on
+                    ? 'The same accounts and chats on all your computers and in the browser. Networks are connected and messages are kept on that server; whoever manages it can read them.'
+                    : 'The same accounts and chats as on that computer, while it is on with Atrium running. End-to-end encrypted: the server only passes them on and cannot read them.'}
             </span>
           </div>
           {choice(s.id)}
@@ -142,7 +150,7 @@ function WhereFrom({ status }: { status: SyncStatus }) {
       {follow && (
         <Switch
           id="show-both"
-          title={BOTH_LABEL}
+          title={OWN_LABEL}
           hint="Puts the networks that are only connected here, such as Snapchat, in one list with the other chats. They work while this computer is on."
           checked={follow.here ?? false}
           disabled={busy}
