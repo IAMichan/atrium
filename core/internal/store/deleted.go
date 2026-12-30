@@ -113,7 +113,7 @@ func (s *Store) removeMessage(ctx context.Context, id string, keep bool) (*model
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	gone := []string{"reactions", "poll_votes", "transcripts", "message_edits"}
+	gone := []string{"reactions", "poll_votes", "transcripts", "message_edits", "secret_waiting"}
 	var files []string
 	if keep {
 		// A second time, such as the echo of the network, finds an empty message and keeps what is there.

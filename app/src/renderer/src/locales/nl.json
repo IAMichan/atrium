@@ -6082,5 +6082,21 @@
   "This secret is damaged. Ask for it again.": "Dit geheim is beschadigd. Vraag het opnieuw.",
   "This is too long for a secret": "Dit is te lang voor een geheim",
   "Choose who may read it": "Kies wie het mag lezen",
-  "Asked": "Gevraagd"
+  "Asked": "Gevraagd",
+  "Only ask": "Alleen vragen",
+  "You asked {0} already. Your secret goes by itself as soon as it is allowed in Atrium.": "Je hebt het {0} al gevraagd. Je geheim gaat vanzelf weg zodra het in Atrium is toegestaan.",
+  "{0} has to allow this once, with one click in Atrium. Your secret goes by itself after that.": "{0} moet dit één keer toestaan, met één klik in Atrium. Daarna gaat je geheim vanzelf weg.",
+  "Until then it stays encrypted in your own Atrium.": "Tot die tijd blijft het versleuteld in je eigen Atrium.",
+  "Your secret was not sent": "Je geheim is niet verstuurd",
+  "Your secret goes as soon as it is allowed in Atrium": "Je geheim gaat weg zodra het in Atrium is toegestaan",
+  "{0} secrets go as soon as it is allowed in Atrium": "{0} geheimen gaan weg zodra het in Atrium is toegestaan",
+  "The secret will not be sent": "Het geheim wordt niet verstuurd",
+  "The secrets will not be sent": "De geheimen worden niet verstuurd",
+  "Cancel the secret": "Geheim annuleren",
+  "Cancel the secrets": "Geheimen annuleren",
+  "There is a new key. Choose Secret in this chat to look at it first.": "Er is een nieuwe sleutel. Kies eerst Geheim in deze chat om ernaar te kijken.",
+  "This computer can no longer open the secret. Cancel it and write it again.": "Deze computer kan het geheim niet meer openen. Annuleer het en schrijf het opnieuw.",
+  "The secret was sent already": "Het geheim is al verstuurd",
+  "In a group, wait until they allowed it": "Wacht in een groep tot ze het hebben toegestaan",
+  "No secret waits for this": "Hier wacht geen geheim op"
 }

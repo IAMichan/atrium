@@ -62,13 +62,19 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
   const who = group ? '' : displayName(people[0]?.name ?? chat?.title ?? '')
   /** Nobody can get a secret yet, so all there is to do is ask. */
   const asking = !!state && ready.length + changed.length === 0
+  /** The secret can be written already, and goes when they allow it. */
+  const waits = asking && !group && !!state?.can_wait && people.length > 0
+  const writing = ready.length > 0 || waits
 
   const send = (): void => {
-    if (!text.trim() || to.length === 0 || over > 0) return
+    if (!text.trim() || (to.length === 0 && !waits) || over > 0) return
     void run(async () => {
       try {
-        const keys = to.map((p) => ({ id: p.id, key: p.key ?? '' }))
-        await useStore.getState().sendSecret(chatId, text, keys, out)
+        if (waits) await useStore.getState().waitSecret(chatId, text, !asked, out)
+        else {
+          const keys = to.map((p) => ({ id: p.id, key: p.key ?? '' }))
+          await useStore.getState().sendSecret(chatId, text, keys, out)
+        }
       } catch (e) {
         if (e instanceof ApiError && e.code === 'key_changed') void load()
         throw e
@@ -94,18 +100,18 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
       sub={`Only Atrium can read it. ${network.name} gets a code.`}
       width={480}
       onClose={closeDialog}
-      onSubmit={asking ? ask : send}
+      onSubmit={asking && !waits ? ask : send}
       busy={busy}
       error={
         error ??
         (over > 0 ? `This is ${over} characters too long for one message on this network.` : null)
       }
       foot={
-        failed || !state || (asking && (asked || people.length === 0)) ? (
+        failed || !state || (asking && !waits && (asked || people.length === 0)) ? (
           <button type="button" className="btn" onClick={closeDialog}>
             Close
           </button>
-        ) : asking ? (
+        ) : asking && !waits ? (
           <Buttons
             onClose={closeDialog}
             label={group ? 'Ask this chat' : `Ask ${who}`}
@@ -118,7 +124,15 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
             label="Send"
             busyLabel="Sending…"
             busy={busy}
-            disabled={!text.trim() || to.length === 0 || over > 0}
+            disabled={!text.trim() || (to.length === 0 && !waits) || over > 0}
+            extra={
+              waits &&
+              !asked && (
+                <button type="button" className="link-btn" disabled={busy} onClick={ask}>
+                  Only ask
+                </button>
+              )
+            }
           />
         )
       }
@@ -127,7 +141,7 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
         <Empty>{failed}</Empty>
       ) : !state ? (
         <Loading />
-      ) : asking ? (
+      ) : asking && !waits ? (
         <p className="dlg-note">
           {people.length === 0
             ? 'There is nobody else in this chat who can get a secret.'
@@ -139,7 +153,7 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
         </p>
       ) : (
         <>
-          {ready.length > 0 && (
+          {writing && (
             <textarea
               className="input dlg-textarea secret-input"
               data-autofocus
@@ -159,6 +173,16 @@ export function SecretDialog({ chatId, out, text: start = '', onSent }: Props) {
                 e.currentTarget.form?.requestSubmit()
               }}
             />
+          )}
+          {waits && (
+            <p className="dlg-note">
+              <span>
+                {asked
+                  ? `You asked ${who} already. Your secret goes by itself as soon as it is allowed in Atrium.`
+                  : `${who} has to allow this once, with one click in Atrium. Your secret goes by itself after that.`}
+              </span>{' '}
+              <span>Until then it stays encrypted in your own Atrium.</span>
+            </p>
           )}
           {group && ready.length > 0 && <span className="dlg-label">Who can read it</span>}
           {[...changed, ...ready].map((p) => (

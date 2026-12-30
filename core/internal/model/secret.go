@@ -11,6 +11,10 @@ type Secret struct {
 	Kind string `json:"kind"`
 	// Raw is the text that the network has. It stays in the core.
 	Raw string `json:"-"`
+	// Waiting is how many secrets go by themselves once this question for a key is answered.
+	Waiting int `json:"waiting,omitempty"`
+	// Problem is why they could not go. They stay until the person tries again or cancels them.
+	Problem string `json:"problem,omitempty"`
 }
 
 // SecretText is the line for lists of chats, notifications, search, exports and AI agents. The app
@@ -54,6 +58,9 @@ type ChatSecrets struct {
 	Shared bool `json:"shared"`
 	// Room is how many bytes fit in one secret for everybody who can get it.
 	Room int `json:"room"`
+	// CanWait says that a secret can be written before the other person has a key: it goes when they
+	// allow it. Not in a group, where the person chooses who can read each secret.
+	CanWait bool `json:"can_wait"`
 }
 
 // OpenedSecret is what a secret says.

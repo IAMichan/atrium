@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { Message, OpenedSecret } from '@/api/types'
 import { displayName } from '@/lib/files'
+import { td } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { copySecret, copySecretOf, isSecret, secretProblem } from '../secrets'
 
@@ -142,6 +143,7 @@ function GiveKey({ chatId, label }: { chatId: string; label: string }) {
 
 function KeyCard({ message, ask }: { message: Message; ask: boolean }) {
   const me = message.sender.is_me
+  const waiting = (me && ask && message.secret?.waiting) || 0
   const closed = useStore((s) => !!s.chats[message.chat_id]?.read_only)
   /** A key of yours that went after the question is the answer to it. */
   const allowed = useStore(
@@ -159,6 +161,7 @@ function KeyCard({ message, ask }: { message: Message; ask: boolean }) {
       ),
   )
   const name = displayName(message.sender.name)
+  if (waiting > 0) return <Waiting message={message} count={waiting} />
   return (
     <div className="contact-card secret-card">
       <div className="contact-head">
@@ -197,6 +200,72 @@ function KeyCard({ message, ask }: { message: Message; ask: boolean }) {
           Write a secret
         </button>
       )}
+    </div>
+  )
+}
+
+/** Your question for a key, with what goes when it is answered. */
+function Waiting({ message, count }: { message: Message; count: number }) {
+  const [busy, setBusy] = useState(false)
+  const title = useStore((s) => s.chats[message.chat_id]?.title)
+  const name = displayName(title ?? '')
+  const problem = message.secret?.problem
+  const act = (action: () => Promise<Message>, done?: string): void => {
+    setBusy(true)
+    const { showToast } = useStore.getState()
+    action()
+      .then(() => done && showToast(done, { tone: 'done' }))
+      .catch((error: unknown) => showToast(secretProblem(error), { tone: 'error' }))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <div className="contact-card secret-card">
+      <div className="contact-head">
+        <span className="contact-icon" aria-hidden="true">
+          <LockKeyhole size={18} />
+        </span>
+        <span className="contact-name">
+          <b>{problem ? 'Your secret was not sent' : `Waiting for ${name}`}</b>
+          {!problem && (
+            <span>
+              {count === 1
+                ? 'Your secret goes as soon as it is allowed in Atrium'
+                : `${count} secrets go as soon as it is allowed in Atrium`}
+            </span>
+          )}
+        </span>
+      </div>
+      {problem && (
+        <p className="secret-note warn" role="alert">
+          <TriangleAlert size={14} aria-hidden="true" />
+          <span>{td(problem)}</span>
+        </p>
+      )}
+      <div className="secret-buttons">
+        {problem && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => act(() => getClient().retryWaitingSecrets(message.id))}
+          >
+            Try again
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            act(
+              () => getClient().cancelWaitingSecrets(message.id),
+              count === 1 ? 'The secret will not be sent' : 'The secrets will not be sent',
+            )
+          }
+        >
+          {count === 1 ? 'Cancel the secret' : 'Cancel the secrets'}
+        </button>
+      </div>
     </div>
   )
 }

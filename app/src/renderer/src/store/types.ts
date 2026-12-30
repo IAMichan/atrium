@@ -482,6 +482,8 @@ export interface Actions {
     people: { id: string; key: string }[],
     out?: Partial<Outgoing>,
   ): Promise<void>
+  /** Keeps a secret that goes once the other person allows it. With `ask` it asks them. */
+  waitSecret(chatId: string, text: string, ask: boolean, out?: Partial<Outgoing>): Promise<void>
   /** Gives a chat your key for secrets, and with `ask` asks for theirs. Rejects when it did not go. */
   sendSecretKey(chatId: string, ask: boolean): Promise<void>
   forward(message: Message, chatIds: string[]): Promise<void>

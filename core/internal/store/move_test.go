@@ -60,6 +60,7 @@ func TestMoveNetworks(t *testing.T) {
 		`INSERT INTO core_state (name, value) VALUES ('chats:groups:a1','1'), ('chats:groups:a2','1'), ('private','x'), ('typed:on','1'), ('typed:online','1')`,
 		`INSERT INTO secret_people (network, person_id, key, at, verified) VALUES ('whatsapp','bob','k1',1,1), ('signal','x','k2',1,0)`,
 		`INSERT INTO scheduled (id, chat_id, text, send_at, created_at, error) VALUES ('s1','c1','later',99,1,'sending'), ('s2','c1','of another',99,1,'')`)
+	exec(t, here, `INSERT INTO secret_waiting (id, message_id, sealed) VALUES ('w1','m1','x'), ('w2','m3','x')`)
 	exec(t, there,
 		`INSERT INTO chats (id, room_id, network) VALUES ('old','!whatsapp.1:x','whatsapp')`,
 		`INSERT INTO accounts (id, network, created_at) VALUES ('t1','telegram',1)`,
@@ -148,6 +149,9 @@ func TestMoveNetworks(t *testing.T) {
 
 	if err = here.MarkMoved(ctx, []string{"whatsapp"}, "Elsewhere"); err != nil {
 		t.Fatal(err)
+	}
+	if n := count(t, here, `SELECT count(*) FROM secret_waiting`); n != 1 || count(t, there, `SELECT count(*) FROM secret_waiting`) != 0 {
+		t.Error("a secret that waits moved along, or stayed", n)
 	}
 	a, _ := here.GetAccount(ctx, "a1")
 	b, _ := here.GetAccount(ctx, "a2")

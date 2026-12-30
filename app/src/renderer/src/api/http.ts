@@ -508,6 +508,14 @@ export function createHttpClient(
       chatId: string,
       body: Pick<Outgoing, 'client_txn_id'> & { ask: boolean; line: string },
     ) => post<Message>(chat(chatId, '/secrets/key'), body),
+    /** Keeps a secret until the other person gives their key, and with `ask` asks them for it. */
+    waitSecret: (
+      chatId: string,
+      body: Outgoing & { text: string; line: string; ask: boolean; ask_line: string },
+    ) => post<Message>(chat(chatId, '/secrets/waiting'), body),
+    /** Tries the secrets again that wait for a question and could not go. */
+    retryWaitingSecrets: (id: string) => post<Message>(message(id, '/secret/waiting')),
+    cancelWaitingSecrets: (id: string) => del<Message>(message(id, '/secret/waiting')),
     /** Agrees to the key of a person. */
     trustSecretKey: (chatId: string, person: string, key: string, verified: boolean) =>
       put<ChatSecrets>(chat(chatId, `/secrets/people/${enc(person)}`), { key, verified }),

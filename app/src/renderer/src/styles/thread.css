@@ -1900,6 +1900,12 @@ button.msg-sender:hover {
   align-self: flex-start;
 }
 
+.secret-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .secret-text {
   max-height: 260px;
   margin: 0;

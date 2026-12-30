@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // secretWorld is an Atrium and somebody else on WhatsApp.
@@ -21,6 +23,8 @@ type secretWorld struct {
 	t    *testing.T
 	ts   *httptest.Server
 	st   *store.Store
+	srv  *api.Server
+	ring *secret.Ring
 	chat model.Chat
 	n    int
 }
@@ -28,8 +32,8 @@ type secretWorld struct {
 func newSecretWorld(t *testing.T) *secretWorld {
 	t.Helper()
 	w := &secretWorld{t: t}
-	srv := newDemo(t, nil, func(o *api.Options) { w.st = o.Store })
-	w.ts = httptest.NewServer(srv.Handler())
+	w.srv = newDemo(t, nil, func(o *api.Options) { w.st, w.ring = o.Store, o.Secrets })
+	w.ts = httptest.NewServer(w.srv.Handler())
 	t.Cleanup(w.ts.Close)
 	var page struct{ Chats []model.Chat }
 	call(t, w.ts, "GET", "/v1/chats", nil, &page)
@@ -257,6 +261,7 @@ func TestAgentsDoNotGetSecrets(t *testing.T) {
 	}
 	for _, r := range [][2]string{
 		{"GET", "/v1/agent/chats/" + chat.ID + "/secrets"}, {"POST", "/v1/agent/chats/" + chat.ID + "/secrets"},
+		{"POST", "/v1/agent/chats/" + chat.ID + "/secrets/waiting"}, {"DELETE", "/v1/agent/messages/" + ask.ID + "/secret/waiting"},
 		{"POST", "/v1/agent/messages/" + ask.ID + "/secret"}, {"POST", "/v1/messages/" + ask.ID + "/secret"},
 	} {
 		req, _ := http.NewRequest(r[0], ts.URL+r[1], strings.NewReader("{}"))
@@ -270,4 +275,156 @@ func TestAgentsDoNotGetSecrets(t *testing.T) {
 			t.Errorf("%s %s: %d", r[0], r[1], res.StatusCode)
 		}
 	}
+}
+
+// wait writes a secret for somebody without a key.
+func (w *secretWorld) wait(text string, ask bool) (m model.Message, code int) {
+	w.t.Helper()
+	var raw json.RawMessage // an error is no message
+	code = call(w.t, w.ts, "POST", "/v1/chats/"+w.chat.ID+"/secrets/waiting", map[string]any{"text": text, "line": "Geheim", "ask": ask}, &raw)
+	if code == 200 {
+		if err := json.Unmarshal(raw, &m); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	return m, code
+}
+
+func (w *secretWorld) message(id string) *model.Message {
+	w.t.Helper()
+	m, err := w.st.GetMessage(context.Background(), id)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return m
+}
+
+// got gives the secrets that went out, as the owner of a key reads them.
+func (w *secretWorld) got(key secret.Key) (out []string) {
+	w.t.Helper()
+	list, _, err := w.st.ListMessages(context.Background(), []string{w.chat.ID}, 0, 200)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, m := range list {
+		if !m.Sender.IsMe || m.Secret == nil || m.Secret.Kind != secret.KindSecret {
+			continue
+		}
+		text, _, err := secret.Open([]secret.Key{key}, w.raw(m.ID))
+		if err != nil {
+			text = err.Error()
+		}
+		out = append(out, text)
+	}
+	return out
+}
+
+func (w *secretWorld) until(what string, ok func() bool) {
+	w.t.Helper()
+	for end := time.Now().Add(10 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			w.t.Fatal("never happened: " + what)
+		}
+	}
+}
+
+func (w *secretWorld) sendWaiting() {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); w.srv.SendWaitingSecrets(ctx) }()
+	w.t.Cleanup(func() { cancel(); <-done })
+}
+
+func TestASecretWaitsUntilTheOtherPersonAllowsIt(t *testing.T) {
+	t.Parallel()
+	w := newSecretWorld(t)
+	if !w.state().CanWait {
+		t.Fatal("it cannot wait")
+	}
+	ask, code := w.wait("one", true)
+	if code != 200 || ask.Secret == nil || ask.Secret.Kind != "ask" || ask.Secret.Waiting != 1 {
+		t.Fatalf("%d %+v", code, ask.Secret)
+	}
+	if again, code := w.wait("two", false); code != 200 || again.ID != ask.ID || again.Secret.Waiting != 2 {
+		t.Fatalf("the second: %d %+v", code, again)
+	}
+	list, err := w.st.WaitingSecrets(context.Background())
+	if err != nil || len(list) != 2 || strings.Contains(string(list[0].Sealed), "one") {
+		t.Fatalf("stored: %v %v", list, err)
+	}
+
+	w.sendWaiting()
+	time.Sleep(50 * time.Millisecond)
+	bob := secret.NewKey()
+	if got := w.got(bob); len(got) != 0 {
+		t.Fatalf("sent without a key: %q", got)
+	}
+	w.comes("ok\n" + secret.Card(bob.Public(), false))
+	w.until("both are sent", func() bool { return w.message(ask.ID).Secret.Waiting == 0 })
+	if got := w.got(bob); len(got) != 2 || got[0] != "one" || got[1] != "two" {
+		t.Errorf("bob reads %q", got)
+	}
+	if _, code = w.wait("three", true); code != http.StatusConflict {
+		t.Errorf("waiting for somebody with a key: %d", code)
+	}
+}
+
+func TestAWaitingSecretCanBeCancelled(t *testing.T) {
+	t.Parallel()
+	w := newSecretWorld(t)
+	ask, _ := w.wait("one", true)
+	path := "/v1/messages/" + ask.ID + "/secret/waiting"
+	var after model.Message
+	if code := call(t, w.ts, "DELETE", path, nil, &after); code != 200 || after.Secret.Waiting != 0 {
+		t.Fatalf("cancel: %d %+v", code, after.Secret)
+	}
+	if code := call(t, w.ts, "DELETE", path, nil, nil); code != http.StatusConflict {
+		t.Errorf("cancel twice: %d", code)
+	}
+	// Taking back the question takes back what waits for it.
+	if again, code := w.wait("two", false); code != 200 || again.ID != ask.ID {
+		t.Fatalf("again: %d", code)
+	}
+	if _, err := w.st.MarkMessageDeleted(context.Background(), ask.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := w.st.WaitingSecrets(context.Background()); err != nil || len(list) != 0 {
+		t.Errorf("after deleting the question: %v %v", list, err)
+	}
+}
+
+// One that was sealed with the key of another computer cannot go, and says so.
+func TestAWaitingSecretWithAProblemStays(t *testing.T) {
+	t.Parallel()
+	w := newSecretWorld(t)
+	ask, _ := w.wait("one", true)
+	w.ring.Vault = vault.InMemory()
+	bob := secret.NewKey()
+	w.comes("ok\n" + secret.Card(bob.Public(), false))
+	w.sendWaiting()
+	w.until("the problem shows", func() bool { return w.message(ask.ID).Secret.Problem != "" })
+	if got := w.got(bob); len(got) != 0 || w.message(ask.ID).Secret.Waiting != 1 {
+		t.Errorf("sent %q", got)
+	}
+	var again model.Message
+	if code := call(t, w.ts, "POST", "/v1/messages/"+ask.ID+"/secret/waiting", nil, &again); code != 200 {
+		t.Errorf("again: %d", code)
+	}
+}
+
+func TestASecretDoesNotWaitInAGroup(t *testing.T) {
+	t.Parallel()
+	w := newSecretWorld(t)
+	var page struct{ Chats []model.Chat }
+	call(t, w.ts, "GET", "/v1/chats", nil, &page)
+	for _, c := range page.Chats {
+		if c.Kind == "group" && c.Network == "whatsapp" {
+			w.chat = c
+			if _, code := w.wait("x", true); code != 400 {
+				t.Errorf("in a group: %d", code)
+			}
+			return
+		}
+	}
+	t.Fatal("no group")
 }

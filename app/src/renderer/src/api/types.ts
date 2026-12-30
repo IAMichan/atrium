@@ -684,7 +684,13 @@ export interface Message {
   /** The line that a call leaves in its chat. Who called is the sender. */
   call?: CallRecord
   /** Only Atrium can read it, or it is the key for that. What it says is asked for by itself. */
-  secret?: { kind: 'secret' | 'key' | 'ask' }
+  secret?: {
+    kind: 'secret' | 'key' | 'ask'
+    /** How many secrets go by themselves once this question is answered. */
+    waiting?: number
+    /** Why they could not go. They stay until you try again or cancel them. */
+    problem?: string
+  }
   thread_root?: string
   thread_count?: number
   bookmarked_at?: number
@@ -712,6 +718,8 @@ export interface ChatSecrets {
   shared: boolean
   /** How many bytes a secret can have here. */
   room: number
+  /** You can write a secret before they have a key. An older Atrium with your chats does not say so. */
+  can_wait?: boolean
 }
 
 export interface OpenedSecret {

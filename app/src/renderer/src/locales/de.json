@@ -6082,5 +6082,21 @@
   "This secret is damaged. Ask for it again.": "Dieses Geheimnis ist beschädigt. Bitte noch einmal darum.",
   "This is too long for a secret": "Das ist zu lang für ein Geheimnis",
   "Choose who may read it": "Wähle, wer es lesen darf",
-  "Asked": "Gefragt"
+  "Asked": "Gefragt",
+  "Only ask": "Nur fragen",
+  "You asked {0} already. Your secret goes by itself as soon as it is allowed in Atrium.": "Du hast {0} schon gefragt. Dein Geheimnis wird von selbst gesendet, sobald es in Atrium erlaubt ist.",
+  "{0} has to allow this once, with one click in Atrium. Your secret goes by itself after that.": "{0} muss das einmal mit einem Klick in Atrium erlauben. Danach wird dein Geheimnis von selbst gesendet.",
+  "Until then it stays encrypted in your own Atrium.": "Bis dahin bleibt es verschlüsselt in deinem eigenen Atrium.",
+  "Your secret was not sent": "Dein Geheimnis wurde nicht gesendet",
+  "Your secret goes as soon as it is allowed in Atrium": "Dein Geheimnis wird gesendet, sobald es in Atrium erlaubt ist",
+  "{0} secrets go as soon as it is allowed in Atrium": "{0} Geheimnisse werden gesendet, sobald es in Atrium erlaubt ist",
+  "The secret will not be sent": "Das Geheimnis wird nicht gesendet",
+  "The secrets will not be sent": "Die Geheimnisse werden nicht gesendet",
+  "Cancel the secret": "Geheimnis abbrechen",
+  "Cancel the secrets": "Geheimnisse abbrechen",
+  "There is a new key. Choose Secret in this chat to look at it first.": "Es gibt einen neuen Schlüssel. Wähle in diesem Chat zuerst Geheimnis, um ihn anzusehen.",
+  "This computer can no longer open the secret. Cancel it and write it again.": "Dieser Computer kann das Geheimnis nicht mehr öffnen. Brich es ab und schreib es neu.",
+  "The secret was sent already": "Das Geheimnis wurde schon gesendet",
+  "In a group, wait until they allowed it": "Warte in einer Gruppe, bis sie es erlaubt haben",
+  "No secret waits for this": "Darauf wartet kein Geheimnis"
 }

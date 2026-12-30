@@ -114,6 +114,9 @@ func (s *Store) SetSecretKey(ctx context.Context, network string, k SecretKey) e
 	_, err := s.w.ExecContext(ctx, `INSERT INTO secret_people (network, person_id, key, at, verified) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (network, person_id) DO UPDATE SET key = excluded.key, at = excluded.at, verified = excluded.verified`,
 		network, k.Person, k.Key, k.At, b2i(k.Verified))
+	if err == nil {
+		s.tellSecretNews()
+	}
 	return err
 }
 

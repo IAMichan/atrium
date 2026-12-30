@@ -420,6 +420,7 @@ func run(o options) error {
 		remote := srv.Remote()
 		limits.Store(srv)
 		voice.Start(ctx)
+		go srv.SendWaitingSecrets(ctx)
 		go watchSignedIn(ctx, syncer, fail)
 		log.Info().Msg("Atrium is on. It takes connections of your own account only, through the sync server")
 		// Nothing listens here: no port, and so nothing to reach from outside.
@@ -460,6 +461,7 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	go srv.SendWaitingSecrets(ctx)
 	if moveOut != nil {
 		moveOut.Moved = srv.ShowMoved
 		done := make(chan struct{})

@@ -215,6 +215,7 @@ type Server struct {
 	calendarPlace calendarPlace
 	heardMail     heardMail
 	limits        limitBox
+	waiting       waitingSecrets
 	sourceGone    atomic.Bool // the followed Atrium did not answer since KeepCloud looked
 }
 
