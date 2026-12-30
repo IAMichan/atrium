@@ -228,9 +228,10 @@
   color: transparent;
 }
 
+/* To the sides of the screen and just below the space bar, so no tap beside the keys is lost. */
 .keys-touch {
   position: absolute;
-  inset: 0;
+  inset: -2px -3.6px -6px;
   z-index: 2;
   touch-action: none;
   -webkit-touch-callout: none;

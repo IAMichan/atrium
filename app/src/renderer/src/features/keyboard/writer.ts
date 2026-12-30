@@ -4,7 +4,7 @@ import type { KeyboardOptions } from './options'
 import { dateOf } from './dates'
 import { writtenAs } from './said'
 import { answerOf } from './sums'
-import { middleOf, type Point, type Words } from './words'
+import { middleOf, SPACE, type Point, type Words } from './words'
 
 export interface Suggestion {
   /** What goes into the text. */
@@ -80,6 +80,8 @@ export class Writer {
 
   private taps: { at: number; where: Point | null }[] = []
   private fixed: { from: number; typed: string; to: string } | null = null
+  /** A correction that was erased: whoever types the same again means it. */
+  private refused: { from: number; typed: string } | null = null
   /** Where a word starts that must stay as it was typed. */
   private kept: number | null = null
   private ownSpace = false
@@ -114,6 +116,23 @@ export class Writer {
   }
   get aim(): Point {
     return this.tools.words.aim
+  }
+  /**
+   * How unlikely a key is here, for a tap between two of them: what each letter costs, and the space
+   * bar. Null when the text says nothing about it.
+   */
+  keyCosts(): ((id: string) => number) | null {
+    this.look()
+    const { field } = this
+    const { text, start, end } = field
+    if (field.plain || start !== end || isLetter(text[start])) return null
+    // The next letter after a swipe starts another word.
+    const current = this.swiped ? null : this.current()
+    if (current ? current.glued : GLUED.test(text[start - 1] ?? '')) return null
+    const { words } = this.tools
+    words.readContext(text.slice(0, current?.from ?? start))
+    const costs = words.letterCosts(current?.text ?? '')
+    return costs && ((id) => costs[id === 'space' ? SPACE : id.charCodeAt(0) - 97] ?? 0)
   }
   get lines(): boolean {
     return this.field.lines
@@ -214,6 +233,7 @@ export class Writer {
     }
     const { fixed } = this
     this.fixed = fixed && field.start === fixed.from + fixed.to.length ? fixed : null
+    if (fixed && !this.fixed) this.refused = { from: fixed.from, typed: fixed.typed }
     if (wholeWord) this.taps = []
     else this.taps.pop()
     this.swiped = null
@@ -445,6 +465,7 @@ export class Writer {
     const { words, options } = this.tools
     if (this.field.plain || this.kept === current.from) return null
     const { replacements, correct } = options()
+    if (this.refused?.from === current.from && this.refused.typed === current.text) return null
     const typed = current.text.toLowerCase()
     const own = replacements.find(([from]) => from.toLowerCase() === typed)?.[1]
     if (own) return own === current.text ? null : own
@@ -487,6 +508,7 @@ export class Writer {
     this.taps = []
     this.erased = null
     this.fixed = null
+    this.refused = null
     this.kept = null
     this.ownSpace = false
     this.swiped = null
