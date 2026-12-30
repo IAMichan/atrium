@@ -427,6 +427,8 @@ export interface UpdatesDeps {
   changed(state: UpdateState): void
   /** Whether nobody would notice a restart now. */
   unnoticed(): boolean
+  /** Lets the windows send what they still hold back. */
+  finishSending(): Promise<void>
   /** What has to be there again after a restart that nobody asked for. */
   shows(): Pick<ComeBack, 'hidden' | 'chats'>
 }
@@ -493,6 +495,7 @@ export class Updates {
             ...deps.shows(),
           } satisfies ComeBack)
         }
+        await deps.finishSending()
         // The database must be closed and atriumd must not hold its own file.
         await deps.core.stop()
         try {

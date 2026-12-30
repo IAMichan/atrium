@@ -19,6 +19,28 @@ export type MailState =
 /** How it goes with asking the computer for mail in the browser. */
 export type MailAsk = 'none' | 'waiting' | 'denied'
 
+/** The computer whose mailboxes can show beside those of the Cloud, and how that goes. */
+export interface Desk {
+  id: string
+  name: string
+  state: DeskState
+  /** How many mailboxes are only there, as far as this browser knows. */
+  boxes?: number
+}
+
+export type DeskState =
+  /** Its mail is here. */
+  | 'with'
+  /** It cannot be reached: the one of last time. */
+  | 'away'
+  /** Mail in the browser is not allowed there. */
+  | 'off'
+  | 'old'
+  /** It does not show the Cloud, so its mail cannot be together with that of the Cloud. */
+  | 'apart'
+  /** The person turned it off in this browser. */
+  | 'hidden'
+
 interface Home {
   mail: MailState
   /** Null when that computer cannot be asked: its Atrium is from before this was possible. */
@@ -35,6 +57,8 @@ interface Home {
   canAddMail: boolean
   /** News about mail on the connection of the chats counts. Otherwise it comes from the computer. */
   mailWithChats: boolean
+  /** Null when the chats come from a computer, or when there was never another one. */
+  desk: Desk | null
 }
 
 export const useHome = create<Home>(() => ({
@@ -46,6 +70,7 @@ export const useHome = create<Home>(() => ({
   cloudMail: false,
   canAddMail: false,
   mailWithChats: true,
+  desk: null,
 }))
 
 /** The app adds mailboxes itself; a browser only to the Cloud. */

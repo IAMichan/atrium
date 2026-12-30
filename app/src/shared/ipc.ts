@@ -630,6 +630,8 @@ export interface AtriumBridge {
   /** Opens the download of the newer version in the browser. */
   openUpdateDownload(): Promise<void>
   onNotificationClick(listener: (chatId: string) => void): () => void
+  /** Atrium is about to close and waits, for a few seconds at most, until this is done. */
+  onLeave?(listener: () => Promise<void>): () => void
 
   /** The web mailboxes there are. One that is gone loses its page and its sign-in. */
   mailWebSync(boxes: MailWebBox[], settings: MailWebSettings): Promise<void>
@@ -751,6 +753,8 @@ export const IPC = {
   makeBackup: 'atrium:make-backup',
   restoreBackup: 'atrium:restore-backup',
   getUpdateState: 'atrium:get-update-state',
+  leave: 'atrium:leave',
+  left: 'atrium:left',
   updateState: 'atrium:update-state',
   checkForUpdate: 'atrium:check-for-update',
   installUpdate: 'atrium:install-update',

@@ -22,6 +22,14 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   return () => ipcRenderer.removeListener(channel, handler)
 }
 
+let leave: (() => Promise<void>) | null = null
+// Always an answer: Atrium waits for it before it closes.
+ipcRenderer.on(IPC.leave, () => {
+  void Promise.resolve(leave?.())
+    .catch(() => undefined)
+    .then(() => ipcRenderer.send(IPC.left))
+})
+
 const bridge: AtriumBridge = {
   platform: process.platform,
   titleBar: !process.argv.includes(NO_TITLE_BAR),
@@ -51,6 +59,12 @@ const bridge: AtriumBridge = {
   clearNotification: (tag: string) => ipcRenderer.send(IPC.clearNotification, tag),
   copyText: (text: string) => ipcRenderer.send(IPC.copyText, text),
   onNotificationClick: (listener) => subscribe<string>(IPC.notificationClick, listener),
+  onLeave: (listener) => {
+    leave = listener
+    return () => {
+      if (leave === listener) leave = null
+    }
+  },
   setZoom: (factor) => webFrame.setZoomFactor(factor),
   openChatWindow: (key) => ipcRenderer.send(IPC.openChatWindow, key),
   openPageWindow: (place) => ipcRenderer.send(IPC.openPageWindow, place),

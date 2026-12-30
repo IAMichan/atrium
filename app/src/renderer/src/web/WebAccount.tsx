@@ -21,6 +21,7 @@ import {
 } from './account'
 import { keepsCopy, setKeepsCopy } from './copy'
 import { addPasskey, canUsePasskeys, mayAddPasskey, passkeys, removePasskey } from './passkey'
+import { WebMap } from './WebMap'
 import { signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -158,7 +159,8 @@ export function WebCloud() {
   const others = list.filter((c) => c.id !== current)
   return (
     <>
-      <Group title="Computer">
+      <WebMap />
+      <Group title="Computer" fold summary={mine?.name}>
         <Row
           title={mine?.name ?? 'Your computer'}
           hint={

@@ -171,7 +171,16 @@ const stop = (): Promise<unknown> =>
     .syncStopMove()
     .catch(() => undefined) // it was done already; the status says so
 
-function MoveDialog({ to, onClose }: { to: SyncSource; onClose: () => void }) {
+export function MoveDialog({
+  to,
+  only,
+  onClose,
+}: {
+  to: SyncSource
+  /** The network that is ticked at first, instead of all of them. */
+  only?: string
+  onClose: () => void
+}) {
   const [list, setList] = useState<SyncMoveChoice[] | null>(null)
   const [off, setOff] = useState<string[]>([])
   const [problem, setProblem] = useState<string | null>(null)
@@ -180,12 +189,16 @@ function MoveDialog({ to, onClose }: { to: SyncSource; onClose: () => void }) {
     let alive = true
     getClient()
       .syncMoveChoices(to.id)
-      .then((l) => alive && setList(l))
+      .then((l) => {
+        if (!alive) return
+        setList(l)
+        if (only) setOff(l.map((c) => c.network).filter((n) => n !== only))
+      })
       .catch((e: unknown) => alive && setProblem(syncError(e)))
     return () => {
       alive = false
     }
-  }, [to.id])
+  }, [to.id, only])
   const can = (list ?? []).filter((c) => !c.reason)
   const chosen = can.filter((c) => !off.includes(c.network)).map((c) => c.network)
   const stays = (list ?? []).filter((c) => c.reason)

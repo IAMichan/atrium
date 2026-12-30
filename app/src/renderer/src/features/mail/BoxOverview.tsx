@@ -4,6 +4,7 @@ import { ALL_INBOXES, inAtrium } from '@/lib/mail'
 import { boxBlocks } from '@/lib/mailGroups'
 import { useStore } from '@/store'
 import { ALL_TOGETHER, useFolders } from '@/store/mailFolders'
+import { DeskRow } from './DeskRow'
 import { Folders, PinnedFolders } from './FolderTree'
 import {
   BoxGroup,
@@ -80,6 +81,7 @@ export function BoxOverview() {
             )
           })}
         </div>
+        <DeskRow />
         <PinnedFolders />
         <Unfinished />
         <Fold id={ALL_TOGETHER} title="All mailboxes">

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Turning on Atrium in the cloud from a browser now asks you to sign in again when you signed in there more than 15 minutes ago. Whoever gets hold of an open browser can then no longer get at what your account syncs that way. The app on your computer still turns it on at any time.
 - The sync server stays within its memory when somebody asks for much and does not read it, small records count for the room they really take, and asking to approve a device no longer tells whether an account exists.
 - On macOS and Linux the databases with your chats, mail, calendars and settings that sync are now readable only by you, each by itself. Until now only the folder around them kept other people on the computer out.
+- Notifications in a browser now always belong to the sign-in that the browser really uses, so they stop when you sign that browser out ([docs/web.md](docs/web.md#how-it-works)). This needs the newest version of both the app and the sync server.
 - AI agents can now only save downloads and chat exports in `atrium-agent` in the temporary files. They could create a new file in any folder without asking you, also with read access. `atriumd mail file` saves there too.
 - AI agents can no longer send files from the folder of the Atrium app itself, such as the sign-ins of web mailboxes, or the saved sign-ins of GitHub CLI, Google Cloud, Claude Code and Codex.
 - Photos and files of disappearing messages, removed chats and removed accounts now also go from your computer, and removing a mailbox removes its words from the search index.
@@ -43,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Settings, Cloud and browser now starts with a map: what is in the Cloud and on each computer, with a line to your screen for everything that shows there. You switch chats and mail on and off in it, choose which computer stands beside the Cloud, see what is still needed, and in the app drag a mailbox or network to the Cloud. A line under your mailboxes in the browser says whether the mail of your computer is there too ([docs/web.md](docs/web.md#what-shows-where)).
 - WhatsApp voice messages you send now show when the other person played them. In groups, open Message info to see who listened and when.
 
 - In the browser you can add a mailbox to the Cloud: Gmail with an app password, or any other with IMAP and a password. You also change that password there. Microsoft and web mailboxes still need the app ([docs/web.md](docs/web.md#mail)).
@@ -489,10 +491,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Sending from an Outlook web mailbox works more often at the first try. Atrium waits until Outlook has taken the people in To, and gives something that changes for a moment the time to come back. A mail that does not go leaves no draft behind, and the error says what Outlook changed, such as the subject. Throwing away several drafts goes on when one of them does not work ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
+- With mail in the Cloud and on a computer, the browser now picks the computer that has both together, also when another one is on. The mailboxes of a computer come back sooner after it is turned on, and when it goes off the mail of the Cloud stays on the page instead of an error ([docs/web.md](docs/web.md#mail)).
 - Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
+- Sending from an Outlook web mailbox works more often at the first try. Atrium waits until Outlook has taken the people in To, and gives something that changes for a moment the time to come back. A mail that does not go leaves no draft behind, and the error says what Outlook changed, such as the subject. Throwing away several drafts goes on when one of them does not work ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - On an iPhone the panel with GIFs and stickers no longer closes when you tap **Stickers**, and a GIF or sticker that you tap is sent. The panel took the small tick you feel for a tap beside it.
 - On an iPhone, an iPad and in Firefox, the notification of a mail that you read on another screen now also goes away while Atrium is closed, together with the next notification that comes in. That already worked for chats ([docs/web.md](docs/web.md#notifications)).
+- A message that you can still take back is no longer lost when you quit Atrium or install an update right after sending it. Atrium now waits a moment until it is sent, and closes its databases properly on Windows.
 - Notifications in the browser and on a phone no longer stop for good when the browser loses its address for them, or when you go to another Atrium, such as the Cloud. They turn on again when you open Atrium, with what you chose before ([docs/web.md](docs/web.md#notifications)).
 - Moving a mailbox such as Gmail to the Cloud no longer fails with "The mail server does not answer (outgoing mail)" when the server there cannot use port 465: Atrium then sends over port 587 of the same mail server, also encrypted. The reason why a mailbox did not move is now wholly in your language.
 - Moving a mail of Outlook on the web to a folder tries again when its page closes the menu for it, as it can do right after you sent an answer. It used to say that Atrium did not find how to move a mail.

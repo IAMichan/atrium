@@ -1,14 +1,24 @@
 import { Both } from '@/api/both'
 import { openReconnectingStream } from '@/api/stream'
 import type { StreamHandle } from '@/api/client'
-import type { Health } from '@/api/types'
+import type { CalendarOverview } from '@/api/calendar'
+import type { Mailbox } from '@/api/mail'
+import type { Account, Health } from '@/api/types'
 import { webShowsBoth } from '@/features/sync/both'
 import { lookInCloud } from '@/lib/cloudKeys'
 import type { Can } from '@/lib/helper'
-import { mailHere, useHome, type MailAsk, type MailState } from '@/lib/home'
+import {
+  mailHere,
+  useHome,
+  type Desk,
+  type DeskState,
+  type MailAsk,
+  type MailState,
+} from '@/lib/home'
 import { useStore } from '@/store'
 import { useCalendar } from '@/store/calendar'
-import { computers } from './account'
+import { computers, type Computer } from './account'
+import { keepDesk, lastDesk, mailFrom, NO_DESK, setMailFrom } from './desk'
 import { sessionEnded } from './runtime'
 import type { WebSession } from './session'
 import { Tunnel } from './tunnel'
@@ -38,6 +48,7 @@ interface Info {
 }
 
 interface Candidate {
+  id: string
   tunnel: Tunnel
   mail: MailState
   window: boolean
@@ -47,6 +58,19 @@ interface Candidate {
   calendars?: boolean
   mailboxes?: boolean
   mailWith?: string
+}
+
+/** What is on one of the Atriums of the person, for the map in the settings. */
+export interface Surveyed extends Computer {
+  /** The chats of this page come from it. */
+  main: boolean
+  mail: MailState
+  ask?: MailAsk
+  mailWith?: string
+  accounts: Account[]
+  /** Its own, not those of the Cloud that it shows as well. */
+  boxes: Mailbox[]
+  calendars: { id: string; name: string }[]
 }
 
 const LOOK_MS = 20_000
@@ -60,9 +84,37 @@ const AI_ANSWER_MS = 10_000
 
 const RANK: Record<MailState, number> = { here: 4, off: 3, old: 2, away: 1, looking: 0 }
 
-/** The best place for mail; with the same, the one that came first. */
-export const best = <T extends { mail: MailState }>(list: readonly T[]): T | null =>
-  list.reduce<T | null>((a, b) => (a && RANK[a.mail] >= RANK[b.mail] ? a : b), null)
+type ForMail = Pick<Candidate, 'id' | 'mail' | 'mailWith' | 'mailboxes'>
+
+/**
+ * The best place for mail; with the same, the one that came first. A computer that has the mail of
+ * the Cloud (host) with its own goes before one that would show only half of it.
+ */
+export function best<T extends ForMail>(
+  list: readonly T[],
+  host?: string,
+  wanted?: string | null,
+): T | null {
+  const score = (c: T): number =>
+    RANK[c.mail] * 8 +
+    (host && c.mailWith === host ? 4 : 0) +
+    (c.mailboxes ? 2 : 0) +
+    (c.id === wanted ? 1 : 0)
+  return list.reduce<T | null>((a, b) => (a && score(a) >= score(b) ? a : b), null)
+}
+
+/** How it goes with the mail of a computer beside that of the Cloud. */
+export function deskState(
+  cloud: Pick<Candidate, 'mailboxes'> | null,
+  computer: Pick<Candidate, 'mail' | 'mailWith'>,
+  host: string,
+  from: string | null,
+): DeskState {
+  if (from === NO_DESK) return 'hidden'
+  if (computer.mail === 'off' || computer.mail === 'old') return computer.mail
+  if (computer.mail !== 'here') return 'away'
+  return cloud?.mailboxes && computer.mailWith !== host ? 'apart' : 'with'
+}
 
 /** These paths go to the computer; everything else to where the chats are. */
 export const isForHome = (path: string): boolean => /^\/v1\/(mail|web)(\/|\?|$)/.test(path)
@@ -116,6 +168,10 @@ export const canAddToCloud = (
 const addsMailbox = (path: string, method: string | undefined): boolean =>
   method === 'POST' && path === '/v1/mail/mailboxes'
 
+let current: Home | null = null
+/** The one of this page, once it is connected. */
+export const theHome = (): Home | null => current
+
 export class Home {
   private at: Tunnel | null = null
   /** The computer that does the AI help. */
@@ -125,17 +181,24 @@ export class Home {
   private stream: StreamHandle | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private busy = false
+  /** The choice changed during a look. */
+  private again = false
   /** The chats come from an always-on Atrium. Not known until the first look. */
   private alwaysOn: boolean | undefined
   /** What that one last said about itself. */
   private cloud: Candidate | null = null
   /** The computer as it was at the last look. */
   private computer: Candidate | null = null
+  private names = new Map<string, string>()
+  /** The map is asking every computer, so their connections stay. */
+  private surveys = 0
 
   constructor(
     private session: WebSession,
     private main: Tunnel,
   ) {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the settings ask it things
+    current = this
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void this.look()
     })
@@ -167,7 +230,7 @@ export class Home {
   ): ReturnType<Tunnel['fetch']> {
     const adds = addsMailbox(path, init.method)
     if (!this.alwaysOn || (!adds && !/^\/v1\/mail\/guess(\?|$)/.test(path)))
-      return this.tunnelFor(path).fetch(path, init)
+      return this.orFromCloud(path, init)
     const res = await this.main.fetch(path, init)
     // The first one there: from now on the mail comes from there, also what is asked right after this.
     if (adds && res.ok && this.cloud && !this.cloud.mailboxes) {
@@ -175,6 +238,35 @@ export class Home {
       this.use(this.computer)
     }
     return res
+  }
+
+  /**
+   * A computer can go off at any moment. What is read of the mail then comes from the Cloud at once,
+   * instead of nothing until the next look.
+   */
+  private async orFromCloud(
+    path: string,
+    init: Parameters<Tunnel['fetch']>[1],
+  ): ReturnType<Tunnel['fetch']> {
+    const tunnel = this.tunnelFor(path)
+    try {
+      return await tunnel.fetch(path, init)
+    } catch (error) {
+      const other = tunnel !== this.main && isMail(path) && this.cloud?.mailboxes
+      if (!other || init.signal?.aborted) throw error
+      if (init.method !== 'GET') {
+        void this.look()
+        throw error
+      }
+      // When this fails too, it is this device that has no connection.
+      const res = await this.main.fetch(path, init)
+      if (tunnel === this.at && this.computer) {
+        this.use({ ...this.computer, mail: 'away' })
+        clearTimeout(this.timer)
+        this.timer = setTimeout(() => void this.look(), ASKED_MS)
+      }
+      return res
+    }
   }
 
   /** For a file that is not where the chats of the Cloud are. */
@@ -194,11 +286,13 @@ export class Home {
       console.error('Could not look for the computer with your mail', error)
     } finally {
       this.busy = false
-      const { mail, ask } = useHome.getState()
-      this.timer = setTimeout(
-        () => void this.look(),
-        mail === 'here' ? CHECK_MS : ask === 'waiting' ? ASKED_MS : LOOK_MS,
-      )
+      const { mail, ask, desk } = useHome.getState()
+      // Also while the Cloud has mail: a computer that comes on has the other mailboxes.
+      const complete =
+        mail === 'here' && (!desk || desk.state === 'with' || desk.state === 'hidden')
+      const wait = ask === 'waiting' ? ASKED_MS : complete ? CHECK_MS : LOOK_MS
+      this.timer = setTimeout(() => void this.look(), this.again ? 0 : wait)
+      this.again = false
     }
   }
 
@@ -216,27 +310,96 @@ export class Home {
   }
 
   private async findComputer(): Promise<Candidate | null> {
+    const wanted = mailFrom()
     // The one in use stays as long as it is good, so nothing jumps to another computer.
     const now = this.at && (await this.ask(this.at))
-    if (now?.mail === 'here' || now?.ask === 'waiting') return now
+    if (now?.ask === 'waiting') return now
+    const chosen = !wanted || wanted === NO_DESK || wanted === now?.id
+    if (now?.mail === 'here' && now.mailWith === this.main.host && now.mailboxes && chosen)
+      return now
     const others = await Promise.all((await this.others()).map((tunnel) => this.ask(tunnel)))
-    return best([...(now ? [now] : []), ...others])
+    return best([...(now ? [now] : []), ...others], this.main.host, wanted)
   }
 
   /** The computers that are on, besides the one in use. */
   private async others(): Promise<Tunnel[]> {
-    const list = (await computers(this.session)).filter(
-      (c) => !c.alwaysOn && c.id !== this.main.host && c.id !== this.at?.host,
-    )
-    return list.map((c) => {
-      let tunnel = this.known.get(c.id)
-      if (!tunnel) {
-        tunnel = new Tunnel(this.session, c.id)
-        tunnel.onSignedOut = sessionEnded
-        this.known.set(c.id, tunnel)
+    const all = await computers(this.session)
+    for (const c of all) this.names.set(c.id, c.name)
+    return all
+      .filter((c) => !c.alwaysOn && c.id !== this.main.host && c.id !== this.at?.host)
+      .map((c) => this.tunnelTo(c.id))
+  }
+
+  private tunnelTo(id: string): Tunnel {
+    if (id === this.main.host) return this.main
+    if (this.at?.host === id) return this.at
+    let tunnel = this.known.get(id)
+    if (!tunnel) {
+      tunnel = new Tunnel(this.session, id)
+      tunnel.onSignedOut = sessionEnded
+      this.known.set(id, tunnel)
+    }
+    return tunnel
+  }
+
+  /** What is on every Atrium that is on now. One that does not answer has nothing in it. */
+  async survey(): Promise<Surveyed[]> {
+    this.surveys += 1
+    try {
+      const all = await computers(this.session)
+      return await Promise.all(all.map((c) => this.surveyOne(c)))
+    } finally {
+      this.surveys -= 1
+      if (!this.busy) this.tidy()
+    }
+  }
+
+  private async surveyOne(c: Computer): Promise<Surveyed> {
+    const tunnel = this.tunnelTo(c.id)
+    const { mail, ask, mailWith, calendars, mailboxes } = await this.ask(tunnel)
+    const list = async <T>(wants: boolean, path: string, none: T): Promise<T> => {
+      if (!wants || mail === 'away') return none
+      try {
+        const signal = AbortSignal.timeout(ANSWER_MS)
+        const res = await tunnel.fetch(path, { method: 'GET', signal })
+        return res.ok ? ((await res.json()) as T) : none
+      } catch {
+        return none
       }
-      return tunnel
+    }
+    const [accounts, boxes, overview] = await Promise.all([
+      list<Account[]>(true, '/v1/accounts', []),
+      list<Mailbox[]>(mail === 'here' && !!mailboxes, '/v1/mail/mailboxes', []),
+      list<Pick<CalendarOverview, 'accounts'>>(!!calendars, '/v1/calendar', { accounts: [] }),
+    ])
+    return {
+      ...c,
+      main: tunnel === this.main,
+      mail,
+      ask,
+      mailWith,
+      accounts,
+      boxes: boxes.filter((b) => c.alwaysOn || !b.in_cloud),
+      calendars: overview.accounts.map(({ id, name }) => ({ id, name })),
+    }
+  }
+
+  /** Shows the mail of this computer from now on, of the best one (null), or of none (NO_DESK). */
+  async takeMailFrom(id: string | null): Promise<void> {
+    setMailFrom(id)
+    if (this.busy) this.again = true
+    else await this.look()
+  }
+
+  /** Lets that computer ask the person whether its mail may be in a browser. */
+  async askMail(id: string): Promise<void> {
+    const res = await this.tunnelTo(id).fetch('/v1/web/mail/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
     })
+    if (!res.ok) throw new Error(`status ${res.status}`)
+    await this.takeMailFrom(id)
   }
 
   /**
@@ -283,6 +446,7 @@ export class Home {
 
   /** Closes the connections to computers that do nothing for this page. */
   private tidy(): void {
+    if (this.surveys > 0) return
     for (const [id, tunnel] of this.known) {
       if (tunnel === this.at || tunnel === this.helper) continue
       tunnel.close()
@@ -295,10 +459,12 @@ export class Home {
       const signal = AbortSignal.timeout(ANSWER_MS)
       const res = await tunnel.fetch('/v1/web', { method: 'GET', signal })
       // 403: it does not know this address yet.
-      if (res.status === 403 || res.status === 404) return { tunnel, mail: 'old', window: false }
+      if (res.status === 403 || res.status === 404)
+        return { id: tunnel.host, tunnel, mail: 'old', window: false }
       if (!res.ok) throw new Error(`status ${res.status}`)
       const info = (await res.json()) as Info
       return {
+        id: tunnel.host,
         tunnel,
         mail: info.mail ? 'here' : 'off',
         window: info.window,
@@ -310,14 +476,16 @@ export class Home {
         mailWith: info.mail_with,
       }
     } catch {
-      return { tunnel, mail: 'away', window: false }
+      return { id: tunnel.host, tunnel, mail: 'away', window: false }
     }
   }
 
   private use(found: Candidate | null): void {
     this.computer = found
     const before = useHome.getState()
-    const cloudMail = mailInCloud(this.cloud, found, this.main.host)
+    // Without mail in the Cloud there is nothing to show instead.
+    const hidden = mailFrom() === NO_DESK && !!this.cloud?.mailboxes
+    const cloudMail = hidden || mailInCloud(this.cloud, found, this.main.host)
     const mail = cloudMail ? 'here' : (found?.mail ?? 'away')
     const next = found && found.mail !== 'away' ? found.tunnel : null
     const moved = next !== this.at
@@ -343,6 +511,7 @@ export class Home {
       cloudMail,
       canAddMail: canAddToCloud(this.cloud, found, this.main.host),
       mailWithChats: cloudMail || next === this.main,
+      desk: this.alwaysOn ? this.desk(found) : null,
     })
     const newMail = cloudMail !== before.cloudMail || (moved && !cloudMail)
     if (mail === 'here' && (newMail || before.mail !== 'here')) void useStore.getState().loadMail()
@@ -350,6 +519,23 @@ export class Home {
     const newPlace = cloudCalendars !== before.cloudCalendars
     if (newPlace || (!cloudCalendars && moved && next && next !== this.main))
       void useCalendar.getState().load()
+  }
+
+  private desk(found: Candidate | null): Desk | null {
+    const last = lastDesk()
+    const from = this.cloud?.mailboxes ? mailFrom() : null
+    if (!found || found.mail === 'away')
+      return last && { ...last, state: from === NO_DESK ? 'hidden' : 'away' }
+    const { id } = found
+    const state = deskState(this.cloud, found, this.main.host, from)
+    const name = this.names.get(id) ?? (last?.id === id ? last.name : '')
+    // Its mailboxes are only counted once they are on this page.
+    const now = useHome.getState().desk
+    const shown = state === 'with' && now?.id === id && now.state === 'with'
+    const known = last?.id === id ? last.boxes : undefined
+    const boxes = shown ? useStore.getState().mail.boxes.filter((b) => !b.in_cloud).length : known
+    keepDesk({ id, name, boxes })
+    return { id, name, state, boxes }
   }
 
   private follow(tunnel: Tunnel): StreamHandle {

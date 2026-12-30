@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/store', () => ({ useStore: { getState: () => ({ loadMail: () => undefined }) } }))
+vi.mock('@/store', () => ({
+  useStore: { getState: () => ({ loadMail: () => undefined, mail: { boxes: [] } }) },
+}))
 const load = vi.fn()
 vi.mock('@/store/calendar', () => ({ useCalendar: { getState: () => ({ load, changed: load }) } }))
 vi.mock('./account', () => ({ computers: vi.fn() }))
@@ -21,6 +23,7 @@ vi.mock('./tunnel', () => ({
     async fetch(path: string): Promise<Response> {
       if (this.host === 'desk' && desk.fetch) return desk.fetch(path)
       if (!says[this.host]) throw new Error('off')
+      if (/^\/v1\/(accounts|mail\/mailboxes)$/.test(path)) return new Response('[]')
       return new Response(JSON.stringify(says[this.host]))
     }
     listen(): Promise<never> {
@@ -29,7 +32,7 @@ vi.mock('./tunnel', () => ({
     close(): void {}
   },
 }))
-const { best, calendarsInCloud, canAddToCloud, isForHome, mailInCloud, Home } =
+const { best, calendarsInCloud, canAddToCloud, deskState, isForHome, mailInCloud, Home } =
   await import('./home')
 const { computers } = await import('./account')
 const { Tunnel } = await import('./tunnel')
@@ -48,10 +51,21 @@ describe('where mail comes from', () => {
       expect(isForHome(path), path).toBe(false)
   })
   it('takes the computer that shows mail', () => {
-    const at = (id: string, mail: 'here' | 'off' | 'old' | 'away') => ({ id, mail })
+    const at = (id: string, mail: 'here' | 'off' | 'old' | 'away', more = {}) => ({
+      id,
+      mail,
+      ...more,
+    })
     expect(best([at('a', 'away'), at('b', 'off'), at('c', 'here'), at('d', 'here')])?.id).toBe('c')
     expect(best([at('a', 'away'), at('b', 'old'), at('c', 'off')])?.id).toBe('c')
     expect(best([])).toBeNull()
+    // One that has the mail of the Cloud as well goes first, also before the choice of the person.
+    const both = at('b', 'here', { mailWith: 'cloud', mailboxes: true })
+    expect(best([at('a', 'here', { mailboxes: true }), both], 'cloud', 'a')?.id).toBe('b')
+    expect(best([both, { ...both, id: 'c' }], 'cloud', 'c')?.id).toBe('c')
+    expect(best([at('a', 'here', { mailWith: 'cloud' }), both], 'cloud')?.id).toBe('b')
+    // Without permission there is no mail, whatever the person chose.
+    expect(best([both, at('a', 'off')], 'cloud', 'a')?.id).toBe('b')
   })
 })
 
@@ -74,7 +88,7 @@ describe('where calendars come from', () => {
 
   it('goes along when they move to the cloud', async () => {
     vi.useFakeTimers()
-    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
     vi.mocked(computers).mockResolvedValue([{ id: 'desk', alwaysOn: false }] as never)
     says.cloud = { always_on: true, window: false, mail: false, has_calendar: true }
@@ -120,7 +134,7 @@ describe('mailboxes in the cloud', () => {
 
   it('stays there when the computer goes off', async () => {
     vi.useFakeTimers()
-    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
     vi.mocked(computers).mockResolvedValue([{ id: 'desk', alwaysOn: false }] as never)
     delete desk.fetch
@@ -142,6 +156,105 @@ describe('mailboxes in the cloud', () => {
   })
 })
 
+describe('the mail of a computer beside that of the cloud', () => {
+  const stored = new Map<string, string>()
+  beforeEach(() => {
+    vi.useFakeTimers()
+    stored.clear()
+    delete desk.fetch
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+      removeItem: (k: string) => stored.delete(k),
+    })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.mocked(computers).mockResolvedValue([
+      { id: 'laptop', name: 'Laptop', alwaysOn: false },
+      { id: 'desk', name: 'Desk', alwaysOn: false },
+    ])
+    says.cloud = { always_on: true, window: false, mail: true, mailboxes: true }
+    says.laptop = { window: true, mail: true, mailboxes: true }
+    says.desk = { window: true, mail: true, mailboxes: true, mail_with: 'cloud' }
+  })
+  afterEach(() => {
+    delete says.laptop
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  const start = async () => {
+    const home = new Home({} as never, new Tunnel({} as never, 'cloud'))
+    await home.look()
+    return { home, at: () => home.tunnelFor('/v1/mail/messages').host }
+  }
+
+  it('says what is missing', () => {
+    const cloud = { mailboxes: true }
+    const here = { mail: 'here', mailWith: 'cloud' } as const
+    expect(deskState(cloud, here, 'cloud', null)).toBe('with')
+    expect(deskState(cloud, { mail: 'here' }, 'cloud', null)).toBe('apart')
+    expect(deskState({ mailboxes: false }, { mail: 'here' }, 'cloud', null)).toBe('with')
+    expect(deskState(cloud, { mail: 'off' }, 'cloud', null)).toBe('off')
+    expect(deskState(cloud, here, 'cloud', 'none')).toBe('hidden')
+  })
+
+  it('takes the computer that has both, not the first one with mail', async () => {
+    const { at } = await start()
+    expect(at()).toBe('desk')
+    expect(useHome.getState().desk).toMatchObject({ id: 'desk', name: 'Desk', state: 'with' })
+  })
+
+  it('leaves a computer with half of the mail as soon as a better one is on', async () => {
+    const better = says.desk
+    says.desk = undefined
+    const { at } = await start()
+    expect(at()).toBe('cloud')
+    expect(useHome.getState().desk).toMatchObject({ id: 'laptop', state: 'apart' })
+    says.desk = better
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(at()).toBe('desk')
+  })
+
+  it('goes on with the cloud when the computer goes off, and says which one is missing', async () => {
+    says.laptop = undefined
+    const { home, at } = await start()
+    const back = says.desk
+    says.desk = undefined
+    const res = await home.transport.fetch('/v1/mail/messages', { method: 'GET', headers: {} })
+    expect(res.ok).toBe(true)
+    expect(at()).toBe('cloud')
+    expect(useHome.getState()).toMatchObject({ mail: 'here', desk: { id: 'desk', state: 'away' } })
+    says.desk = back
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(at()).toBe('desk')
+  })
+
+  it('never sends something to the cloud that was for the computer', async () => {
+    const { home } = await start()
+    says.desk = undefined
+    const sent = home.transport.fetch('/v1/mail/outbox', { method: 'POST', headers: {} })
+    await expect(sent).rejects.toThrow('off')
+  })
+
+  it('can be turned off in this browser, and on again', async () => {
+    const { home, at } = await start()
+    await home.takeMailFrom('none')
+    expect(at()).toBe('cloud')
+    expect(useHome.getState().desk?.state).toBe('hidden')
+    await home.takeMailFrom(null)
+    expect(at()).toBe('desk')
+  })
+
+  it('shows what is on every computer', async () => {
+    const { home } = await start()
+    says.desk = undefined
+    const found = await home.survey()
+    expect(found.map((c) => [c.id, c.mail])).toEqual([
+      ['laptop', 'here'],
+      ['desk', 'away'],
+    ])
+  })
+})
+
 describe('adding a mailbox from a browser', () => {
   it('is possible unless that would hide the mail of the computer', () => {
     const none = { hasMail: true, mailboxes: false }
@@ -158,7 +271,7 @@ describe('adding a mailbox from a browser', () => {
   })
 
   it('goes to the Cloud, and the mail comes from there at once', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
     vi.mocked(computers).mockResolvedValue([])
     says.cloud = { always_on: true, window: false, mail: true, has_mail: true, mailboxes: false }
@@ -187,7 +300,10 @@ describe('the chats of the computer beside those of the Cloud', () => {
       [null, ['wa']],
       ['1', ['wa', 'sc']],
     ] as const) {
-      vi.stubGlobal('localStorage', { getItem: () => stored })
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => (key === 'atrium.web.both' ? stored : null),
+        setItem: () => undefined,
+      })
       const home = new Home({} as never, cloud as never)
       await home.look()
       const res = await home.transport.fetch('/v1/accounts', { method: 'GET', headers: {} })
@@ -213,7 +329,7 @@ describe('the computer that does the AI help', () => {
   })
   beforeEach(() => {
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
-    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     vi.mocked(computers).mockClear()
     vi.mocked(computers).mockResolvedValue([{ id: 'desk', alwaysOn: false }] as never)
     desk.fetch = computer('desk', true).fetch
@@ -250,6 +366,7 @@ describe('asking the computer for mail', () => {
   it('looks often while it waits, and keeps an older computer apart', async () => {
     vi.useFakeTimers()
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     let info: Record<string, unknown> = { window: true, mail: false }
     const looks = vi.fn()
     const tunnel = {

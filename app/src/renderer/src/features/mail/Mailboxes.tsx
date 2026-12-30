@@ -62,6 +62,7 @@ import { fasterWay } from './faster'
 import { useCanAddMailbox } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 import { countText, ROLE_ICONS } from './folderIcons'
+import { DeskRow } from './DeskRow'
 import { Folders, PinnedFolders } from './FolderTree'
 import { groupFold, putInGroup } from './GroupDialog'
 import { useAnswers } from './ready'
@@ -273,6 +274,7 @@ export function Mailboxes() {
             )
           })}
         </div>
+        <DeskRow />
         <Unfinished />
       </div>
       <Places full={boxes.some((b) => b.kind === 'imap')} />

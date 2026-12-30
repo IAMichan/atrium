@@ -73,6 +73,7 @@ type relayAnswer struct {
 	conn  *websocket.Conn
 	done  chan struct{} // closed when the browser is gone
 	first chan []byte   // the first message, when somebody else read it; closed after it
+	asks  bool          // it wants to hear first which browser this is
 }
 
 func newRelay() *relay {
@@ -386,7 +387,7 @@ func (s *Server) relaySpare(u *user, w http.ResponseWriter, r *http.Request) (an
 	defer func() { _ = conn.CloseNow() }()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	a := &relayAnswer{conn: conn, done: make(chan struct{}), first: make(chan []byte, 1)}
+	a := &relayAnswer{conn: conn, done: make(chan struct{}), first: make(chan []byte, 1), asks: asksVisitor(r)}
 	since := time.Now()
 	s.relay.mu.Lock()
 	ok := s.relay.hosts[u.ID][h.id] == h && h.spare == nil
@@ -447,7 +448,7 @@ func (s *Server) relayAccept(u *user, w http.ResponseWriter, r *http.Request) (a
 		return nil, err
 	}
 	defer func() { _ = conn.CloseNow() }()
-	a := &relayAnswer{conn: conn, done: make(chan struct{})}
+	a := &relayAnswer{conn: conn, done: make(chan struct{}), asks: asksVisitor(r)}
 	select {
 	case wait.answer <- a:
 		<-a.done
@@ -457,11 +458,23 @@ func (s *Server) relayAccept(u *user, w http.ResponseWriter, r *http.Request) (a
 	return nil, errHijacked
 }
 
-// relayPipe passes messages on until one side stops.
+// asksVisitor: an older computer takes the first message for one of the browser.
+func asksVisitor(r *http.Request) bool { return r.Header.Get(proto.RelayVisitorHeader) != "" }
+
+// relayPipe passes messages on until one side stops. The first of sessions is the one of the browser.
 func (s *Server) relayPipe(ctx context.Context, userID string, sessions []string, limit *rate.Limiter, browser *websocket.Conn, computer *relayAnswer) {
 	a, b := browser, computer.conn
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if computer.asks {
+		visitor, _ := json.Marshal(proto.RelayVisitor{Session: sessions[0]})
+		wctx, stop := context.WithTimeout(ctx, relayAnswerTime)
+		err := b.Write(wctx, websocket.MessageText, visitor)
+		stop()
+		if err != nil {
+			return
+		}
+	}
 	var wg sync.WaitGroup
 	pass := func(from, to *websocket.Conn, first <-chan []byte) {
 		defer wg.Done()
