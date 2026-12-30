@@ -422,6 +422,41 @@ type GroupPermissionsPatch struct {
 	Approve    *bool `json:"approve"`
 }
 
+// Who may see something of the user, for PrivacySettings.
+const (
+	SeenByAll      = "all"
+	SeenByContacts = "contacts"
+	SeenByMost     = "contacts_except" // chosen in the network's own app, and only there
+	SeenByNobody   = "nobody"
+	SeenLikeLast   = "last_seen" // the same people as see the last time online
+)
+
+// PrivacySettings are those that a network keeps for an account, for all its devices.
+type PrivacySettings struct {
+	LastSeen     string `json:"last_seen"`
+	Online       string `json:"online"`
+	Photo        string `json:"photo"`
+	About        string `json:"about"`
+	Groups       string `json:"groups"`
+	Calls        string `json:"calls"`
+	ReadReceipts bool   `json:"read_receipts"`
+	// Timer is how long messages stay in new chats, in seconds; 0 is forever. It is left out when
+	// Atrium does not know it, because the network does not tell.
+	Timer *int64 `json:"timer,omitempty"`
+}
+
+// PrivacyPatch changes the ones that are set.
+type PrivacyPatch struct {
+	LastSeen     *string `json:"last_seen"`
+	Online       *string `json:"online"`
+	Photo        *string `json:"photo"`
+	About        *string `json:"about"`
+	Groups       *string `json:"groups"`
+	Calls        *string `json:"calls"`
+	ReadReceipts *bool   `json:"read_receipts"`
+	Timer        *int64  `json:"timer"`
+}
+
 // Space is a place with many chats on a network, such as a Discord server.
 type Space struct {
 	ID   string `json:"id"`

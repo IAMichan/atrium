@@ -11,8 +11,8 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 )
 
-// This file has pinned messages, events in a chat, tags and permissions of a group and the groups in
-// common with somebody.
+// This file has pinned messages, events in a chat, tags and permissions of a group, the groups in
+// common with somebody and the privacy settings of an account.
 
 // pinTimes is how long a message can stay pinned, in seconds: a day, a week or 30 days.
 var pinTimes = []int64{24 * 3600, 7 * 24 * 3600, 30 * 24 * 3600}
@@ -148,4 +148,47 @@ func (s *Server) contactGroups(_ http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	return s.Backend.GroupsWith(r.Context(), contact.Identities)
+}
+
+// --- privacy settings of an account ---------------------------------------------
+
+func (s *Server) privacy(_ http.ResponseWriter, r *http.Request) (any, error) {
+	acc, err := s.Store.GetAccount(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	return s.Backend.Privacy(r.Context(), acc.ID)
+}
+
+// privacyTimers are the times that a network can use for new chats, in seconds.
+var privacyTimers = []int64{0, 24 * 3600, 7 * 24 * 3600, 90 * 24 * 3600}
+
+func (s *Server) setPrivacy(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in model.PrivacyPatch
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.Timer != nil && !slices.Contains(privacyTimers, *in.Timer) {
+		return nil, badRequest("Messages can disappear after a day, a week or 90 days")
+	}
+	people := []string{model.SeenByAll, model.SeenByContacts, model.SeenByNobody}
+	for _, choice := range []struct {
+		to  *string
+		can []string
+	}{
+		{in.LastSeen, people}, {in.Photo, people}, {in.About, people}, {in.Groups, people},
+		{in.Online, []string{model.SeenByAll, model.SeenLikeLast}}, {in.Calls, []string{model.SeenByAll, model.SeenByContacts}},
+	} {
+		if choice.to != nil && !slices.Contains(choice.can, *choice.to) {
+			return nil, badRequest("This choice does not exist for this setting")
+		}
+	}
+	acc, err := s.Store.GetAccount(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	if err = s.Backend.SetPrivacy(r.Context(), acc.ID, in); err != nil {
+		return nil, err
+	}
+	return s.Backend.Privacy(r.Context(), acc.ID)
 }

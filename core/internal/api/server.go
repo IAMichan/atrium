@@ -122,6 +122,9 @@ type Backend interface {
 	SetPermissions(ctx context.Context, chat *model.Chat, p model.GroupPermissionsPatch) error
 	// GroupsWith lists the groups that somebody is in too, for all the names they have on the networks.
 	GroupsWith(ctx context.Context, people []model.Identity) ([]*model.Chat, error)
+	// Privacy tells who may see what of an account, as the network keeps it for all its devices.
+	Privacy(ctx context.Context, accountID string) (*model.PrivacySettings, error)
+	SetPrivacy(ctx context.Context, accountID string, p model.PrivacyPatch) error
 	// LookAtInvite tells what a link leads to, without joining.
 	LookAtInvite(ctx context.Context, accountID, link string) (*model.Invite, error)
 	// Join joins the group or channel of a link.
@@ -315,6 +318,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("GET /v1/accounts/{id}/sticker-packs", s.stickerPacks)
 	route("POST /v1/accounts/{id}/sticker-packs", s.openStickerPack)
 	route("DELETE /v1/accounts/{id}/sticker-packs", s.forgetStickerPack)
+	route("GET /v1/accounts/{id}/privacy", s.privacy)
+	route("PATCH /v1/accounts/{id}/privacy", s.setPrivacy)
 	route("GET /v1/accounts/{id}/status", s.workStatus)
 	route("PUT /v1/accounts/{id}/status", s.setWorkStatus)
 	route("PUT /v1/chats/{id}/avatar", s.setAvatar)

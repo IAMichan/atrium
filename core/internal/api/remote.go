@@ -167,6 +167,8 @@ var remoteRoutes = map[string]bool{
 	"PUT /v1/messages/{id}/pin":                  true,
 	"DELETE /v1/messages/{id}/pin":               true,
 	"GET /v1/contacts/{id}/groups":               true,
+	"GET /v1/accounts/{id}/privacy":              true,
+	"PATCH /v1/accounts/{id}/privacy":            true,
 	"GET /v1/push":                               true,
 	"PUT /v1/push/devices":                       true,
 	"POST /v1/push/devices/find":                 true,

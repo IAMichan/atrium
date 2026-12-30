@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/purpshell/meowcaller"
@@ -27,7 +28,7 @@ import (
 )
 
 // This file has what WhatsApp can and the bridge library has no words for: pinned messages, events,
-// tags of members, permissions of a group and links to a call.
+// tags of members, permissions of a group, links to a call and the privacy settings of the account.
 
 // pinUsual is how long a pin stays when the message about it does not say so. It is what the app of
 // WhatsApp suggests.
@@ -398,4 +399,121 @@ func (w *waCaller) callLink(ctx context.Context, video bool) (string, error) {
 		return "", err
 	}
 	return link.URL, nil
+}
+
+// --- privacy settings of the account ------------------------------------------------------
+
+var errNoPrivacy = errors.New("this network has no privacy settings that Atrium can change")
+
+// Privacy tells who may see what of an account, as the network keeps it for all its devices.
+func (m *Manager) Privacy(ctx context.Context, accountID string) (*model.PrivacySettings, error) {
+	cli, err := m.privacyOf(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	// Ask again: they can have changed on the phone.
+	found, err := cli.TryFetchPrivacySettings(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := privacyFrom(*found)
+	// WhatsApp does not tell the timer, so this is the last one that was chosen here.
+	last, err := m.store.CoreState(ctx, timerKey(accountID))
+	if err != nil {
+		return nil, err
+	}
+	if seconds, err := strconv.ParseInt(last, 10, 64); err == nil {
+		out.Timer = &seconds
+	}
+	return &out, nil
+}
+
+func timerKey(accountID string) string { return "default_timer:" + accountID }
+
+func (m *Manager) privacyOf(ctx context.Context, accountID string) (*whatsmeow.Client, error) {
+	_, ul, err := m.connectedLogin(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	wa, ok := ul.Client.(*whatsapp.WhatsAppClient)
+	if !ok || wa.Client == nil {
+		return nil, errNoPrivacy
+	}
+	return wa.Client, nil
+}
+
+func privacyFrom(s types.PrivacySettings) model.PrivacySettings {
+	return model.PrivacySettings{
+		LastSeen: seenBy(s.LastSeen), Online: seenBy(s.Online), Photo: seenBy(s.Profile), About: seenBy(s.Status),
+		Groups: seenBy(s.GroupAdd), Calls: seenBy(s.CallAdd), ReadReceipts: s.ReadReceipts != types.PrivacySettingNone,
+	}
+}
+
+// seenBy gives our name for who may see something.
+func seenBy(v types.PrivacySetting) string {
+	switch v {
+	case types.PrivacySettingNone:
+		return model.SeenByNobody
+	case types.PrivacySettingContacts, types.PrivacySettingKnown:
+		return model.SeenByContacts
+	case types.PrivacySettingContactBlacklist, types.PrivacySettingContactAllowlist:
+		return model.SeenByMost
+	case types.PrivacySettingMatchLastSeen:
+		return model.SeenLikeLast
+	}
+	return model.SeenByAll
+}
+
+// SetPrivacy changes who may see what of an account, also on its other devices.
+func (m *Manager) SetPrivacy(ctx context.Context, accountID string, p model.PrivacyPatch) error {
+	cli, err := m.privacyOf(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	people := map[string]types.PrivacySetting{
+		model.SeenByAll: types.PrivacySettingAll, model.SeenByContacts: types.PrivacySettingContacts, model.SeenByNobody: types.PrivacySettingNone,
+	}
+	for _, change := range []struct {
+		name types.PrivacySettingType
+		to   *string
+		can  map[string]types.PrivacySetting
+	}{
+		{types.PrivacySettingTypeLastSeen, p.LastSeen, people},
+		{types.PrivacySettingTypeProfile, p.Photo, people},
+		{types.PrivacySettingTypeStatus, p.About, people},
+		{types.PrivacySettingTypeGroupAdd, p.Groups, people},
+		{types.PrivacySettingTypeOnline, p.Online, map[string]types.PrivacySetting{
+			model.SeenByAll: types.PrivacySettingAll, model.SeenLikeLast: types.PrivacySettingMatchLastSeen,
+		}},
+		{types.PrivacySettingTypeCallAdd, p.Calls, map[string]types.PrivacySetting{
+			model.SeenByAll: types.PrivacySettingAll, model.SeenByContacts: types.PrivacySettingKnown,
+		}},
+	} {
+		if change.to == nil {
+			continue
+		}
+		value, ok := change.can[*change.to]
+		if !ok {
+			return errors.New("WhatsApp does not have this choice") //nolint:staticcheck // a name starts it
+		}
+		if _, err = cli.SetPrivacySetting(ctx, change.name, value); err != nil {
+			return err
+		}
+	}
+	if p.ReadReceipts != nil {
+		value := types.PrivacySettingNone
+		if *p.ReadReceipts {
+			value = types.PrivacySettingAll
+		}
+		if _, err = cli.SetPrivacySetting(ctx, types.PrivacySettingTypeReadReceipts, value); err != nil {
+			return err
+		}
+	}
+	if p.Timer != nil {
+		if err = cli.SetDefaultDisappearingTimer(ctx, time.Duration(*p.Timer)*time.Second); err != nil {
+			return err
+		}
+		return m.store.SetCoreState(ctx, timerKey(accountID), strconv.FormatInt(*p.Timer, 10))
+	}
+	return nil
 }

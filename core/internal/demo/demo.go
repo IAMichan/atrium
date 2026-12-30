@@ -283,8 +283,8 @@ type Sim struct {
 	admins, links sync.Map
 	// statuses has what colleagues see, by account ID.
 	statuses sync.Map
-	// permissions has who can do what, by chat ID.
-	permissions sync.Map
+	// permissions has who can do what, by chat ID; privacy the settings by account ID.
+	permissions, privacy sync.Map
 	// answered has the groups whose request to join was answered.
 	answered sync.Map
 	// packs says which sticker packs were added, by link.

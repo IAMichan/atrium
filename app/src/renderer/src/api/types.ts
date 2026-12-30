@@ -185,6 +185,24 @@ export interface GroupPermissions {
   approve: boolean
 }
 
+/** `contacts_except` leaves some contacts out; that list can only be changed on the phone. */
+export type SeenBy = 'all' | 'contacts' | 'contacts_except' | 'nobody' | 'last_seen'
+
+/** What others see of an account, as the network itself keeps it. */
+export interface PrivacySettings {
+  last_seen: SeenBy
+  online: SeenBy
+  photo: SeenBy
+  about: SeenBy
+  /** Who can add you to groups. */
+  groups: SeenBy
+  /** Who can call you. */
+  calls: SeenBy
+  read_receipts: boolean
+  /** How long messages in new chats stay, in seconds. Left out while Atrium does not know it. */
+  timer?: number
+}
+
 /** An event that somebody sent in a chat. */
 export interface ChatEvent {
   name: string

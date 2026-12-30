@@ -136,8 +136,11 @@ export function Group({
   hint,
   fold,
   summary,
+  id,
   children,
 }: {
+  /** For the search, with `fold`. */
+  id?: string
   title?: string
   hint?: string
   /** Closed until you click the title: for what few people change. */
@@ -148,7 +151,7 @@ export function Group({
 }) {
   if (fold)
     return (
-      <Fold title={title} summary={summary}>
+      <Fold id={id} title={title} summary={summary}>
         {hint && <p className="fine">{hint}</p>}
         <div className="srows">{children}</div>
       </Fold>
