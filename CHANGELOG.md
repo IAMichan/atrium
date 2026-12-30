@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
+- The Communities page shows the announcements and the latest groups of each community, so you open one at once.
 - Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
 - Choose what Atrium shows on this computer: on the map in Settings, Cloud and browser, under **This computer**, you now click a network account, mailbox or calendar to leave it out, also one of the Cloud or of another computer. Your phone, browsers and other computers stay as they are ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
 - Under **Phone and browsers** you now choose on every computer what your phones and browsers get, also of the Cloud and of your other computers. Click a name to keep it off all of them at once. When the same mailbox is in more places, Atrium asks whether you mean all of them. What you leave out there from now on still shows on your other computers. The Cloud, your other computers and the sync server have to be updated for it ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
