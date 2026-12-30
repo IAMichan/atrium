@@ -47,7 +47,8 @@ type line struct {
 	contact            *model.ContactCard  // a shared contact
 	once               bool                // can be opened once, on the phone
 	call               *model.CallRecord
-	pin                bool // pinned for everyone
+	event              *model.ChatEvent // its times count from now
+	pin                bool             // pinned for everyone
 }
 
 type chat struct {
@@ -161,6 +162,10 @@ var chats = []chat{
 		{ago: 6*hr + 50*min, from: "wa-lisa", text: "Me! And I can bring one extra"},
 		{ago: 6 * hr, text: "In 🙋"},
 		{ago: 1*hr + 10*min, from: "wa-tom", text: "That makes nine, one more and we have two teams"},
+		{ago: 58 * min, from: "wa-tom", event: &model.ChatEvent{
+			Name: "Match against Lakeside", Place: "Riverside clubhouse", Notes: "Be there half an hour early to warm up.",
+			Start: (4*day + 2*hr).Milliseconds(), End: (4*day + 4*hr).Milliseconds(),
+		}},
 		{ago: 55 * min, from: "wa-tom", text: "Drinks after?", poll: &model.Poll{Question: "Drinks after?", MaxChoices: 1, Options: []model.PollOption{
 			{ID: "o1", Text: "Yes, at the clubhouse"}, {ID: "o2", Text: "Yes, in town"}, {ID: "o3", Text: "Next time"},
 		}}, votes: map[string][]string{"wa-tom": {"o1"}, "wa-lisa": {"o2"}, "wa-sanne": {"o1"}}},
@@ -440,6 +445,11 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 		}
 		if l.call != nil {
 			n.SetCall(*l.call)
+		}
+		if l.event != nil {
+			e, from := *l.event, now.Truncate(hr).UnixMilli()
+			e.Start, e.End = from+e.Start, from+e.End
+			n.SetEvent(e)
 		}
 		switch {
 		case l.once:

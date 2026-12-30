@@ -71,6 +71,13 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 					return err
 				}
 			}
+			if e := mx.eventOf(nc); e != nil {
+				err = mx.m.store.SetEvent(ctx, MessageIDFromEvent(mc.RelatesTo.EventID), *e)
+				if err == store.ErrNotFound {
+					err = nil
+				}
+				return err
+			}
 			err = mx.applyEdit(ctx, MessageIDFromEvent(mc.RelatesTo.EventID), evtType, nc, ts, content.Raw["com.beeper.dont_render_edited"] == true)
 			if err == store.ErrNotFound {
 				err = nil
@@ -132,6 +139,10 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 				}
 			case event.MsgLocation:
 				setPlace(&n, mc)
+			case event.MsgText:
+				if e := mx.eventOf(mc); e != nil {
+					n.SetEvent(*e)
+				}
 			}
 		}
 		n.Buttons = buttonsOf(mc)

@@ -104,6 +104,7 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.view_once && <Part label="View once" text="They can open it one time" />}
       {act.picture && <img className="agent-picture" src={act.picture} alt="" />}
       {act.kind === 'location' && act.name && <Part label="Place" text={act.name} />}
+      {act.kind === 'chat_event' && act.name && <Part label="Event" text={act.name} />}
       {(act.kind === 'work_status' || act.kind === 'join') && act.name && (
         <Part label="Account" text={act.name} />
       )}
@@ -129,7 +130,14 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.kind === 'import_history' && (
         <p className="dlg-note">{importWarning(!!act.ask_phone)}</p>
       )}
-      {act.at ? <Part label="When" text={describeWhen(act.at, Date.now())} /> : null}
+      {act.at ? (
+        <Part
+          label="When"
+          // An event can be a year away, so with the whole date.
+          text={act.kind === 'chat_event' ? formatBuild(act.at) : describeWhen(act.at, Date.now())}
+        />
+      ) : null}
+      {act.until ? <Part label="Ends" text={formatBuild(act.until)} /> : null}
       {act.kind === 'create_group' && act.people && (
         <Part label="People" text={nameList(act.people)} />
       )}

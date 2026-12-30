@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   BarChart3,
   BellOff,
+  CalendarDays,
   Bot,
   Camera,
   ChevronLeft,
@@ -888,6 +889,7 @@ const KINDS: [RegExp, LucideIcon][] = [
   [/^File\b/, FileIcon],
   [/^Poll\b/, BarChart3],
   [/^Location\b/, MapPin],
+  [/^Event\b/, CalendarDays],
 ]
 
 interface Preview {

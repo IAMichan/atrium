@@ -50,3 +50,22 @@ func TestPins(t *testing.T) {
 		t.Errorf("still pinned: %v", err)
 	}
 }
+
+func TestEventsInAChat(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	bob := dm(t, s, "whatsapp", "bob", "Bob")
+	n := NewMessage{ID: "1", ChatID: bob.ID, SenderID: "bob", Timestamp: 1000}
+	n.SetEvent(model.ChatEvent{Name: "Dinner", Place: "At home", Start: 5000})
+	if m := add(t, s, n); m.Kind != model.KindEvent || m.Text != "Dinner" || m.Event == nil || m.Event.Place != "At home" {
+		t.Errorf("sent: %+v", m)
+	}
+	if err := s.SetEvent(ctx, "1", model.ChatEvent{Name: "Lunch", Start: 6000, Canceled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if m := must[*model.Message](t)(s.GetMessage(ctx, "1")); m.Text != "Lunch" || *m.Event != (model.ChatEvent{Name: "Lunch", Start: 6000, Canceled: true}) {
+		t.Errorf("changed: %+v", m.Event)
+	}
+	if err := s.SetEvent(ctx, "2", model.ChatEvent{Name: "x"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("of nothing: %v", err)
+	}
+}

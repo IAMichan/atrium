@@ -15,6 +15,7 @@ import { JoinRequestsDialog, TopicDialog } from './dialogs/GroupDialogs'
 import { SecretDialog } from './dialogs/SecretDialog'
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
 import { EditChatDialog } from './dialogs/EditChat'
+import { EventDialog } from './dialogs/EventDialog'
 import { PasscodeDialog, UnlockChatsDialog } from './lock/UnlockChats'
 import { DeletedDialog } from './dialogs/DeletedDialog'
 import { LabelDialog, LabelsDialog } from './dialogs/LabelDialogs'
@@ -71,6 +72,8 @@ export function Dialogs() {
       return <TopicDialog chatId={dialog.chatId} />
     case 'join-requests':
       return <JoinRequestsDialog chatId={dialog.chatId} />
+    case 'event':
+      return <EventDialog chatId={dialog.chatId} />
     case 'unlock-chats':
       return <UnlockChatsDialog />
     case 'set-passcode':

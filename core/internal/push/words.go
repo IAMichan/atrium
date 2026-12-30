@@ -124,6 +124,8 @@ func summary(m *model.Message, t words) string {
 		return "📞 " + t.missed
 	case m.Call != nil:
 		return "📞 " + t.call
+	case m.Event != nil:
+		return "📅 " + m.Event.Name
 	case m.Poll != nil:
 		return "📊 " + m.Poll.Question
 	case m.Location != nil:

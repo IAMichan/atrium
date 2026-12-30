@@ -163,8 +163,22 @@ export interface ChatCapabilities {
   video_call?: boolean
   /** A message can be pinned for everyone. */
   pin?: boolean
+  /** An event with a time can be sent. */
+  events?: boolean
   /** `meeting` makes a link to a call, with only the microphone or with the camera. */
   call_link?: boolean
+}
+
+/** An event that somebody sent in a chat. */
+export interface ChatEvent {
+  name: string
+  notes?: string
+  place?: string
+  /** A link to join a call. */
+  link?: string
+  start: number
+  end?: number
+  canceled?: boolean
 }
 
 export interface SharedCounts {
@@ -663,6 +677,7 @@ export interface Message {
     | 'call'
     | 'view_once'
     | 'secret'
+    | 'event'
     | 'notice'
     | 'system'
   text: string
@@ -711,6 +726,7 @@ export interface Message {
   }
   thread_root?: string
   thread_count?: number
+  event?: ChatEvent
   bookmarked_at?: number
   /** Pinned in the chat, for everyone. */
   pinned_at?: number
@@ -950,6 +966,8 @@ export interface AgentAct {
   name?: string
   people?: string[]
   at?: number
+  /** When an event in a chat ends. */
+  until?: number
   seconds?: number
   report?: boolean
   /** It goes out with the mark of an agent. */

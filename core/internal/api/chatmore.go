@@ -2,13 +2,16 @@ package api
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
 
-// This file has the messages that are pinned in a chat.
+// This file has pinned messages and events in a chat.
 
 // pinTimes is how long a message can stay pinned, in seconds: a day, a week or 30 days.
 var pinTimes = []int64{24 * 3600, 7 * 24 * 3600, 30 * 24 * 3600}
@@ -58,4 +61,40 @@ func (s *Server) setPin(r *http.Request, stay time.Duration) error {
 		return badRequest("This message cannot be pinned")
 	}
 	return s.Backend.PinMessage(r.Context(), chat, msg, stay)
+}
+
+// --- events ------------------------------------------------------------------
+
+func (s *Server) sendEvent(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in model.ChatEvent
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	in, err := checkedEvent(in)
+	if err != nil {
+		return nil, err
+	}
+	return s.chatAction(r, func(c *model.Chat) bool { return c.Capabilities.Events && !c.ReadOnly },
+		func(c *model.Chat) error { return s.Backend.SendEvent(r.Context(), c, in) })
+}
+
+// maxEventStay is how long an event can last.
+const maxEventStay = 366 * 24 * time.Hour
+
+func checkedEvent(e model.ChatEvent) (model.ChatEvent, error) {
+	e.Name, e.Notes, e.Place, e.Link = strings.TrimSpace(e.Name), strings.TrimSpace(e.Notes), strings.TrimSpace(e.Place), strings.TrimSpace(e.Link)
+	e.Canceled = false
+	switch u, err := url.Parse(e.Link); {
+	case e.Name == "" || utf8.RuneCountInString(e.Name) > 100:
+		return e, badRequest("Give the event a name of at most 100 characters")
+	case utf8.RuneCountInString(e.Notes) > 2048 || utf8.RuneCountInString(e.Place) > 200:
+		return e, badRequest("The description or the place is too long")
+	case e.Link != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" || len(e.Link) > 500):
+		return e, badRequest("The link must be a web address")
+	case e.Start < time.Now().UnixMilli():
+		return e, badRequest("Choose a time in the future")
+	case e.End != 0 && (e.End <= e.Start || e.End-e.Start > maxEventStay.Milliseconds()):
+		return e, badRequest("The end must be after the start")
+	}
+	return e, nil
 }

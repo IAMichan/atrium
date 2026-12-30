@@ -113,6 +113,8 @@ type Backend interface {
 	MakeMeeting(ctx context.Context, accountID, subject string, video bool) (string, error)
 	// PinMessage pins a message for everyone in the chat, for so long; with 0 it is not pinned any more.
 	PinMessage(ctx context.Context, chat *model.Chat, msg *model.Message, stay time.Duration) error
+	// SendEvent plans something in a chat.
+	SendEvent(ctx context.Context, chat *model.Chat, e model.ChatEvent) error
 	// LookAtInvite tells what a link leads to, without joining.
 	LookAtInvite(ctx context.Context, accountID, link string) (*model.Invite, error)
 	// Join joins the group or channel of a link.
@@ -315,6 +317,7 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/chats/{id}/block", s.block)
 	route("POST /v1/chats/{id}/disappearing", s.disappearing)
 	route("POST /v1/chats/{id}/polls", s.sendPoll)
+	route("POST /v1/chats/{id}/events", s.sendEvent)
 	route("GET /v1/chats/{id}/pins", s.pins)
 	route("POST /v1/chats/{id}/location", s.sendLocation)
 	route("GET /v1/places", s.findPlaces)

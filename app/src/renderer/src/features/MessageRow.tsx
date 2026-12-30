@@ -59,6 +59,7 @@ import {
 import { Foldable } from './thread-parts/Foldable'
 import { Album, AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
 import { CallCard } from './thread-parts/CallCard'
+import { EventCard } from './thread-parts/EventCard'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
 import { fullDate } from './thread-parts/format'
 import { HoverCard, useHoverCard, type CardPerson } from './thread-parts/HoverCard'
@@ -160,6 +161,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const hasPoll = !!m.poll
   const hideText =
     hasPoll ||
+    !!m.event ||
     isViewOnce(m) ||
     isSecret(m) ||
     !!m.call ||
@@ -508,6 +510,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
             <ViewOnceCard message={m} />
             <SecretCard message={m} />
             <CallCard message={m} />
+            <EventCard message={m} />
             {!m.deleted && m.location && <LocationCard location={m.location} />}
             {!m.deleted && m.poll && <PollView message={m} />}
             {showBubble && (

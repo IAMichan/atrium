@@ -128,6 +128,18 @@ func (s *Server) describeMore(r *http.Request, call agentCall, body []byte, act 
 		}
 		act.WorkStatus = &status
 		return nil
+	case "chat_event":
+		var e model.ChatEvent
+		if err := read(&e); err != nil {
+			return err
+		}
+		e, err := checkedEvent(e)
+		if err != nil {
+			return err
+		}
+		act.Name, act.At, act.Until = e.Name, e.Start, e.End
+		act.Text = strings.Join(slices.DeleteFunc([]string{e.Place, e.Notes, e.Link}, func(l string) bool { return l == "" }), "\n")
+		return nil
 	case "pin":
 		in := struct {
 			Seconds int64 `json:"seconds"`
