@@ -67,6 +67,7 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("PUT /v1/sync/cloud", s.syncSetCloud)
 	route("GET /v1/sync/sources", s.syncSources)
 	route("PUT /v1/sync/source", s.syncSetSource)
+	route("PUT /v1/sync/beside", s.syncSetBeside)
 }
 
 // syncErr turns what went wrong into something the app can show.

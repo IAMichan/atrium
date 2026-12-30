@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Problem } from '@/features/settings-parts/kit'
 import { FlowMap, type FlowScreen } from '@/features/sync/FlowMap'
-import { useBoth } from '@/features/sync/both'
+import { besideHere, setBeside, useBoth } from '@/features/sync/both'
 import {
+  FILLS_IN,
   webMailState,
   type FlowItem,
   type FlowPlace,
@@ -33,6 +34,7 @@ export function WebMap() {
   const cloudCalendars = useHome((s) => s.cloudCalendars)
   const both = useBoth()
   const phone = usePhone()
+  const [chosen] = useState(besideHere) // the page loads again after a change
 
   const look = useCallback(async () => {
     try {
@@ -76,6 +78,14 @@ export function WebMap() {
       }
     }
 
+    const showChats = async (c: { id: string; name: string }, on: boolean): Promise<void> => {
+      setBeside(c, on)
+      // The one with the mail can also have come along with that.
+      if (!on && desk?.id === c.id && both.on) return both.set(false)
+      useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+      startAgain()
+    }
+
     const place = (p: Surveyed): FlowPlace => {
       const choices = (items: FlowItem[]): FlowItem[] =>
         p.canHide
@@ -89,9 +99,15 @@ export function WebMap() {
           : items
       const beside = !p.main && main.alwaysOn
       const inUse = p.main || desk?.id === p.id
-      const chats = p.accounts
-        .filter((a) => !movedTo(a) && (p.main || !known.has(same(a))))
-        .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
+      const there = p.accounts.filter((a) => !movedTo(a))
+      const withMain =
+        p.main || chosen.some((c) => c.id === p.id) || (main.alwaysOn && inUse && both.on)
+      const only = there.filter((a) => p.main || !known.has(same(a)))
+      const chats = (only.length > 0 ? only : there).map((a) => ({
+        id: a.id,
+        name: accountLabel(a),
+        network: a.network,
+      }))
       const calendars = p.calendars.map((c) => ({ id: c.id, name: c.name }))
       const showsCalendars = main.alwaysOn ? cloudCalendars === p.alwaysOn && inUse : p.main
       // For what is on the main one itself there is nothing to be together with.
@@ -102,10 +118,12 @@ export function WebMap() {
       const streams: FlowStream[] = [
         {
           kind: 'chats',
-          state: chats.length === 0 ? 'none' : p.main || (inUse && both.on) ? 'on' : 'off',
-          items: inUse ? choices(chats) : chats,
-          ...(inUse && { why: keptText(p.kept?.chats) }),
-          ...(beside && inUse && chats.length > 0 && { onChange: both.set }),
+          state: chats.length === 0 ? 'none' : withMain ? 'on' : 'off',
+          items: inUse || withMain ? choices(chats) : chats,
+          why:
+            (inUse || withMain ? keptText(p.kept?.chats) : undefined) ??
+            (!p.main && withMain && chats.length > 0 ? FILLS_IN : undefined),
+          ...(!p.main && chats.length > 0 && { onChange: (on: boolean) => showChats(p, on) }),
         },
         {
           kind: 'mail',
@@ -132,11 +150,12 @@ export function WebMap() {
       if (!p.main && !main.alwaysOn)
         streams[0] = {
           ...streams[0]!,
-          state: 'off',
           act: {
-            label: 'Show this one',
+            label: 'Show only this one',
             run: () => {
-              useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+              useStore.getState().flushHeld()
+              setBeside(p, false)
+              for (const c of chosen) setBeside(c, false)
               switchComputer(p.id)
               startAgain()
             },
@@ -152,7 +171,38 @@ export function WebMap() {
     }
 
     const list = found.map(place)
-    if (desk?.name && !found.some((p) => p.id === desk.id))
+    for (const c of chosen) {
+      if (found.some((p) => p.id === c.id)) continue
+      const mail = desk?.id === c.id
+      list.push({
+        id: c.id,
+        name: c.name,
+        cloud: false,
+        away: true,
+        note: 'It cannot be reached right now.',
+        streams: [
+          {
+            kind: 'chats',
+            state: 'on',
+            waits: true,
+            items: [],
+            why: 'Its chats show here by themselves once it is on, with Atrium running.',
+            onChange: (on) => showChats(c, on),
+          },
+          ...(mail
+            ? [
+                {
+                  kind: 'mail' as const,
+                  state: 'off' as const,
+                  items: [],
+                  why: awayText(desk.boxes),
+                },
+              ]
+            : []),
+        ],
+      })
+    }
+    if (desk?.name && !list.some((p) => p.id === desk.id))
       list.push({
         id: desk.id,
         name: desk.name,
@@ -162,22 +212,28 @@ export function WebMap() {
         streams: [{ kind: 'mail', state: 'off', items: [], why: awayText(desk.boxes) }],
       })
     return list
-  }, [found, main, desk, both, cloudCalendars, look, leftOut])
+  }, [found, main, desk, both, cloudCalendars, look, leftOut, chosen])
 
   const screen = useMemo((): FlowScreen => {
     const name = desk?.name
+    const more = [main?.name ?? '', ...chosen.filter((c) => c.id !== main?.id).map((c) => c.name)]
+    const together =
+      more.length > 1
+        ? `You see ${more.slice(0, -1).join(', ')} and ${more.at(-1)} together.`
+        : null
     return {
       kind: phone ? 'phone' : 'computer',
       title: phone ? 'This phone' : 'This browser',
       text: !main?.alwaysOn
-        ? 'Everything here comes from your computer. It has to be on, with Atrium running.'
+        ? (together ??
+          'Everything here comes from your computer. It has to be on, with Atrium running.')
         : name && desk.state === 'with'
           ? `The mail of the Cloud and of ${name} is together here, while ${name} is on.`
           : name && desk.state === 'away'
             ? `You see the Cloud. ${name} comes along by itself once it is on.`
-            : 'You see what is in the Cloud.',
+            : (together ?? 'You see what is in the Cloud.'),
     }
-  }, [phone, main, desk])
+  }, [phone, main, desk, chosen])
 
   if (failed && !found)
     return <Problem text="Your computers could not be asked. Atrium tries again by itself." />
@@ -235,7 +291,7 @@ function mailOf(
     case 'other':
       return {
         state: 'off',
-        why: 'One computer at a time can stand beside the Cloud.',
+        why: 'The mail of one computer at a time can stand beside that of the Cloud.',
         act: { label: 'Show this one', run: () => o.take(id) },
       }
     case 'apart':

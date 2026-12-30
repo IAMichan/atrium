@@ -11,7 +11,7 @@ import { useCalendar } from '@/store/calendar'
 import { canGoToCloud, canMoveFromMap } from '../mail/toCloud'
 import { Segmented } from '../settings-parts/kit'
 import { FlowMap, type FlowScreen } from './FlowMap'
-import type { FlowItem, FlowPlace, FlowStream } from './flow'
+import { FILLS_IN, type FlowItem, type FlowPlace, type FlowStream } from './flow'
 import { useLeftOut } from './leftOut'
 import { RenameComputerDialog } from './AccountDialogs'
 import { MoveDialog } from './Move'
@@ -58,6 +58,12 @@ const show = async (id: string, here: boolean): Promise<void> => {
   await getClient().syncSetSource(id, here)
 }
 
+/** The page loads again when the list is another one. */
+const showBeside = async (ids: string[]): Promise<void> => {
+  useStore.getState().flushHeld()
+  await getClient().syncSetBeside(ids)
+}
+
 const open = async (options: { web_access?: boolean; web_mail?: boolean }): Promise<void> => {
   await getClient().syncOptions(options)
   await refreshSyncStatus()
@@ -91,6 +97,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     around?.sources.find((s) => s.always_on)
   const cloudId = host?.id ?? around?.cloud?.device_id ?? null
   const combined = !!cloudId && follow?.id === cloudId
+  const beside = useMemo(() => status.beside ?? [], [status.beside])
 
   const places = useMemo((): FlowPlace[] => {
     if (!around) return []
@@ -117,7 +124,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
               network: n.network,
             }))
         : all
-            .filter((a) => !follow || a.aside)
+            .filter((a) => !a.from && (!follow || a.aside))
             .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
     ).map((n) => (canMove ? { ...n, move: () => setMoving(n.network) } : n))
     const ownMail: FlowItem[] = boxes
@@ -150,7 +157,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     const followed = (id: string, name: string): FlowItem[] =>
       follow?.id === id
         ? all
-            .filter((a) => !a.aside)
+            .filter((a) => !a.aside && !a.from)
             .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
         : status.networks
             .filter((n) => n.devices.includes(name))
@@ -172,7 +179,12 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
             state: phone || combined ? 'on' : 'off',
             items: followed(cloudId, name),
             ...(!phone && {
-              onChange: (on: boolean) => (on ? show(cloudId, true) : show('', false)),
+              onChange: async (on: boolean) => {
+                if (!on) return show('', false)
+                // The computer that showed until now stays in sight.
+                if (follow) await showBeside([...beside.map((b) => b.id), follow.id])
+                await show(cloudId, true)
+              },
             }),
           },
           combined || phone
@@ -264,8 +276,12 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     })
 
     if (!phone)
-      for (const s of [...around.sources, ...(follow ? [follow] : [])]) {
+      for (const s of [...around.sources, ...(follow ? [follow] : []), ...beside]) {
         if (list.some((p) => p.id === s.id)) continue
+        const main = follow?.id === s.id
+        const on = main || beside.some((b) => b.id === s.id)
+        const ids = beside.map((b) => b.id).filter((id) => id !== s.id)
+        const items = followed(s.id, s.name)
         const reached = around.sources.some((f) => f.id === s.id)
         list.push({
           id: s.id,
@@ -276,13 +292,16 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           streams: [
             {
               kind: 'chats',
-              state: follow?.id === s.id ? 'on' : 'off',
-              items: followed(s.id, s.name),
-              onChange: (on) => (on ? show(s.id, true) : show('', false)),
-              ...(follow &&
-                follow.id !== s.id && {
-                  why: `Takes the place of the chats of ${follow.name}.`,
-                }),
+              state: on ? 'on' : 'off',
+              waits: !reached,
+              items,
+              onChange: (yes) =>
+                yes ? showBeside([...ids, s.id]) : main ? show('', false) : showBeside(ids),
+              why: !on
+                ? undefined
+                : reached
+                  ? FILLS_IN
+                  : 'Its chats show here by themselves once it is on, with Atrium running.',
             },
           ],
         })
@@ -295,6 +314,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     boxes,
     agenda,
     follow,
+    beside,
     status,
     host,
     cloudId,
@@ -306,16 +326,23 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
 
   const mailToo = !!status.web_access && !!status.web_mail
   const screen = useMemo((): FlowScreen => {
-    if (at === 'here')
+    if (at === 'here') {
+      const names = [
+        ...(follow ? [follow.name] : []),
+        ...(!follow || follow.here ? [td('this computer')] : []),
+        ...beside.map((b) => b.name),
+      ]
       return {
         kind: 'computer',
         title: 'This computer',
-        text: !follow
-          ? 'You see what is on this computer.'
-          : follow.here
-            ? `You see ${follow.name} and this computer together.`
-            : `You see the chats of ${follow.name}.`,
+        text:
+          names.length > 1
+            ? `You see ${names.slice(0, -1).join(', ')} and ${names.at(-1)} together.`
+            : follow
+              ? `You see the chats of ${follow.name}.`
+              : 'You see what is on this computer.',
       }
+    }
     return {
       kind: 'phone',
       title: 'Phone and browsers',
@@ -327,7 +354,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           ? 'You see this computer, while it is on.'
           : 'You see nothing yet.',
     }
-  }, [at, follow, cloudId, combined, mailToo, status.web_access])
+  }, [at, follow, beside, cloudId, combined, mailToo, status.web_access])
 
   if (!around) return null
   return (

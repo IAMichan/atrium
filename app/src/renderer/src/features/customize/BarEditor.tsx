@@ -5,7 +5,7 @@ import { MAX_PHONE_TABS, moved, PHONE_TABS, type PhoneTab } from '@/lib/phoneTab
 import { RAIL_PAGES } from '@/lib/railPages'
 import { useStore } from '@/store'
 import { AccountIcon } from '../AccountIcon'
-import { asideName } from '../sync/elsewhere'
+import { placedName } from '../sync/elsewhere'
 
 /** Which pages the bar at the bottom of a phone has, and in which order. */
 export function PhoneBarEditor() {
@@ -72,8 +72,6 @@ interface BarEditorProps<T extends PhoneTab> {
   /** Takes the button of an account out of the bar, or puts it back. */
   onNetwork?: (accountId: string) => void
 }
-
-const nameOf = (n: RailNetwork): string => (n.aside ? asideName(n.name) : n.name)
 
 function BarEditor<T extends PhoneTab>({
   tabs,
@@ -148,11 +146,11 @@ function BarEditor<T extends PhoneTab>({
         {networks.map((n) => (
           <li key={n.accountId}>
             <AccountIcon accountId={n.accountId} />
-            <span className="truncate">{nameOf(n)}</span>
+            <span className="truncate">{placedName(n)}</span>
             <button
               type="button"
               className="icon-btn small"
-              aria-label={`Take ${nameOf(n)} out of the bar`}
+              aria-label={`Take ${placedName(n)} out of the bar`}
               onClick={() => onNetwork?.(n.accountId)}
             >
               <X size={16} />
@@ -174,7 +172,7 @@ function BarEditor<T extends PhoneTab>({
           ))}
           {otherNetworks.map((n) => (
             <button key={n.accountId} type="button" onClick={() => onNetwork?.(n.accountId)}>
-              <Plus size={14} aria-hidden="true" /> {nameOf(n)}
+              <Plus size={14} aria-hidden="true" /> {placedName(n)}
             </button>
           ))}
         </div>

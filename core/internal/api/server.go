@@ -181,6 +181,8 @@ type Options struct {
 	AlwaysOn bool
 	// Source is the other Atrium this computer can follow; nil when not available.
 	Source Source
+	// Beside gives the way to a computer that shows beside those chats (sync.Engine.Beside).
+	Beside func(id string) Source
 	// SourcePace makes KeepSource faster in tests; 0 is the normal pace.
 	SourcePace time.Duration
 	// Move takes accounts from this computer to an always-on Atrium; nil when not available.

@@ -85,7 +85,7 @@ function AccountRow({ account }: { account: Account }) {
   const elsewhere = useElsewhere(account)
   const { name } = useNetwork(account.network)
   const now = useNow()
-  const hosted = useStore((s) => s.health?.always_on) && !account.aside
+  const hosted = useStore((s) => s.health?.always_on) && !account.aside && !account.from
   const chatCount = useStore((s) => {
     let n = 0
     for (const c of Object.values(s.chats)) if (c.account_id === account.id) n += 1
@@ -180,6 +180,7 @@ function AccountRow({ account }: { account: Account }) {
               <span>{asideText()}</span>
             </>
           )}
+          {account.from && ` · ${account.from}`}
           {chatCount > 0 ? ` · ${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}` : ''}
         </span>
         {level !== 'ok' && (
@@ -237,12 +238,12 @@ function AccountRow({ account }: { account: Account }) {
         )}
         {/* Also after a move: the other Atrium may be gone. Not from elsewhere, where it cannot be done. */}
         {level === 'warn' &&
-          !(elsewhere && (place || account.aside)) &&
+          !(elsewhere && (place || account.aside || account.from)) &&
           (signedOut ? (
             <button
               type="button"
               className="btn"
-              onClick={() => useStore.getState().signIn(account.network, account.aside)}
+              onClick={() => useStore.getState().signIn(account.network, account)}
             >
               Sign in again
             </button>

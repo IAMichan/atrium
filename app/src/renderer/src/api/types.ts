@@ -68,6 +68,8 @@ export interface Account {
   custom_name?: string
   /** On the computer beside the Atrium whose chats are shown; api/both.ts sets it. */
   aside?: boolean
+  /** The name of the other computer that it comes from, when more of them show at the same time. */
+  from?: string
 }
 
 export interface Identity {
@@ -1217,6 +1219,8 @@ export interface SyncStatus {
     /** The networks of this computer show beside its chats. */
     here?: boolean
   }
+  /** More computers whose chats show at the same time. An older core does not have it. */
+  beside?: SyncSource[]
   connect_skipped: boolean
   connect_here: SyncNetwork[]
   networks: SyncNetwork[]

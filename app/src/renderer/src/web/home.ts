@@ -1,10 +1,11 @@
 import { Both } from '@/api/both'
+import type { Transport } from '@/api/http'
 import { openReconnectingStream } from '@/api/stream'
 import type { StreamHandle } from '@/api/client'
 import type { CalendarOverview } from '@/api/calendar'
 import type { Mailbox } from '@/api/mail'
 import type { Account, Health } from '@/api/types'
-import { webShowsBoth } from '@/features/sync/both'
+import { besideHere, renameBeside, webShowsBoth } from '@/features/sync/both'
 import { toggled } from '@/features/sync/flow'
 import { lookInCloud } from '@/lib/cloudKeys'
 import type { Can } from '@/lib/helper'
@@ -42,6 +43,13 @@ import { Tunnel } from './tunnel'
 interface Named {
   id: string
   name: string
+}
+
+/** A computer whose chats show beside the others, besides the one that has the mail. */
+interface Extra {
+  tunnel: Tunnel
+  way: Transport
+  layer: Both
 }
 
 /** What does not come to this browser. */
@@ -241,11 +249,33 @@ export class Home {
   private surveys = 0
   /** Choices of what to leave out go one after the other. */
   private saving: Promise<void> = Promise.resolve()
+  /** With the chats of the computer beside those of the Cloud, when the person wants that. */
+  private readonly deskLayer: Both
+  private readonly extras: Extra[] = []
+  /** The chats of everything that shows here, in one list. */
+  readonly transport: Transport
 
   constructor(
     private session: WebSession,
     private main: Tunnel,
   ) {
+    this.deskLayer = new Both(
+      {
+        fetch: (path, init) => this.fetch(path, init),
+        listen: (since) => this.main.listen(since),
+      },
+      null,
+      false,
+    )
+    let all = this.deskLayer
+    for (const { id, name } of besideHere()) {
+      if (id === main.host) continue
+      const tunnel = this.tunnelTo(id)
+      const way = this.wayTo(tunnel)
+      all = new Both(all, way, false, name)
+      this.extras.push({ tunnel, way, layer: all })
+    }
+    this.transport = all
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- the settings ask it things
     current = this
     document.addEventListener('visibilitychange', () => {
@@ -263,15 +293,30 @@ export class Home {
     return (home && this.at) || this.main
   }
 
-  /** With the chats of the computer beside those of the Cloud, when the person wants that. */
-  readonly transport = new Both(
-    {
-      fetch: (path, init) => this.fetch(path, init),
-      listen: (since) => this.main.listen(since),
-    },
-    null,
-    false,
-  )
+  /** To a computer that hears first what to leave out, each time that it comes on. */
+  private wayTo(tunnel: Tunnel): Transport {
+    let agreed: Promise<void> | null = null
+    const agree = (): Promise<void> => {
+      const asked = this.ask(tunnel).then(({ mail }) => {
+        if (mail === 'away') throw new Error('It does not answer')
+      })
+      agreed = asked
+      asked.catch(() => {
+        if (agreed === asked) agreed = null
+      })
+      return asked
+    }
+    return {
+      fetch: async (path, init) => {
+        await (agreed ?? agree())
+        return tunnel.fetch(path, init)
+      },
+      listen: async (since) => {
+        await agree()
+        return tunnel.listen(since)
+      },
+    }
+  }
 
   private async fetch(
     path: string,
@@ -320,6 +365,12 @@ export class Home {
 
   /** For a file that is not where the chats of the Cloud are. */
   beside = (): Tunnel | null => (this.at !== this.main && webShowsBoth() ? this.at : null)
+
+  besides = (): Tunnel[] => {
+    const desk = this.beside()
+    const extras = this.extras.map((e) => e.tunnel)
+    return desk && !extras.includes(desk) ? [desk, ...extras] : extras
+  }
 
   /** Finds the computer, and keeps an eye on it. */
   async look(): Promise<void> {
@@ -396,6 +447,7 @@ export class Home {
     this.surveys += 1
     try {
       const all = await computers(this.session)
+      renameBeside(all)
       return await Promise.all(all.map((c) => this.surveyOne(c)))
     } finally {
       this.surveys -= 1
@@ -567,6 +619,7 @@ export class Home {
     if (this.surveys > 0) return
     for (const [id, tunnel] of this.known) {
       if (tunnel === this.at || tunnel === this.helper) continue
+      if (this.extras.some((e) => e.tunnel === tunnel)) continue
       tunnel.close()
       this.known.delete(id)
     }
@@ -611,7 +664,10 @@ export class Home {
     const moved = next !== this.at
     const cloudCalendars = calendarsInCloud(this.cloud, found)
     this.at = next
-    this.transport.setAside(this.beside())
+    const beside = this.beside()
+    // Its chats come in through one of the two.
+    for (const e of this.extras) e.layer.setAside(e.tunnel === beside ? null : e.way)
+    this.deskLayer.setAside(beside)
     if (moved) {
       this.stream?.close()
       this.stream = null

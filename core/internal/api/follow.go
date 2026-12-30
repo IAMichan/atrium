@@ -47,7 +47,7 @@ var ownRoutes = map[string]bool{
 // followed sends on what is about chats and networks. The rest, such as the account, backups and
 // what AI agents may do, stays on this computer. Their calls are in agentthere.go.
 func (s *Server) followed(mux *http.ServeMux) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.following() && !asksHere(r) {
 			_, pattern := mux.Handler(r)
 			there := opensThere(pattern) && (pattern != mediaRoute || !s.mediaHere(r))
@@ -58,6 +58,7 @@ func (s *Server) followed(mux *http.ServeMux) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+	return s.withBeside(mux, next)
 }
 
 // asksHere says that a request is about the networks on this computer, while it follows another
@@ -223,6 +224,9 @@ func (s *Server) syncSources(_ http.ResponseWriter, r *http.Request) (any, error
 	login, shown := s.Sync.WebLogin(), s.Sync.Following()
 	all, err := s.Source.Sources(r.Context())
 	for _, c := range all {
+		if err := s.Sync.RenameBeside(c.ID, c.Name); err != nil {
+			s.Log.Warn().Err(err).Msg("Could not keep the new name of a computer that shows")
+		}
 		if shown != nil && c.ID == shown.ID && c.Name != shown.Name { // it got another name there
 			if _, err := s.Sync.ChangeFollow(login, shown, &sync.Follow{ID: c.ID, Name: c.Name, Here: shown.Here}); err != nil {
 				s.Log.Warn().Err(err).Msg("Could not keep the new name of the computer that shows")

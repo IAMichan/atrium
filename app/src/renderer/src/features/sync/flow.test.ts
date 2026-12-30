@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Desk } from '@/lib/home'
-import { flows, toggled, webMailState, wires } from './flow'
+import { flows, once, toggled, webMailState, wires } from './flow'
 
 describe('the mail of a computer in a browser', () => {
   const cloud = { id: 'cloud', hasMail: true }
@@ -77,9 +77,21 @@ describe('what is left out', () => {
     // An Atrium that cannot leave anything out, or that has nothing yet.
     expect(flows({ state: 'on', items: [item('a')] })).toBe('on')
     expect(flows({ state: 'on', items: [] })).toBe('on')
+    expect(flows({ state: 'on', items: [], waits: true })).toBe('off')
   })
   it('keeps each one once', () => {
     expect(toggled(['a', 'b'], 'a', true)).toEqual(['b', 'a'])
     expect(toggled(['a', 'b'], 'a', false)).toEqual(['b'])
   })
+})
+
+it('counts an account that comes from more places once', () => {
+  const wa = { name: '+31 6 1234', network: 'whatsapp' }
+  const items = [
+    { id: '1', ...wa },
+    { id: '2', ...wa },
+    { id: '3', ...wa, network: 'signal' },
+    { id: '4', name: 'Work' },
+  ]
+  expect(once(items).map((i) => i.id)).toEqual(['1', '3', '4'])
 })

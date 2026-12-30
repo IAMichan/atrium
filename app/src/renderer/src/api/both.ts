@@ -1,7 +1,7 @@
 import type { StreamHandle, StreamHandlers } from './client'
 import type { Transport } from './http'
 import { chosenPhoto } from '@/lib/personPhoto'
-import { openReconnectingStream } from './stream'
+import { openReconnectingStream, PATIENT } from './stream'
 import type {
   Account,
   Chat,
@@ -26,6 +26,12 @@ import type {
  * An id says the same on every Atrium: it is made of the network and the account. So an account
  * that is connected on both has one id, and only the one of `main` counts. Labels, reminders and
  * merged contacts are kept the same by sync. Settings and anything else are those of `main`.
+ *
+ * Of an account on both, aside fills in what main does not have: whole chats, and the messages from
+ * before the oldest one of main. Inside what main has nothing is added, or a message that was
+ * deleted there would come back.
+ *
+ * `main` can be two Atriums itself, so with one more of these for each there can be any number.
  */
 
 type Init = Parameters<Transport['fetch']>[1]
@@ -58,6 +64,11 @@ interface MessagePage {
   has_newer?: boolean
 }
 
+/** How far apart in time the two copies of a message can be. Each side has an id of its own for what I sent. */
+const SAME_MS = 10_000
+/** For the list of all chats. The largest page that the core gives. */
+const ALL_CHATS = 1000
+
 interface Feed {
   messages: Message[]
   next_cursor: string
@@ -78,6 +89,10 @@ const answer = (body: unknown, status = 200): Response =>
 
 const refused = (code: string, message: string): Response =>
   answer({ error: { code, message } }, 400)
+
+const isElsewhere = async (res: Response): Promise<boolean> =>
+  res.status === 400 &&
+  ((await res.clone().json()) as { error?: { code?: string } }).error?.code === 'elsewhere'
 
 const jsonOf = <T>(res: Response): Promise<T> => res.json() as Promise<T>
 
@@ -158,13 +173,44 @@ export class Both implements Transport {
   private streamReady: Promise<void> = Promise.resolve()
   /** Aside did not answer, so something of it is missing on the screen. */
   private behind = false
+  /** The stream of aside is gone. Until it is back nothing waits for an answer from there. */
+  private gone = false
+
+  /** The accounts that both have. */
+  private shared = new Set<string>()
+  /** The account of each chat of main. */
+  private accountOf = new Map<string, string>()
+  /** The oldest message of main, in a chat where aside has the rest. */
+  private ends = new Map<string, number>()
+  /** Chats of a shared account that main does not have. */
+  private extra = new Set<string>()
+  /** Every chat of main, once that is known. */
+  private allOfMain: Set<string> | null = null
+  private listing = false
+  /** Chats of aside that wait for that list. */
+  private waiting = new Map<string, Chat>()
 
   constructor(
     private readonly main: Transport,
     private aside: Transport | null,
     /** Whether networks can be connected on aside from here. */
     private readonly connects: boolean,
+    /** The name of the computer, when aside is neither this one nor the one in use. */
+    private readonly from?: string,
   ) {}
+
+  private mark<T>(own: T): T {
+    return { ...own, ...(this.from === undefined ? { aside: true } : { from: this.from }) }
+  }
+
+  /** What was worked out from the accounts and chats that each side has. */
+  private forget(): void {
+    this.known.clear()
+    this.ends.clear()
+    this.extra.clear()
+    this.waiting.clear()
+    this.allOfMain = null
+  }
 
   listen: Transport['listen'] = (since) => this.main.listen(since)
 
@@ -175,7 +221,8 @@ export class Both implements Transport {
     this.asideStream = null
     this.aside = to
     this.mine.clear()
-    this.known.clear()
+    this.shared.clear()
+    this.forget()
     this.people[1].clear()
     this.hints[1] = []
     this.places.clear()
@@ -183,6 +230,7 @@ export class Both implements Transport {
     this.looked = null
     this.counted = false
     this.behind = false
+    this.gone = false
     this.openAside()
     this.reload()
   }
@@ -210,8 +258,19 @@ export class Both implements Transport {
       const { chat_id } = bodyOf<Reminder>(init)
       if (chat_id && this.known.has(chat_id)) return this.learned(aside.fetch(path, init))
     }
-    if (single !== undefined || MEDIA.test(url.pathname))
-      return this.one(path, init, decodeURIComponent(single ?? ''))
+    if (single !== undefined || MEDIA.test(url.pathname)) {
+      const id = decodeURIComponent(single ?? '')
+      if (this.answersAside(url.pathname, id, init))
+        return refused(
+          'elsewhere',
+          'This old message is only on another computer, so you cannot reply to it here. Send your message without the quote.',
+        )
+      const res = await this.one(path, init, id)
+      // Or the copy of aside would fill in for it.
+      if (res.ok && /^(DELETE \/v1\/chats\/[^/]+|POST \/v1\/chats\/[^/]+\/remove)$/.test(route))
+        await this.removeCopy(id, init)
+      return res
+    }
     if (TELL_BOTH.test(route)) return this.tellBoth(path, init)
     if (CONTACT.test(url.pathname)) return this.contact(path, url, init)
     switch (route) {
@@ -275,12 +334,18 @@ export class Both implements Transport {
   private async read<T>(path: string, init: Partial<Init> = {}): Promise<T | null> {
     const aside = this.aside
     if (!aside) return null
+    if (this.gone) {
+      this.behind = true
+      return null
+    }
     const late = AbortSignal.timeout(ASIDE_WAIT_MS)
     try {
       await this.streamReady
       const signal = init.signal ? AbortSignal.any([init.signal, late]) : late
       const res = await aside.fetch(path, { method: 'GET', headers: {}, ...init, signal })
       if (this.aside !== aside) return null // another one took its place meanwhile
+      // The core says it for a computer that is off.
+      if (res.status === 503) this.behind = true
       // An answer that says no is an answer; asking again would not help.
       return res.ok && res.status !== 204 ? await jsonOf<T>(res) : null
     } catch {
@@ -312,7 +377,10 @@ export class Both implements Transport {
     this.theirs = new Map(list.map((a) => [a.id, a.network]))
     if (own) {
       this.mine.clear()
-      for (const a of own) if (!this.theirs.has(a.id)) this.mine.set(a.id, { ...a, aside: true })
+      this.shared.clear()
+      for (const a of own)
+        if (this.theirs.has(a.id)) this.shared.add(a.id)
+        else this.mine.set(a.id, this.mark(a))
       this.learn([...this.mine.values()])
     }
     this.looked = Promise.resolve(true)
@@ -339,7 +407,7 @@ export class Both implements Transport {
     this.learn(value)
     const { id } = (value ?? {}) as { id?: string }
     // An account that was renamed or connected again takes the place of the old one in the UI.
-    if (id && this.mine.has(id)) return answer({ ...(value as Account), aside: true }, res.status)
+    if (id && this.mine.has(id)) return answer(this.mark(value as Account), res.status)
     return new Response(text, { status: res.status, headers: res.headers })
   }
 
@@ -362,7 +430,7 @@ export class Both implements Transport {
     const there = new Set(list.map((n) => n.id))
     const own = ((await this.read<Network[]>('/v1/networks')) ?? []).filter((n) => !there.has(n.id))
     this.ownNetworks = new Set(own.map((n) => n.id))
-    return answer([...list, ...own.map((n) => ({ ...n, aside: true }))])
+    return answer([...list, ...own.map((n) => this.mark(n))])
   }
 
   /** A network that main does not have is connected on aside, and so is one that is there already. */
@@ -382,15 +450,187 @@ export class Both implements Transport {
   }
 
   private ownChats(chats: readonly Chat[] | undefined): Chat[] {
-    const own = (chats ?? []).filter((c) => this.mine.has(c.account_id))
+    const own = (chats ?? []).filter((c) => this.mine.has(c.account_id) || this.extra.has(c.id))
     this.learn(own)
     return own
   }
 
-  private ownMessages<T extends { account_id: string }>(list: readonly T[] | undefined): T[] {
-    const own = (list ?? []).filter((m) => this.mine.has(m.account_id))
+  private ownMessages<T extends { account_id: string; chat_id?: string }>(
+    list: readonly T[] | undefined,
+  ): T[] {
+    const own = (list ?? []).filter(
+      (m) => this.mine.has(m.account_id) || this.extra.has(m.chat_id ?? ''),
+    )
     this.learn(own)
     return own
+  }
+
+  // ---- what only aside has of an account on both ---------------------------------------------
+
+  private knowChats(chats: readonly Chat[]): void {
+    for (const c of chats) {
+      this.accountOf.set(c.id, c.account_id)
+      this.allOfMain?.add(c.id)
+      if (this.extra.delete(c.id)) this.known.delete(c.id)
+    }
+  }
+
+  /** Finds the chats that main does not have. The first screen does not wait for it. */
+  private lookForMore(chats: readonly Chat[]): void {
+    for (const c of chats)
+      if (this.shared.has(c.account_id) && c.last_message && c.kind !== 'status')
+        this.waiting.set(c.id, c)
+    if (!this.waiting.size) return
+    if (this.allOfMain) this.addMore()
+    else if (!this.listing) void this.listMain()
+  }
+
+  private async listMain(): Promise<void> {
+    const { aside } = this
+    this.listing = true
+    try {
+      const all = new Set<string>()
+      let cursor = ''
+      do {
+        const query = new URLSearchParams({ filter: 'all', limit: String(ALL_CHATS), cursor })
+        if (!cursor) query.delete('cursor')
+        const res = await this.main.fetch(`/v1/chats?${query}`, { method: 'GET', headers: {} })
+        if (!res.ok) return
+        const page = await jsonOf<ChatPage>(res)
+        for (const c of page.chats) {
+          all.add(c.id)
+          this.accountOf.set(c.id, c.account_id)
+        }
+        const next = page.next_cursor ?? ''
+        if (next === cursor) break
+        cursor = next
+      } while (cursor)
+      if (this.aside !== aside) return
+      this.allOfMain = all
+      this.addMore()
+    } catch {
+      // Then only what main has shows, until the lists load again.
+    } finally {
+      this.listing = false
+    }
+  }
+
+  private addMore(): void {
+    const more = [...this.waiting.values()].filter(
+      (c) => !this.allOfMain?.has(c.id) && this.shared.has(c.account_id),
+    )
+    this.waiting.clear()
+    const found = more.filter((c) => !this.extra.has(c.id))
+    for (const c of found) this.extra.add(c.id)
+    this.learn(found)
+    if (found.length) this.tell({ seq: 0, type: 'chats.updated', data: { chats: found } })
+  }
+
+  /** Whether aside can have older messages of a chat than main. */
+  private canFill(chatId: string): boolean {
+    return this.shared.has(this.accountOf.get(chatId) ?? '')
+  }
+
+  /** A reply goes out where the chat is, and there the message is not known. */
+  private answersAside(path: string, chatId: string, init: Init): boolean {
+    if (init.method !== 'POST' || !path.startsWith('/v1/chats/') || this.known.has(chatId))
+      return false
+    const to =
+      init.body instanceof FormData
+        ? init.body.get('reply_to')
+        : bodyOf<{ reply_to: string }>(init).reply_to
+    return typeof to === 'string' && this.known.has(to)
+  }
+
+  /** Only takes the copy away in Atrium there: what the network has to do, main asks. */
+  private async removeCopy(id: string, init: Init): Promise<void> {
+    if (this.known.has(id) || !this.canFill(id)) return
+    this.waiting.delete(id)
+    await this.read(`/v1/chats/${encodeURIComponent(id)}/remove`, {
+      method: 'POST',
+      headers: init.headers,
+    })
+  }
+
+  /** Messages of one chat of main, that go on with those of aside where main has no older ones. */
+  private async filled(chatId: string, url: URL, init: Init): Promise<MessagePage | Response> {
+    const at = (change: Record<string, string | null>): string =>
+      withParams(url, { chat_ids: chatId, ...change })
+    const number = (key: string): number => Number(url.searchParams.get(key) ?? 0)
+    const [after, around] = [number('after'), number('around')]
+    const limit = number('limit') || 50
+
+    const known = this.ends.get(chatId)
+    const moment = after || around
+    if (known !== undefined && moment && moment < known)
+      return this.beforeEnd(known, after > 0, limit, at, init)
+
+    const res = await this.main.fetch(at({}), init)
+    if (!res.ok) return res
+    const page = await jsonOf<MessagePage>(res)
+    if (after) return page
+    if (page.has_more) {
+      // It got older ones meanwhile.
+      this.ends.delete(chatId)
+      return page
+    }
+    const first = page.messages[0]?.timestamp
+    const end = first ?? (number('before') ? known : Infinity)
+    if (end !== undefined) this.ends.set(chatId, end)
+    if (around && end !== undefined && around < end)
+      return this.beforeEnd(end, false, limit, at, init, page)
+    const older = await this.read<MessagePage>(
+      at({
+        around: null,
+        before: first ? String(first) : url.searchParams.get('before'),
+        limit: String(Math.max(1, limit - page.messages.length)),
+      }),
+      init,
+    )
+    return older ? this.joined(older, page) : page
+  }
+
+  /** Messages around or after a moment from before main begins. */
+  private async beforeEnd(
+    end: number,
+    after: boolean,
+    limit: number,
+    at: (change: Record<string, string | null>) => string,
+    init: Init,
+    instead?: MessagePage,
+  ): Promise<MessagePage | Response> {
+    const older = await this.read<MessagePage>(at({}), init)
+    const kept = older?.messages.filter((m) => m.timestamp < end) ?? []
+    if (older?.has_newer && kept.length === older.messages.length) {
+      this.learn(kept)
+      return older
+    }
+    // Here main takes over.
+    const next =
+      Number.isFinite(end) &&
+      (await this.main.fetch(
+        at({ around: null, after: String(end - 1), limit: String(limit) }),
+        init,
+      ))
+    if (next && !next.ok) return next
+    const page = next ? await jsonOf<MessagePage>(next) : { messages: [], has_more: false }
+    if (older) return this.joined({ ...older, messages: kept }, page)
+    return after ? page : (instead ?? page)
+  }
+
+  private joined(older: MessagePage, page: MessagePage): MessagePage {
+    const there = new Set(page.messages.map((m) => m.id))
+    const mine = page.messages.filter((m) => m.sender?.is_me)
+    const more = older.messages.filter(
+      (m) =>
+        !there.has(m.id) &&
+        !(
+          m.sender?.is_me &&
+          mine.some((o) => o.text === m.text && Math.abs(o.timestamp - m.timestamp) < SAME_MS)
+        ),
+    )
+    this.learn(more)
+    return { ...page, messages: [...more, ...page.messages], has_more: older.has_more }
   }
 
   private async chats(url: URL, init: Init): Promise<Response> {
@@ -405,6 +645,8 @@ export class Both implements Transport {
     ])
     if (res && !res.ok) return res
     const page = res && (await jsonOf<ChatPage>(res))
+    this.knowChats(page?.chats ?? [])
+    this.lookForMore(own?.chats ?? [])
     const next = [page?.next_cursor || NO_MORE, own?.next_cursor || NO_MORE]
     return answer({
       chats: [...(page?.chats ?? []), ...this.ownChats(own?.chats)],
@@ -447,6 +689,23 @@ export class Both implements Transport {
     const [there, own] = this.split(listed(url.searchParams.get('chat_ids')))
     const of = (ids: string[]): string => withParams(url, { chat_ids: ids.join(',') })
     const { aside } = this
+    const way = url.searchParams.has('after')
+      ? 'after'
+      : url.searchParams.has('around')
+        ? 'around'
+        : 'newest'
+    if (aside && there.some((id) => this.canFill(id))) {
+      // Each chat ends somewhere else on main, so each gets a page of its own.
+      const pages = await Promise.all([
+        ...there.map((id) => this.filled(id, url, init)),
+        ...(own.length ? [this.read<MessagePage>(of(own), init)] : []),
+      ])
+      const wrong = pages.find((p) => p instanceof Response)
+      if (wrong) return wrong
+      const good = pages.filter((p): p is MessagePage => !!p && !(p instanceof Response))
+      if (own.length && pages.at(-1)) this.learn((pages.at(-1) as MessagePage).messages)
+      return answer(good.length === 1 ? good[0] : weave(good, way))
+    }
     if (!own.length || !aside) return this.main.fetch(of(there), init)
     if (!there.length) return this.learnedMessages(aside.fetch(of(own), init))
     const [res, page] = await Promise.all([
@@ -455,11 +714,6 @@ export class Both implements Transport {
     ])
     if (!res.ok || !page) return res
     this.learn(page.messages)
-    const way = url.searchParams.has('after')
-      ? 'after'
-      : url.searchParams.has('around')
-        ? 'around'
-        : 'newest'
     return answer(weave([await jsonOf<MessagePage>(res), page], way))
   }
 
@@ -534,6 +788,7 @@ export class Both implements Transport {
     ])
     if (res && !res.ok) return res
     const first = res ? await jsonOf<SearchResult>(res) : none
+    this.knowChats(first.chats)
     return answer({
       chats: [...first.chats, ...this.ownChats(found?.chats)],
       contacts: this.together(first.contacts, found?.contacts ?? []),
@@ -678,7 +933,8 @@ export class Both implements Transport {
 
   private async mergeContacts(path: string, init: Init): Promise<Response> {
     const res = await this.main.fetch(path, init)
-    if (res.status !== 404) return res
+    // Main can be two itself, which then says it like below.
+    if (res.status !== 404 && !(await isElsewhere(res))) return res
     const own = await this.aside?.fetch(path, init)
     if (own && own.status !== 404) return own
     return refused(
@@ -769,13 +1025,16 @@ export class Both implements Transport {
 
   stream = (handlers: StreamHandlers): StreamHandle => {
     this.listeners.add(handlers)
-    const main = openReconnectingStream((since) => this.main.listen(since), {
+    const listener: StreamHandlers = {
       onStatus: handlers.onStatus,
       onEvent: (event) => {
         const next = this.aside ? this.fromMain(event) : event
         if (next) handlers.onEvent(next)
       },
-    })
+    }
+    const main = this.main.stream
+      ? this.main.stream(listener)
+      : openReconnectingStream((since) => this.main.listen(since), listener)
     this.openAside()
     return {
       close: () => {
@@ -799,19 +1058,27 @@ export class Both implements Transport {
         resolve()
       }
     })
-    this.asideStream = openReconnectingStream((since) => aside.listen(since), {
-      // Only main says whether Atrium is connected.
-      onStatus: () => undefined,
-      onEvent: (event) => {
-        if (event.type === 'hello') {
-          opened()
-          if (this.behind || (event.data as { resync?: boolean }).resync) this.reload()
-          return
-        }
-        const next = this.fromAside(event)
-        if (next) this.tell(next)
+    this.asideStream = openReconnectingStream(
+      (since) => aside.listen(since),
+      {
+        // Only main says whether Atrium is connected.
+        onStatus: (status) => {
+          if (this.aside !== aside || status === 'connecting') return
+          this.gone = status === 'closed'
+          if (this.gone) opened()
+        },
+        onEvent: (event) => {
+          if (event.type === 'hello') {
+            opened()
+            if (this.behind || (event.data as { resync?: boolean }).resync) this.reload()
+            return
+          }
+          const next = this.fromAside(event)
+          if (next) this.tell(next)
+        },
       },
-    })
+      PATIENT,
+    )
   }
 
   private tell(event: StreamEvent): void {
@@ -827,14 +1094,30 @@ export class Both implements Transport {
   private fromMain(event: StreamEvent): StreamEvent | null {
     const { type, data } = event
     switch (type) {
+      case 'hello':
+        if ((data as { resync?: boolean }).resync) this.allOfMain = null
+        return event
       case 'account.updated': {
         const { id, network } = data as Account
         this.theirs.set(id, network)
         // It is on both now, so the chats of main take over.
         if (this.mine.delete(id)) {
-          this.known.clear()
+          this.shared.add(id)
+          this.forget()
           this.reload()
         }
+        return event
+      }
+      case 'chat.updated':
+        this.takesOver([data as Chat])
+        return event
+      case 'chats.updated':
+        this.takesOver((data as { chats: Chat[] }).chats)
+        return event
+      case 'message.upserted': {
+        const { chat_id, timestamp } = data as Message
+        // It loads older ones, so where it ends has to be asked again.
+        if (timestamp < (this.ends.get(chat_id) ?? -Infinity)) this.ends.delete(chat_id)
         return event
       }
       case 'account.removed':
@@ -853,6 +1136,13 @@ export class Both implements Transport {
     return event
   }
 
+  /** Main has these chats now. */
+  private takesOver(chats: readonly Chat[]): void {
+    const were = chats.some((c) => this.extra.has(c.id))
+    this.knowChats(chats)
+    if (were) queueMicrotask(() => this.reload())
+  }
+
   private leaves(side: 0 | 1, event: StreamEvent): StreamEvent | null {
     const { id } = event.data as { id: string }
     const was = this.people[side].delete(id)
@@ -866,7 +1156,8 @@ export class Both implements Transport {
     const { type, data } = event
     switch (type) {
       case 'account.updated': {
-        const account = { ...(data as Account), aside: true }
+        const account = this.mark(data as Account)
+        if (this.theirs.has(account.id)) this.shared.add(account.id)
         if (this.theirs.has(account.id) || !this.counted) return null
         // It was connected just now: chats of it can have come in before this.
         if (!this.mine.has(account.id)) queueMicrotask(() => this.reload())
@@ -876,8 +1167,11 @@ export class Both implements Transport {
       }
       case 'web.limit':
         return event
-      case 'account.removed':
-        return this.mine.delete((data as { id: string }).id) ? event : null
+      case 'account.removed': {
+        const { id } = data as { id: string }
+        this.shared.delete(id)
+        return this.mine.delete(id) ? event : null
+      }
       case 'chat.updated':
         return this.ownChats([data as Chat]).length ? event : null
       case 'chats.updated': {
@@ -885,6 +1179,8 @@ export class Both implements Transport {
         return chats.length ? { ...event, data: { chats } } : null
       }
       case 'message.upserted':
+        // Or an old one that fills in, such as when its photo came in.
+        if (this.known.has((data as Message).id)) return event
         return this.ownMessages([data as Message]).length ? event : null
       case 'call.updated':
         return this.ownMessages([data as { account_id: string }]).length ? event : null
@@ -896,7 +1192,10 @@ export class Both implements Transport {
         this.learn(data)
         return event
       }
-      case 'message.removed':
+      case 'message.removed': {
+        const { id, chat_id } = data as { id: string; chat_id: string }
+        return this.known.has(id) || this.known.has(chat_id) ? event : null
+      }
       case 'typing':
       case 'receipt':
       case 'change.refused':

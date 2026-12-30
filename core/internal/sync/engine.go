@@ -103,6 +103,7 @@ type Engine struct {
 	webState atomic.Pointer[webState]
 	webAsk   atomic.Pointer[webAsk]
 	follow   atomic.Pointer[Follow]
+	beside   atomic.Pointer[[]Follow]
 	fmu      gosync.Mutex // changes of follow
 	// keyShown is when a new recovery key went to the app, in Unix milliseconds; 0 once it was saved.
 	keyShown atomic.Int64
@@ -824,7 +825,9 @@ type Status struct {
 	// WebMailAsk is until when a browser waits for a yes to mail there, in Unix milliseconds; 0 when none does.
 	WebMailAsk int64 `json:"web_mail_ask,omitempty"`
 	// Follow is the other Atrium that the app here shows; nil for the chats of this computer.
-	Follow  *Follow  `json:"follow,omitempty"`
+	Follow *Follow `json:"follow,omitempty"`
+	// Beside are more computers whose chats show as well, see Engine.Beside.
+	Beside  []Follow `json:"beside"`
 	Warning *Warning `json:"warning,omitempty"`
 }
 
@@ -872,7 +875,7 @@ func (e *Engine) publishStatus() {
 func (e *Engine) Status(ctx context.Context) Status {
 	s := e.snapshot()
 	s.MailSignIn = []MailSignIn{}
-	s.WebHidden = e.WebHidden()
+	s.WebHidden, s.Beside = e.WebHidden(), []Follow{}
 	if s.ConnectHere == nil {
 		s.ConnectHere = []NetworkEntry{}
 	}
@@ -899,7 +902,7 @@ func (e *Engine) Status(ctx context.Context) Status {
 	s.Warning = e.warning()
 	s.RekeyAdvised = e.st.meta("rekey_due") == "1"
 	s.NetworksKnown = e.st.meta("initial_done") == "1"
-	s.Follow = e.Following()
+	s.Follow, s.Beside = e.Following(), e.Beside()
 	s.MailPasswords = e.st.meta(metaSendPass) == "1"
 	s.MailPasswordsAccount = e.st.meta(metaAccountPass) == "1"
 	s.MailSignIn = e.mailSignIns(ctx)

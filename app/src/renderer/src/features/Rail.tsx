@@ -30,7 +30,7 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { usePhone } from '@/hooks/useNarrow'
 import { PHONE_PAGES, useRailPages } from '@/hooks/usePhoneTabs'
-import type { RailNetwork, useRail } from '@/hooks/useRail'
+import { startsPlace, type RailNetwork, type useRail } from '@/hooks/useRail'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
 import { useWaitingUpdate } from '@/hooks/useWaitingUpdate'
 import { ALL_INBOXES } from '@/lib/mail'
@@ -54,7 +54,7 @@ import {
 import { AccountBadge, AccountIcon } from './AccountIcon'
 import { LabelIcon } from './labelIcon'
 import { BOTH_LABEL, toggleBoth, useBoth } from './sync/both'
-import { asideName } from './sync/elsewhere'
+import { placedName } from './sync/elsewhere'
 import { PhoneBar } from './PhoneBar'
 import { placeLabel } from './placeTitle'
 import { ContextMenu } from './RowMenu'
@@ -379,7 +379,7 @@ function MoreButton(props: {
                         accountId={n.accountId}
                         hidden={hiddenAccounts.includes(n.accountId)}
                       />
-                      <span>{n.aside ? asideName(n.name) : n.name}</span>
+                      <span>{placedName(n)}</span>
                       {on ? (
                         <Check size={14} className="menu-check" aria-hidden="true" />
                       ) : (
@@ -576,9 +576,9 @@ function SideRail() {
         {shown.map(pageButton)}
         {networks.length > 0 && <div className="rail-sep" role="separator" />}
         {networks.map((item, i) => {
-          const { id, account, accountId, mark, color, photo, problem, aside } = item
-          const name = aside ? asideName(item.name) : item.name
-          const first = aside && i > 0 && !networks[i - 1]?.aside
+          const { id, account, accountId, mark, color, photo, problem } = item
+          const name = placedName(item)
+          const first = startsPlace(item, networks[i - 1])
           const hidden = hiddenAccounts.includes(accountId)
           return (
             <Fragment key={`${id} ${account}`}>

@@ -38,18 +38,37 @@ export function toggled(ids: readonly string[], id: string, out: boolean): strin
 }
 
 /** How the line of a stream looks: without anything that may go, nothing flows. */
-export const flows = ({ state, items }: Pick<FlowStream, 'state' | 'items'>): FlowState =>
-  state === 'on' && items.length > 0 && !items.some(isIn) ? 'off' : state
+export const flows = ({
+  state,
+  items,
+  waits,
+}: Pick<FlowStream, 'state' | 'items' | 'waits'>): FlowState =>
+  state === 'on' && (waits || (items.length > 0 && !items.some(isIn))) ? 'off' : state
+
+/** An account that comes from more places is on the screen once. */
+export function once(items: readonly FlowItem[]): FlowItem[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const key = item.network ? `${item.network}:${item.name}` : item.id
+    return !seen.has(key) && seen.add(key)
+  })
+}
 
 export interface FlowStream {
   kind: FlowKind
   state: FlowState
   items: FlowItem[]
+  /** It is chosen, but that computer is off now. */
+  waits?: boolean
   why?: string
   /** A switch. Without it the state follows from something else. */
   onChange?: (on: boolean) => Promise<void> | void
   act?: { label: string; run: () => Promise<void> | void }
 }
+
+/** For a computer beside others: an account that is on more of them is there once. */
+export const FILLS_IN =
+  'What is also elsewhere shows once. Chats and older messages that are only here are added.'
 
 export interface FlowPlace {
   id: string

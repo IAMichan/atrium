@@ -584,6 +584,7 @@ With two-step verification on, signing in without a `code` answers `403 sync_sec
 | `PUT /v1/sync/cloud` | `{on}` or `{locked}` | The same. Off removes the chats there. |
 | `GET /v1/sync/sources` | | The other computers of the account whose chats can be shown here: `{id, name, always_on?}`. |
 | `PUT /v1/sync/source` | `{id, here?}` | The `SyncStatus`. Shows the chats of that one, an empty `id` those of this computer. With `here` the app also shows the networks that are only connected on this computer: it asks for those with `?here=1` on the same routes, also on `/v1/stream`, and puts both in one list. |
+| `PUT /v1/sync/beside` | `{ids}` | The `SyncStatus`, with them as `beside: [{id, name}]`. Up to 4 more computers whose chats show at the same time. The app asks each one with `?at=<id>` on the same routes, also on `/v1/stream`, and puts all in one list. It replaces the list of before. The one of `PUT /v1/sync/source` is never in it. |
 | `GET /v1/sync/move` | | `{state: "" \| "sending" \| "finishing" \| "waiting", networks, to?, copied, sent, total, placed?, error?, moved, files}`: how moving accounts to an always-on Atrium goes. |
 | `GET /v1/sync/move/choices` | query `to` | `[{network, accounts, reason?}]`. `reason` is `elsewhere` or `taken` when it cannot move. |
 | `POST /v1/sync/move` | `{to, networks}` | The same as `GET`. `to` is the `id` of a source that is always on. `409 move_refused` says why it does not start. |
@@ -666,7 +667,7 @@ The first frame is always `hello`:
 | `handsfree.job` | the work of an agent that was started by voice, on every change |
 | `agent.request` | an agent request, on every change |
 | `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
-| `source.changed` | none: the chats come from another computer now, or from this one again (`PUT /v1/sync/source`). Load everything again. |
+| `source.changed` | none: the chats come from another computer now, or from this one again (`PUT /v1/sync/source`), or other computers show beside them (`PUT /v1/sync/beside`). Load everything again. |
 | `web.limit` | `{}`: what this browser may have of this Atrium is different (`PUT /v1/web/hidden`, or `web_hidden` in `PUT /v1/sync/options`). Load everything again. |
 | `sync.status` | the `SyncStatus`, on every change |
 | `sync.backgrounds` | `{}`: a picture for behind the chats was added or removed, here or on another device. Ask for the list. |

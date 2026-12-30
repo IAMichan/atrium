@@ -362,7 +362,7 @@ export interface Actions {
 
   setView(view: View): void
   /** Opens the sign-in page of one network. */
-  signIn(network: NetworkID, aside?: boolean): void
+  signIn(network: NetworkID, account?: Pick<Account, 'aside' | 'from'>): void
   /**
    * With a section it opens that page, also where the list of pages comes first. With a target it
    * goes to that setting on the page.

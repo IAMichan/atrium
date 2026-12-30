@@ -25,7 +25,13 @@ export interface RailNetwork {
   problem: string | null
   /** On the computer, beside the accounts of the Cloud. */
   aside: boolean
+  /** The name of the other computer that it comes from. */
+  from: string
 }
+
+/** This one starts a new group: those of one place stand together. */
+export const startsPlace = (item: RailNetwork, before: RailNetwork | undefined): boolean =>
+  !!before && (item.aside !== before.aside || item.from !== before.from)
 
 export function initialOf(label: string): string {
   const letter = [...label.replace(/^[^\p{L}\p{N}]+/u, '')][0] ?? ''
@@ -81,6 +87,7 @@ export function useRail(): {
           mark: '',
           problem: problemOf(only),
           aside: !!only.aside,
+          from: only.from ?? '',
         })
         continue
       }
@@ -97,10 +104,11 @@ export function useRail(): {
           photo: account.avatar_url,
           problem: problemOf(account),
           aside: !!account.aside,
+          from: account.from ?? '',
         })
       }
     }
-    return out.sort((a, b) => Number(a.aside) - Number(b.aside))
+    return out.sort((a, b) => a.from.localeCompare(b.from) || Number(a.aside) - Number(b.aside))
   }, [accounts, networks, now])
 
   const labelList = useMemo(

@@ -160,11 +160,14 @@ describe('lists', () => {
       }
     }
     main.routes['GET /v1/messages'] = { messages: [message('a', 'c1', 'wa', 1)], has_more: false }
-    aside.routes['GET /v1/messages'] = { messages: [message('b', 's1', 'sc', 2)], has_more: false }
+    aside.routes['GET /v1/messages'] = (_: unknown, url: URL) => ({
+      messages: url.searchParams.get('chat_ids') === 's1' ? [message('b', 's1', 'sc', 2)] : [],
+      has_more: false,
+    })
     const page = await get<{ messages: { id: string }[] }>('/v1/messages?chat_ids=c1%2Cs1')
     expect(ids(page.messages)).toEqual(['a', 'b'])
     expect(main.asked.at(-1)).toBe('GET /v1/messages?chat_ids=c1')
-    expect(aside.asked.at(-1)).toBe('GET /v1/messages?chat_ids=s1')
+    expect(aside.asked).toContain('GET /v1/messages?chat_ids=s1')
 
     main.routes['GET /v1/shared'] = feed('wa', [90, 50, 10])
     aside.routes['GET /v1/shared'] = feed('sc', [70, 60])
@@ -371,5 +374,209 @@ describe('events', () => {
     both.setAside(null)
     expect(events.at(-1)).toMatchObject({ type: 'hello', data: { resync: true } })
     expect(ids(await get('/v1/accounts'))).toEqual(['wa', 'tg'])
+  })
+})
+
+describe('an account on both', () => {
+  interface Page {
+    messages: { id: string; timestamp: number }[]
+    has_more: boolean
+    has_newer?: boolean
+  }
+  /** The same pages as the core gives. */
+  const history =
+    (all: ReturnType<typeof message>[]) =>
+    (_: unknown, url: URL): Page => {
+      const n = (key: string): number => Number(url.searchParams.get(key) ?? 0)
+      const limit = n('limit') || 50
+      const chats = (url.searchParams.get('chat_ids') ?? '').split(',')
+      const of = all
+        .filter((m) => chats.includes(m.chat_id))
+        .sort((a, b) => a.timestamp - b.timestamp)
+      const before = (t: number, some: number) => {
+        const older = of.filter((m) => m.timestamp < t)
+        return { messages: older.slice(-some), has_more: older.length > some }
+      }
+      const after = (t: number, some: number) => {
+        const newer = of.filter((m) => m.timestamp > t)
+        return { messages: newer.slice(0, some), has_newer: newer.length > some }
+      }
+      if (n('around')) {
+        const [a, b] = [before(n('around'), limit / 2), after(n('around') - 1, limit / 2)]
+        return { ...a, ...b, messages: [...a.messages, ...b.messages] }
+      }
+      if (n('after'))
+        return { ...after(n('after'), limit), has_more: of.some((m) => m.timestamp <= n('after')) }
+      return before(n('before') || Infinity, limit)
+    }
+  const line = (from: number, to: number, chatId = 'c1', prefix = 'm') =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      message(`${prefix}${from + i}`, chatId, 'wa', (from + i) * 100_000),
+    )
+  const times = (page: Page): number[] => page.messages.map((m) => m.timestamp / 100_000)
+  const page = (query: string): Promise<Page> => get(`/v1/messages?chat_ids=c1&${query}`)
+
+  beforeEach(async () => {
+    // Without m7: that one was deleted in the Cloud.
+    main.routes['GET /v1/messages'] = history(line(6, 10).filter((m) => m.id !== 'm7'))
+    aside.routes['GET /v1/messages'] = history(line(1, 9))
+    await get('/v1/chats')
+  })
+
+  it('goes on with the older messages of aside, without a gap or anything twice', async () => {
+    const seen: number[] = []
+    let next = await page('limit=3')
+    for (;;) {
+      seen.unshift(...times(next))
+      if (!next.has_more) break
+      next = await page(`limit=3&before=${next.messages[0]!.timestamp}`)
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10])
+  })
+
+  it('goes from an old moment back to now', async () => {
+    const seen: number[] = []
+    let next = await page('limit=4&around=300000')
+    expect(times(next)).toEqual([1, 2, 3, 4])
+    for (;;) {
+      seen.push(...times(next))
+      if (!next.has_newer) break
+      next = await page(`limit=2&after=${next.messages.at(-1)!.timestamp}`)
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10])
+  })
+
+  it('does not ask aside while main has more', async () => {
+    aside.asked = []
+    expect(times(await page('limit=2'))).toEqual([9, 10])
+    expect(aside.asked).toEqual([])
+  })
+
+  it('fills each chat of one person where that one ends', async () => {
+    main.routes['GET /v1/chats'] = { chats: [chat('c1', 'wa'), chat('c2', 'wa')] }
+    main.routes['GET /v1/messages'] = history([...line(8, 9), ...line(3, 4, 'c2', 'n')])
+    aside.routes['GET /v1/messages'] = history([...line(5, 9), ...line(1, 4, 'c2', 'n')])
+    await get('/v1/chats')
+    const all = await get<Page>('/v1/messages?chat_ids=c1,c2&limit=50')
+    expect(ids(all.messages)).toEqual(['n1', 'n2', 'n3', 'n4', 'm5', 'm6', 'm7', 'm8', 'm9'])
+  })
+
+  it('has a message of my own once, also when each side gave it another id', async () => {
+    const own = (id: string, timestamp: number) => ({
+      ...message(id, 'c1', 'wa', timestamp),
+      text: 'hi',
+      sender: { is_me: true },
+    })
+    main.routes['GET /v1/messages'] = history([own('x', 100_000)])
+    aside.routes['GET /v1/messages'] = history([own('y', 99_000), own('z', 5000)])
+    expect(ids((await page('limit=50')).messages)).toEqual(['z', 'x'])
+  })
+
+  it('goes on with what main has while aside is off', async () => {
+    aside.down = true
+    expect(times(await page('limit=50'))).toEqual([6, 8, 9, 10])
+  })
+
+  it('asks aside about such an old message, and says that a reply cannot quote it', async () => {
+    await page('limit=50')
+    main.routes['PUT /v1/messages/m9/reaction'] = { from: 'main' }
+    aside.routes['PUT /v1/messages/m2/reaction'] = { from: 'aside' }
+    expect(await (await call('PUT', '/v1/messages/m9/reaction')).json()).toEqual({ from: 'main' })
+    expect(await (await call('PUT', '/v1/messages/m2/reaction')).json()).toEqual({ from: 'aside' })
+    main.routes['POST /v1/chats/c1/messages'] = { id: 'new' }
+    const quote = (reply_to: string): Promise<Response> =>
+      call('POST', '/v1/chats/c1/messages', { text: 'x', reply_to })
+    expect((await quote('m9')).status).toBe(200)
+    expect((await quote('m2')).status).toBe(400)
+  })
+
+  it('adds the chats that main does not have, until main has them', async () => {
+    const withLast = (id: string, more = {}) => ({ ...chat(id, 'wa'), last_message: {}, ...more })
+    aside.routes['GET /v1/chats'] = {
+      chats: [withLast('c1'), withLast('old'), withLast('st', { kind: 'status' }), chat('e', 'wa')],
+    }
+    aside.routes['GET /v1/chats/old'] = { id: 'old', from: 'aside' }
+    const events: StreamEvent[] = []
+    both.stream({ onStatus: () => undefined, onEvent: (e) => events.push(e) })
+    await vi.waitFor(() => expect(aside.sockets).toHaveLength(1))
+    aside.say('hello', {})
+    await get('/v1/chats')
+    await vi.waitFor(() => expect(events).toHaveLength(1))
+    expect(events[0]).toMatchObject({ type: 'chats.updated', data: { chats: [{ id: 'old' }] } })
+    expect(ids((await get<{ chats: { id: string }[] }>('/v1/chats')).chats)).toEqual(['c1', 'old'])
+    aside.say('message.upserted', message('m', 'old', 'wa', 1))
+    aside.say('message.upserted', message('n', 'c1', 'wa', 1))
+    expect(events).toHaveLength(2)
+
+    main.say('chat.updated', withLast('old'))
+    await vi.waitFor(() => expect(events.at(-1)?.type).toBe('hello'))
+    expect(ids((await get<{ chats: { id: string }[] }>('/v1/chats')).chats)).toEqual(['c1'])
+  })
+
+  it('takes the copy away with the chat, once main did it', async () => {
+    aside.routes['POST /v1/chats/c1/remove'] = {}
+    const copies = (): string[] => aside.asked.filter((a) => a.startsWith('POST'))
+    expect((await call('DELETE', '/v1/chats/c1')).status).toBe(404)
+    expect(copies()).toEqual([])
+    main.routes['DELETE /v1/chats/c1'] = {}
+    await call('DELETE', '/v1/chats/c1')
+    expect(copies()).toEqual(['POST /v1/chats/c1/remove'])
+  })
+})
+
+describe('more than two', () => {
+  let third: Side
+  beforeEach(() => {
+    third = new Side({
+      'GET /v1/accounts': [
+        account('wa', 'whatsapp'),
+        account('sc', 'snapchat'),
+        account('ig', 'instagram'),
+      ],
+      'GET /v1/chats': { chats: [chat('i1', 'ig'), chat('s1', 'sc'), chat('c1', 'wa')] },
+    })
+    both = new Both(both, third, false, 'Asus')
+  })
+
+  it('has everything once, and says where the rest is', async () => {
+    expect(await get('/v1/accounts')).toEqual([
+      account('wa', 'whatsapp'),
+      account('tg', 'telegram'),
+      { ...account('sc', 'snapchat'), aside: true },
+      { ...account('ig', 'instagram'), from: 'Asus' },
+    ])
+    const { chats } = await get<{ chats: { id: string }[] }>('/v1/chats')
+    expect(ids(chats)).toEqual(['c1', 's1', 'i1'])
+    main.routes['GET /v1/chats/c1'] = { from: 'main' }
+    aside.routes['GET /v1/chats/s1'] = { from: 'aside' }
+    third.routes['GET /v1/chats/i1'] = { from: 'third' }
+    for (const [id, from] of Object.entries({ c1: 'main', s1: 'aside', i1: 'third' }))
+      expect(await get(`/v1/chats/${id}`)).toEqual({ from })
+  })
+
+  it('hears all of them, and goes on when one is off', async () => {
+    const events: StreamEvent[] = []
+    both.stream({ onStatus: () => undefined, onEvent: (e) => events.push(e) })
+    await vi.waitFor(() => expect(third.sockets).toHaveLength(1))
+    for (const side of [main, aside, third]) side.say('hello', {})
+    await get('/v1/accounts')
+    events.length = 0
+    main.say('message.upserted', message('a', 'c1', 'wa', 1))
+    for (const side of [aside, third]) {
+      side.say('message.upserted', message('a', 'c1', 'wa', 1))
+      side.say('message.upserted', message('b', 's1', 'sc', 1))
+      side.say('message.upserted', message('c', 'i1', 'ig', 1))
+    }
+    expect(events.map((e) => (e.data as { id: string }).id)).toEqual(['a', 'b', 'c'])
+
+    // It is not asked again until its stream is back, so nothing waits for it.
+    third.sockets[0]?.onclose?.()
+    third.asked = []
+    expect(ids((await get<{ chats: { id: string }[] }>('/v1/chats')).chats)).toEqual(['c1', 's1'])
+    expect(third.asked).toEqual([])
+    events.length = 0
+    third.sockets[0]?.onopen?.()
+    third.say('hello', {})
+    expect(events.map((e) => e.type)).toEqual(['hello'])
   })
 })

@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import type { Account } from '@/api/types'
+import type { RailNetwork } from '@/hooks/useRail'
 import { findPlace } from '@/lib/moved'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -19,15 +20,22 @@ export function useOtherComputer(): boolean {
 /** The same for one account: those beside the others are at this computer, or for a browser at yours. */
 export function useElsewhere(account: Account): boolean {
   const other = useOtherComputer()
-  return account.aside ? isWebVersion : other
+  return !!account.from || (account.aside ? isWebVersion : other)
 }
 
 /** Says where an account is that is beside the others. */
 export const asideText = (): string => (isWebVersion ? 'on your computer' : 'on this computer')
 
-/** Such an account in a list. */
-export const asideName = (name: string): string =>
-  isWebVersion ? `${name} (on your computer)` : `${name} (on this computer)`
+/** An account in a list, with where it is when that is beside the others. */
+export function placedName({
+  name,
+  aside,
+  from,
+}: Pick<RailNetwork, 'name' | 'aside' | 'from'>): string {
+  if (from) return `${name} (${from})`
+  if (!aside) return name
+  return isWebVersion ? `${name} (on your computer)` : `${name} (on this computer)`
+}
 
 async function goTo(name: string): Promise<boolean> {
   if (isWebVersion) return (await import('@/web/moved')).goTo(name)

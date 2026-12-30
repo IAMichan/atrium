@@ -1,4 +1,5 @@
 import { getClient } from '@/api/session'
+import { useHome } from '@/lib/home'
 import { startAgain } from '@/lib/page'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -8,6 +9,43 @@ import { useSyncStatus } from './syncState'
 const KEY = 'atrium.web.both'
 
 export const webShowsBoth = (): boolean => localStorage.getItem(KEY) === '1'
+
+interface Named {
+  id: string
+  name: string
+}
+
+const BESIDE = 'atrium.web.beside'
+
+/** The computers whose chats show beside the others, whether they are on or not. */
+export function besideHere(): Named[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(BESIDE) ?? '[]') as unknown
+    return Array.isArray(list)
+      ? (list as Partial<Named>[]).flatMap((c) =>
+          typeof c?.id === 'string' && typeof c.name === 'string'
+            ? [{ id: c.id, name: c.name }]
+            : [],
+        )
+      : []
+  } catch {
+    return []
+  }
+}
+
+/** The page has to load again after this. */
+export function setBeside(computer: Named, on: boolean): void {
+  const rest = besideHere().filter((c) => c.id !== computer.id)
+  const next = on ? [...rest, { id: computer.id, name: computer.name }] : rest
+  localStorage.setItem(BESIDE, JSON.stringify(next))
+}
+
+/** A computer can get another name there. */
+export function renameBeside(all: readonly Named[]): void {
+  const was = besideHere()
+  const now = was.map((c) => ({ id: c.id, name: all.find((a) => a.id === c.id)?.name ?? c.name }))
+  if (now.some((c, i) => c.name !== was[i]?.name)) localStorage.setItem(BESIDE, JSON.stringify(now))
+}
 
 interface BothChoice {
   /** The chats come from somewhere else, so there is something to put beside them. */
@@ -22,13 +60,17 @@ export function useBoth(): BothChoice {
   const follow = useSyncStatus()?.follow
   const hosted = useStore((s) => s.health?.always_on ?? false)
   const sample = useStore((s) => s.sample)
+  const desk = useHome((s) => s.desk)
   if (isWebVersion)
     return {
       can: hosted,
-      on: hosted && webShowsBoth(),
+      on: hosted && (webShowsBoth() || besideHere().some((c) => c.id === desk?.id)),
       set: async (on) => {
         if (on) localStorage.setItem(KEY, '1')
-        else localStorage.removeItem(KEY)
+        else {
+          localStorage.removeItem(KEY)
+          if (desk) setBeside(desk, false)
+        }
         useStore.getState().flushHeld()
         startAgain()
       },

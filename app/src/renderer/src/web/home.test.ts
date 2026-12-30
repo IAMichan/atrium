@@ -314,6 +314,46 @@ describe('the chats of the computer beside those of the Cloud', () => {
   })
 })
 
+describe('the chats of more computers', () => {
+  it('has those of each one that was chosen, which hears first what to leave out', async () => {
+    vi.mocked(computers).mockResolvedValue([{ id: 'desk', name: 'Desk' } as never])
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    const kept: Record<string, string> = {
+      'atrium.web.beside': JSON.stringify([{ id: 'desk', name: 'Asus' }, { id: 'cloud' }, 3]),
+      'atrium.web.hidden': '["x"]',
+    }
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept[key] ?? null,
+      setItem: () => undefined,
+    })
+    const cloud = {
+      host: 'cloud',
+      fetch: async (path: string) =>
+        Response.json(path === '/v1/health' ? { always_on: true } : [{ id: 'wa' }]),
+    }
+    const asked: string[] = []
+    desk.fetch = async (path) => {
+      asked.push(path)
+      return Response.json(
+        path === '/v1/web' ? { window: false, hidden: { can: true, ids: [] } } : [{ id: 'sc' }],
+      )
+    }
+    const home = new Home({} as never, cloud as never)
+    const accounts = async (): Promise<unknown> =>
+      (await home.transport.fetch('/v1/accounts', { method: 'GET', headers: {} })).json()
+    expect(await accounts()).toEqual([{ id: 'wa' }, { id: 'sc', from: 'Asus' }])
+    expect(asked).toEqual(['/v1/web', '/v1/web/hidden', '/v1/accounts'])
+    expect(home.besides().map((t) => t.host)).toEqual(['desk'])
+
+    // The same computer as the one with the mail: its chats still come in once.
+    kept['atrium.web.both'] = '1'
+    await home.look()
+    expect(await accounts()).toEqual([{ id: 'wa' }, { id: 'sc', aside: true }])
+    expect(home.besides()).toHaveLength(1)
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('the computer that does the AI help', () => {
   const AI = '/v1/web/window/ai'
   const computer = (host: string, ai: boolean) => ({

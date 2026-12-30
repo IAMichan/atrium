@@ -20,7 +20,7 @@ interface MediaRequest {
 export async function serveMedia(
   tunnelFor: (path: string) => Tunnel,
   /** Where a file can be as well. */
-  beside: () => Tunnel | null = () => null,
+  besides: () => Tunnel[] = () => [],
 ): Promise<void> {
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
   if (!workers) return // photos stay empty, everything else works
@@ -29,7 +29,7 @@ export async function serveMedia(
     if (e.data?.type !== 'media' || !port || !FILE.test(e.data.path)) return
     const stop = new AbortController()
     port.onmessage = () => stop.abort()
-    void answer(tunnelFor(e.data.path), beside(), e.data, port, stop.signal)
+    void answer(tunnelFor(e.data.path), besides(), e.data, port, stop.signal)
   })
   workers.startMessages()
   await startWorker()
@@ -91,7 +91,7 @@ async function start(): Promise<void> {
 
 async function answer(
   tunnel: Tunnel,
-  other: Tunnel | null,
+  others: Tunnel[],
   { path, range }: MediaRequest,
   port: MessagePort,
   signal: AbortSignal,
@@ -100,7 +100,11 @@ async function answer(
     const headers: Record<string, string> = range ? { Range: range } : {}
     const init = { method: 'GET', headers, signal }
     let res = await tunnel.fetch(path, init)
-    if (res.status === 404 && other && other !== tunnel) res = await other.fetch(path, init)
+    for (const other of others) {
+      if (res.status !== 404) break
+      // One of them can be off, while the next one has it.
+      if (other !== tunnel) res = await other.fetch(path, init).catch(() => res)
+    }
     port.postMessage({ status: res.status, headers: [...res.headers] })
     const reader = res.body?.getReader()
     for (;;) {

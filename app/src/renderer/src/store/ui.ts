@@ -74,9 +74,10 @@ export function createUiActions(set: Set, get: Get): UiActions {
         signInAside: false,
         communityFilter: view === 'inbox' ? s.communityFilter : null,
       })),
-    signIn: (network, aside = false) => {
+    signIn: (network, { aside = false, from } = {}) => {
+      if (from) get().showToast(`Sign in to this account in the Atrium app on ${from}.`)
       // A browser cannot connect anything on a computer, and in the Cloud it would be another account.
-      if (aside && isWebVersion)
+      else if (aside && isWebVersion)
         get().showToast('Sign in to this account in the Atrium app on your computer.')
       else set({ view: 'add-account', signInTo: network, signInAside: aside })
     },

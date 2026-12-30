@@ -3,7 +3,7 @@ import { useHome } from '@/lib/home'
 import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { Both } from '@/api/both'
-import { createHttpClient, directTransport, type AtriumClient } from '@/api/http'
+import { createHttpClient, directTransport, type AtriumClient, type Transport } from '@/api/http'
 import { getClient, setClient } from '@/api/session'
 import type {
   AgentAppCall,
@@ -362,9 +362,14 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     const client = createHttpClient(connection)
     // A core without sync, or one that is not ready yet: the page starts as it always did.
     const status = await client.syncStatus().catch(() => null)
-    if (!status?.follow?.here) return client
-    const both = new Both(directTransport(connection), directTransport(connection, true), true)
-    return createHttpClient(connection, both)
+    const here = !!status?.follow?.here
+    const beside = status?.beside ?? []
+    if (!here && !beside.length) return client
+    let chats: Transport = directTransport(connection)
+    if (here) chats = new Both(chats, directTransport(connection, 'here'), true)
+    for (const { id, name } of beside)
+      chats = new Both(chats, directTransport(connection, { computer: id }), false, name)
+    return createHttpClient(connection, chats)
   }
 
   return {
