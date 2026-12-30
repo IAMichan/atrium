@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"google.golang.org/protobuf/proto"
 	"maunium.net/go/mautrix/event"
 
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -66,6 +68,29 @@ func TestPinsFromTheNetwork(t *testing.T) {
 	} {
 		if got := says(step.body, step.at); got != step.want {
 			t.Errorf("after %q: %d pins, want %d", step.body, got, step.want)
+		}
+	}
+}
+
+func TestTagsInMessages(t *testing.T) {
+	label := func(s string) *waE2E.MemberLabel { return &waE2E.MemberLabel{Label: &s} }
+	change := func(s string) *waE2E.Message {
+		return &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_GROUP_MEMBER_LABEL_CHANGE.Enum(), MemberLabel: label(s)}}
+	}
+	for _, c := range []struct {
+		msg *waE2E.Message
+		tag string
+		ok  bool
+	}{
+		{change("Coach"), "Coach", true},
+		{change(""), "", true},
+		{&waE2E.Message{ImageMessage: &waE2E.ImageMessage{ContextInfo: &waE2E.ContextInfo{MemberLabel: label("Coach")}}}, "Coach", true},
+		{&waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String("hi")}}, "", false},
+		{&waE2E.Message{Conversation: proto.String("hi")}, "", false},
+		{nil, "", false},
+	} {
+		if tag, ok := tagIn(c.msg); tag != c.tag || ok != c.ok {
+			t.Errorf("%v: %q %v", c.msg, tag, ok)
 		}
 	}
 }

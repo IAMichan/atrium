@@ -155,6 +155,10 @@ type ChatCapabilities struct {
 	DeleteForBoth bool `json:"delete_for_both,omitempty"`
 	// JoinRequests is true when admins can let people in who asked to join.
 	JoinRequests bool `json:"join_requests,omitempty"`
+	// Permissions is true when admins can choose what the members of the group may do.
+	Permissions bool `json:"permissions,omitempty"`
+	// MemberTag is true when members can say in a few words who they are in the group.
+	MemberTag bool `json:"member_tag,omitempty"`
 	// Pin is true when a message can be pinned for everyone in the chat.
 	Pin bool `json:"pin,omitempty"`
 	// Events is true when an event can be sent.
@@ -398,6 +402,24 @@ type Person struct {
 	ChatID    string `json:"chat_id,omitempty"`
 	Admin     bool   `json:"admin,omitempty"`
 	IsMe      bool   `json:"is_me,omitempty"`
+	// Tag is what the person says to be in this group, such as "Coach".
+	Tag string `json:"tag,omitempty"`
+}
+
+// GroupPermissions says what only the admins of a group may do.
+type GroupPermissions struct {
+	AdminsEdit bool `json:"admins_edit"` // change the name, the photo and the description
+	AdminsSend bool `json:"admins_send"` // write messages
+	AdminsAdd  bool `json:"admins_add"`  // add members
+	Approve    bool `json:"approve"`     // an admin has to let in who joins
+}
+
+// GroupPermissionsPatch changes the ones that are set.
+type GroupPermissionsPatch struct {
+	AdminsEdit *bool `json:"admins_edit"`
+	AdminsSend *bool `json:"admins_send"`
+	AdminsAdd  *bool `json:"admins_add"`
+	Approve    *bool `json:"approve"`
 }
 
 // Space is a place with many chats on a network, such as a Discord server.
@@ -715,6 +737,8 @@ type Sender struct {
 	Name      string `json:"name"`
 	IsMe      bool   `json:"is_me"`
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// Tag is what the sender says to be in this group.
+	Tag string `json:"tag,omitempty"`
 }
 
 type ReplyRef struct {

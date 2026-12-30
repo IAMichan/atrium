@@ -161,12 +161,28 @@ export interface ChatCapabilities {
   /** Atrium can call here. An older core does not say. */
   call?: boolean
   video_call?: boolean
+  /** Admins can say what the other members may do. */
+  permissions?: boolean
+  /** Each member can have a short text beside their name, such as "Captain". */
+  member_tag?: boolean
   /** A message can be pinned for everyone. */
   pin?: boolean
   /** An event with a time can be sent. */
   events?: boolean
   /** `meeting` makes a link to a call, with only the microphone or with the camera. */
   call_link?: boolean
+}
+
+/** What members of a group may do. */
+export interface GroupPermissions {
+  /** Only admins change the name, the photo and the description. */
+  admins_edit: boolean
+  /** Only admins write. */
+  admins_send: boolean
+  /** Only admins add people. */
+  admins_add: boolean
+  /** An admin lets in everyone who wants to join. */
+  approve: boolean
 }
 
 /** An event that somebody sent in a chat. */
@@ -600,6 +616,8 @@ export interface Person {
   chat_id?: string
   admin?: boolean
   is_me?: boolean
+  /** What stands beside the name in this group. */
+  tag?: string
 }
 
 /** A place with many chats on a network, such as a Discord server. */
@@ -664,7 +682,7 @@ export interface Message {
   chat_id: string
   account_id: string
   network: NetworkID
-  sender: { id: string; name: string; is_me: boolean; avatar_url?: string }
+  sender: { id: string; name: string; is_me: boolean; avatar_url?: string; tag?: string }
   timestamp: number
   /** Which of two messages with the same timestamp came first. An older core does not send it. */
   order?: number
@@ -968,6 +986,8 @@ export interface AgentAct {
   at?: number
   /** When an event in a chat ends. */
   until?: number
+  /** What changes for the members of a group. */
+  permissions?: Partial<GroupPermissions>
   seconds?: number
   report?: boolean
   /** It goes out with the mark of an agent. */

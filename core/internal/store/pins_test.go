@@ -69,3 +69,21 @@ func TestEventsInAChat(t *testing.T) {
 		t.Errorf("of nothing: %v", err)
 	}
 }
+
+func TestMemberTags(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	g := must[*model.Chat](t)(s.ResolveChat(ctx, "!g:x", ChatMeta{AccountID: dm(t, s, "whatsapp", "bob", "Bob").AccountID, Network: "whatsapp", Kind: "group", Title: "Club"}))
+	set := func(tag string, at int64) bool { return must[bool](t)(s.SetMemberTag(ctx, g.ID, "bob", tag, at)) }
+	if !set("Coach", 10) || set("Coach", 11) || set("Player", 5) {
+		t.Error("only a new tag is a change")
+	}
+	if m := add(t, s, NewMessage{ID: "1", ChatID: g.ID, SenderID: "bob", Text: "hi", Timestamp: 1000}); m.Sender.Tag != "Coach" {
+		t.Errorf("the message has %q", m.Sender.Tag)
+	}
+	if !set("", 20) || set("Coach", 15) {
+		t.Error("an older message brought the tag back")
+	}
+	if tags := must[map[string]string](t)(s.MemberTags(ctx, g.ID)); len(tags) != 0 {
+		t.Errorf("tags: %v", tags)
+	}
+}

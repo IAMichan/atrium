@@ -128,6 +128,13 @@ describe('lists', () => {
     expect(await get('/v1/shared/counts')).toEqual({ media: 6, files: 2, links: 4 })
   })
 
+  it('has the groups in common of both sides', async () => {
+    main.routes['GET /v1/contacts/p/groups'] = [chat('c1', 'wa')]
+    aside.routes['GET /v1/contacts/p/groups'] = [chat('c1', 'wa'), chat('s1', 'sc')]
+    await get('/v1/chats')
+    expect(ids(await get<{ id: string }[]>('/v1/contacts/p/groups'))).toEqual(['c1', 's1'])
+  })
+
   it('goes on with each side until both have no more', async () => {
     const pages = (own: string) => (_: unknown, url: URL) => {
       const n = Number(url.searchParams.get('cursor') ?? 0)

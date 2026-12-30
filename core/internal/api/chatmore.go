@@ -11,7 +11,8 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 )
 
-// This file has pinned messages and events in a chat.
+// This file has pinned messages, events in a chat, tags and permissions of a group and the groups in
+// common with somebody.
 
 // pinTimes is how long a message can stay pinned, in seconds: a day, a week or 30 days.
 var pinTimes = []int64{24 * 3600, 7 * 24 * 3600, 30 * 24 * 3600}
@@ -97,4 +98,54 @@ func checkedEvent(e model.ChatEvent) (model.ChatEvent, error) {
 		return e, badRequest("The end must be after the start")
 	}
 	return e, nil
+}
+
+// --- groups ------------------------------------------------------------------
+
+func canPermit(c *model.Chat) bool { return c.Capabilities.Permissions }
+
+func (s *Server) permissions(_ http.ResponseWriter, r *http.Request) (any, error) {
+	chat, err := s.chat(r)
+	if err != nil {
+		return nil, err
+	}
+	if !canPermit(chat) {
+		return nil, badRequest("This is not possible on this network")
+	}
+	return s.Backend.Permissions(r.Context(), chat)
+}
+
+func (s *Server) setPermissions(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in model.GroupPermissionsPatch
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.chatAction(r, canPermit, func(c *model.Chat) error { return s.Backend.SetPermissions(r.Context(), c, in) })
+}
+
+// maxTag is how long the tag of a member can be, the same as in WhatsApp.
+const maxTag = 30
+
+func (s *Server) setTag(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Tag string `json:"tag"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	in.Tag = strings.Join(strings.Fields(in.Tag), " ")
+	if utf8.RuneCountInString(in.Tag) > maxTag {
+		return nil, badRequest("A tag can be at most 30 characters")
+	}
+	return s.chatAction(r, func(c *model.Chat) bool { return c.Capabilities.MemberTag },
+		func(c *model.Chat) error { return s.Backend.SetMemberTag(r.Context(), c, in.Tag) })
+}
+
+// contactGroups lists the groups that the user and a contact are both in.
+func (s *Server) contactGroups(_ http.ResponseWriter, r *http.Request) (any, error) {
+	contact, err := s.Store.GetContact(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	return s.Backend.GroupsWith(r.Context(), contact.Identities)
 }

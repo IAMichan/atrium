@@ -482,6 +482,11 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
             onClick={() => setCard(!card)}
           >
             <bdi>{displayName(m.sender.name)}</bdi>
+            {m.sender.tag && (
+              <span className="tag">
+                <bdi>{displayName(m.sender.tag)}</bdi>
+              </span>
+            )}
           </button>
         )}
         <div className="msg-line">

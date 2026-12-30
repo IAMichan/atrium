@@ -178,9 +178,13 @@ func (m *Manager) Members(ctx context.Context, chat *model.Chat) ([]model.Person
 		return nil, err
 	}
 	receiver := nb.mx.receiverOf(ctx, roomID)
+	tags, err := m.store.MemberTags(ctx, chat.ID)
+	if err != nil {
+		return nil, err
+	}
 	for i := range people {
 		p := &people[i]
-		p.Admin = admin[p.ID]
+		p.Admin, p.Tag = admin[p.ID], tags[p.ID]
 		nb.nameGhost(ctx, p)
 		// The store knows every account of the user on the network as "me". In a chat that is only
 		// its own account: another account of theirs is a member like anyone else.

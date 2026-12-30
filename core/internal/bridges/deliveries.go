@@ -52,6 +52,7 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 	wa.Client.AddEventHandler(func(evt any) {
 		if msg, ok := evt.(*events.Message); ok {
 			c.m.hearPin(login, wa, msg)
+			c.m.hearTags(login, msg)
 		}
 	})
 	wa.Client.AddEventHandler(func(evt any) {
@@ -277,15 +278,19 @@ func (m *Manager) saveStatusLook(ctx context.Context, portal *bridgev2.Portal, t
 	return nil
 }
 
-func (m *Manager) saveMessageReceipt(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID, people []networkid.UserID, at time.Time, save saveReceipt) error {
-	person := people[0]
+// memberOf picks the name that a person has in a chat out of the names that they can have.
+func memberOf(ctx context.Context, portal *bridgev2.Portal, people []networkid.UserID) networkid.UserID {
 	for _, p := range people {
 		info, err := portal.Bridge.Matrix.GetMemberInfo(ctx, portal.MXID, portal.Bridge.Matrix.FormatGhostMXID(p))
 		if err == nil && info != nil && info.Membership == event.MembershipJoin {
-			person = p
-			break
+			return p
 		}
 	}
+	return people[0]
+}
+
+func (m *Manager) saveMessageReceipt(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID, people []networkid.UserID, at time.Time, save saveReceipt) error {
+	person := memberOf(ctx, portal, people)
 	for _, target := range targets {
 		parts, err := portal.Bridge.DB.Message.GetAllPartsByID(ctx, portal.Receiver, target)
 		if err != nil {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AgentAct, AgentActEvent, AgentRequest } from '@/api/types'
+import type { AgentAct, AgentActEvent, AgentRequest, GroupPermissions } from '@/api/types'
 import { TRIGGER_WARNING, actCopy, importWarning, nameList } from '@/lib/agentAct'
 import { thenLines, whenLines } from '@/lib/chatRules'
 import { repeatText } from '@/lib/invite'
@@ -138,6 +138,7 @@ function ActDetails({ act }: { act: AgentAct }) {
         />
       ) : null}
       {act.until ? <Part label="Ends" text={formatBuild(act.until)} /> : null}
+      {act.permissions && <PermissionParts change={act.permissions} />}
       {act.kind === 'create_group' && act.people && (
         <Part label="People" text={nameList(act.people)} />
       )}
@@ -147,6 +148,29 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.kind === 'disappearing' && act.seconds ? (
         <Part label="After" text={formatSpan(act.seconds * 1000)} />
       ) : null}
+    </>
+  )
+}
+
+function PermissionParts({ change }: { change: Partial<GroupPermissions> }) {
+  const who = (admins: boolean): string => (admins ? 'Only admins' : 'Everyone in the group')
+  return (
+    <>
+      {change.admins_send !== undefined && (
+        <Part label="Who sends messages" text={who(change.admins_send)} />
+      )}
+      {change.admins_edit !== undefined && (
+        <Part label="Who changes the group" text={who(change.admins_edit)} />
+      )}
+      {change.admins_add !== undefined && (
+        <Part label="Who adds people" text={who(change.admins_add)} />
+      )}
+      {change.approve !== undefined && (
+        <Part
+          label="Who wants to join"
+          text={change.approve ? 'An admin lets them in' : 'They come in right away'}
+        />
+      )}
     </>
   )
 }

@@ -34,6 +34,7 @@ import type {
   Edit,
   FileOptions,
   FoundAddress,
+  GroupPermissions,
   GroupSpec,
   HandsfreePatch,
   HandsfreeStatus,
@@ -426,6 +427,11 @@ export function createHttpClient(
     /** With `reset` the network makes a new link, and the old one stops working. */
     inviteLink: (id: string, reset = false) =>
       post<{ link: string }>(chat(id, '/invite-link'), { reset }),
+    permissions: (id: string) => get<GroupPermissions>(chat(id, '/permissions')),
+    setPermissions: (id: string, change: Partial<GroupPermissions>) =>
+      patch<Chat>(chat(id, '/permissions'), change),
+    /** What stands beside your own name in a group; empty takes it away. */
+    setMemberTag: (id: string, tag: string) => put<Chat>(chat(id, '/tag'), { tag }),
     /** The messages that are pinned in a chat, the last pinned one first. */
     pins: (id: string) => get<{ messages: Message[] }>(chat(id, '/pins')).then((r) => r.messages),
     setTopic: (id: string, topic: string) => put<Chat>(chat(id, '/topic'), { topic }),
@@ -689,6 +695,8 @@ export function createHttpClient(
         `/v1/contacts/${enc(id)}/photo`,
         identity ? { account_id: identity.account_id, remote_id: identity.remote_id } : {},
       ),
+    /** The groups that you and this person are both in. */
+    contactGroups: (id: string) => get<Chat[]>(`/v1/contacts/${enc(id)}/groups`),
     suggestions: () => get<MergeSuggestion[]>('/v1/contacts/suggestions'),
     dismissSuggestion: (id: string) => post<void>(`/v1/contacts/suggestions/${enc(id)}/dismiss`),
 

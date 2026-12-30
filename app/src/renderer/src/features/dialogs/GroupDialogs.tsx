@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { Account, Invite, Person } from '@/api/types'
+import type { Account, GroupPermissions, Invite, Person } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
+import { Tick } from '@/components/Tick'
 import { useNetwork } from '@/components/NetworkBadge'
 import { isComposing } from '@/lib/keys'
 import { plainText } from '@/lib/richtext'
@@ -227,6 +228,127 @@ export function JoinRequestsDialog({ chatId }: { chatId: string }) {
           </button>
         </div>
       ))}
+    </Modal>
+  )
+}
+
+const PERMISSIONS: { id: keyof GroupPermissions; title: string; hint: string }[] = [
+  {
+    id: 'admins_send',
+    title: 'Only admins send messages',
+    hint: 'The other members can only read.',
+  },
+  {
+    id: 'admins_edit',
+    title: 'Only admins change the group',
+    hint: 'Its name, photo and description, and how long messages stay.',
+  },
+  { id: 'admins_add', title: 'Only admins add people', hint: 'Others cannot add anyone.' },
+  {
+    id: 'approve',
+    title: 'Admins let new members in',
+    hint: 'Whoever opens the invite link has to wait for an admin.',
+  },
+]
+
+/** What the members of a group may do. Each switch counts at once, for everyone. */
+export function PermissionsDialog({ chatId }: { chatId: string }) {
+  const chat = useStore((s) => s.chats[chatId])
+  const { name } = useNetwork(chat?.network ?? '')
+  const [now, setNow] = useState<GroupPermissions | null>(null)
+  const { busy, error, run } = useAction()
+
+  useEffect(() => {
+    void run(async () => {
+      setNow(await getClient().permissions(chatId))
+    }, 'Could not load the permissions. Try again.')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, [chatId])
+
+  const change = (id: keyof GroupPermissions, on: boolean): void =>
+    void run(async () => {
+      await getClient().setPermissions(chatId, { [id]: on })
+      setNow((p) => p && { ...p, [id]: on })
+    }, 'Could not change this. Try again.')
+
+  return (
+    <Modal
+      label="Permissions"
+      title="Permissions of this group"
+      sub={`They count for everyone in the group on ${name}, also on the phone.`}
+      width={440}
+      onClose={closeDialog}
+      onSubmit={closeDialog}
+      error={error}
+      foot={
+        <button type="submit" className="btn primary">
+          Done
+        </button>
+      }
+    >
+      {!now && !error && <Loading />}
+      {now &&
+        PERMISSIONS.map(({ id, title, hint }) => (
+          <div key={id} className="switch-row">
+            <span className="switch-text">
+              <span>{title}</span>
+              <span>{hint}</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={now[id]}
+              aria-label={title}
+              className="switch"
+              disabled={busy}
+              onClick={() => change(id, !now[id])}
+            >
+              <Tick />
+            </button>
+          </div>
+        ))}
+    </Modal>
+  )
+}
+
+/** What stands beside your own name in one group. */
+export function MemberTagDialog({ chatId, tag }: { chatId: string; tag: string }) {
+  const [text, setText] = useState(tag)
+  const { busy, error, run } = useAction()
+  const save = (): void =>
+    void run(async () => {
+      await getClient().setMemberTag(chatId, text.trim())
+      closeDialog()
+      useStore.getState().showToast('Your tag was changed', { tone: 'done' })
+    }, 'Could not change your tag. Try again.')
+  return (
+    <Modal
+      label="Your tag"
+      title="Your tag in this group"
+      sub="Everyone in the group sees it beside your name. Leave it empty for no tag."
+      width={380}
+      onClose={closeDialog}
+      onSubmit={save}
+      busy={busy}
+      error={error}
+      foot={
+        <Buttons
+          onClose={closeDialog}
+          label="Save"
+          busy={busy}
+          disabled={text.trim() === tag.trim()}
+        />
+      }
+    >
+      <input
+        className="input"
+        data-autofocus
+        value={text}
+        maxLength={30}
+        aria-label="Your tag"
+        placeholder="Such as “Treasurer”"
+        onChange={(e) => setText(e.target.value)}
+      />
     </Modal>
   )
 }

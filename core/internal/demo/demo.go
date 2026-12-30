@@ -283,6 +283,8 @@ type Sim struct {
 	admins, links sync.Map
 	// statuses has what colleagues see, by account ID.
 	statuses sync.Map
+	// permissions has who can do what, by chat ID.
+	permissions sync.Map
 	// answered has the groups whose request to join was answered.
 	answered sync.Map
 	// packs says which sticker packs were added, by link.
@@ -507,6 +509,13 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 		}
 		if l.react != "" {
 			if _, err = s.store.AddReaction(ctx, s.nextID(), ids[j], "someone", "Sanne", l.from != "", l.react, n.Timestamp+30_000); err != nil {
+				return err
+			}
+		}
+	}
+	if c.community != "" && !c.readOnly {
+		for person, tag := range map[string]string{"wa-tom": "Captain", "wa-lisa": "Goalkeeper"} {
+			if _, err = s.store.SetMemberTag(ctx, ch.ID, person, tag, now.UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -862,10 +871,17 @@ func (s *Sim) isAdmin(ch *model.Chat, personID string, first bool) bool {
 	return first
 }
 
-func (s *Sim) Members(_ context.Context, ch *model.Chat) ([]model.Person, error) {
+func (s *Sim) Members(ctx context.Context, ch *model.Chat) ([]model.Person, error) {
+	tags, err := s.store.MemberTags(ctx, ch.ID)
+	if err != nil {
+		return nil, err
+	}
 	out := []model.Person{{ID: "me", Name: "You", IsMe: true, Admin: ch.Capabilities.SetAdmins, AvatarURL: model.MediaURL(s.faces["Alex Morgan"])}}
 	for i, p := range s.members(ch) {
 		out = append(out, model.Person{ID: p.id, Name: p.name, Handle: p.handle, Admin: s.isAdmin(ch, p.id, i == 0), AvatarURL: model.MediaURL(s.faces[p.name])})
+	}
+	for i := range out {
+		out[i].Tag = tags[out[i].ID]
 	}
 	model.SortMembers(out)
 	return out, nil

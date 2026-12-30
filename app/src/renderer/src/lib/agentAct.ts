@@ -52,6 +52,8 @@ export function actCopy(act: AgentAct): ActCopy {
       return { title: `Pin this message for everyone in ${chat}?`, button: 'Pin' }
     case 'unpin':
       return { title: `Unpin this message for everyone in ${chat}?`, button: 'Unpin' }
+    case 'permissions':
+      return { title: `Change what members of ${chat} may do?`, button: 'Change', danger: true }
     case 'location':
       return { title: `Share this place in ${chat}?`, button: 'Send' }
     case 'schedule':
