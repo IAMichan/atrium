@@ -100,7 +100,7 @@ import { InboxMailRow } from './mail/InboxMailRow'
 import { MailMenu } from './mail/MailMenu'
 import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
-import { openReactedPhoto, RowPhoto } from './RowPhoto'
+import { openRowPhoto, RowPhoto } from './RowPhoto'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
@@ -966,10 +966,14 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
     Object.values(s.reminders).some((r) => r.at > now && c.chatIds.includes(r.chat_id)),
   )
   const labels = useMemo(() => labelsOf(c.labels, labelsById), [c.labels, labelsById])
-  const preview = previewOf(c, typing)
+  const said = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
-  // It stands with the line about the reaction, not with a draft or who is typing.
-  const photo = draftText || typing ? undefined : c.lastReaction?.photo_url
+  // It stands with what happened last, not with a draft or who is typing. A photo of a stranger
+  // waits until you open the request.
+  const last = c.lastReaction ?? c.lastMessage
+  const photo = draftText || typing || c.request ? undefined : last?.photo_url
+  // The photo itself says more than the sign for one.
+  const preview = photo && said.icon === Camera ? { ...said, icon: null } : said
   const title = c.title || 'Unnamed chat'
   // On a phone the community has a line of its own, in the place of the second line of the message.
   // Elsewhere it takes what the name of the group leaves.
@@ -1001,14 +1005,8 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
       !hasMod(event)
     )
       return s.openCommunity(c.inCommunity.id)
-    if (
-      onPhoto(event) &&
-      c.lastReaction &&
-      s.selected.length === 0 &&
-      !event.shiftKey &&
-      !hasMod(event)
-    )
-      return void openReactedPhoto(c.lastReaction)
+    if (onPhoto(event) && last && s.selected.length === 0 && !event.shiftKey && !hasMod(event))
+      return void openRowPhoto(last)
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
     if (event.shiftKey || hasMod(event) || s.selected.length > 0) {
       haptic()

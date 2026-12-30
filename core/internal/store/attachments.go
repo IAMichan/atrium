@@ -28,16 +28,16 @@ func (s *Store) SetAttachments(ctx context.Context, id string, atts []model.Atta
 	return s.emitFiles(ctx, id)
 }
 
-// emitFiles is emitMessage for a message whose files changed. The list of chats shows the photo that
-// somebody reacted to last, so that chat goes out too.
+// emitFiles is emitMessage for a message whose files changed. The list of chats shows the photo of the
+// last message, or that somebody reacted to last, so that chat goes out too.
 func (s *Store) emitFiles(ctx context.Context, id string) (*model.Message, error) {
 	m, err := s.emitMessage(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	var ts sql.NullInt64
-	if err := s.w.QueryRowContext(ctx, `SELECT MAX(ts) FROM reactions WHERE message_id = ?`, id).Scan(&ts); err == nil && ts.Valid {
-		s.emitReacted(ctx, m.ChatID, ts.Int64)
+	var reacted sql.NullInt64
+	if err := s.w.QueryRowContext(ctx, `SELECT MAX(ts) FROM reactions WHERE message_id = ?`, id).Scan(&reacted); err == nil {
+		s.emitReacted(ctx, m.ChatID, max(m.Timestamp, reacted.Int64))
 	}
 	return m, nil
 }

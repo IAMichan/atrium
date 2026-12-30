@@ -217,6 +217,10 @@ export interface MessagePreview {
   status?: MessageStatus
   /** An AI agent wrote it as itself. */
   agent?: boolean
+  /** The message itself. An older core does not say it. */
+  message_id?: string
+  /** Its first photo, when that is here. */
+  photo_url?: string
 }
 
 /** The newest reaction in a chat, when that came after the last message. */

@@ -361,7 +361,7 @@
   font-size: var(--fs-base);
 }
 
-/* The photo that somebody reacted to. A press on it, or just beside it, opens it large. */
+/* The photo that was sent or reacted to last. A press on it, or just beside it, opens it large. */
 .row-photo {
   position: relative;
   flex-shrink: 0;

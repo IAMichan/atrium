@@ -402,6 +402,31 @@ func TestTheListShowsAReactionAfterTheLastMessage(t *testing.T) {
 	}
 }
 
+func TestTheListShowsThePhotoOfTheLastMessage(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	last := func() model.MessagePreview {
+		t.Helper()
+		return *must[*model.Chat](t)(s.GetChat(ctx, c.ID)).LastMessage
+	}
+	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, SenderID: "bob", Timestamp: 1000, Kind: "media", Attachments: []model.Attachment{
+		{ID: "p", Kind: "image", State: model.MediaQueued, RetryRef: "ref"},
+	}})
+	if m := last(); m.MessageID != "m1" || m.PhotoURL != "" || m.Text != "Photo" {
+		t.Errorf("before the photo is here: %+v", m)
+	}
+	_, _, ch, cancel := s.hub.Subscribe(s.hub.Seq())
+	defer cancel()
+	must[*model.Message](t)(s.ReplaceAttachment(ctx, "m1", "ref", model.Attachment{ID: "p", Kind: "image"}))
+	if told := waitFor(t, ch, "chat.updated").Data.(*model.Chat); told.LastMessage.PhotoURL != model.MediaURL("p") {
+		t.Errorf("told about %+v", told.LastMessage)
+	}
+	add(t, s, NewMessage{ID: "m2", ChatID: c.ID, SenderID: "bob", Timestamp: 2000, Kind: model.KindViewOnce, Attachments: []model.Attachment{{ID: "once", Kind: "image"}}})
+	if m := last(); m.MessageID != "m2" || m.PhotoURL != "" {
+		t.Errorf("a photo to see once: %+v", m)
+	}
+}
+
 func TestTheListShowsThePhotoThatWasReactedTo(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")
