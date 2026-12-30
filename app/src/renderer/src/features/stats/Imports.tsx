@@ -89,7 +89,9 @@ function ImportRow({ history: h }: { history: HistoryImport }) {
         ? 'Your phone does not answer. Open WhatsApp on it; Atrium tries again by itself.'
         : t('{0} does not answer. Atrium tries again by itself.', name),
     offline: t('{0} is not connected. Atrium goes on when it is.', name),
-    full: 'Your disk is almost full. Free some space; Atrium then goes on by itself.',
+    full: h.on_server
+      ? 'The server that Atrium runs on is almost full. Atrium goes on by itself once there is room.'
+      : 'Your disk is almost full. Free some space; Atrium then goes on by itself.',
     done: '',
   }[h.state]
   return (

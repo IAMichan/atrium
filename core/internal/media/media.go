@@ -34,6 +34,7 @@ type Store struct {
 	v       *atrest.Vault                   // seals every file; nil: they are stored as they are
 	vault   *vault.Vault                    // see sealed.go
 	room    room                            // see limits.go
+	server  bool                            // see SetServer
 }
 
 func New(dir string) (*Store, error) {

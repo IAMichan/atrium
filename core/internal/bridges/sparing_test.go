@@ -175,8 +175,12 @@ func TestAFileThatDoesNotCome(t *testing.T) {
 	if a := look(t, m, id(4)); a.State != media.ReasonLowDisk || !isSpared(a.RetryRef) {
 		t.Errorf("without room on the disk: %+v", a)
 	}
+	m.media.SetServer(true)
+	if a := look(t, m, id(4)); a.State != media.ReasonLowDisk || a.Why != model.WhyServer {
+		t.Errorf("without room on a server: %+v", a)
+	}
 	m.media.SetLimits(0, 1)
-	if a := look(t, m, id(4)); a.ID == "" {
+	if a := look(t, m, id(4)); a.ID == "" || a.Why != "" {
 		t.Errorf("in the end: %+v", a)
 	}
 }

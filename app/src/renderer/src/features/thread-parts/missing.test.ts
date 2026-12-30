@@ -36,4 +36,9 @@ describe('whyNotHere', () => {
     expect(whyNotHere(photo({ state: 'failed', why: 'phone_silent' }))).toMatch(/Your phone/)
     expect(whyNotHere(photo({ state: 'failed' }))).toBe('This file could not be fetched')
   })
+
+  it('does not blame the disk of this device when the one of the server is full', () => {
+    expect(whyNotHere(photo({ state: 'low_disk' }))).toMatch(/Free some space/)
+    expect(whyNotHere(photo({ state: 'low_disk', why: 'server' }))).toMatch(/the server/)
+  })
 })

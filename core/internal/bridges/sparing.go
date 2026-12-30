@@ -189,7 +189,7 @@ func (m *Manager) takeSpared(ctx context.Context, nb *netBridge, msgID string, p
 			continue
 		}
 		if next.ID == "" { // too large, or no room on the disk: it can be asked for again
-			a.State = next.State
+			a.State, a.Why = next.State, next.Why
 			next = a
 		}
 		if _, err = m.store.ReplaceAttachment(ctx, msgID, a.RetryRef, next); err != nil && !errors.Is(err, store.ErrNotFound) {

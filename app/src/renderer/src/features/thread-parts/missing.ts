@@ -22,7 +22,9 @@ export function whyNotHere(a: Attachment): string {
     case 'too_large':
       return 'Not downloaded: the file is larger than Atrium keeps.'
     case 'low_disk':
-      return 'Not downloaded: the disk is almost full. Free some space and try again.'
+      return a.why === 'server'
+        ? 'Not downloaded: the server that Atrium runs on is almost full. It is not the disk of this device.'
+        : 'Not downloaded: the disk is almost full. Free some space and try again.'
     case 'failed':
       return a.why === 'phone_silent'
         ? 'Your phone did not send this file. Check that it is online and try again.'

@@ -433,7 +433,9 @@ func (mx *localMX) attachments(ctx context.Context, mc *event.MessageEventConten
 		return nil
 	}
 	if reason, token, refused := parseRefused(mid); refused {
-		return []model.Attachment{refusedAttachment(reason, token, kind, model.CleanFileName(firstNonEmpty(mc.FileName, mc.Body)), mc.Info)}
+		a := refusedAttachment(reason, token, kind, model.CleanFileName(firstNonEmpty(mc.FileName, mc.Body)), mc.Info)
+		a.Why = mx.m.whyRefused(reason)
+		return []model.Attachment{a}
 	}
 	a := model.Attachment{ID: mid, Kind: kind, Name: model.CleanFileName(firstNonEmpty(mc.FileName, mc.Body))}
 	_, later := parseLater(mid)
