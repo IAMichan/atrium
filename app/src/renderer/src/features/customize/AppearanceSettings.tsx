@@ -47,6 +47,7 @@ import { defaultPrefs, type ChatBackground, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { isPhoneApp } from '@/web/phone'
 import { CalendarOptions } from '../calendar/CalendarOptions'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import {
@@ -1067,22 +1068,24 @@ export function AppearanceSettings() {
             onChange={set('logoSize')}
           />
         </Row>
-        <Row
-          id="logo-tone"
-          title="Logo colours"
-          hint="Quiet shows them in one colour, so names and faces stand out. Letters shows a letter instead of a logo."
-        >
-          <Segmented
-            label="Logo colours"
-            value={logoTone}
-            options={[
-              { value: 'color', label: 'In colour' },
-              { value: 'quiet', label: 'Quiet' },
-              { value: 'letters', label: 'Letters' },
-            ]}
-            onChange={set('logoTone')}
-          />
-        </Row>
+        {!isPhoneApp() && (
+          <Row
+            id="logo-tone"
+            title="Logo colours"
+            hint="Quiet shows them in one colour, so names and faces stand out. Letters shows a letter instead of a logo."
+          >
+            <Segmented
+              label="Logo colours"
+              value={logoTone}
+              options={[
+                { value: 'color', label: 'In colour' },
+                { value: 'quiet', label: 'Quiet' },
+                { value: 'letters', label: 'Letters' },
+              ]}
+              onChange={set('logoTone')}
+            />
+          </Row>
+        )}
         <Switch
           id="account-photos"
           title="Photos of your accounts"

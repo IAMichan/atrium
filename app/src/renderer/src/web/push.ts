@@ -5,6 +5,7 @@ import { uiLanguage } from '@/lib/i18n'
 import { atriumInUse } from '@/lib/front'
 import { keepLogos } from '@/lib/noticeIcon'
 import { isEventLink, openEventLink } from '@/lib/openEventLink'
+import { showsLetters } from '@/lib/letters'
 import { openNotifiedChat, whenThere } from '@/lib/openNotified'
 import { onAskEventPush, onShown } from '@/lib/shown'
 import { useStore } from '@/store'
@@ -299,7 +300,7 @@ async function tellShown(ids: string[]): Promise<void> {
 export function followNotifications(): () => void {
   followChanges().catch(() => undefined) // the next start tries again
   const logos = (): void =>
-    void keepLogos(useStore.getState().prefs.logoTone !== 'letters').catch(() => undefined)
+    void keepLogos(!showsLetters(useStore.getState().prefs)).catch(() => undefined)
   const stopFollowing = useStore.subscribe((s, old) => {
     if (s.prefs.calendarAlert !== old.prefs.calendarAlert) followChanges().catch(() => undefined)
     if (s.prefs.logoTone !== old.prefs.logoTone) logos()

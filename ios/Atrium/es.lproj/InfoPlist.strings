@@ -1,5 +1,5 @@
 "NSCameraUsageDescription" = "Atrium usa la cámara para las fotos y los vídeos que envías y para las videollamadas.";
-"NSMicrophoneUsageDescription" = "Atrium usa el micrófono para mensajes de voz, llamadas y vídeos, y cuando dictas un texto.";
+"NSMicrophoneUsageDescription" = "Atrium usa el micrófono para mensajes de voz, llamadas y vídeos, y cuando dictas un texto o usas Manos libres.";
 "NSLocationWhenInUseUsageDescription" = "Atrium usa tu ubicación solo cuando la envías en un chat.";
 "NSPhotoLibraryAddUsageDescription" = "Atrium añade a tu fototeca las fotos y los vídeos que guardas.";
 "NSSpeechRecognitionUsageDescription" = "Atrium convierte en texto lo que dices cuando dictas un mensaje. Apple puede procesar la grabación.";

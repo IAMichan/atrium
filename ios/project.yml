@@ -76,7 +76,7 @@ targets:
         UIBackgroundModes: [audio, remote-notification]
         NSUserActivityTypes: [INSendMessageIntent]
         NSCameraUsageDescription: Atrium uses the camera for photos and videos that you send, and for video calls.
-        NSMicrophoneUsageDescription: Atrium uses the microphone for voice messages, calls and videos, and when you speak a text.
+        NSMicrophoneUsageDescription: Atrium uses the microphone for voice messages, calls and videos, and when you speak a text or use hands-free.
         NSLocationWhenInUseUsageDescription: Atrium uses your location only when you send it in a chat.
         NSLocalNetworkUsageDescription: Atrium connects calls straight to your own computer when it is on the same network.
         NSPhotoLibraryAddUsageDescription: Atrium adds the photos and videos that you save to your library.

@@ -14,7 +14,9 @@ Functionality only.
 
 | Kind | What it is |
 | --- | --- |
-| Email address | Signing in to Atrium with a code by email, where the server asks for it |
+| Name | The name of the person on the networks that they connected to the cloud |
+| Phone number | The number of the person on networks such as WhatsApp, for the same |
+| Email address | Signing in to Atrium with a code by email, where the server asks for it, and mailboxes in the cloud |
 | User ID | The account name or number on the sync server |
 | Device ID | The address that Apple gives the device for notifications |
 | Emails or text messages | Chats and mail in the cloud |
@@ -23,6 +25,9 @@ Functionality only.
 | Contacts | Names and numbers of the people in those chats. The app never reads the contacts of the phone |
 | Precise location | Only where the person sends it in a chat, because the cloud keeps that chat |
 | Other user content | Calendars, labels, notes and settings that sync |
+
+An AI service that the person chose with a key of their own can get texts and recordings as well (App Review Guideline 5.1.2). The settings say that,
+and it is off until the person sets it up. Check at every new version that this is still true for every AI function.
 
 The same list is in `ios/Atrium/PrivacyInfo.xcprivacy`: change both together.
 

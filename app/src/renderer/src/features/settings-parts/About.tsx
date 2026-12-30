@@ -62,7 +62,11 @@ export function AboutSettings() {
         <Row
           id="licence"
           title="Licence"
-          hint={`Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`}
+          hint={
+            isWebVersion
+              ? `Free software under the ${LICENSE_NAME} license, without tracking. Atrium is independent: the networks did not make or approve it.`
+              : `Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`
+          }
         />
         <Row
           id="privacy-policy"

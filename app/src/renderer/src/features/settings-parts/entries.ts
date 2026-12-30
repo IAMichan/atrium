@@ -3,6 +3,7 @@ import { isTouch } from '@/lib/screen'
 import { HOTKEYS } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
+import { isPhoneApp } from '@/web/phone'
 import type { SettingEntry } from './kit'
 
 /** Settings of the program on the computer, or of what only that computer may change. */
@@ -759,6 +760,7 @@ export const SETTING_ENTRIES = ENTRIES.filter(
   (e) =>
     (e.id !== 'haptics' || hapticsBy() !== null) &&
     (e.id !== 'own-keyboard' || isTouch()) &&
+    (e.id !== 'logo-tone' || !isPhoneApp()) &&
     (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),
 )
 

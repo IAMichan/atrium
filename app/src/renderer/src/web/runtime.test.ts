@@ -38,3 +38,16 @@ it('leaves no draft behind that was being written when the account signed this b
   expect(reload).toHaveBeenCalled()
   expect([...local.map]).toEqual([])
 })
+
+it('takes the names and the address for notifications off an iPhone before the page goes', () => {
+  const asked: unknown[] = []
+  const postMessage = (message: { ask: string }) => {
+    asked.push(message.ask)
+    return Promise.resolve(null)
+  }
+  vi.stubGlobal('atriumPhone', { permission: 'granted' })
+  vi.stubGlobal('webkit', { messageHandlers: { atrium: { postMessage } } })
+  reload.mockImplementation(() => asked.push('reload'))
+  sessionEnded()
+  expect(asked).toEqual(['push-drop', 'recents', 'reload'])
+})

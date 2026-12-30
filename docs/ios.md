@@ -30,6 +30,8 @@ screens is a small program in Swift for what a web page cannot do.
 - Connect a network. The app never asks for the sign-in of WhatsApp, Slack or another network, and keeps none on the device. Do that in Atrium
   on your computer, or in the browser when your Atrium is in the Cloud. A mailbox or calendar can be added here. The rules of the App Store
   ([5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)) limit what an app may do with such sign-ins.
+- Show the logos of networks. It always has the choice **Letters** of Settings, Appearance: most networks want to give permission before an app shows
+  their logo, and the App Store asks for that permission ([5.2.1](https://developer.apple.com/app-store/review/guidelines/#intellectual-property)). Mail still shows the logos of senders.
 - Use a sync server of your own. It opens `atrium.infaris.app` only. Use the browser for another server, or build the app
   with your own `ATRIUM_HOST`.
 - Make an account, or anything else that [a browser cannot do](web.md#what-a-browser-cannot-do).
@@ -54,6 +56,8 @@ screens is a small program in Swift for what a web page cannot do.
   Code: `core/internal/push`, `core/internal/sync/apple.go` and `core/internal/syncserver/apple.go`.
 - **The latest chats** for the widget, Siri, the search and the menu of the icon come from the page (`web/phoneRecents.ts`) and stay on the device
   (`ios/Shared/Recent.swift`). Signing out empties them.
+- **Licence.** Atrium is under the AGPL, and the terms of the App Store can clash with that. Only who owns code can also allow it there. So take no code of
+  others into `ios/`, also not from a contributor, before that is settled. Ask advice about it before the first version goes to the store.
 - **New versions.** The screens come from the server, so most changes need no new app. Only a change in `ios/` does.
 
 ## Build and try it
@@ -107,6 +111,8 @@ repository, an issue or a chat: they belong in the Env vault.
 - [ ] A normal phone call comes in during a call
 - [ ] Take a photo, make a video, record and play a voice message
 - [ ] Save a photo, open and share a PDF
+- [ ] Lock Atrium with a passcode and Face ID
+- [ ] Hands-free, also with the screen off, and that it stops listening when you turn it off
 - [ ] Share a text, a link, ten photos and a long video to Atrium
 - [ ] The widget on the home screen and the lock screen: the number changes, a tap opens the right chat
 - [ ] "Open … in Atrium" with Siri, a chat in the search of the device, and the menu of the icon, also when Atrium was closed

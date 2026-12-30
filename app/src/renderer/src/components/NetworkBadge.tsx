@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { NetworkID } from '@/api/types'
+import { showsLetters } from '@/lib/letters'
 import { LOGOS } from '@/lib/logos'
 import { networkInfo, type NetworkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
@@ -27,7 +28,7 @@ export function NetworkBadge({
   brand?: boolean
 }) {
   const info = useNetwork(id)
-  const letters = useStore((s) => s.prefs.logoTone === 'letters')
+  const letters = useStore((s) => showsLetters(s.prefs))
   const logo = letters ? undefined : LOGOS[id]
   const mark = Math.round(size * (logo?.scale ?? 0) * 2) / 2
   const style = {

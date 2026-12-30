@@ -12,6 +12,8 @@ function forget(notice?: string): void {
   // What still waits to be written would come back in the storage while the page reloads.
   flushDrafts()
   flushMailDrafts()
+  // The page can be gone before pushOff is done, and what is on the screen names people.
+  tellPhone('push-drop')
   tellPhone('recents', { chats: [] })
   void forgetEverything(notice)
 }
