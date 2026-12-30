@@ -159,6 +159,7 @@ async function notify(event) {
   } catch {
     // Something else than Atrium sent it. A browser wants to see a notification all the same.
   }
+  if (note.read === true && note.ring === true) return stopRinging(String(note.chat))
   if (note.read === true) return tidy(String(note.chat || note.mail), note.batch)
   // Safari and Firefox get recent reads with a regular notification, even with no open page.
   if (Array.isArray(note.cleared)) {
@@ -208,6 +209,8 @@ async function show(note) {
     ...(icon && { icon }),
     ...(image && { image }),
     renotify: true,
+    // A call stays until it is answered or over (stopRinging), and feels like one.
+    ...(note.ring === true && { requireInteraction: true, vibrate: RING }),
     // A button to join the meeting, where the browser has buttons. Safari has none.
     ...(join &&
       !quiet && { actions: [{ action: 'join', title: String(note.join_word || 'Join') }] }),
@@ -216,12 +219,27 @@ async function show(note) {
       chat,
       mail,
       loose: note.loose === true,
+      ...(note.ring === true && { ring: true }),
       ...(note.batch && { batch: note.batch }),
       ...(calendar && { event: calendar }),
       ...(join && !quiet && { join }),
       ...(Array.isArray(note.ids) && { ids: note.ids }),
     },
   })
+}
+
+/** How a phone shakes for a call, in ms: on, off, on. */
+const RING = [800, 400, 800, 400, 800]
+
+/** A call was answered or given up. That it was missed has the same tag, and stays. */
+async function stopRinging(chat) {
+  const now = (count += 1)
+  // Just after this push was handled, see tidy.
+  setTimeout(async () => {
+    if (latest.get(chat) > now) return
+    for (const one of await self.registration.getNotifications({ tag: chat }))
+      if (one.data?.ring) one.close()
+  }, 1000)
 }
 
 /** How long a page has to answer. One that sleeps does not. */

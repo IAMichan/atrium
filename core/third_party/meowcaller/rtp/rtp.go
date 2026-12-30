@@ -105,10 +105,11 @@ type VideoRtpExtension struct {
 	TransportSequence uint16
 }
 
-// DisplayOrientation returns the CVO receiver rotation as clockwise quarter turns.
+// DisplayOrientation returns how the picture has to be turned as clockwise quarter turns. WhatsApp
+// counts them the other way around, unlike CVO: its own code writes Rotate90 as 3 and Rotate270 as 1.
 func (e *VideoRtpExtension) DisplayOrientation() int {
-	// Source of truth: https://www.etsi.org/deliver/etsi_ts/126100_126199/126114/15.05.00_60/ts_126114v150500p.pdf
-	return int(e.MediaFrameInfo & 0x03)
+	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/9f25ff96/agent_docs/voip_media_oracle.md
+	return int(-e.MediaFrameInfo & 0x03)
 }
 
 func (e *VideoRtpExtension) encode() []byte {

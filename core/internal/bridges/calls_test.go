@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/purpshell/meowcaller"
+	"github.com/purpshell/meowcaller/rtp"
 	"github.com/rs/zerolog"
 	telegram "go.mau.fi/mautrix-telegram/pkg/connector"
 	"go.mau.fi/mautrix-telegram/pkg/gotd/tg"
@@ -333,8 +334,15 @@ func TestWhatsAppPicture(t *testing.T) {
 			t.Errorf("%v %d, want %v %d", i.PeerVideo, i.PeerRotation, video, rotation)
 		}
 	}
-	waPicture{l}.SetOrientation(1)
+	// The message about the camera counts clockwise, the pictures the other way around.
+	l.camera, l.turn = true, 1
+	l.show()
 	is(true, 90)
+	for bits, rotation := range []int{0, 270, 180, 90} {
+		info := rtp.VideoRtpExtension{MediaFrameInfo: rtp.VideoMediaFrameInfoIDR | uint8(bits)} //nolint:gosec // 0 to 3
+		waPicture{l}.SetOrientation(info.DisplayOrientation())
+		is(true, rotation)
+	}
 	l.camera = false
 	l.show()
 	is(false, 90)

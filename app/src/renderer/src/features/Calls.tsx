@@ -27,7 +27,8 @@ import { isQuiet } from '@/lib/prefs'
 import { ring } from '@/lib/sound'
 import { atriumInUse } from '@/lib/front'
 import { leads } from '@/lib/page'
-import { notify } from '@/lib/notify'
+import { clearNotification, notify } from '@/lib/notify'
+import { noticeTag } from '@shared/noticeTag'
 import { wasShown } from '@/lib/shown'
 import { useStore } from '@/store'
 import { SharePicker } from './SharePicker'
@@ -79,23 +80,33 @@ function Incoming({ call }: { call: Call }) {
     const { prefs } = useStore.getState()
     if (atriumInUse()) wasShown([call.id])
     if (muted || !prefs.notifications || isQuiet(prefs, Date.now())) return
-    if (!atriumInUse()) {
+    const tag = noticeTag(call.chat_id ?? '', call.id)
+    const away = !atriumInUse()
+    if (away) {
       const body = call.group
         ? 'Incoming group call'
         : call.video
           ? 'Incoming video call'
           : 'Incoming call'
       const via = viaName(useStore.getState().accounts, call.account_id ?? '', network)
-      notify({ title: `${name} · ${via}`, body: `📞 ${body}`, chatId: call.chat_id ?? '' }, body, {
-        name,
-        seed: seed ?? name,
-        url: photo,
-        network: call.network,
-      })
+      notify(
+        {
+          title: `${name} · ${via}`,
+          body: `📞 ${body}`,
+          chatId: call.chat_id ?? '',
+          tag,
+          stays: true,
+        },
+        body,
+        { name, seed: seed ?? name, url: photo, network: call.network },
+      )
     }
     // In a call the sound of the phone would go right through the other person.
-    if (prefs.sound === 'none' || inCall) return
-    return ring('in')
+    const quiet = prefs.sound === 'none' || inCall ? undefined : ring('in')
+    return () => {
+      quiet?.()
+      if (away) clearNotification(tag)
+    }
     // Once per call: a new name or setting does not make it ring again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [call.id, inCall])

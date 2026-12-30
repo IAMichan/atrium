@@ -301,7 +301,7 @@ func (l *waCall) picture(s meowcaller.VideoState) {
 	l.mu.Lock()
 	l.camera = on
 	if !l.turnedBy {
-		l.turn = (4 - s.Orientation&3) & 3 // it counts the other way around
+		l.turn = s.Orientation & 3 // clockwise, unlike what the pictures themselves carry
 	}
 	l.mu.Unlock()
 	l.show()

@@ -409,6 +409,11 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
   your chats in the cloud and your calendars still on a computer, [move them](calendar.md#in-the-cloud) first.
   Android and computers have a button to join the meeting; Safari has no buttons. Leave it off when the calendar
   of your phone tells you already, or you hear everything twice.
+- A call rings on: the notification comes again every 8 seconds until somebody answers or the caller gives up. Tap it to
+  open Atrium and pick up. In Chrome, Edge and Samsung Internet it stays on the screen meanwhile, and goes away when the
+  call is over; the app on a computer does this too, on Windows and Linux. Safari and Firefox cannot take it away by
+  themselves. A website cannot show the full screen of a phone call, so the app of WhatsApp on the same phone still rings
+  louder.
 - **Do not disturb** in the app is about that computer. Use the one of your phone here.
 - The sound you choose in Settings plays while Atrium is open. A notification that comes in while it is closed has the
   sound of the browser or phone: a website cannot choose that one.

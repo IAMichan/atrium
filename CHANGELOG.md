@@ -500,6 +500,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The picture of the other person in a WhatsApp video call is no longer upside down when they hold their phone upright.
+- A call that comes in keeps notifying you until somebody answers or the caller gives up, instead of once. In Chrome, Edge and Samsung Internet, and in the app on Windows and Linux, the notification stays on the screen while it rings ([docs/web.md](docs/web.md#notifications)).
 - A Microsoft mailbox no longer asks you to sign in again when Atrium or the Cloud stopped just while its sign-in was being renewed.
 - Moving, archiving and deleting a mail in an Outlook web mailbox no longer says that it may not have worked when it did. Outlook can keep showing a mail that is gone, so Atrium now looks in both folders itself. When the mail is still where it was, Atrium tries once more.
 - Mail of an Outlook web mailbox can leave the junk again. Outlook asks something first there, which Atrium did not answer, so the mail stayed. Atrium does not put the sender on your list of trusted senders.

@@ -498,7 +498,8 @@ func testCalls(t *testing.T) {
 	if len(w.phone.notes()) != 1 {
 		t.Fatal("ringing waited for a timer")
 	}
-	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp", Loose: true})
+	rings := note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp", Loose: true}
+	w.expect(rings, rings) // it goes on
 	c.Close(calls.NoAnswer)
 	n := store.NewMessage{ID: "call", ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true}
 	n.SetCall(c.Record())
@@ -515,6 +516,38 @@ func testCalls(t *testing.T) {
 	resume()
 	w.expect()
 	c.Close(calls.Ended)
+}
+
+func TestARingingCallGoesAway(t *testing.T) { synctest.Test(t, testARingingCallGoesAway) }
+
+func testARingingCallGoesAway(t *testing.T) {
+	w, ctx := start(t), context.Background()
+	d := w.phone.device("phone", false)
+	d.Reads = true
+	w.add(d)
+	book := calls.NewBook(func(string, any) {})
+	book.OnRing = w.Ringing
+	open := func() *calls.Call {
+		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
+	}
+	c := open()
+	rings := note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp", Loose: true, Ring: true}
+	w.expect(rings, rings)
+	if err := c.Answer(ctx, "this-app"); err != nil {
+		t.Fatal(err)
+	}
+	w.expect(note{Chat: w.bob.ID, Read: true, Ring: true, Batch: -1})
+	c.Close(calls.Ended)
+	w.expect()
+
+	// A page that showed the call itself has nothing to take away.
+	resume := w.hold()
+	c = open()
+	w.Shown(d.Endpoint, []string{c.Info().ID})
+	resume()
+	w.expect()
+	c.Close(calls.Elsewhere)
+	w.expect()
 }
 
 func TestMail(t *testing.T) { synctest.Test(t, testMail) }
