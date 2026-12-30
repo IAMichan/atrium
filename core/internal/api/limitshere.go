@@ -110,7 +110,7 @@ type shownPlace struct {
 	Calendars []namedCalendar  `json:"calendars"`
 	// WebMail says whether browsers get its mail.
 	WebMail bool `json:"web_mail"`
-	// Keeps is what an always-on Atrium gives to no phone or browser; null when it cannot be chosen.
+	// Keeps is what it gives to no phone or browser; missing when that cannot be chosen from here.
 	Keeps *[]string `json:"keeps,omitempty"`
 	// Kept is how much a computer keeps to itself.
 	Kept map[string]int `json:"kept,omitempty"`
@@ -128,6 +128,14 @@ func (s *Server) syncShown(_ http.ResponseWriter, r *http.Request) (any, error) 
 			return nil, err
 		}
 	}
+	off, err := s.notForBrowsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	off = append(append([]string{}, s.Sync.WebHidden()...), off...) // never null: the map then has no choice
+	slices.Sort(off)
+	off = slices.Compact(off)
+	here.Keeps = &off
 	inCloud := []mail.Mailbox{}
 	if s.Mail != nil {
 		all, err := s.Mail.Mailboxes(ctx)
@@ -268,35 +276,56 @@ func (s *Server) syncSetShown(w http.ResponseWriter, r *http.Request) (any, erro
 	return nil, nil
 }
 
-// syncSetKept chooses what the Cloud gives to no phone or browser.
+// syncSetKept chooses what a place gives to no phone or browser: this computer when it has no id, or
+// another Atrium that shows here, which keeps the choice itself.
 func (s *Server) syncSetKept(w http.ResponseWriter, r *http.Request) (any, error) {
-	ids, err := hiddenIDs(w, r)
+	var in struct {
+		ID  string   `json:"id"`
+		IDs []string `json:"ids"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.IDs == nil {
+		return nil, badRequest("Say what to leave out")
+	}
+	if err := checkHidden(in.IDs); err != nil {
+		return nil, err
+	}
+	ctx, stop := context.WithTimeout(r.Context(), placeWaits)
+	defer stop()
+	if in.ID == "" {
+		return nil, s.keepOffHere(ctx, in.IDs)
+	}
+	ways := s.waysThere()
+	i := slices.IndexFunc(ways, func(w wayThere) bool { return w.id == in.ID })
+	if i < 0 {
+		return nil, badRequest("This only works while this app shows that computer")
+	}
+	raw, err := json.Marshal(map[string][]string{"ids": in.IDs})
 	if err != nil {
 		return nil, err
 	}
-	if !s.following() {
-		return nil, badRequest("This only works while this app shows the Cloud")
-	}
-	raw, err := json.Marshal(map[string][]string{"ids": ids})
-	if err != nil {
-		return nil, err
-	}
-	there, err := http.NewRequestWithContext(r.Context(), http.MethodPut, "/v1/web/kept", strings.NewReader(string(raw)))
+	there, err := http.NewRequestWithContext(ctx, http.MethodPut, "/v1/web/kept", strings.NewReader(string(raw)))
 	if err != nil {
 		return nil, err
 	}
 	there.Header.Set("Content-Type", "application/json")
-	rec, err := record(http.HandlerFunc(s.passOn), there)
+	var failed error
+	rec, err := record(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { failed = ways[i].to.Forward(w, r) }), there)
 	if err != nil {
 		return nil, err
 	}
-	if rec.status == http.StatusServiceUnavailable {
+	if failed != nil || rec.status == http.StatusServiceUnavailable {
 		return nil, offline()
 	}
 	if _, err = rec.result(); err != nil {
 		return nil, badRequest(err.Error())
 	}
-	return nil, s.Source.Agree(r.Context())
+	if in.ID == s.shown() { // its mail also shows through here
+		return nil, s.Source.Agree(ctx)
+	}
+	return nil, nil
 }
 
 func hiddenIDs(w http.ResponseWriter, r *http.Request) ([]string, error) {

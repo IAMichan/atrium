@@ -1368,7 +1368,7 @@ export interface SyncShownPlace {
   calendars: { id: string; name: string }[]
   /** Browsers get its mail. */
   web_mail: boolean
-  /** What the Cloud gives to no phone or browser. Without it that cannot be chosen from here. */
+  /** What it gives to no phone or browser. Without it that cannot be chosen from here. */
   keeps?: string[]
   /** How much that computer keeps to itself. */
   kept?: { chats: number; mail: number; calendars: number }

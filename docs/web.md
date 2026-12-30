@@ -103,22 +103,28 @@ check mark it shows, struck through it does not.
 
 - **In the browser** you choose for that browser only, from the Cloud and from your computers. Your other phones and
   browsers stay as they are.
-- **In the app**, under **Phone and browsers**, you choose what of this computer no phone, browser or other computer gets.
-  For what is in the Cloud you choose there too, while the app shows the Cloud: no phone or browser gets it, but your
-  computers still do. A browser cannot undo either of them, and only sees how many there are.
+- **In the app**, under **Phone and browsers**, you choose what no phone or browser gets: of this computer, of the Cloud
+  and of your other computers. Your computers still get it. The Cloud or computer that it is about keeps the choice
+  itself, so it is the same on all your computers, and it goes on while the computer that you chose it on is off. A
+  browser cannot undo it, and only sees how many there are.
+- When a mailbox, account or calendar is in more than one place, Atrium asks whether you mean all of them or only the one
+  that you clicked. As long as one of them gives it, it still shows on your phone.
 - **In the app**, under **This computer**, you choose what Atrium on this computer shows: of this computer itself, of
   the Cloud and of the other computers that show there. Your phones, browsers and other computers stay as they are. AI
   agents and hands-free on this computer do not get what you leave out. It is still kept up to date, so it is there
   at once when you bring it back. Signing out of your account brings everything back.
-- Your other computers are on the map of phones and browsers too, but what they keep to themselves you only change in
-  Atrium on that computer.
+- For another computer you can only choose while it is on, and while it is turned on under **This computer**: that is how
+  Atrium can ask it.
+- In an earlier version, what you left out of a computer under **Phone and browsers** stayed away from your other computers
+  as well. That stays so. The map on the other computers only says how many there are. Click the name in Atrium on the
+  computer itself to let it in again.
 - What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
   the counts or the notifications. Your computer or the Cloud keeps to it, not the page.
 - What you connect later shows by itself, until you leave it out.
-- While this computer keeps a network account to itself, the browser does not show the statistics of a year and
+- While this computer keeps a network account off all browsers, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
 - It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked. To choose
-  for all phones and browsers what they get of the Cloud, the sync server has to be updated as well.
+  for all phones and browsers what they get of the Cloud or of another computer, the sync server has to be updated as well.
 
 The choice for all phones and browsers is not in the browser. Whoever gets into one could otherwise bring back what you
 kept away from it. A browser only has the choice for itself.

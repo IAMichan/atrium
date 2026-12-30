@@ -19,8 +19,8 @@ import { useCalendar } from '@/store/calendar'
 import { canGoToCloud, canMoveFromMap } from '../mail/toCloud'
 import { Segmented } from '../settings-parts/kit'
 import { FlowMap, type FlowScreen } from './FlowMap'
-import { FILLS_IN, keptText, type FlowItem, type FlowPlace, type FlowStream } from './flow'
-import { useLeftOut } from './leftOut'
+import { alsoOn, FILLS_IN, keptText, type FlowItem, type FlowPlace, type FlowStream } from './flow'
+import { useLeftOut, type LeftOut } from './leftOut'
 import { RenameComputerDialog } from './AccountDialogs'
 import { MoveDialog } from './Move'
 import { refreshSyncStatus } from './syncState'
@@ -91,15 +91,16 @@ function useShown(): [SyncShown | null, (change: (now: SyncShown) => SyncShown) 
   return [shown, change]
 }
 
-const keepHere = async (ids: readonly string[]): Promise<void> => {
-  await getClient().syncOptions({ web_hidden: ids })
-  await refreshSyncStatus()
-}
+/** The key of this computer among the places, as in SyncShown. */
+const HERE = ''
+const APP = 'app'
+
+const NONE = 'No chat accounts are connected here.'
 
 const chatItems = (accounts: readonly Account[]): FlowItem[] =>
   accounts
     .filter((a) => !movedTo(a))
-    .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
+    .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network, handle: a.handle }))
 
 const boxItems = (boxes: readonly Mailbox[]): FlowItem[] =>
   boxes.map((b) => ({ id: b.id, name: b.name, box: b }))
@@ -149,29 +150,32 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   const combined = !!cloudId && follow?.id === cloudId
   const beside = useMemo(() => status.beside ?? [], [status.beside])
 
-  // Three lists: what this computer keeps to itself, what its app does not show, and what the Cloud gives
-  // to no phone or browser.
-  const keeps = shown?.places.find((p) => p.id === cloudId)?.keeps
+  // What the app here does not show is one list. What goes to no phone or browser is one for each place,
+  // which keeps it itself.
   const saveShown = useCallback(
-    async (ids: readonly string[]) => {
+    async (_: string, ids: readonly string[]) => {
       await getClient().syncSetShown(ids)
       change((now) => ({ ...now, ids: [...ids] }))
     },
     [change],
   )
   const saveKept = useCallback(
-    async (ids: readonly string[]) => {
-      await getClient().syncSetKept(ids)
+    async (at: string, ids: readonly string[]) => {
+      await getClient().syncSetKept(at, ids)
       change((now) => ({
         ...now,
-        places: now.places.map((p) => (p.id === cloudId ? { ...p, keeps: [...ids] } : p)),
+        places: now.places.map((p) => (p.id === at ? { ...p, keeps: [...ids] } : p)),
       }))
     },
-    [change, cloudId],
+    [change],
   )
-  const ownKept = useLeftOut(status.web_hidden, keepHere)
-  const notShown = useLeftOut(shown?.ids, saveShown)
-  const cloudKept = useLeftOut(keeps, saveKept)
+  const savedShown = useMemo(() => ({ [APP]: shown?.ids }), [shown])
+  const savedKept = useMemo(
+    () => Object.fromEntries((shown?.places ?? []).map((p) => [p.id, p.keeps])),
+    [shown],
+  )
+  const notShown = useLeftOut(savedShown, saveShown)
+  const kept = useLeftOut(savedKept, saveKept)
 
   const places = useMemo((): FlowPlace[] => {
     if (!around) return []
@@ -179,33 +183,57 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     const all = Object.values(accounts).filter((a) => !movedTo(a))
     const canMove = combined && !!host
     const placeOf = (id: string) => shown?.places.find((p) => p.id === id)
-    const here = placeOf('')
+    const here = placeOf(HERE)
     const inCloud = cloudId ? placeOf(cloudId) : undefined
     // Moving is on the map of this computer, and not for what does not show there.
     const pickable = (
       items: FlowItem[],
-      list: typeof ownKept,
       { can, move }: { can: boolean; move: boolean },
     ): FlowItem[] =>
       can
         ? items.map((item) => {
-            const on = !list.ids.includes(item.id)
+            const on = !notShown.ids(APP).includes(item.id)
             return {
               ...item,
               stays: move ? item.stays : undefined,
               move: move && on ? item.move : undefined,
-              pick: { on, set: (yes) => list.set(item.id, !yes) },
+              pick: { on, set: (yes) => notShown.set(APP, item.id, !yes) },
             }
           })
         : items
+    // The places that let the app here choose what goes to phones and browsers.
+    const givers = (shown?.places ?? [])
+      .filter((p) => p.keeps)
+      .map((p) => ({
+        id: p.id,
+        name:
+          p.id === HERE
+            ? status.device_name || td('This computer')
+            : placeInText(
+                [host, follow, ...beside, ...around.sources].find((s) => s?.id === p.id)?.name ??
+                  'Cloud',
+              ),
+        items:
+          p.id === HERE && !status.web_access
+            ? []
+            : [
+                ...chatItems(p.accounts),
+                ...(p.web_mail ? boxItems(p.mailboxes) : []),
+                ...p.calendars,
+              ],
+        off: kept.ids(p.id),
+      }))
+    const forPhones = (items: FlowItem[], at: string): FlowItem[] =>
+      items.map(({ move: _, stays: __, ...item }) => ({
+        ...item,
+        ...(placeOf(at)?.keeps && { pick: choice(item, at, givers, kept) }),
+      }))
     const own = (items: FlowItem[]): FlowItem[] =>
-      phone
-        ? pickable(items, ownKept, { can: status.web_hidden !== undefined, move: false })
-        : pickable(items, notShown, { can: !!here?.can, move: true })
+      phone ? forPhones(items, HERE) : pickable(items, { can: !!here?.can, move: true })
     const ofCloud = (items: FlowItem[]): FlowItem[] =>
-      phone
-        ? pickable(items, cloudKept, { can: !!keeps, move: false })
-        : pickable(items, notShown, { can: !!inCloud?.can, move: false })
+      phone && cloudId
+        ? forPhones(items, cloudId)
+        : pickable(items, { can: !!inCloud?.can, move: false })
 
     const ownChats: FlowItem[] = (
       here
@@ -318,17 +346,21 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           kind: 'chats',
           state: access ? 'on' : 'off',
           items: own(ownChats),
+          empty: !!here && ownChats.length === 0,
           onChange: (on) => open({ web_access: on }),
           why: !access
             ? 'Your phone and browsers cannot reach this computer.'
-            : cloudId
-              ? 'You choose on each phone or browser whether they stand beside those of the Cloud.'
-              : undefined,
+            : here && ownChats.length === 0
+              ? NONE
+              : cloudId
+                ? 'You choose on each phone or browser whether they stand beside those of the Cloud.'
+                : undefined,
         }
       : {
           kind: 'chats',
           state: !follow || follow.here ? 'on' : 'off',
           items: own(ownChats),
+          ...(here && ownChats.length === 0 && { empty: true, why: NONE }),
           ...(follow && { onChange: (on: boolean) => show(follow.id, on) }),
         }
     const mail: FlowStream = !phone
@@ -382,7 +414,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
           cloud: s.always_on ?? false,
           away: !reached,
           note: reached ? 'Shows while that computer is on' : 'It cannot be reached right now.',
-          streams: elsewhere(there, items, reached, !!cloudId),
+          streams: elsewhere(there, items, reached, !!cloudId, (list) => forPhones(list, s.id)),
         })
         continue
       }
@@ -397,14 +429,17 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
             kind: 'chats',
             state: on ? 'on' : 'off',
             waits: !reached,
-            items: pickable(items, notShown, { can: !!there?.can, move: false }),
+            empty: !!there && items.length === 0,
+            items: pickable(items, { can: !!there?.can, move: false }),
             onChange: (yes) =>
               yes ? showBeside([...ids, s.id]) : main ? show('', false) : showBeside(ids),
             why: !on
               ? undefined
-              : reached
-                ? FILLS_IN
-                : 'Its chats show here by themselves once it is on, with Atrium running.',
+              : there && items.length === 0
+                ? NONE
+                : reached
+                  ? FILLS_IN
+                  : 'Its chats show here by themselves once it is on, with Atrium running.',
           },
         ],
       })
@@ -423,10 +458,8 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     cloudId,
     combined,
     shown,
-    keeps,
-    ownKept,
     notShown,
-    cloudKept,
+    kept,
   ])
 
   const mailToo = !!status.web_access && !!status.web_mail
@@ -472,7 +505,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
         hint={
           at === 'here'
             ? 'Click a name to leave it out of Atrium on this computer, or to bring it back. Your phones, browsers and other computers stay as they are.'
-            : cloudId && !keeps
+            : cloudId && !savedKept[cloudId]
               ? 'Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.'
               : 'Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.'
         }
@@ -495,38 +528,85 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   )
 }
 
-/** What another computer gives to a phone and browsers. Only that computer changes it. */
+/** Whether it goes to phones and browsers. When it could also come from another place, it asks. */
+function choice(
+  item: FlowItem,
+  at: string,
+  places: readonly { id: string; name: string; items: FlowItem[]; off: readonly string[] }[],
+  kept: LeftOut,
+): NonNullable<FlowItem['pick']> {
+  const on = !kept.ids(at).includes(item.id)
+  return {
+    on,
+    set: async (yes) => {
+      const more = yes
+        ? []
+        : alsoOn(
+            item,
+            places.filter((p) => p.id !== at),
+          )
+      if (more.length === 0) return kept.set(at, item.id, !yes)
+      const here = places.find((p) => p.id === at)?.name ?? ''
+      const names = [here, ...more.map((m) => m.place.name)]
+      useStore.getState().openDialog({
+        type: 'confirm',
+        title: `Keep ${item.name} off all phones and browsers?`,
+        text: 'It is in more than one place. As long as one of them gives it, it still shows on your phones and in your browsers.',
+        action: 'Keep it off',
+        choices: [
+          { id: 'all', label: 'Everywhere', text: names.join(', ') },
+          { id: 'one', label: `Only what comes from ${here}`, text: 'The rest keeps showing.' },
+        ],
+        run: async (_, which) => {
+          const rest = which === 'one' ? [] : more
+          await Promise.all([
+            kept.set(at, item.id, true),
+            ...rest.flatMap((m) => m.ids.map((id) => kept.set(m.place.id, id, true))),
+          ])
+        },
+      })
+    },
+  }
+}
+
+/** What another computer gives to a phone and browsers. That computer keeps the choice. */
 function elsewhere(
   there: SyncShownPlace | undefined,
   chats: FlowItem[],
   reached: boolean,
   cloud: boolean,
+  choices: (items: FlowItem[]) => FlowItem[],
 ): FlowStream[] {
   const state = reached ? 'on' : 'off'
   const kept = there?.kept
   const streams: FlowStream[] = [
     {
       kind: 'chats',
-      state,
-      items: chats,
-      why:
-        keptText(kept?.chats, false) ?? 'What of it may show there, you choose on that computer.',
+      state: there && chats.length === 0 ? 'none' : state,
+      items: choices(chats),
+      why: keptText(kept?.chats, false),
     },
   ]
   if (there?.web_mail && there.mailboxes.length > 0)
     streams.push({
       kind: 'mail',
       state,
-      items: boxItems(there.mailboxes),
+      items: choices(boxItems(there.mailboxes)),
       why: keptText(kept?.mail, false),
     })
   if (there && !cloud && there.calendars.length > 0)
     streams.push({
       kind: 'calendars',
       state,
-      items: there.calendars,
+      items: choices(there.calendars),
       why: keptText(kept?.calendars, false),
     })
+  const first = streams.find((s) => s.state !== 'none')
+  if (first && reached && !there?.keeps)
+    // An older one, or one that the app here does not show.
+    first.why ??= there
+      ? 'Update Atrium on that computer to choose here what of it shows.'
+      : 'To choose here what of it shows, first turn it on under “This computer”.'
   return streams
 }
 

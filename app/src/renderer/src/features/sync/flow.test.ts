@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { Mailbox } from '@/api/mail'
 import type { Desk } from '@/lib/home'
-import { flows, keptText, once, toggled, webMailState, wires } from './flow'
+import { alsoOn, flows, keptText, once, toggled, webMailState, wires, type FlowItem } from './flow'
 
 describe('the mail of a computer in a browser', () => {
   const cloud = { id: 'cloud', hasMail: true }
@@ -78,6 +79,7 @@ describe('what is left out', () => {
     expect(flows({ state: 'on', items: [item('a')] })).toBe('on')
     expect(flows({ state: 'on', items: [] })).toBe('on')
     expect(flows({ state: 'on', items: [], waits: true })).toBe('off')
+    expect(flows({ state: 'on', items: [], empty: true })).toBe('none')
   })
   it('keeps each one once', () => {
     expect(toggled(['a', 'b'], 'a', true)).toEqual(['b', 'a'])
@@ -102,5 +104,31 @@ describe('what no browser gets', () => {
     expect(keptText(undefined, false)).toBeUndefined()
     expect(keptText(1, false)).toBe('1 stays on that computer. You chose that there.')
     expect(keptText(2, true)).toContain('in Atrium on a computer')
+  })
+})
+
+describe('the same thing in more places', () => {
+  const box = (id: string, email: string): FlowItem => ({ id, name: id, box: { email } as Mailbox })
+  const wa = (id: string, handle: string): FlowItem => ({
+    id,
+    name: id,
+    network: 'whatsapp',
+    handle,
+  })
+  const desk = {
+    name: 'Desk',
+    items: [box('d1', 'me@example.com'), wa('d2', '+31 6'), { id: 'cal', name: 'Work' }],
+    off: ['d2'],
+  }
+
+  it('is found by its address or name on the network', () => {
+    const found = alsoOn(box('l1', 'Me@Example.com'), [desk])
+    expect(found.map((f) => [f.place.name, f.ids])).toEqual([['Desk', ['d1']]])
+    expect(alsoOn({ id: 'cal', name: 'Other name' }, [desk])).toHaveLength(1)
+    expect(alsoOn(box('l2', 'you@example.com'), [desk])).toEqual([])
+  })
+  it('does not count where it is kept off already', () => {
+    expect(alsoOn(wa('l3', '+31 6'), [desk])).toEqual([])
+    expect(alsoOn(wa('l3', '+31 6'), [{ ...desk, off: [] }])).toHaveLength(1)
   })
 })

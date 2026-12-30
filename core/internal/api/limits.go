@@ -23,10 +23,10 @@ import (
 // The person can choose which accounts, mailboxes and calendars may go to a browser. There are three
 // choices, and what is in one of them stays away:
 //
-//   - of this computer, for every browser and other computer (Engine.WebHidden). It is only made in the
-//     app here, so whoever gets into a browser cannot undo it.
-//   - of an always-on Atrium, for every browser but not for the computers of the person (PUT /v1/web/kept).
-//     Only the app on a computer can make it.
+//   - of this Atrium, for every browser but not for the computers of the person (PUT /v1/web/kept). Only
+//     the app here or on another computer can make it, so whoever gets into a browser cannot undo it.
+//   - of this computer, for every browser and other computer (Engine.WebHidden). The app made that choice
+//     before the one above, and can only take it back.
 //   - of one browser, about its own screen (PUT /v1/web/hidden). The app on another computer does the same
 //     for what it does not show. What it has itself it leaves out in limitshere.go.
 //
@@ -36,7 +36,7 @@ import (
 
 const (
 	browserLimits = "web_hidden" // in the core state: what each browser leaves out
-	cloudKept     = "web_kept"   // the same: what an always-on Atrium gives to no browser
+	webKept       = "web_kept"   // the same: what this Atrium gives to no browser
 	maxHidden     = 500
 	maxBrowsers   = 50
 	// limitChanged tells the browsers to load again.
@@ -53,7 +53,7 @@ type limitBox struct {
 	read bool
 	by   map[string]browserLimit // by the sign-in of the browser
 
-	kept   atomic.Pointer[[]string] // cloudKept, once it was read
+	kept   atomic.Pointer[[]string] // webKept, once it was read
 	agreed atomic.Pointer[string]   // the Atrium that was asked what it keeps, see hearKept
 }
 
@@ -98,17 +98,17 @@ func (s *Server) hiddenBy(ctx context.Context, session string) ([]string, error)
 	return by[session].IDs, err
 }
 
-// ownKept is what this Atrium gives to nobody, or an always-on one to no browser.
+// ownKept is what this Atrium does not give to who asks: a browser, or another computer.
 func (s *Server) ownKept(ctx context.Context) ([]string, error) {
-	switch {
-	case s.AlwaysOn && webaccess.FromComputer(ctx):
-		return nil, nil
-	case s.AlwaysOn:
-		return s.cloudKept(ctx)
-	case s.Sync == nil:
-		return nil, nil
+	ids := []string{}
+	if !s.AlwaysOn && s.Sync != nil {
+		ids = s.Sync.WebHidden()
 	}
-	return s.Sync.WebHidden(), nil
+	if webaccess.FromComputer(ctx) {
+		return ids, nil
+	}
+	more, err := s.notForBrowsers(ctx)
+	return slices.Concat(ids, more), err
 }
 
 // keptHere is ownKept with what the Cloud gives to no browser: its mail also shows through this computer.
@@ -120,14 +120,14 @@ func (s *Server) keptHere(ctx context.Context) ([]string, error) {
 	return ids, err
 }
 
-func (s *Server) cloudKept(ctx context.Context) ([]string, error) {
+func (s *Server) notForBrowsers(ctx context.Context) ([]string, error) {
 	if ids := s.limits.kept.Load(); ids != nil {
 		return *ids, nil
 	}
 	if s.Store == nil {
 		return nil, nil
 	}
-	raw, err := s.Store.CoreState(ctx, cloudKept)
+	raw, err := s.Store.CoreState(ctx, webKept)
 	if err != nil {
 		return nil, err
 	}
@@ -522,9 +522,9 @@ func (s *Server) setHidden(w http.ResponseWriter, r *http.Request) (any, error) 
 	return nil, nil
 }
 
-// setKept chooses what of an always-on Atrium no phone or browser gets.
+// setKept chooses what of this Atrium no phone or browser gets.
 func (s *Server) setKept(w http.ResponseWriter, r *http.Request) (any, error) {
-	if !s.AlwaysOn || s.Store == nil {
+	if s.Store == nil {
 		return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}
 	}
 	if !webaccess.FromComputer(r.Context()) {
@@ -539,19 +539,43 @@ func (s *Server) setKept(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := checkHidden(in.IDs); err != nil {
 		return nil, err
 	}
-	ids := slices.Compact(slices.Sorted(slices.Values(in.IDs)))
-	raw, err := json.Marshal(append([]string{}, ids...))
+	return nil, s.keepOff(r.Context(), in.IDs)
+}
+
+func (s *Server) keepOff(ctx context.Context, ids []string) error {
+	ids = append([]string{}, slices.Compact(slices.Sorted(slices.Values(ids)))...)
+	raw, err := json.Marshal(ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.limits.mu.Lock()
 	defer s.limits.mu.Unlock()
-	if err = s.Store.SetCoreState(r.Context(), cloudKept, string(raw)); err != nil {
-		return nil, err
+	if err = s.Store.SetCoreState(ctx, webKept, string(raw)); err != nil {
+		return err
 	}
 	s.limits.kept.Store(&ids)
 	s.Hub.Publish(limitChanged, map[string]string{})
-	return nil, nil
+	return nil
+}
+
+// keepOffHere is the choice of the app here, which also takes back what no other computer got.
+func (s *Server) keepOffHere(ctx context.Context, ids []string) error {
+	if s.Store == nil {
+		return badRequest("This Atrium cannot do that")
+	}
+	if err := s.keepOff(ctx, ids); err != nil {
+		return err
+	}
+	was := s.Sync.WebHidden()
+	still := slices.DeleteFunc(slices.Clone(was), func(id string) bool { return !slices.Contains(ids, id) })
+	if len(still) == len(was) {
+		return nil
+	}
+	if err := s.Sync.SetWebHidden(still); err != nil {
+		return err
+	}
+	s.Hub.Publish(limitChanged, map[string]string{})
+	return nil
 }
 
 // browserChoice says what this browser leaves out here, so that it can take it back, and how much this

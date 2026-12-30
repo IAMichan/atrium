@@ -194,7 +194,7 @@ function Device({
   kind: FlowScreen['kind']
   box: Ref<HTMLDivElement>
 }) {
-  const streams = places.flatMap((p) => p.streams).filter((s) => s.state !== 'none')
+  const streams = places.flatMap((p) => p.streams).filter((s) => flows(s) !== 'none')
   const kinds = (Object.keys(KINDS) as FlowKind[]).filter((k) => streams.some((s) => s.kind === k))
   return (
     <div className="flow-device" data-screen={kind} ref={box} aria-hidden="true">

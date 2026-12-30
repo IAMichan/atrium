@@ -372,8 +372,8 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 				return nil, err
 			}
 			out["hidden"] = hidden
-			if s.AlwaysOn && webaccess.FromComputer(r.Context()) {
-				if out["keeps"], err = s.cloudKept(r.Context()); err != nil {
+			if webaccess.FromComputer(r.Context()) {
+				if out["keeps"], err = s.notForBrowsers(r.Context()); err != nil {
 					return nil, err
 				}
 			}
