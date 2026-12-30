@@ -191,8 +191,45 @@ button.flow-item:not([draggable]) {
   padding-left: 10px;
 }
 
-.flow-stream[data-state='off'] .flow-item {
+.flow-stream[data-state='off'] .flow-item:not(.pick) {
   opacity: 0.65;
+}
+
+/* What you can leave out. */
+.flow-item.pick {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.flow-item.pick[aria-checked='true'] > svg {
+  color: var(--accent);
+}
+
+.flow-stream[data-state='off'] .flow-item.pick > svg {
+  color: var(--muted);
+}
+
+.flow-item.pick[aria-checked='false'] {
+  background: transparent;
+  color: var(--muted);
+}
+
+.flow-item.pick[aria-checked='false'] > bdi {
+  text-decoration: line-through;
+}
+
+.flow-item.pick[aria-checked='false'] > :first-child:not(bdi) {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.flow-hint {
+  align-self: center;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  text-align: center;
+  text-wrap: balance;
 }
 
 button.flow-item:hover {

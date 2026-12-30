@@ -472,6 +472,12 @@ func (s *session) listen(ctx context.Context, id uint32, since uint64) {
 		if s.h.hidden(e.Type) {
 			return nil
 		}
+		if s.h.Shows != nil {
+			var ok bool
+			if e.Data, ok = s.h.Shows(ctx, Visitor(ctx), e.Type, e.Data); !ok {
+				return nil
+			}
+		}
 		raw, err := json.Marshal(e)
 		if err != nil {
 			return err

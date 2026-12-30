@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/mail"
 )
 
 // remoteRoutes is what a browser may use that is signed in to the same Atrium account and
@@ -203,6 +206,7 @@ var moveInRoutes = map[string]bool{
 var webRoutes = map[string]bool{
 	"GET /v1/web":                true,
 	"POST /v1/web/window/{call}": true,
+	"PUT /v1/web/hidden":         true, // only about its own screen, see limits.go
 	"POST /v1/web/mail/ask":      true, // only asks: the yes is in PUT /v1/sync/options, which stays closed
 }
 
@@ -331,7 +335,8 @@ func (s *Server) mailboxesHere(ctx context.Context) bool {
 		return false
 	}
 	list, err := s.Options.Mail.Mailboxes(ctx)
-	return err == nil && len(list) > 0
+	kept := s.keptHere()
+	return err == nil && slices.ContainsFunc(list, func(m mail.Mailbox) bool { return !slices.Contains(kept, m.ID) })
 }
 
 // canAskForMail: there is mail here, and an app where the person can answer.
@@ -347,8 +352,16 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 		if s.canAskForMail() {
 			out["mail_ask"] = s.Sync.WebMailAsk()
 		}
-		return out, nil
+		if s.Store != nil {
+			hidden, err := s.browserChoice(r.Context())
+			if err != nil {
+				return nil, err
+			}
+			out["hidden"] = hidden
+		}
+		return whole{out}, nil
 	})
+	route("PUT /v1/web/hidden", s.setHidden)
 	route("POST /v1/web/mail/ask", func(http.ResponseWriter, *http.Request) (any, error) {
 		if !s.canAskForMail() {
 			return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}
@@ -410,6 +423,7 @@ func (s *Server) Remote() http.Handler {
 			writeError(w, http.StatusForbidden, "only_on_computer", "This only works in the Atrium app on your computer")
 			return
 		}
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), remoteKey{}, true)))
+		_, pattern := mux.Handler(r)
+		s.limited(mux, pattern, w, r.WithContext(context.WithValue(r.Context(), remoteKey{}, true)))
 	})
 }

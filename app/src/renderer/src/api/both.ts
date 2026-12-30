@@ -874,6 +874,8 @@ export class Both implements Transport {
         this.learn(account)
         return { ...event, data: account }
       }
+      case 'web.limit':
+        return event
       case 'account.removed':
         return this.mine.delete((data as { id: string }).id) ? event : null
       case 'chat.updated':

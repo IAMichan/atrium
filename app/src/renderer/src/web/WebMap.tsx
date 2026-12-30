@@ -4,6 +4,7 @@ import { FlowMap, type FlowScreen } from '@/features/sync/FlowMap'
 import { useBoth } from '@/features/sync/both'
 import {
   webMailState,
+  type FlowItem,
   type FlowPlace,
   type FlowStream,
   type WebMailState,
@@ -14,7 +15,7 @@ import { useHome } from '@/lib/home'
 import { movedTo } from '@/lib/moved'
 import { startAgain } from '@/lib/page'
 import { useStore } from '@/store'
-import { NO_DESK } from './desk'
+import { hiddenHere, NO_DESK } from './desk'
 import { theHome, type Surveyed } from './home'
 import { switchComputer } from './session'
 
@@ -26,6 +27,7 @@ const same = (a: Surveyed['accounts'][number]): string => `${a.network}:${a.hand
 export function WebMap() {
   const [found, setFound] = useState<Surveyed[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [leftOut, setLeftOut] = useState(() => hiddenHere() ?? [])
   const desk = useHome((s) => s.desk)
   const mailAt = useHome((s) => s.mail)
   const cloudCalendars = useHome((s) => s.cloudCalendars)
@@ -36,6 +38,7 @@ export function WebMap() {
     try {
       const list = await theHome()?.survey()
       if (!list) return
+      setLeftOut(hiddenHere() ?? [])
       setFound((now) => (JSON.stringify(now) === JSON.stringify(list) ? now : list))
       setFailed(false)
     } catch {
@@ -63,7 +66,27 @@ export function WebMap() {
     }
     const known = new Set(main.accounts.map(same))
 
+    const leaveOut = async (id: string, out: boolean, at: string): Promise<void> => {
+      const done = theHome()?.leaveOut(id, out, at)
+      setLeftOut(hiddenHere() ?? [])
+      try {
+        await done
+      } finally {
+        setLeftOut(hiddenHere() ?? [])
+      }
+    }
+
     const place = (p: Surveyed): FlowPlace => {
+      const choices = (items: FlowItem[]): FlowItem[] =>
+        p.canHide
+          ? items.map((item) => ({
+              ...item,
+              pick: {
+                on: !leftOut.includes(item.id),
+                set: (on) => leaveOut(item.id, !on, p.id),
+              },
+            }))
+          : items
       const beside = !p.main && main.alwaysOn
       const inUse = p.main || desk?.id === p.id
       const chats = p.accounts
@@ -80,12 +103,14 @@ export function WebMap() {
         {
           kind: 'chats',
           state: chats.length === 0 ? 'none' : p.main || (inUse && both.on) ? 'on' : 'off',
-          items: chats,
+          items: inUse ? choices(chats) : chats,
+          ...(inUse && { why: keptText(p.kept?.chats) }),
           ...(beside && inUse && chats.length > 0 && { onChange: both.set }),
         },
         {
           kind: 'mail',
-          items: p.boxes.map((box) => ({ id: box.id, name: box.name, box })),
+          items: choices(p.boxes.map((box) => ({ id: box.id, name: box.name, box }))),
+          why: keptText(p.kept?.mail),
           ...mailOf(p.main && state === 'other' ? 'with' : state, p, {
             // Without mail in the Cloud there is nothing else to show.
             canHide: beside && cloud.hasMail,
@@ -97,7 +122,8 @@ export function WebMap() {
         {
           kind: 'calendars',
           state: calendars.length === 0 ? 'none' : showsCalendars ? 'on' : 'off',
-          items: calendars,
+          items: showsCalendars ? choices(calendars) : calendars,
+          ...(showsCalendars && { why: keptText(p.kept?.calendars) }),
           ...(beside &&
             cloudCalendars &&
             calendars.length > 0 && { why: 'The calendars of the Cloud show instead.' }),
@@ -136,7 +162,7 @@ export function WebMap() {
         streams: [{ kind: 'mail', state: 'off', items: [], why: awayText(desk.boxes) }],
       })
     return list
-  }, [found, main, desk, both, cloudCalendars, look])
+  }, [found, main, desk, both, cloudCalendars, look, leftOut])
 
   const screen = useMemo((): FlowScreen => {
     const name = desk?.name
@@ -162,7 +188,21 @@ export function WebMap() {
       </div>
     )
   if (!main) return null
-  return <FlowMap places={places} screen={screen} />
+  return (
+    <FlowMap
+      places={places}
+      screen={screen}
+      hint="Press a name to leave it out here, or to bring it back. What is added later shows by itself."
+    />
+  )
+}
+
+/** What the computer does not give to any browser. It only says how much. */
+function keptText(count: number | undefined): string | undefined {
+  if (!count) return undefined
+  return count === 1
+    ? '1 stays on that computer. You chose that there.'
+    : `${count} stay on that computer. You chose that there.`
 }
 
 /** What is missing while a computer is off. */

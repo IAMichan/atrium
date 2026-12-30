@@ -12,6 +12,7 @@ import { canGoToCloud } from '../mail/toCloud'
 import { Segmented } from '../settings-parts/kit'
 import { FlowMap, type FlowScreen } from './FlowMap'
 import type { FlowItem, FlowPlace, FlowStream } from './flow'
+import { useLeftOut } from './leftOut'
 import { MoveDialog } from './Move'
 import { refreshSyncStatus } from './syncState'
 
@@ -79,6 +80,9 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   const boxes = useStore((s) => s.mail.boxes)
   const agenda = useCalendar((s) => s.overview)
 
+  const { ids: leftOut, set: leaveOut } = useLeftOut(status.web_hidden)
+  const canPick = at === 'phone' && status.web_hidden !== undefined
+
   const follow = status.follow
   const host =
     around?.sources.find((s) => s.id === around.cloud?.device_id) ??
@@ -91,12 +95,25 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     const phone = at === 'phone'
     const all = Object.values(accounts).filter((a) => !movedTo(a))
     const canMove = combined && !!host
+    // On this map a click chooses what may go to a phone; moving is on the one of this computer.
+    const choice = ({ id, name, network, box }: FlowItem): FlowItem => ({
+      id,
+      name,
+      network,
+      box,
+      pick: { on: !leftOut.includes(id), set: (on) => leaveOut(id, !on) },
+    })
+    const choices = (items: FlowItem[]): FlowItem[] => (canPick ? items.map(choice) : items)
 
     const ownChats: FlowItem[] = (
       follow && !follow.here
         ? status.networks
             .filter((n) => n.here)
-            .map((n) => ({ id: n.key, name: n.handle || n.name, network: n.network }))
+            .map((n) => ({
+              id: n.account_id ?? n.key,
+              name: n.handle || n.name,
+              network: n.network,
+            }))
         : all
             .filter((a) => !follow || a.aside)
             .map((a) => ({ id: a.id, name: accountLabel(a), network: a.network }))
@@ -194,7 +211,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
       ? {
           kind: 'chats',
           state: access ? 'on' : 'off',
-          items: ownChats,
+          items: choices(ownChats),
           onChange: (on) => open({ web_access: on }),
           why: !access
             ? 'Your phone and browsers cannot reach this computer.'
@@ -215,7 +232,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
         : {
             kind: 'mail',
             state: !access || !status.web_mail ? 'off' : cloudId && !combined ? 'ask' : 'on',
-            items: ownMail,
+            items: choices(ownMail),
             ...(status.web_mail !== undefined && {
               onChange: (on: boolean) => (on ? allowMail() : open({ web_mail: false })),
             }),
@@ -232,7 +249,7 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
     const calendars: FlowStream = {
       kind: 'calendars',
       state: ownCalendars.length === 0 ? 'none' : taken || (phone && !access) ? 'off' : 'on',
-      items: ownCalendars,
+      items: taken ? ownCalendars : choices(ownCalendars),
       ...(ownCalendars.length > 0 && taken && { why: 'The calendars of the Cloud show instead.' }),
     }
     list.push({
@@ -268,7 +285,21 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
         })
       }
     return list
-  }, [around, at, accounts, boxes, agenda, follow, status, host, cloudId, combined])
+  }, [
+    around,
+    at,
+    accounts,
+    boxes,
+    agenda,
+    follow,
+    status,
+    host,
+    cloudId,
+    combined,
+    canPick,
+    leftOut,
+    leaveOut,
+  ])
 
   const mailToo = !!status.web_access && !!status.web_mail
   const screen = useMemo((): FlowScreen => {
@@ -298,7 +329,15 @@ export function ComputerMap({ status }: { status: SyncStatus }) {
   if (!around) return null
   return (
     <>
-      <FlowMap places={places} screen={screen}>
+      <FlowMap
+        places={places}
+        screen={screen}
+        hint={
+          cloudId
+            ? 'Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.'
+            : 'Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.'
+        }
+      >
         <Segmented
           label="Where you look"
           value={at}

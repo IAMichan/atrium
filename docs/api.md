@@ -462,7 +462,8 @@ Only for [Atrium in the browser](web.md).
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/web` | | `{window, has_mail, has_calendar, calendars, mail, mailboxes, mail_with?, mail_ask?}`: whether this Atrium has an app window that can help, can have mail and calendars, has calendars connected, and lets browsers use its mail. `mailboxes` says that there are any on this Atrium itself that a browser may see. `mail_with` is the id of the always-on Atrium whose mail this one shows with its own. `mail_ask` is how it goes with asking for that: `none`, `waiting` or `denied`. |
+| `GET /v1/web` | | `{window, has_mail, has_calendar, calendars, mail, mailboxes, mail_with?, mail_ask?}`: whether this Atrium has an app window that can help, can have mail and calendars, has calendars connected, and lets browsers use its mail. `mailboxes` says that there are any on this Atrium itself that a browser may see. `mail_with` is the id of the always-on Atrium whose mail this one shows with its own. `mail_ask` is how it goes with asking for that: `none`, `waiting` or `denied`. `hidden` is what does not come to this browser: `{can, ids, accounts, mailboxes, calendars, kept}`. `can` says whether it may leave things out here, `ids` is what it left out, and the three lists are those of them that are here, so that it can show them to take back. `kept` is `{chats, mail, calendars}`: how many this computer keeps to itself (`web_hidden` in `PUT /v1/sync/options`), and nothing else about them. |
+| `PUT /v1/web/hidden` | `{ids}` | `204`. The ids of network accounts, mailboxes and calendar accounts that this browser does not want, at most 500. It replaces the list of before. From then on that browser gets nothing of them: no chats, mail, events, search results, counts or notifications, and a request about one answers `404`. It belongs to the sign-in of the browser; `404` without one. |
 | `POST /v1/web/mail/ask` | | `{mail_ask}`. Asks the person on this computer whether browsers may use its mail. It changes nothing by itself: the answer is `web_mail` or `web_mail_deny` in `PUT /v1/sync/options`, which a browser cannot use. `404` without mail and on an always-on Atrium. |
 | `POST /v1/web/window/{call}` | what the call needs | What the window answered. `call` is `can`, `ai`, `transcribe`, `hear`, `gifs`, `gif-preview` or `gif`. `hear` takes `{language, audio}`, a WAV file in base64 of what was just said to hands-free; without `audio` the computer only loads its speech model. `404` on an always-on Atrium, which has no window. |
 
@@ -577,7 +578,7 @@ With two-step verification on, signing in without a `code` answers `403 sync_sec
 | `GET /v1/sync/backgrounds/{id}` | | `{data}`: the picture in base64. `404` when it is not there. |
 | `PUT /v1/sync/backgrounds/{id}` | `{data}` | `204`. A WebP or JPEG of at most 180 KB and 2560 pixels, in base64. The app makes up the `id`: `photo-` and 6 to 20 small letters and digits. A picture never changes: with an `id` that is there already nothing happens. |
 | `DELETE /v1/sync/backgrounds/{id}` | | `204`. Removes it on the other devices too. |
-| `PUT /v1/sync/options` | `{device_settings?, connect_skipped?, mail_passwords?, mail_signed_in?, web_access?, web_mail?, web_mail_deny?}` | The `SyncStatus`. Choices of this computer. `web_mail` needs `web_access`. `web_mail_deny` is a no to a browser that asked for mail (`web_mail_ask` in the status, the time until when it waits). |
+| `PUT /v1/sync/options` | `{device_settings?, connect_skipped?, mail_passwords?, mail_signed_in?, web_access?, web_mail?, web_mail_deny?, web_hidden?}` | The `SyncStatus`. Choices of this computer. `web_mail` needs `web_access`. `web_hidden` has the ids of the network accounts, mailboxes and calendar accounts that no browser and no other computer gets from here, at most 500; it replaces the list of before. `web_mail_deny` is a no to a browser that asked for mail (`web_mail_ask` in the status, the time until when it waits). |
 | `GET /v1/sync/chat-keys` | | `{<chat id>: <key>}`: the names of chats that are the same on every computer. |
 | `GET /v1/sync/cloud` | | `{available, state: "off" \| "on" \| "locked" \| "stopped" \| "deleting", device_id?, paused?, full?}`: Atrium in the [cloud](cloud.md). |
 | `PUT /v1/sync/cloud` | `{on}` or `{locked}` | The same. Off removes the chats there. |
@@ -666,6 +667,7 @@ The first frame is always `hello`:
 | `agent.request` | an agent request, on every change |
 | `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
 | `source.changed` | none: the chats come from another computer now, or from this one again (`PUT /v1/sync/source`). Load everything again. |
+| `web.limit` | `{}`: what this browser may have of this Atrium is different (`PUT /v1/web/hidden`, or `web_hidden` in `PUT /v1/sync/options`). Load everything again. |
 | `sync.status` | the `SyncStatus`, on every change |
 | `sync.backgrounds` | `{}`: a picture for behind the chats was added or removed, here or on another device. Ask for the list. |
 | `sync.settings` | `{changes}`: settings that came in from another computer; `null` is one that was removed. |

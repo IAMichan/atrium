@@ -209,6 +209,7 @@ type Server struct {
 	outside       outside
 	calendarPlace calendarPlace
 	heardMail     heardMail
+	limits        limitBox
 	sourceGone    atomic.Bool // the followed Atrium did not answer since KeepCloud looked
 }
 
@@ -481,6 +482,9 @@ func badRequest(msg string) error { return &apiError{http.StatusBadRequest, "bad
 
 func (s *Server) respond(w http.ResponseWriter, r *http.Request, fn handlerFunc) {
 	out, err := fn(w, r)
+	if err == nil {
+		out, err = s.answerFor(r.Context(), out)
+	}
 	if err != nil {
 		err = mailError(err)
 		var ae *apiError

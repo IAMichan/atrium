@@ -752,6 +752,8 @@ export function createHttpClient(
       mail_signed_in?: string
       web_access?: boolean
       web_mail?: boolean
+      /** All that no browser gets, see SyncStatus. */
+      web_hidden?: readonly string[]
       /** A no to a browser that asked for mail. */
       web_mail_deny?: boolean
     }) => put<void>('/v1/sync/options', options),

@@ -47,7 +47,8 @@ func (s *Service) tellMail(boxID string) {
 	ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 	defer cancel()
 	devices, err := s.devices(ctx)
-	devices = slices.DeleteFunc(devices, func(d Device) bool { return !d.Mail })
+	hides := s.hides(ctx)
+	devices = slices.DeleteFunc(devices, func(d Device) bool { return !d.Mail || hides(d, boxID) })
 	if err != nil || len(devices) == 0 {
 		return
 	}

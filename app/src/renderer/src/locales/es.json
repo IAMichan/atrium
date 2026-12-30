@@ -5968,5 +5968,12 @@
   "It does not answer right now.": "No responde en este momento.",
   "Phone and browsers": "Teléfono y navegadores",
   "This phone": "Este teléfono",
-  "The Cloud": "La nube"
+  "The Cloud": "La nube",
+  "Press a name to leave it out here, or to bring it back. What is added later shows by itself.": "Pulsa un nombre para dejarlo fuera aquí o para recuperarlo. Lo que se añada después aparece solo.",
+  "1 stays on that computer. You chose that there.": "1 se queda en ese ordenador. Lo elegiste allí.",
+  "{0} stay on that computer. You chose that there.": "{0} se quedan en ese ordenador. Lo elegiste allí.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.": "Haz clic en un nombre para que no llegue a ningún móvil ni navegador, o para volver a permitirlo. Lo que conectes después va incluido solo.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.": "Haz clic en un nombre para que no llegue a ningún móvil ni navegador, o para volver a permitirlo. Lo que conectes después va incluido solo. Lo que se ve de la nube lo eliges en el móvil o en el propio navegador.",
+  "Leave out {0}": "Dejar fuera {0}",
+  "Show {0} again": "Volver a mostrar {0}"
 }

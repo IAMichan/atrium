@@ -515,9 +515,21 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		WebMail      *bool  `json:"web_mail"`
 		// WebMailDeny is a no to a browser that asked for web_mail.
 		WebMailDeny bool `json:"web_mail_deny"`
+		// WebHidden are the accounts, mailboxes and calendar accounts that no browser gets.
+		WebHidden *[]string `json:"web_hidden"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
+	}
+	// First, so that nothing goes out in between when it comes with web_access.
+	if in.WebHidden != nil {
+		if err := checkHidden(*in.WebHidden); err != nil {
+			return nil, err
+		}
+		if err := s.Sync.SetWebHidden(*in.WebHidden); err != nil {
+			return nil, err
+		}
+		s.Hub.Publish(limitChanged, map[string]string{})
 	}
 	if in.DeviceSettings != nil {
 		if err := s.Sync.SetDeviceSettings(*in.DeviceSettings); err != nil {

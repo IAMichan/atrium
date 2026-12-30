@@ -25,6 +25,8 @@ const (
 // Event is something in a calendar of the person that is about to begin.
 type Event struct {
 	ID, Title, Place string
+	// Account is the calendar account that it is in.
+	Account string
 	// Link is to join a meeting.
 	Link  string
 	Start time.Time
@@ -80,24 +82,32 @@ func (s *Service) tellEvents(ctx context.Context) error {
 		event Event
 		to    []Device
 	}
+	hides := s.hides(ctx)
 	var messages []message
 	for _, same := range together(list) {
-		e := same[0]
-		var to []Device
+		to := map[string][]Device{} // by the event: a browser may not get every calendar that it is in
 		for _, d := range devices {
+			at := slices.IndexFunc(same, func(e Event) bool { return !hides(d, e.Account) })
+			if at < 0 {
+				continue
+			}
+			e := same[at]
 			key := d.toldKey(e)
 			if _, done := told[key]; done || now.Before(e.Start.Add(eventGrace-time.Duration(d.Before)*time.Minute)) {
 				continue
 			}
 			told[key] = e.Start.Unix()
-			to = append(to, d)
+			to[e.ID] = append(to[e.ID], d)
 		}
 		ids := make([]string, len(same))
 		for i := range same {
 			ids[i] = "event:" + same[i].ID
 		}
-		if len(to) > 0 {
-			messages = append(messages, message{e, s.notShown(to, ids...)})
+		for _, e := range same {
+			if list := to[e.ID]; len(list) > 0 {
+				messages = append(messages, message{e, s.notShown(list, ids...)})
+				delete(to, e.ID)
+			}
 		}
 	}
 	if len(messages) == 0 {

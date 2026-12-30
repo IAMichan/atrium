@@ -402,3 +402,117 @@ describe('asking the computer for mail', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('leaving something out of this browser', () => {
+  let kept: Record<string, string>
+  const sent: { host: string; ids: string[] }[] = []
+  /** What the Atriums keep, and answer from. */
+  const ids: Record<string, string[]> = {}
+  const info = (host: string) => ({
+    window: false,
+    mail: true,
+    mailboxes: true,
+    mail_with: host === 'desk' ? 'cloud' : undefined,
+    always_on: host === 'cloud',
+    hidden: {
+      can: true,
+      ids: ids[host] ?? [],
+      accounts: (ids[host] ?? []).includes('wa') ? [{ id: 'wa', created_at: 1 }] : [],
+      mailboxes: [],
+      calendars: [],
+      kept: { chats: 0, mail: host === 'desk' ? 2 : 0, calendars: 0 },
+    },
+  })
+  const off = new Set<string>()
+  const tunnel = (host: string) => {
+    const t = new Tunnel({} as never, host)
+    return t
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    kept = {}
+    sent.length = 0
+    off.clear()
+    for (const host of Object.keys(ids)) delete ids[host]
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept[k] ?? null,
+      setItem: (k: string, v: string) => (kept[k] = v),
+      removeItem: (k: string) => delete kept[k],
+    })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    vi.mocked(computers).mockResolvedValue([
+      { id: 'cloud', alwaysOn: true },
+      { id: 'desk', alwaysOn: false },
+    ] as never)
+    vi.spyOn(Tunnel.prototype, 'fetch').mockImplementation(async function (
+      this: { host: string },
+      path: string,
+      init: { method?: string; body?: unknown },
+    ) {
+      if (off.has(this.host)) throw new Error('off')
+      if (path === '/v1/web/hidden' && init.method === 'PUT') {
+        ids[this.host] = (JSON.parse(init.body as string) as { ids: string[] }).ids
+        sent.push({ host: this.host, ids: ids[this.host]! })
+        return new Response(null, { status: 204 })
+      }
+      if (path === '/v1/accounts')
+        return Response.json(
+          [
+            { id: 'wa', created_at: 1 },
+            { id: 'tg', created_at: 2 },
+          ].filter((a) => !ids[this.host]?.includes(a.id)),
+        )
+      if (path === '/v1/mail/mailboxes') return Response.json([])
+      return Response.json(info(this.host))
+    } as never)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('tells every Atrium, and keeps it on the map in its own place', async () => {
+    const home = new Home({} as never, tunnel('cloud'))
+    await home.leaveOut('wa', true, 'cloud')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sent).toEqual([
+      { host: 'cloud', ids: ['wa'] },
+      { host: 'desk', ids: ['wa'] },
+    ])
+    const [cloud, desk] = await home.survey()
+    expect(cloud).toMatchObject({ canHide: true, accounts: [{ id: 'wa' }, { id: 'tg' }] })
+    expect(desk?.kept?.mail).toBe(2)
+  })
+
+  it('keeps quick choices together', async () => {
+    const home = new Home({} as never, tunnel('cloud'))
+    await Promise.all([home.leaveOut('wa', true, 'cloud'), home.leaveOut('tg', true, 'cloud')])
+    expect(ids.cloud).toEqual(['wa', 'tg'])
+  })
+
+  it('takes the choice back when it did not arrive', async () => {
+    const home = new Home({} as never, tunnel('cloud'))
+    off.add('cloud')
+    await expect(home.leaveOut('wa', true, 'cloud')).rejects.toThrow('off')
+    expect(kept['atrium.web.hidden']).toBe('[]')
+  })
+
+  it('tells a computer that was off as soon as it is on', async () => {
+    const home = new Home({} as never, tunnel('cloud'))
+    off.add('desk')
+    await home.leaveOut('wa', true, 'cloud')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ids.desk).toBeUndefined()
+    off.clear()
+    await home.survey()
+    expect(ids.desk).toEqual(['wa'])
+  })
+
+  it('takes over what the Atriums know when this browser forgot it', async () => {
+    ids.cloud = ['wa']
+    const home = new Home({} as never, tunnel('cloud'))
+    await home.survey()
+    expect(kept['atrium.web.hidden']).toBe('["wa"]')
+  })
+})

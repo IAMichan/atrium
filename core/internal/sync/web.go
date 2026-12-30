@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/infarisauth"
@@ -21,6 +22,7 @@ const (
 const (
 	metaWebAccess = "web_access"
 	metaWebMail   = "web_mail"
+	metaWebHidden = "web_hidden"
 	metaFollow    = "follow"
 )
 
@@ -79,6 +81,28 @@ func (e *Engine) SetWebMail(on bool) error {
 		return err
 	}
 	e.webAsk.Store(nil)
+	e.publishStatus()
+	return nil
+}
+
+// WebHidden are the ids of the accounts, mailboxes and calendar accounts that this computer keeps to
+// itself: no browser gets them, whatever else is on. It is a list of what is left out, so what is
+// connected later goes along.
+func (e *Engine) WebHidden() []string {
+	ids := []string{}
+	_ = json.Unmarshal([]byte(e.st.meta(metaWebHidden)), &ids)
+	return ids
+}
+
+func (e *Engine) SetWebHidden(ids []string) error {
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	raw, err := json.Marshal(append([]string{}, ids...))
+	if err != nil {
+		return err
+	}
+	if err = e.st.setMeta(metaWebHidden, string(raw)); err != nil {
+		return err
+	}
 	e.publishStatus()
 	return nil
 }

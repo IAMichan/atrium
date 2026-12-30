@@ -331,6 +331,9 @@ describe('events', () => {
 
   it('passes on what is about the accounts of aside, and nothing twice', async () => {
     const events = await start()
+    aside.say('web.limit', {}, 3)
+    expect(types(events)).toEqual(['web.limit'])
+    events.length = 0
     main.say('message.upserted', message('a', 'c1', 'wa', 1), 8)
     aside.say('message.upserted', message('a', 'c1', 'wa', 1), 4)
     aside.say('message.upserted', message('b', 's1', 'sc', 1), 5)

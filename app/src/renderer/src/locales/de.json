@@ -5968,5 +5968,12 @@
   "It does not answer right now.": "Er antwortet gerade nicht.",
   "Phone and browsers": "Handy und Browser",
   "This phone": "Dieses Handy",
-  "The Cloud": "Die Cloud"
+  "The Cloud": "Die Cloud",
+  "Press a name to leave it out here, or to bring it back. What is added later shows by itself.": "Drücke auf einen Namen, um ihn hier wegzulassen oder zurückzuholen. Was später dazukommt, erscheint von selbst.",
+  "1 stays on that computer. You chose that there.": "1 bleibt auf diesem Computer. Das hast du dort gewählt.",
+  "{0} stay on that computer. You chose that there.": "{0} bleiben auf diesem Computer. Das hast du dort gewählt.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself.": "Klicke auf einen Namen, um ihn von allen Handys und Browsern fernzuhalten oder wieder zuzulassen. Was du später verbindest, kommt von selbst mit.",
+  "Click a name to keep it off every phone and browser, or to let it in again. What you connect later goes along by itself. What shows of the Cloud, you choose on the phone or in the browser itself.": "Klicke auf einen Namen, um ihn von allen Handys und Browsern fernzuhalten oder wieder zuzulassen. Was du später verbindest, kommt von selbst mit. Was von der Cloud zu sehen ist, wählst du auf dem Handy oder im Browser selbst.",
+  "Leave out {0}": "{0} weglassen",
+  "Show {0} again": "{0} wieder anzeigen"
 }
