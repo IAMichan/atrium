@@ -238,7 +238,7 @@ func login(ctx context.Context, o options, c console) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub, nil, nil)
+	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub, nil, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -451,7 +451,7 @@ func signOutEverywhere(ctx context.Context, dir string, v *atrest.Vault, c conso
 		}
 	}
 	signOutCalendars(ctx, dir, v, hub, c)
-	e, err := openSync(dir, "", log, st, hub, nil, v)
+	e, err := openSync(dir, "", log, st, hub, nil, nil, v)
 	if err != nil {
 		return err
 	}

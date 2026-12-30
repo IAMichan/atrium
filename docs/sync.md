@@ -50,6 +50,7 @@ Synced, per item, so two computers can change different things at once:
 | Chat backgrounds | your own pictures. Each goes as a copy of at most 180 KB; the device where you added it keeps the larger one. When your account is almost full they wait, so that the rest still syncs |
 | Drafts | text only, not attachments. A draft you are typing in is never overwritten |
 | Mailboxes | provider, name, sender name, address, colour, logo, order, group, notifications, username, servers or web address, and whose sign-in a shared mailbox uses. Not the mail, and not the password unless you turn that on (see [Mailboxes](#mailboxes)) |
+| Keys for secrets | your private keys for [messages that only Atrium can read](privacy.md#secrets), so that each of your computers can open them. Sealed once more inside the record, and never removed by another computer |
 | Networks you use | name, kind and on which of your computers each is connected |
 
 Not synced, on purpose:
@@ -605,8 +606,8 @@ been built or run.
 
 A record is JSON inside the sealed blob: `{"t": type, "k": key, "f": {field:
 {"v": value, "h": stamp}}, "x": tombstone stamp}`, format byte `1`. Types are
-`label`, `chat`, `ident`, `mark`, `rem`, `sch`, `net`, `dev`, `set`, `mbox`, `mopt` and
-`mpass`. A new type is just a new `t`; old clients store but ignore types they do not know.
+`label`, `chat`, `ident`, `mark`, `rem`, `sch`, `net`, `dev`, `set`, `mbox`, `mopt`,
+`mpass` and `skey`. A new type is just a new `t`; old clients store but ignore types they do not know.
 
 `mbox` is a mailbox, named by its kind, address and web page. Provider, servers and username
 are one field (`at`), so merging can never make a server out of two halves. `mopt` says
@@ -615,6 +616,9 @@ the `at` it is for, sealed once more inside the record with the same data key: c
 the values they saw in `sync.db`, and a password must not be readable there. Taking a
 password out empties the field, because a tombstone alone would leave the value in the
 record.
+
+`skey` is a key pair for secrets, named by its public key. It is sealed once more like
+`mpass`. Clients only add these: without the key, what was made for it cannot be read.
 
 ## Optional: syncing message history (not built)
 

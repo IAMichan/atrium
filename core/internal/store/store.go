@@ -257,6 +257,9 @@ func (s *Store) Close() error {
 // other person of a direct chat read or played something, by the minute (see NoteLook). status_seen
 // is until when the status updates of each person were looked at (see statuses.go).
 //
+// secret_people has the public keys of people for secrets, when they sent them and whether the user
+// compared the code with them (see secrets.go).
+//
 // chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
 // the chats where a person took that back. push_devices are the browsers that get notifications.
 const extraTables = `
@@ -337,6 +340,14 @@ CREATE TABLE IF NOT EXISTS looks (
 	at      INTEGER NOT NULL,
 	PRIMARY KEY (chat_id, at)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS secret_people (
+	network   TEXT NOT NULL,
+	person_id TEXT NOT NULL,
+	key       TEXT NOT NULL,
+	at        INTEGER NOT NULL,
+	verified  INTEGER NOT NULL,
+	PRIMARY KEY (network, person_id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS status_seen (
 	sender_id TEXT PRIMARY KEY,
 	seen_to   INTEGER NOT NULL
@@ -384,6 +395,7 @@ var slowIndexes = []struct{ name, ddl string }{
 	{"messages_sender", `CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender_id, ts, sender_name, is_me)`},
 	{"messages_empty_text", `CREATE INDEX IF NOT EXISTS messages_empty_text ON messages(chat_id) WHERE ` + isEmptyText},
 	{"messages_calls", `CREATE INDEX IF NOT EXISTS messages_calls ON messages(ts) WHERE ` + isCall},
+	{"messages_secrets", `CREATE INDEX IF NOT EXISTS messages_secrets ON messages(chat_id, ts) WHERE ` + isSecret},
 }
 
 // viewOnceRepair turns view-once messages that an earlier version stored as a long notice into the
@@ -429,6 +441,7 @@ func (s *Store) startBackground() {
 	go func() {
 		defer s.bg.Done()
 		_, _ = s.w.ExecContext(ctx, viewOnceRepair)
+		_ = s.findSecrets(ctx) // the next start tries again
 		for _, ix := range slowIndexes {
 			if ctx.Err() != nil {
 				return

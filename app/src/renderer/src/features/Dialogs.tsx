@@ -12,6 +12,7 @@ import {
 } from './dialogs/ChatDialogs'
 import { AddToCallDialog, CallGroupDialog } from './dialogs/CallDialogs'
 import { JoinRequestsDialog, TopicDialog } from './dialogs/GroupDialogs'
+import { SecretDialog } from './dialogs/SecretDialog'
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
 import { EditChatDialog } from './dialogs/EditChat'
 import { DeletedDialog } from './dialogs/DeletedDialog'
@@ -91,6 +92,15 @@ export function Dialogs() {
       return <LocationDialog chatId={dialog.chatId} />
     case 'send-contacts':
       return <SendContactsDialog chatId={dialog.chatId} />
+    case 'secret':
+      return (
+        <SecretDialog
+          chatId={dialog.chatId}
+          out={dialog.out}
+          text={dialog.text}
+          onSent={dialog.onSent}
+        />
+      )
     case 'schedule':
       return (
         <ScheduleDialog

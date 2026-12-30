@@ -125,6 +125,14 @@ export type DialogState =
   | { type: 'poll'; chatId: string; out: Partial<Outgoing> }
   | { type: 'location'; chatId: string }
   | { type: 'send-contacts'; chatId: string }
+  /** `text` is what stood in the message field; `onSent` takes it away there. */
+  | {
+      type: 'secret'
+      chatId: string
+      out?: Partial<Outgoing>
+      text?: string
+      onSent?: () => void
+    }
   | { type: 'schedule'; chatId: string; text: string; mentions: Mention[]; onDone: () => void }
   | { type: 'reschedule'; id: string }
   | { type: 'forward'; message: Message; more?: Message[] }
@@ -467,6 +475,15 @@ export interface Actions {
   ): Promise<void>
   sendLocation(chatId: string, place: GeoLocation): Promise<void>
   sendContacts(chatId: string, contacts: ContactCard[]): Promise<void>
+  /** Sends what only the Atrium of these people can read. Rejects when it did not go. */
+  sendSecret(
+    chatId: string,
+    text: string,
+    people: { id: string; key: string }[],
+    out?: Partial<Outgoing>,
+  ): Promise<void>
+  /** Gives a chat your key for secrets, and with `ask` asks for theirs. Rejects when it did not go. */
+  sendSecretKey(chatId: string, ask: boolean): Promise<void>
   forward(message: Message, chatIds: string[]): Promise<void>
   vote(message: Message, answers: string[]): Promise<void>
   retrySend(message: Message): Promise<void>

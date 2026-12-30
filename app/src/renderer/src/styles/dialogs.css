@@ -189,6 +189,56 @@
   resize: vertical;
 }
 
+.secret-input {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.secret-person,
+.secret-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.secret-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.secret-others {
+  justify-content: space-between;
+}
+
+.secret-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.secret-compare {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--field);
+}
+
+.secret-compare p {
+  margin: 0;
+}
+
+.secret-code {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: 4px 16px;
+  font-family: var(--font-mono);
+  user-select: text;
+}
+
 .dlg-check {
   display: flex;
   align-items: center;

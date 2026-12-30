@@ -125,6 +125,25 @@ Some networks sign you in on their own website. Atrium opens that page in a sepa
 
 Snapchat is different: its website keeps running in the background after you signed in, so that session stays on your computer until you remove the account. The page loads what Snapchat puts on it, as it would in your browser. The Bitmoji of the people you chat with are fetched from `sdk.bitmoji.com`, also a service of Snap.
 
+## Secrets
+
+With **+**, **Secret** you send a password, key or code that only Atrium can read, on every network. WhatsApp and the others get one line for people and a code below it, and so does everybody who opens the chat in the network's own app.
+
+- **The first time** the other person has to allow it once, with one click in their Atrium. That sends you their public key. In a group you choose who can read each secret, among the people who allowed it.
+- **How it is locked.** Each secret has a new random key (ChaCha20-Poly1305). That key is locked for each reader and for yourself, with their public key and yours (X25519 and HKDF-SHA256). So a reader also knows that it was made with your key.
+- **Your private key** is made on your computer the first time you use secrets. It is in the database, encrypted with a key in your keychain. A computer without a keychain has that key in a file that only you can read. With a sync account your other computers get it too, encrypted with the key of your account ([sync.md](sync.md#what-syncs-and-what-does-not)).
+- **In Atrium** a secret stays closed until you click **Show**, and it closes again after a minute or when you hide the window. **Copy** works without showing it. Lists, notifications, search, chat exports, AI help and AI agents only get the words "Secret message". A secret cannot be edited or forwarded, and Atrium keeps nothing of a deleted one.
+- **The clipboard.** The app takes a secret off the clipboard after a minute, unless you copied something else, and asks programs that keep a history of the clipboard to skip it. Not every program listens to that. [A browser cannot do either](web.md#what-a-browser-cannot-do).
+- **Another key.** When somebody sends a new key, nothing goes to it until you agree. **Check the code** shows 60 digits that are the same on both sides: compare them on the phone or next to each other to be sure that nobody is in between.
+
+What it does not do:
+
+- The network still sees who sends something to whom, when, and about how long it is.
+- The first key of somebody counts as theirs because the network says who sent it. Whoever controls the network or their account at that moment can give another one. Checking the code is what shows that.
+- There is one key for all your secrets. Whoever gets your private key can read the old ones too, so delete a secret from the chat when it is no longer needed.
+- With your chats in the [cloud](cloud.md) or on an always-on Atrium, your private key is there as well, kept like your network sign-ins there. Whoever runs that server could get at it.
+- What you type in the message field first is saved as a draft like any other text, until you send it. Type or paste it in the window of **Secret** when you do not want that.
+
 ## "Read privately" and typing
 
 Settings, Privacy lets you stop Atrium from telling a network that you read a message or are typing, for everything or per chat. "Read privately by default" does both for every chat, also new ones, and stays on when you let typing show; a chat with its own choice keeps it. An answer or a reaction in such a chat does not tell it either, although people can guess it from an answer. Turn on **Show that I read it when I answer** if you do want that: a message, reaction or vote of yours then tells that you read what came before it, up to two weeks back. Some networks only show these when both sides share them, and some cannot hide them: Atrium only changes what it sends.

@@ -350,6 +350,11 @@ func rebuild(msg *model.Message) *event.Event {
 	if msg.Kind == model.KindViewOnce {
 		return nil // the message does not say which file it was
 	}
+	if msg.Secret != nil {
+		sealed := *msg
+		sealed.Text = msg.Secret.Raw
+		msg = &sealed
+	}
 	if msg.Agent {
 		marked := *msg
 		if marked.Text = model.MarkAgent(msg.Text); msg.HTML != "" {

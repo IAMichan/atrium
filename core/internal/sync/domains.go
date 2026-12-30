@@ -86,6 +86,9 @@ func (e *Engine) makeDomains() []domain {
 	if e.Mail != nil { // without its database an empty list would look like everything was removed
 		list = append(list, &mailboxDomain{e: e}, &mailOptDomain{e: e}, &passDomain{e: e})
 	}
+	if e.Secrets != nil {
+		list = append(list, &secretDomain{e: e})
+	}
 	return list
 }
 

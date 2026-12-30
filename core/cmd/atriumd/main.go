@@ -44,6 +44,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/move"
 	"github.com/IAMichan/atrium/core/internal/push"
 	"github.com/IAMichan/atrium/core/internal/schedule"
+	"github.com/IAMichan/atrium/core/internal/secret"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/triggers"
@@ -235,6 +236,7 @@ func run(o options) error {
 		keys = vault.In(o.dataDir, o.vault)
 	}
 	kept.Start(ctx, log, st, md, keys)
+	secrets := &secret.Ring{State: st, Vault: keys}
 
 	// Mail is an extra: when its database cannot open, the chats still work. An Atrium on a server
 	// only has the mailboxes that the person moved there.
@@ -275,7 +277,7 @@ func run(o options) error {
 	}
 
 	// Optional account and sync; it does nothing until the person signs in.
-	syncer, err := openSync(o.dataDir, "", log, st, hub, syncedMail, o.vault)
+	syncer, err := openSync(o.dataDir, "", log, st, hub, syncedMail, secrets, o.vault)
 	if err != nil {
 		return err
 	}
@@ -411,7 +413,7 @@ func run(o options) error {
 		if err != nil {
 			return fmt.Errorf("open the hands-free settings: %w", err)
 		}
-		srv, err := api.New(api.Options{Log: log, Handsfree: voice, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Push: pusher, Mail: mails, Calendar: calendars, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
+		srv, err := api.New(api.Options{Log: log, Handsfree: voice, Store: st, Media: md, Secrets: secrets, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Push: pusher, Mail: mails, Calendar: calendars, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
 		if err != nil {
 			return err
 		}
@@ -448,7 +450,7 @@ func run(o options) error {
 		return fmt.Errorf("open the triggers for agents: %w", err)
 	}
 	srv, err := api.New(api.Options{
-		Log: log, Store: st, Media: md, Vault: keys, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Push: pusher, Mail: mails, Calendar: calendars, Handsfree: voice, Triggers: starts, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		Log: log, Store: st, Media: md, Vault: keys, Secrets: secrets, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Push: pusher, Mail: mails, Calendar: calendars, Handsfree: voice, Triggers: starts, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		WebHost:        bridges.WebHost,
 		Source:         source,
 		Beside:         func(id string) api.Source { return others.At(id) },
@@ -531,7 +533,7 @@ func coder(demo bool) handsfree.Coder {
 }
 
 // openSync opens the account and sync. name is what this computer is called when it signs in.
-func openSync(dataDir, name string, log zerolog.Logger, st *store.Store, hub *events.Hub, mails *mail.Service, v *atrest.Vault) (*sync.Engine, error) {
+func openSync(dataDir, name string, log zerolog.Logger, st *store.Store, hub *events.Hub, mails *mail.Service, secrets *secret.Ring, v *atrest.Vault) (*sync.Engine, error) {
 	dir := filepath.Join(dataDir, "sync")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -539,7 +541,7 @@ func openSync(dataDir, name string, log zerolog.Logger, st *store.Store, hub *ev
 	if name == "" {
 		name, _ = os.Hostname()
 	}
-	e, err := sync.New(sync.Options{Log: log, Store: st, Mail: mails, Hub: hub, Dir: dir, Vault: v, DeviceName: name, Platform: runtime.GOOS})
+	e, err := sync.New(sync.Options{Log: log, Store: st, Mail: mails, Secrets: secrets, Hub: hub, Dir: dir, Vault: v, DeviceName: name, Platform: runtime.GOOS})
 	if err != nil {
 		return nil, fmt.Errorf("open sync state: %w", err)
 	}

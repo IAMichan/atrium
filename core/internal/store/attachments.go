@@ -52,6 +52,7 @@ func (s *Store) FillNotice(ctx context.Context, id, kind, text, html string, att
 // FillNoticeWith is FillNotice for content with more to it, such as a poll or a place. Who wrote it,
 // when and in which chat stay as they are.
 func (s *Store) FillNoticeWith(ctx context.Context, n NewMessage) (bool, error) {
+	n.takeSecret()
 	id, kind := n.ID, n.Kind
 	raw := "[]"
 	if len(n.Attachments) > 0 {

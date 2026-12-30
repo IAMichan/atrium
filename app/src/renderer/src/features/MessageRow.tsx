@@ -75,6 +75,8 @@ import { AgentLabel } from './thread-parts/Agents'
 import { copyPicture, isPicture, saveAttachments } from './thread-parts/save'
 import { SenderCard } from './thread-parts/SenderCard'
 import { FailedLine, MetaLine } from './thread-parts/Status'
+import { isSecret } from './secrets'
+import { SecretCard } from './thread-parts/SecretCard'
 import { isViewOnce, ViewOnceCard } from './thread-parts/ViewOnce'
 
 export interface MessageRowProps {
@@ -159,6 +161,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const hideText =
     hasPoll ||
     isViewOnce(m) ||
+    isSecret(m) ||
     !!m.call ||
     !!m.contacts?.length ||
     !!m.invite ||
@@ -183,7 +186,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
 
   const selecting = useStore((s) => context === 'timeline' && s.selection !== null)
   const chosen = useStore((s) => context === 'timeline' && !!s.selection?.includes(m.id))
-  const choosable = !m.deleted && settled && !isViewOnce(m)
+  const choosable = !m.deleted && settled && !isViewOnce(m) && !isSecret(m)
   const choose = (): void => {
     if (!choosable) return
     haptic()
@@ -264,7 +267,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     }
     if (action === 'translate' || action === 'info') {
       if (selecting || m.deleted || !settled) return false
-      if (action === 'translate' && (m.text === '' || isViewOnce(m))) return false
+      if (action === 'translate' && (m.text === '' || isViewOnce(m) || isSecret(m))) return false
       setMenu(null)
       if (action === 'info') useStore.getState().openDialog({ type: 'message-info', message: m })
       else
@@ -502,6 +505,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
             <ContactCards message={m} />
             <InviteCard message={m} />
             <ViewOnceCard message={m} />
+            <SecretCard message={m} />
             <CallCard message={m} />
             {!m.deleted && m.location && <LocationCard location={m.location} />}
             {!m.deleted && m.poll && <PollView message={m} />}

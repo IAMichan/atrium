@@ -66,6 +66,7 @@ func copyNetworks(ctx context.Context, tx *sql.Tx, networks []string, progress f
 		{table: "accounts", where: s.networks},
 		{table: "contacts", where: "id IN (SELECT contact_id FROM src.identities WHERE " + s.networks + ")", keep: true},
 		{table: "identities", where: s.networks, keep: true},
+		{table: "secret_people", where: s.networks, keep: true},
 		{table: "labels", where: "id IN (SELECT label_id FROM src.chat_labels WHERE " + ofChats + ")", keep: true},
 		{table: "chats", where: s.rooms},
 		{table: "mx_rooms", where: s.rooms},

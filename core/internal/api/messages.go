@@ -353,7 +353,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	out := model.Outgoing{Text: msg.Text, TxnID: in.ClientTxnID}
 	switch {
-	case msg.Deleted || msg.Poll != nil || msg.Kind == "system" || msg.Kind == "notice" || msg.Kind == model.KindViewOnce || msg.Kind == model.KindCall:
+	case msg.Deleted || msg.Poll != nil || msg.Kind == "system" || msg.Kind == "notice" || msg.Kind == model.KindViewOnce || msg.Kind == model.KindCall || msg.Kind == model.KindSecret:
 		return nil, badRequest("This message cannot be forwarded")
 	case msg.Location != nil:
 		if to.Capabilities.Location {

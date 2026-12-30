@@ -341,7 +341,9 @@ An account is made in the app, not here.
 These need the program itself, so a web page does not have them: the tray, opening at login, the proxy, a
 shortcut that works from every app, staying out of screenshots, sending to T3 Code and opening it, connecting the T3 Code of the
 computer you are at with one click, and locking together
-with the computer. A document opens in the page, not in a window of its own: it stays in the sandbox
+with the computer. A [secret](privacy.md#secrets) that you copy stays on the clipboard here until you copy
+something else: a page may not look at the clipboard later to take it off, and cannot ask a clipboard history
+to skip it. The app does both. A document opens in the page, not in a window of its own: it stays in the sandbox
 that keeps it away from your chats.
 
 Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
