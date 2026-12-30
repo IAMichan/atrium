@@ -128,3 +128,18 @@ func TestAnAgentChangesPermissionsAfterAYes(t *testing.T) {
 		t.Errorf("the person saw %+v", act)
 	}
 }
+
+func TestPrivacyOfAnAccount(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	const privacy = "/v1/accounts/a-demo-whatsapp/privacy"
+	var s model.PrivacySettings
+	if code := call(t, ts, "PATCH", privacy, map[string]any{"last_seen": "nobody", "timer": 604800}, &s); code != 200 || s.LastSeen != "nobody" || s.Timer == nil || !s.ReadReceipts {
+		t.Errorf("%d %+v", code, s)
+	}
+	for _, in := range []map[string]any{{"calls": "nobody"}, {"about": "contacts_except"}, {"timer": 5}} {
+		if code := call(t, ts, "PATCH", privacy, in, nil); code != 400 {
+			t.Errorf("%v returned %d", in, code)
+		}
+	}
+}

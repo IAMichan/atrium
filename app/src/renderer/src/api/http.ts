@@ -54,6 +54,7 @@ import type {
   OpenedSecret,
   Outgoing,
   Person,
+  PrivacySettings,
   Receipt,
   Reminder,
   Scheduled,
@@ -302,6 +303,10 @@ export function createHttpClient(
     /** Where a network has calls and no meetings, it is a link to a call, with `video` or without. */
     makeMeeting: (id: string, subject: string, video?: boolean) =>
       post<{ link: string }>(account(id, '/meetings'), { subject, video }),
+    /** What others see of an account. The network keeps it, also for the phone. */
+    privacy: (id: string) => get<PrivacySettings>(account(id, '/privacy')),
+    setPrivacy: (id: string, change: Partial<PrivacySettings>) =>
+      patch<PrivacySettings>(account(id, '/privacy'), change),
     joinGroup: (id: string, link: string) => post<void>(account(id, '/join'), { link }),
 
     stickerPacks: (id: string) => get<StickerPack[]>(account(id, '/sticker-packs')),

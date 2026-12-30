@@ -88,3 +88,36 @@ func (s *Sim) GroupsWith(ctx context.Context, who []model.Identity) ([]*model.Ch
 	}
 	return out, nil
 }
+
+func (s *Sim) Privacy(_ context.Context, accountID string) (*model.PrivacySettings, error) {
+	if network(accountID) != "whatsapp" {
+		return nil, errors.New("this network has no privacy settings that Atrium can change")
+	}
+	if found, ok := s.privacy.Load(accountID); ok {
+		p := found.(model.PrivacySettings)
+		return &p, nil
+	}
+	return &model.PrivacySettings{
+		LastSeen: model.SeenByContacts, Online: model.SeenByAll, Photo: model.SeenByAll, About: model.SeenByMost,
+		Groups: model.SeenByContacts, Calls: model.SeenByAll, ReadReceipts: true,
+	}, nil
+}
+
+func (s *Sim) SetPrivacy(ctx context.Context, accountID string, p model.PrivacyPatch) error {
+	now, err := s.Privacy(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	set(&now.LastSeen, p.LastSeen)
+	set(&now.Online, p.Online)
+	set(&now.Photo, p.Photo)
+	set(&now.About, p.About)
+	set(&now.Groups, p.Groups)
+	set(&now.Calls, p.Calls)
+	set(&now.ReadReceipts, p.ReadReceipts)
+	if p.Timer != nil {
+		now.Timer = p.Timer
+	}
+	s.privacy.Store(accountID, *now)
+	return nil
+}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
 	"maunium.net/go/mautrix/event"
 
@@ -92,5 +93,16 @@ func TestTagsInMessages(t *testing.T) {
 		if tag, ok := tagIn(c.msg); tag != c.tag || ok != c.ok {
 			t.Errorf("%v: %q %v", c.msg, tag, ok)
 		}
+	}
+}
+
+func TestPrivacyOfWhatsApp(t *testing.T) {
+	got := privacyFrom(types.PrivacySettings{
+		LastSeen: types.PrivacySettingNone, Online: types.PrivacySettingMatchLastSeen, Profile: types.PrivacySettingContactBlacklist,
+		Status: types.PrivacySettingContacts, GroupAdd: types.PrivacySettingAll, CallAdd: types.PrivacySettingKnown, ReadReceipts: types.PrivacySettingNone,
+	})
+	want := model.PrivacySettings{LastSeen: "nobody", Online: "last_seen", Photo: "contacts_except", About: "contacts", Groups: "all", Calls: "contacts"}
+	if got != want {
+		t.Errorf("got %+v", got)
 	}
 }
