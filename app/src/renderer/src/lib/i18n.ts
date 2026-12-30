@@ -89,6 +89,9 @@ export function td(text: string): string {
   if (!dictionary || !text) return text
   const exact = dictionary.get(text)
   if (exact !== undefined) return exact
+  // The core puts a sentence of its own before the side of a mailbox that it is about.
+  const side = /^(.+) \((incoming|outgoing) mail\)$/.exec(text)
+  if (side) return t(`{0} (${side[2]} mail)`, td(side[1]!))
   const words = (k: string): number => k.replace(/\{\d\}/g, '').length
   patterns ??= [...dictionary]
     .filter(([k]) => /\{\d\}/.test(k) && words(k) > 12)
