@@ -389,7 +389,7 @@ func (m *Manager) fetchWaiting(ctx context.Context, nb *netBridge, msgID string)
 		switch {
 		case err == nil: // here, or the next round fetches it
 		case errors.As(err, &refused):
-			next.State = refused.Reason
+			next.State, next.Why = refused.Reason, m.whyRefused(refused.Reason)
 		case errors.Is(err, bridgev2.ErrNotLoggedIn):
 			wait = laterPauses[len(laterPauses)-1] // stays queued until the account is back
 			continue

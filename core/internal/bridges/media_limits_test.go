@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/IAMichan/atrium/core/internal/media"
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 func testManager(t *testing.T) *Manager {
@@ -133,6 +135,26 @@ func TestAFileRefusedForLackOfDiskSpaceBecomesAStateWithARetry(t *testing.T) {
 	// A retry that is unknown (after a restart) says so.
 	if _, err = m.RetryMedia(context.Background(), "m1", "nothing"); !errors.Is(err, media.ErrGone) {
 		t.Errorf("unknown retry: %v", err)
+	}
+}
+
+// On a server the full disk is not the one of the person's computer, and the attachment says so.
+func TestAFileRefusedOnAServerSaysThatItIsTheServer(t *testing.T) {
+	m := testManager(t)
+	m.media.SetLimits(0, 1<<62)
+	for _, server := range []bool{false, true} {
+		m.media.SetServer(server)
+		_, _, _, err := m.ingest(5, writes(5, new(bool)))
+		var r *media.Refusal
+		if !errors.As(err, &r) || r.Server != server || strings.Contains(err.Error(), "server") != server {
+			t.Errorf("on a server %v: %v", server, err)
+		}
+		if why := m.whyRefused(media.ReasonLowDisk); (why == model.WhyServer) != server {
+			t.Errorf("on a server %v: why is %q", server, why)
+		}
+		if why := m.whyRefused(media.ReasonTooLarge); why != "" {
+			t.Errorf("a file that is too large: why is %q", why)
+		}
 	}
 }
 

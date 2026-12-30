@@ -141,7 +141,7 @@ func (m *Manager) historyStatus(ctx context.Context, h *historyImport) (model.Hi
 }
 
 func (m *Manager) countHistory(ctx context.Context, h *historyImport) (model.HistoryImport, error) {
-	st := model.HistoryImport{Network: h.conn.Network, Source: h.conn.historySource(), Channels: h.conn.HistoryChannels}
+	st := model.HistoryImport{Network: h.conn.Network, Source: h.conn.historySource(), Channels: h.conn.HistoryChannels, OnServer: m.media.OnServer()}
 	open, total, err := m.openChats(ctx, h)
 	if err != nil || total == 0 {
 		return st, err
