@@ -53,6 +53,8 @@ describe('the words of the keyboard', () => {
     'een verjaardagstaart',
     'doe maar rustig aan',
     'OV of NS',
+    'S',
+    'optie q',
   ])('leaves %s', (sentence) => {
     expect(typed(sentence)).toBe(sentence)
   })

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { later } from '@/lib/later'
-import { isOnKeys } from '@/lib/ownKeys'
+import { isOnKeys, ownKeysHeight } from '@/lib/ownKeys'
 import { isTouch } from '@/lib/screen'
-import { useStore } from '@/store'
+import { useStore, type AppState } from '@/store'
 
 /** Nobody may be left without a keyboard, so then the one of the phone comes back. */
 function Broken() {
@@ -27,6 +27,8 @@ type Field = HTMLTextAreaElement | HTMLInputElement
  */
 const AFTER_TAP_MS = 60
 const WARM_MS = 1500
+/** So far down is not a tap that slipped. */
+const PULL = 40
 /** The mode that a field had of itself. */
 const OWN_MODE = 'data-own-mode'
 /** Fields for a password, a code, a number or an address: the phone has more to offer there. */
@@ -41,6 +43,8 @@ function takes(target: EventTarget | null): Field | null {
     !target.readOnly &&
     !target.disabled &&
     !LEAVE.test(target.autocomplete) &&
+    // Behind an open chat the list is still there, but not to write in.
+    target.checkVisibility?.({ visibilityProperty: true }) !== false &&
     !target.closest('[data-phone-keyboard]')
   return fits ? target : null
 }
@@ -56,6 +60,15 @@ function giveBack(field: Element): void {
   if (mode) field.setAttribute('inputmode', mode)
   else field.removeAttribute('inputmode')
   field.removeAttribute(OWN_MODE)
+}
+
+/** What is open. With something else open you are no longer writing where you were. */
+const placeOf = (s: AppState): string =>
+  [s.view, s.activeKey, s.mail.openId, s.side?.type].map((part) => part ?? '').join(' ')
+
+/** Lets go of the field, also when it is no longer on the page. */
+const leave = (field: Field): void => {
+  if (document.activeElement === field) field.blur()
 }
 
 /** Shows Atrium's own keyboard for the field you write in, when that is what you chose. */
@@ -114,6 +127,58 @@ export function KeyboardHost() {
       setField(null)
     }
   }, [on])
+
+  // Safari does not tell that a field lost the focus when it goes with the chat around it, such as
+  // after a swipe back. Its size does tell: that is nothing from then on.
+  useEffect(() => {
+    if (!field) return
+    const observer = new ResizeObserver(() => {
+      if (takes(field)?.isConnected) return
+      leave(field)
+      setField((now) => (now === field ? null : now))
+    })
+    observer.observe(field)
+    return () => observer.disconnect()
+  }, [field])
+
+  // Something else opened while the field still had the focus.
+  useEffect(() => {
+    if (!field) return
+    let place = placeOf(useStore.getState())
+    return useStore.subscribe((s) => {
+      const now = placeOf(s)
+      if (now === place) return
+      place = now
+      leave(field)
+    })
+  }, [field])
+
+  // A finger that pulls the messages down onto the keys takes them away, as on an iPhone. So does
+  // one that pulls the keyboard itself down, by its top or bottom row: over the keys it types.
+  useEffect(() => {
+    if (!field) return
+    /** From here down it closes. */
+    let end = Infinity
+    const start = (event: TouchEvent): void => {
+      const at = event.target as Element
+      const [finger] = event.touches
+      end = Infinity
+      if (!finger || event.touches.length > 1 || field.contains(at)) return
+      if (!isOnKeys(at)) end = window.innerHeight - ownKeysHeight()
+      else if (at.closest('.keys-suggest, .keys-foot')) end = finger.clientY + PULL
+    }
+    const move = (event: TouchEvent): void => {
+      if ((event.touches[0]?.clientY ?? 0) < end) return
+      end = Infinity
+      leave(field)
+    }
+    document.addEventListener('touchstart', start, { passive: true })
+    document.addEventListener('touchmove', move, { passive: true })
+    return () => {
+      document.removeEventListener('touchstart', start)
+      document.removeEventListener('touchmove', move)
+    }
+  }, [field])
 
   if (!on || !field?.isConnected) return null
   return (

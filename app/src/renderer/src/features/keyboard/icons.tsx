@@ -48,16 +48,17 @@ export const MicIcon = () => (
   </svg>
 )
 export const SmileIcon = () => (
-  <svg width="29" height="29" viewBox="0 0 28 28" stroke="none" aria-hidden="true">
-    <circle cx="14" cy="14" r="13.5" fill="currentColor" />
-    <g fill="var(--keys-bg)">
-      <ellipse cx="9.7" cy="10.2" rx="1.5" ry="2.1" />
-      <ellipse cx="18.3" cy="10.2" rx="1.5" ry="2.1" />
-      <path d="M5.4 14.4c-.5 0-.8.4-.7.9.8 4.4 4.5 7.3 9.3 7.3s8.5-2.9 9.3-7.3c.1-.5-.2-.9-.7-.9-2.5.6-5.5.9-8.6.9s-6.1-.3-8.6-.9z" />
+  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+    <circle cx="14" cy="14" r="13.5" fill="currentColor" stroke="none" />
+    <g fill="var(--keys-bg)" stroke="none">
+      <ellipse cx="9.96" cy="10.93" rx="1.6" ry="1.87" />
+      <ellipse cx="18.04" cy="10.93" rx="1.6" ry="1.87" />
+      <path d="M5.9 14.8C5.3 14.7 5 15.1 5.05 15.7C5.5 20.2 9.2 23.4 14 23.4S22.5 20.2 22.95 15.7C23 15.1 22.7 14.7 22.1 14.8C19.6 15.7 16.9 16.1 14 16.1S8.4 15.7 5.9 14.8Z" />
     </g>
     <path
       fill="currentColor"
-      d="M6.6 16.3c4.7.9 10.1.9 14.8 0-.2.7-.5 1.3-.9 1.9-4.1.7-8.9.7-13 0-.4-.6-.7-1.2-.9-1.9z"
+      stroke="none"
+      d="M6.4 16.3C8.7 17 11.2 17.35 14 17.35S19.3 17 21.6 16.3C21.5 17 21.2 17.6 20.9 18.2C18.8 18.85 16.5 19.15 14 19.15S9.2 18.85 7.1 18.2C6.8 17.6 6.5 17 6.4 16.3Z"
     />
   </svg>
 )
