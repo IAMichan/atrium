@@ -56,6 +56,13 @@ describe('texts from the core', () => {
     )
   })
 
+  it('translates the whole reason why a mailbox does not work', async () => {
+    const { td } = await start({ uiLanguage: 'nl' })
+    expect(td('The mail server does not answer (outgoing mail)')).toBe(
+      'De mailserver geeft geen antwoord (uitgaande mail)',
+    )
+  })
+
   it('takes the translation that fits the whole text', async () => {
     const { td } = await start({ uiLanguage: 'nl' })
     expect(td('Something went wrong with Signal.')).toBe('Er ging iets mis met Signal.')

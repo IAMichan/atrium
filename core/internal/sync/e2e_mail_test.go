@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,6 +98,36 @@ func TestMailboxesAppearOnANewComputer(t *testing.T) {
 	}
 	a.quiet()
 	b.quiet()
+}
+
+// Many hosting companies block port 465, so an Atrium on a server has to send over 587.
+func TestSendingGoesOverTheOtherPortWhenOneIsBlocked(t *testing.T) {
+	for name, blocked := range map[string]string{"silent": "silent", "refused": ""} {
+		t.Run(name, func(t *testing.T) {
+			h := startMail(t, secret, host)
+			plain, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			go func() { _ = h.out.Serve(plain) }()
+			world.mu.Lock()
+			world.hosts[host+":465"], world.hosts[host+":587"] = blocked, plain.Addr().String()
+			world.mu.Unlock()
+			t.Cleanup(func() {
+				world.mu.Lock()
+				defer world.mu.Unlock()
+				delete(world.hosts, host+":587")
+			})
+			a := newComputer(t, "alpha")
+			a.add(imapBox(work, "Work", secret, host))
+			if m := a.box(work); m.SMTP.Port != 465 {
+				t.Errorf("the mailbox itself changed: %+v", m.SMTP)
+			}
+			if _, err = a.mail.Add(a.ctx, imapBox("you@example.com", "Wrong", other, host)); err == nil {
+				t.Error("a wrong password was taken")
+			}
+		})
+	}
 }
 
 func TestTheSenderOfAMailboxTravels(t *testing.T) {
