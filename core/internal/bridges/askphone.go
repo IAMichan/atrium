@@ -240,6 +240,9 @@ func fileIn(evt *events.Message) (msgconv.MediaMessage, *event.MessageEventConte
 	video := msg.GetVideoMessage()
 	if video == nil {
 		video = msg.GetPtvMessage()
+		if video != nil {
+			mc.Info.Extra = map[string]any{roundExtra: true}
+		}
 	}
 	switch {
 	case msg.GetImageMessage() != nil && !msg.GetImageMessage().GetViewOnce():

@@ -47,7 +47,7 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 	if err := c.m.store.FollowDeliveries(ctx, AccountID("whatsapp", login.ID), linked, time.Now().UnixMilli()); err != nil {
 		c.m.log.Warn().Err(err).Msg("Could not note since when deliveries are kept")
 	}
-	wa.Client.AddEventHandler(c.m.noteDocument)
+	wa.Client.AddEventHandler(c.m.noteFile)
 	c.m.hearWhatsAppCalls(login, wa)
 	wa.Client.AddEventHandler(func(evt any) {
 		r, ok := evt.(*events.Receipt)

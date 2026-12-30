@@ -15,17 +15,13 @@ import { autoText, jobKey, makeText, useVoiceText } from '@/lib/voiceText'
 import { useStore } from '@/store'
 import { Foldable } from './Foldable'
 import { clamp, formatDuration } from './format'
-import { createPending, type Line } from './pending'
+import { createPending } from './pending'
 import { LateSpinner } from './Placeholder'
+import { playAlone, stopped, waited } from './playing'
 import { useSpeech } from '@/lib/helper'
 
 const BARS = 44
 const SPEEDS = [1, 1.5, 2]
-
-/** Only one voice message plays at a time. */
-let playing: HTMLAudioElement | null = null
-/** Nor does one that was waited for cut off what was asked for after it. */
-const waited: Line = {}
 
 /** The voice message that comes right after this one: in the same message, or in the next. */
 function voiceAfter(el: HTMLAudioElement): HTMLAudioElement | null {
@@ -111,16 +107,10 @@ export function VoicePlayer({
   const bars = useMemo(() => barsOf(waveform), [waveform])
   const progress = length > 0 ? clamp(time / length, 0, 1) : 0
 
-  useEffect(
-    () => () => {
-      if (playing === audio.current) playing = null
-    },
-    [],
-  )
+  useEffect(() => () => stopped(audio.current), [])
 
   const start = (el: HTMLAudioElement, failure: () => void): void => {
-    if (playing && playing !== el) playing.pause()
-    playing = el
+    playAlone(el)
     el.playbackRate = SPEEDS[speed] ?? 1
     el.play().catch(failure)
   }
@@ -184,8 +174,7 @@ export function VoicePlayer({
           preload="metadata"
           data-voice={voice || undefined}
           onPlay={(e) => {
-            playing = e.currentTarget
-            waited.latest = undefined
+            playAlone(e.currentTarget)
             setOn(true)
           }}
           onRateChange={(e) => setSpeed(Math.max(0, SPEEDS.indexOf(e.currentTarget.playbackRate)))}

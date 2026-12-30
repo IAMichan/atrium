@@ -387,6 +387,8 @@ export interface Attachment {
   pages?: number
   /** A video that loops without sound. */
   gif?: boolean
+  /** A video message: recorded in the chat itself, and shown as a circle. */
+  round?: boolean
   /** Relative ("/v1/media/<id>"); resolve with the client's `mediaUrl`. */
   url: string
   /**
