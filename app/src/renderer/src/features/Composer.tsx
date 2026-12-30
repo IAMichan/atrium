@@ -1144,6 +1144,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
             onCancel={cancelRecording}
             onStop={() => void stopRecording()}
             onSend={sendRecording}
+            onMic={() => void startRecording(recorder.restart)}
           />
         ) : (
           <div className="composer-row" data-writing={hasContent || undefined}>
