@@ -206,6 +206,22 @@ func (m microsoft) refresh(ctx context.Context, g grant, scope string) (*tokenAn
 	})
 }
 
+// renewGrace is how long a renewal may still take when whoever asked for it stops.
+const renewGrace = 5 * time.Second
+
+// finishing is a context that goes on for a moment after ctx ends.
+func finishing(ctx context.Context, grace time.Duration) (context.Context, context.CancelFunc) {
+	out, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		select {
+		case <-time.After(grace):
+			cancel()
+		case <-out.Done():
+		}
+	})
+	return out, func() { stop(); cancel() }
+}
+
 // access gives a token for one scope of a mailbox, a new one when the last has run out.
 func (s *Service) access(ctx context.Context, m *Mailbox, scope string) (string, error) {
 	ctx = anywhere(ctx) // who may use this mailbox uses its sign-in, also when that is of another one
@@ -233,13 +249,20 @@ func (s *Service) access(ctx context.Context, m *Mailbox, scope string) (string,
 	if json.Unmarshal([]byte(raw), &g) != nil || g.Refresh == "" {
 		return "", ErrPassword
 	}
+	if err = ctx.Err(); err != nil {
+		return "", err
+	}
+	// Microsoft can replace the sign-in with this question. When Atrium stops halfway, the new one must
+	// still be stored, or the person has to sign in again.
+	ctx, done := finishing(ctx, renewGrace)
+	defer done()
 	a, err := s.microsoft.refresh(ctx, g, scope)
 	if err != nil {
 		return "", err
 	}
 	s.tokens.put(key, accessToken{a.Access, time.Now().Add(time.Duration(a.Expires) * time.Second)})
 	if a.Refresh != "" && a.Refresh != g.Refresh {
-		if err = s.keepGrant(ctx, owner.ID, grant{g.Client, a.Refresh}); err != nil {
+		if err = s.keepGrant(context.WithoutCancel(ctx), owner.ID, grant{g.Client, a.Refresh}); err != nil {
 			s.log.Warn().Err(err).Msg("The renewed sign-in could not be stored; the one before it still works for a while")
 		}
 	}
