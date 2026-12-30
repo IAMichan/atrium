@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { allowHaptics, haptic, hapticError, hapticOnRelease, hapticsBy } from './haptics'
+import {
+  allowHaptics,
+  haptic,
+  hapticError,
+  hapticOnRelease,
+  hapticsBy,
+  hapticSwitch,
+} from './haptics'
 
 const device = (navigator: object, coarse: boolean): void => {
   vi.stubGlobal('navigator', navigator)
@@ -40,5 +47,30 @@ describe('haptics', () => {
     expect(hapticsBy()).toBe(null)
     device({ userAgent: 'Windows', vibrate: vi.fn() }, false)
     expect(hapticsBy()).toBe(null)
+  })
+  it('keeps the click of its switch from the page, so an open panel stays open', () => {
+    const made: object[] = []
+    vi.stubGlobal('document', {
+      getElementById: () => null,
+      createElement: () => {
+        const el = { setAttribute: vi.fn(), addEventListener: vi.fn() }
+        made.push(el)
+        return el
+      },
+      body: { append: vi.fn() },
+    })
+    const listen = vi.fn()
+    vi.stubGlobal('window', { addEventListener: listen })
+    hapticSwitch()
+    // On the way down, before the listeners on the document.
+    const [type, onClick, capture] = listen.mock.calls[0]!
+    expect([type, capture]).toEqual(['click', true])
+    const stopped = (target: object): boolean => {
+      const stopPropagation = vi.fn()
+      onClick({ target, stopPropagation })
+      return stopPropagation.mock.calls.length > 0
+    }
+    expect(made.map(stopped)).toEqual([true, true])
+    expect(stopped({})).toBe(false)
   })
 })
