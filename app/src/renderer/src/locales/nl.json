@@ -3512,6 +3512,7 @@
   "{0} cannot open this mailbox. Check the address, and whether that account has full access to it": "{0} kan deze mailbox niet openen. Controleer het adres, en of dat account er volledige toegang toe heeft",
   "Your organisation does not let Atrium send files this large (more than about 2 MB). Share a link instead": "Je organisatie laat Atrium geen bestanden van deze grootte versturen (meer dan ongeveer 2 MB). Deel liever een link",
   "View photo": "Foto bekijken",
+  "View video": "Video bekijken",
   "View photo of {0}": "Foto van {0} bekijken",
   "Photo of {0}": "Foto van {0}",
   "Chat with {0}": "Chatten met {0}",

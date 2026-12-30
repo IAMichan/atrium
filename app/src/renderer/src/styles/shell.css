@@ -361,7 +361,7 @@
   font-size: var(--fs-base);
 }
 
-/* The photo that was sent or reacted to last. A press on it, or just beside it, opens it large. */
+/* The photo or video that was sent or reacted to last. A press on it, or just beside it, opens it large. */
 .row-photo {
   position: relative;
   flex-shrink: 0;
@@ -376,12 +376,24 @@
   content: '';
 }
 
-.row-photo img {
+.row-photo :is(img, video) {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 4px;
   object-fit: cover;
+}
+
+.row-photo svg {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  min-width: 11px;
+  height: auto;
+  margin: auto;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 80%));
+  color: #fff;
+  fill: currentcolor;
 }
 
 .row-preview.typing {

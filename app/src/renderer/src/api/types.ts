@@ -221,6 +221,8 @@ export interface MessagePreview {
   message_id?: string
   /** Its first photo, when that is here. */
   photo_url?: string
+  /** Its first video, when there is no photo. */
+  video_url?: string
 }
 
 /** The newest reaction in a chat, when that came after the last message. */
@@ -235,6 +237,8 @@ export interface ReactionPreview {
   message_id?: string
   /** Its first photo, when that is here. */
   photo_url?: string
+  /** Its first video, when there is no photo. */
+  video_url?: string
 }
 
 /** 'status' collects the updates of everyone on an account; it is not a conversation. */

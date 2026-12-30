@@ -427,6 +427,22 @@ func TestTheListShowsThePhotoOfTheLastMessage(t *testing.T) {
 	}
 }
 
+func TestTheListShowsAVideoWhenThereIsNoPhoto(t *testing.T) {
+	photo, video, waits := `{"id":"p","kind":"image"}`, `{"id":"v","kind":"video"}`, `{"id":"w","kind":"video","state":"queued"}`
+	for _, c := range []struct{ kind, files, photo, video string }{
+		{"media", "[" + video + "]", "", "/v1/media/v"},
+		{"media", "[" + video + "," + photo + "]", "/v1/media/p", ""},
+		{"media", "[" + waits + "," + video + "]", "", "/v1/media/v"},
+		{"media", "[" + waits + "]", "", ""},
+		{model.KindViewOnce, "[" + video + "]", "", ""},
+		{"text", "[]", "", ""},
+	} {
+		if p, v := listPicture(c.kind, c.files); p != c.photo || v != c.video {
+			t.Errorf("%s %s: photo %q, video %q", c.kind, c.files, p, v)
+		}
+	}
+}
+
 func TestTheListShowsThePhotoThatWasReactedTo(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")
