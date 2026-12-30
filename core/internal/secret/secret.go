@@ -329,7 +329,10 @@ func Code(a, b Public) string {
 }
 
 func digits(p Public) string {
-	h := sha256.Sum256(append([]byte("atrium-secret/"+version+"/code|"), p[:]...))
+	h, err := hkdf.Key(sha256.New, p[:], nil, "atrium-secret/"+version+"/code", 30)
+	if err != nil {
+		panic(err) // only for a length that cannot be
+	}
 	groups := make([]string, 6)
 	for i := range groups {
 		n := binary.BigEndian.Uint64(append(make([]byte, 3), h[i*5:i*5+5]...))
