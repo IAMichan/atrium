@@ -194,16 +194,22 @@ func TestChangingSeveralWebMailsAtOnce(t *testing.T) {
 	setAgent(t, ts, "full")
 	one, two, out := addWebBox(t, ts, "outlook", "one"), addWebBox(t, ts, "outlook", "two"), addWebBox(t, ts, "outlook", "out")
 	jobs := webPage(t, ts, hub, func(j mail.Job) map[string]any {
-		var done, left []string
+		var done, left, failed []string
 		for i, k := range j.Keys {
 			// Two at a time, and never the one that does not move.
-			if i < 2 && k.Key != "stuck" {
+			if i < 2 && k.Key != "stuck" && k.Key != "fails" {
 				done = append(done, k.Key)
 			} else {
 				left = append(left, k.Key)
 			}
+			if k.Key == "fails" {
+				failed = append(failed, k.Key)
+			}
 		}
 		data := map[string]any{"done": done, "left": left}
+		if len(failed) > 0 {
+			data["failed"], data["error"] = failed, "That did not work."
+		}
 		switch {
 		case len(j.Keys) == 0:
 			data = map[string]any{"done": true}
@@ -272,6 +278,15 @@ func TestChangingSeveralWebMailsAtOnce(t *testing.T) {
 	if n := len(jobs()); n != 2 {
 		t.Errorf("%d jobs, also after an error", n)
 	}
+	// One that does not work does not keep the page from the others.
+	hard := addWebBox(t, ts, "outlook", "hard")
+	jobs()
+	ids = fill(hard, "a", "fails", "b", "c", "d")
+	status, text = failing(t, ts, "/v1/mail/move", map[string]any{"ids": ids, "role": "trash"})
+	if status != http.StatusBadRequest || !strings.Contains(text, "4 of 5 are done") || !strings.Contains(text, "did not work") || left(hard) != "fails" {
+		t.Errorf("one that fails: %d %s, left %q", status, text, left(hard))
+	}
+	jobs()
 	var many []string
 	for i := range 26 {
 		many = append(many, mail.WebID(one, fmt.Sprint(i)))

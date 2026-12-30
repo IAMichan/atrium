@@ -193,6 +193,8 @@
       /** A page of its own, or an answer below the mail in the reading pane. */
       function compose(answer) {
         const q = new URLSearchParams(answer ?? location.search)
+        // What it saves is one draft, which goes when the mail is sent or thrown away.
+        const draft = `draft${Math.random()}`
         const pill = (email) => {
           const p = el(
             'div',
@@ -205,9 +207,15 @@
         const well = (kind, label) => {
           const e = el('div', { contenteditable: 'true', role: 'textbox', 'aria-label': label })
           e.dataset.kind = kind
+          // `people`: an address stays plain text for a moment (late) or for good (never), while the
+          // page does not listen to Enter yet. Going on to the text then takes it out again.
+          let typedAt = 0
+          e.oninput = () => (typedAt = Date.now())
           e.onkeydown = (event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
+            if (settings.people === 'never' || (settings.people && Date.now() - typedAt < 200))
+              return
             const typed = [...e.childNodes]
               .filter((n) => n.nodeType === 3)
               .map((n) => n.data)
@@ -251,6 +259,7 @@
           bcc: people('bcc'),
           subject: subject.value,
           body: body.innerText,
+          draft,
           lost: settings.sent === 'lost',
           pictures: [...body.querySelectorAll('img')].map((i) => [i.alt, i.getAttribute('width')]),
           links: [...body.querySelectorAll('a')].map((a) => [a.href, !!a.querySelector('img')]),
@@ -307,6 +316,7 @@
                     return document.body.append(dialog)
                   }
                   if (settings.sent === 'refuse') return
+                  clearTimeout(timer)
                   if (settings.sent === 'closes' && !answer) {
                     // Like the real one: the window closes at once, and the mail goes out after that.
                     const sent = mail()
@@ -329,7 +339,13 @@
                   const gone = () => {
                     shut()
                     form.remove()
+                    // `keeps`: it was still saving the draft, which then stays.
+                    if (settings.keeps)
+                      return setTimeout(() => act({ op: 'draft', mail: kept }), 300)
+                    clearTimeout(timer)
+                    act({ op: 'discard', mail: kept })
                   }
+                  const kept = mail()
                   const dialog = el(
                     'div',
                     { role: 'dialog' },
@@ -396,8 +412,24 @@
           timer = setTimeout(async () => {
             await act({ op: 'draft', mail: mail() })
             status.textContent = w.saved
+            // `forgets`: the page puts its own empty subject back each time.
+            if (settings.forgets) subject.value = ''
+            if (settings.blinks) blink()
           }, 400)
         }
+        // `blinks`: it draws the people again after it saved, and for a moment nobody is there.
+        const blink = () => {
+          const drawn = [...to.childNodes]
+          to.replaceChildren()
+          setTimeout(() => to.replaceChildren(...drawn), 1100)
+        }
+        if (settings.people)
+          body.addEventListener('focus', () =>
+            setTimeout(() => {
+              for (const n of [...to.childNodes]) if (n.nodeType === 3) n.remove()
+              changed()
+            }, 100),
+          )
         subject.oninput = body.oninput = changed
         // A mail from the button is empty from the start, unless the page is slow with that.
         if (answer && !answer.key && !settings.resets) return
@@ -668,6 +700,8 @@
         let redraws = settings.redraws ?? 0
         const redrawn = () => redraws > 0 && redraws-- > 0
         async function change(op, key, to) {
+          // Like the real one: a draft that is open saves itself again, so it does not go.
+          if (op === 'trash' && reading === key && state.drafts.some((m) => m.key === key)) return
           await act({ op, key, to })
           await load()
           // Only for the mail that was selected, another one goes with that one still open.

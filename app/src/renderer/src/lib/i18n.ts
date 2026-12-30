@@ -84,6 +84,15 @@ export function tx(key: string, ...args: ReactNode[]): ReactNode {
 
 let patterns: { test: RegExp; to: string }[] | null = null
 
+/** The parts of a mail that a text can be about: "To, the subject". */
+const PIECES = ['To', 'Cc', 'Bcc', 'the subject', 'the text']
+const inWords = (value: string): string => {
+  const pieces = value.split(', ')
+  return pieces.every((p) => PIECES.includes(p))
+    ? pieces.map((p) => dictionary?.get(p) ?? p).join(', ')
+    : value
+}
+
 /** For a text that comes from the core or a network at run time: the same text, or one with a name in it. */
 export function td(text: string): string {
   if (!dictionary || !text) return text
@@ -108,7 +117,7 @@ export function td(text: string): string {
     }))
   for (const p of patterns) {
     const m = p.test.exec(text)
-    if (m) return fill(p.to, m.slice(1))
+    if (m) return fill(p.to, m.slice(1).map(inWords))
   }
   return text
 }

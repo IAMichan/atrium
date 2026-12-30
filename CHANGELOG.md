@@ -489,6 +489,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Sending from an Outlook web mailbox works more often at the first try. Atrium waits until Outlook has taken the people in To, and gives something that changes for a moment the time to come back. A mail that does not go leaves no draft behind, and the error says what Outlook changed, such as the subject. Throwing away several drafts goes on when one of them does not work ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - Portrait videos in chats now appear upright at their full height, even when the network leaves out the dimensions. Single photos, GIFs and previews of photos and videos sent as files also show the whole picture.
 - On an iPhone the panel with GIFs and stickers no longer closes when you tap **Stickers**, and a GIF or sticker that you tap is sent. The panel took the small tick you feel for a tap beside it.
 - On an iPhone, an iPad and in Firefox, the notification of a mail that you read on another screen now also goes away while Atrium is closed, together with the next notification that comes in. That already worked for chats ([docs/web.md](docs/web.md#notifications)).

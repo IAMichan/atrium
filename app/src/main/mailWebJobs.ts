@@ -21,8 +21,11 @@ import { parseMailDate } from './util/mailWebDate'
 import {
   COMMANDS,
   SAVED_WORDS,
+  answerNotAsAsked,
   bodyHas,
   bodyHolds,
+  draftsFolder,
+  draftsOf,
   goesOnWith,
   INSIDE,
   goesTo,
@@ -36,6 +39,7 @@ import {
   inSentItems,
   isSentIn,
   moveStep,
+  namesOf,
   nodeWords,
   notAsAsked,
   pictureLine,
@@ -49,8 +53,10 @@ import {
   signatureIn,
   stepTo,
   tidy,
+  typedIn,
   type ComposeFacts,
   type Extent,
+  type MailPiece,
   type PageSign,
   type MailRow,
   type MoveRow,
@@ -107,6 +113,22 @@ const SIGN_MS = 2500
 const PICTURE_MS = 8000
 /** How long a page may take to show a file that was given to it, before it gets it another way. */
 const FILE_SHOWN_MS = 8000
+/** How long the page may take to make people of the addresses, and between two ways to ask for it. */
+const PEOPLE_MS = 3000
+const PEOPLE_AGAIN_MS = 400
+/** The last look before Send: how long the mail may be different, and when Atrium puts it back. */
+const LAST_LOOK_MS = 6000
+const PUT_BACK_MS = 1200
+/** How long it has to stay as asked, after it was different and after Atrium put something back. */
+const SAME_AGAIN_MS = 300
+const STAYS_MS = 1000
+/** Taking away the draft of a mail that did not go: in all, and how long nothing more may come. */
+const SWEEP_MS = 25_000
+const SWEPT_MS = 2000
+/** How long a draft may take to leave the list, before the list loads again to look for it. */
+const DRAFT_GONE_MS = 4000
+/** After so many mails in a row that did not work, the next one will not either. */
+const FAILS_IN_ROW = 3
 /** How long it may take to send that file to its server. */
 const FILE_SENT_MS = 150_000
 /** Less than a script can be, and whole bytes in base64. */
@@ -217,6 +239,8 @@ export interface JobPage {
   part?: Part
   /** Chooses the account of the mailbox when the sign-in only asks for that. */
   pick?: () => Promise<boolean>
+  /** How many drafts there were before Atrium began to write, and when that was. */
+  drafts?: { total: number; since: number }
   /** Somebody else needs the page now, so reading ends with what there is. */
   stopped?: () => boolean
 }
@@ -1419,6 +1443,11 @@ export class MailJob {
     const row = await this.locate(key, near)
     if (!row) throw this.notFound()
     if (this.isSo(row, change)) return { done: true }
+    if (change === 'trash') {
+      // A search also finds what is in the trash, and there Delete is for good.
+      if (!near?.text && (await this.isInTrash(key))) return { done: true }
+      if (await this.showsDrafts()) return this.trashDraft(key)
+    }
     const done = (): Promise<boolean> => this.did(key, change)
     // A flag has its button on the row. Opening the mail for it could mark it as read.
     const pressed =
@@ -1429,6 +1458,52 @@ export class MailJob {
       throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
     }
     return this.confirm(done)
+  }
+
+  private async isInTrash(key: string): Promise<boolean> {
+    const facts = await this.page.facts()
+    if (!facts?.searching) return false
+    const trash = foldersOf(this.box, facts).find(({ role }) => role === 'trash')
+    return !!trash && !!(await this.page.call<boolean>('rowSays', this.page.kind, key, trash.name))
+  }
+
+  private async showsDrafts(): Promise<boolean> {
+    const facts = await this.page.facts()
+    return !!facts && !facts.searching && !!draftsFolder(facts)?.selected
+  }
+
+  /**
+   * Throws a draft away without opening it: one that is open saves itself again, and then stays. When
+   * the list keeps showing it, a new list tells whether it is really still there.
+   */
+  private async trashDraft(key: string): Promise<{ done: true }> {
+    const gone = (): Promise<boolean> => this.did(key, 'trash')
+    const press = async (): Promise<boolean> =>
+      (await this.pressOnRow(key)) || (await this.pressCommand(key, 'trash', gone))
+    if ((await press()) && (await this.page.poll(gone, this.by(DRAFT_GONE_MS)))) {
+      return { done: true }
+    }
+    this.state.at = 'new'
+    if (!(await this.locate(key, { folder: 'drafts' }))) return { done: true }
+    if (!(await press())) {
+      throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
+    }
+    return this.confirm(gone, DRAFT_GONE_MS)
+  }
+
+  private rowHasTrash = true
+  /** Throws away with the button of the row or else its menu, so that nothing opens. */
+  private async pressOnRow(key: string): Promise<boolean> {
+    // The button can come a moment after the pointer is on the row. Rows are all the same in that.
+    const until = this.by(this.rowHasTrash ? 1000 : 0)
+    this.rowHasTrash = !!(await this.page.poll(() => this.pressOn(key, 'trash'), until))
+    if (this.rowHasTrash) return true
+    await this.page.call('menu', this.page.kind, key)
+    const inMenu = (): Promise<boolean | null> =>
+      this.page.call<boolean>('menuCommand', COMMANDS.trash)
+    if (await this.page.poll(inMenu, this.by(1500))) return true
+    await this.page.call('escape')
+    return false
   }
 
   private moveAll(keys: Several, to: Target): Promise<MailWebChanged> {
@@ -1559,7 +1634,7 @@ export class MailJob {
     }, this.by(FIND_MS))
     if (step === 'here') return step
     if (step === 'missing') {
-      throw new Error(`There is no folder “${folder}” in ${this.box.name}. Nothing was moved.`)
+      throw new Final(`There is no folder “${folder}” in ${this.box.name}. Nothing was moved.`)
     }
     // Before the choice nothing may be chosen: then it is sure what the button is about.
     if (!step || step.now.ready) throw unsure
@@ -1585,29 +1660,41 @@ export class MailJob {
     return left.find(({ key }) => shown.has(key))
   }
 
+  /** Goes on after a mail that does not work, unless the next one would not work either. */
   private async several(
     keys: Several,
     next: (left: Several) => Promise<Several[number] | undefined>,
     change: (one: Several[number]) => Promise<unknown>,
   ): Promise<MailWebChanged> {
     const done: string[] = []
+    const failed: string[] = []
     const left = (): Several => keys.filter(({ key }) => !done.includes(key))
+    const todo = (): Several => left().filter(({ key }) => !failed.includes(key))
     let error: string | undefined
-    while (left().length > 0 && this.until - Date.now() > CHANGE_NEEDS_MS) {
-      const one = await next(left())
+    let inRow = 0
+    while (todo().length > 0 && this.until - Date.now() > CHANGE_NEEDS_MS) {
+      const one = await next(todo())
       if (!one || this.state.stopped?.()) break
       try {
         if (!(await change(one))) break
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e)
-        break
+        error ??= e instanceof Error ? e.message : String(e)
+        inRow += 1
+        if (e instanceof Final || !this.page.alive || inRow >= FAILS_IN_ROW) {
+          return { done, left: left().map(({ key }) => key), error }
+        }
+        failed.push(one.key)
+        // What is open or half pressed there may not get in the way of the next one.
+        if (this.state.helper) this.state.at = 'new'
+        continue
       }
+      inRow = 0
       done.push(one.key)
     }
-    return { done, left: left().map(({ key }) => key), ...(error && { error }) }
+    return { done, left: left().map(({ key }) => key), ...(error && { error, failed }) }
   }
 
-  /** Changes mails one after another, until one of them fails or the time is up. */
+  /** Changes mails one after another, until the time is up. */
   private changeAll(keys: Several, change: Change): Promise<MailWebChanged> {
     return this.several(
       keys,
@@ -1675,8 +1762,8 @@ export class MailJob {
     )
   }
 
-  private async confirm(done: () => Promise<boolean>): Promise<{ done: true }> {
-    if (await this.page.poll(done, this.by(EFFECT_MS))) return { done: true }
+  private async confirm(done: () => Promise<boolean>, ms = EFFECT_MS): Promise<{ done: true }> {
+    if (await this.page.poll(done, this.by(ms))) return { done: true }
     throw new Error(
       `The page of ${this.box.name} did not show that it worked. Look there before you try again.`,
     )
@@ -1899,24 +1986,137 @@ export class MailJob {
     let before = quick
     if (!before) {
       before = datesOf(await this.openFolder('sent'))
+      await this.countDrafts()
       await this.openCompose(plain)
     }
-    return this.orDiscard(async () => {
-      await this.fill(plain, false, !!quick)
-      const kept = !!more.own_sign && (await this.ownSign(more, false))
-      const text = await this.putText(mail.text, more)
-      await this.attachAll(mail.files ?? [])
-      const signature = await this.finish(text, more, false, kept)
-      await this.sameFiles((mail.files ?? []).map(({ name }) => name))
-      // The page can put its own back after a moment, such as an empty subject.
-      const last = await this.page.call<ComposeFacts>('compose')
-      const whole = !!last && (!more.body || bodyHolds(last.body, text))
-      if (!whole || notAsAsked(last, plain).length > 0) {
-        throw new Error(`The mail in ${this.box.name} changed meanwhile. Nothing was sent.`)
+    const words = more.body ? nodeWords(more.body) : mail.text
+    return this.orDiscard(
+      async () => {
+        await this.fill(plain, false, !!quick)
+        const kept = !!more.own_sign && (await this.ownSign(more, false))
+        const text = await this.putText(mail.text, more)
+        await this.attachAll(mail.files ?? [])
+        const signature = await this.finish(text, more, false, kept)
+        await this.sameFiles((mail.files ?? []).map(({ name }) => name))
+        const wrong = await this.lastLook((page) => {
+          const now = this.wrongIn(page, plain, !!quick)
+          return more.body && !now.includes('body') && !bodyHolds(page.body, text)
+            ? [...now, 'body']
+            : now
+        }, plain)
+        if (wrong.length > 0) {
+          throw new Error(
+            `The mail in ${this.box.name} changed meanwhile (${namesOf(wrong)}). Nothing was sent.`,
+          )
+        }
+        await this.press({ subject: mail.subject, text: mail.text, before }, !!quick)
+        return { done: true, signature }
+      },
+      { subject: mail.subject, text: words },
+    )
+  }
+
+  /**
+   * What is not as asked. `sure`: an address that is still plain text counts too, because there is
+   * another way to write the mail, where the page fills in the people by itself.
+   */
+  private wrongIn(page: ComposeFacts, mail: Mail, sure: boolean): MailPiece[] {
+    const wrong = notAsAsked(page, mail)
+    return sure ? [...new Set([...typedIn(page, mail), ...wrong])] : wrong
+  }
+
+  /**
+   * The last look before Send, and what is still wrong at the end of it. The page can put its own back
+   * after a moment, such as an empty subject, and draws the people again when it saves. So something
+   * that is different gets a moment to come back, and then `mail` is put there once more.
+   */
+  private async lastLook(
+    wrongIn: (page: ComposeFacts) => MailPiece[],
+    mail?: Mail,
+  ): Promise<MailPiece[]> {
+    // The last that was wrong: at the end it can just be right for a moment.
+    let wrong: MailPiece[] = []
+    let answered = false
+    let calm = 0
+    let wrongSince = 0
+    let sameSince = 0
+    const same = await this.page.poll(
+      async () => {
+        const page = await this.page.call<ComposeFacts>('compose')
+        if (!page) return null
+        answered = true
+        const now = wrongIn(page)
+        if (now.length === 0) {
+          sameSince ||= Date.now()
+          if (mail && typedIn(page, mail).length > 0) calm = STAYS_MS
+          return Date.now() - sameSince >= calm
+        }
+        wrong = now
+        sameSince = 0
+        wrongSince ||= Date.now()
+        calm = Math.max(calm, SAME_AGAIN_MS)
+        if (mail && calm < STAYS_MS && Date.now() - wrongSince > PUT_BACK_MS) {
+          calm = STAYS_MS
+          await this.address(mail, wrong)
+          await this.takePeople(mail)
+          if (wrong.includes('subject')) await this.page.call('setSubject', mail.subject)
+        }
+        return null
+      },
+      this.by(LAST_LOOK_MS),
+      WRITE_STEP_MS,
+    )
+    if (same) return []
+    if (answered && wrong.length > 0) return wrong
+    throw new Error(`The page of ${this.box.name} did not answer any more. Nothing was sent.`)
+  }
+
+  /** Remembers how many drafts there are. The list of folders says so, so nothing has to open for it. */
+  private async countDrafts(): Promise<void> {
+    if (this.state.drafts || this.page.kind !== 'outlook') return
+    const facts = await this.page.facts()
+    const total = facts ? draftsFolder(facts)?.total : undefined
+    if (total !== undefined) this.state.drafts = { total, since: Date.now() }
+  }
+
+  /**
+   * Takes away what the page saved of a mail that did not go. Closing the mail is not enough for that:
+   * the page may still be saving it. Only when there are more drafts than before, and only this mail.
+   */
+  private async sweep(mail: { subject: string; text: string }): Promise<void> {
+    const { drafts } = this.state
+    if (!drafts) return
+    const until = this.by(SWEEP_MS)
+    this.go(folderUrl(this.box, 'drafts', this.page.url), 'browsing')
+    await this.leave()
+    await this.ready()
+    const pressed = new Map<string, number>()
+    // The number can still be that of before one went, so it never takes more than there came.
+    let most = 0
+    let calm = 0
+    await this.page.poll(async () => {
+      const facts = await this.page.facts()
+      const folder = facts && !facts.searching ? draftsFolder(facts) : null
+      const rows = await this.rows()
+      if (!facts || !folder?.selected || !rows) return null
+      this.lang = facts.lang
+      const more = (folder.total ?? 0) - drafts.total
+      most = Math.max(most, more)
+      const own =
+        more > 0
+          ? draftsOf(rows, { ...mail, since: drafts.since }).find(
+              ({ key }) => pressed.has(key) || pressed.size < most,
+            )
+          : undefined
+      if (!own) {
+        calm ||= Date.now()
+        return Date.now() - calm > SWEPT_MS
       }
-      await this.press({ subject: mail.subject, text: mail.text, before }, !!quick)
-      return { done: true, signature }
-    })
+      calm = 0
+      if (Date.now() - (pressed.get(own.key) ?? 0) < DRAFT_GONE_MS) return null
+      if (await this.pressOnRow(own.key)) pressed.set(own.key, Date.now())
+      return null
+    }, until)
   }
 
   /**
@@ -1933,6 +2133,7 @@ export class MailJob {
     const rows = await this.showSent().catch(() => null)
     // A mail that is open there already is not the one to write in.
     if (!rows || (await look())?.open !== false) return null
+    await this.countDrafts()
     this.state.at = 'elsewhere'
     const pressed = await this.page.poll(
       () => this.page.call<boolean>('button', COMMANDS.newMail),
@@ -1989,13 +2190,23 @@ export class MailJob {
     return false
   }
 
-  /** Does the rest of a mail. When that fails before Send, its half written draft goes too. */
-  private async orDiscard<T>(task: () => Promise<T>): Promise<T> {
+  /**
+   * Does the rest of a mail. When that fails before Send, its half written draft goes too. `mail`: a
+   * new one, by which its draft can be known.
+   */
+  private async orDiscard<T>(
+    task: () => Promise<T>,
+    mail?: { subject: string; text: string },
+  ): Promise<T> {
     try {
       return await task()
     } catch (error) {
       const keep = error instanceof Final && error.keep
-      if (!this.state.pressedSend && !keep) await this.discard()
+      if (!this.state.pressedSend && !keep) {
+        await this.discard()
+        // What went wrong with the mail is what counts, also when this does not work.
+        if (mail) await this.sweep(mail).catch(() => undefined)
+      }
       throw error
     }
   }
@@ -2003,7 +2214,8 @@ export class MailJob {
   /** Throws away the mail that Atrium was writing, or the next try would find it in the way. */
   private async discard(): Promise<void> {
     const texts = (await this.questions()).map(({ text }) => text)
-    if (!(await this.page.call<boolean>('button', COMMANDS.discard))) return
+    const press = (): Promise<boolean | null> => this.page.call<boolean>('button', COMMANDS.discard)
+    if (!(await this.page.poll(press, Math.max(this.by(1000), Date.now() + 200)))) return
     await this.page.poll(
       async () => {
         const asked = (await this.questions()).find(({ text }) => !texts.includes(text))
@@ -2279,12 +2491,14 @@ export class MailJob {
     const signed = await this.finish(text, more, true, kept)
     const to = [...new Set([...filled.to.emails, ...filled.cc.emails])]
     if (action === 'send') {
-      const last = await look()
-      const shared = sharedAddress(this.box)
-      if (!last || !goesTo(last, mail) || !holds(last.body)) {
-        throw new Error(`The answer in ${this.box.name} changed meanwhile. Nothing was sent.`)
+      const wrong = await this.lastLook((page) => answerNotAsAsked(page, mail, holds))
+      if (wrong.length > 0) {
+        throw new Error(
+          `The answer in ${this.box.name} changed meanwhile (${namesOf(wrong)}). Nothing was sent.`,
+        )
       }
-      if (shared && !last.emails.includes(shared)) {
+      if (!(await this.showsShared())) {
+        const shared = sharedAddress(this.box)
         throw new Error(
           `The page does not show that this mail goes out from ${shared}. Nothing was sent. Write it in Atrium yourself.`,
         )
@@ -2341,6 +2555,42 @@ export class MailJob {
   }
 
   /**
+   * Waits until the page made people of the addresses. One that stays plain text looks right, but the
+   * page can drop it as soon as something else is written.
+   */
+  private async takePeople(mail: Mail): Promise<boolean> {
+    const ways = ['enter', 'next', 'leave']
+    let turn = 0
+    let asked = Date.now()
+    return !!(await this.page.poll(
+      async () => {
+        const page = await this.page.call<ComposeFacts>('compose')
+        if (!page) return null
+        const typed = typedIn(page, mail)
+        if (typed.length === 0) return true
+        if (Date.now() - asked < PEOPLE_AGAIN_MS) return null
+        for (const kind of typed) await this.page.call('takePeople', kind, ways[turn % 3]!)
+        turn += 1
+        asked = Date.now()
+        return null
+      },
+      this.by(PEOPLE_MS),
+      WRITE_STEP_MS,
+    ))
+  }
+
+  /** Whether the page says that the mail goes out from the shared mailbox, when this is one. */
+  private async showsShared(): Promise<boolean> {
+    const shared = sharedAddress(this.box)
+    if (!shared) return true
+    return !!(await this.page.poll(
+      async () => !!(await this.page.call<ComposeFacts>('compose'))?.emails.includes(shared),
+      this.by(2000),
+      WRITE_STEP_MS,
+    ))
+  }
+
+  /**
    * Makes the page hold exactly this mail, or gives up before anything is sent. `empty`: it opened
    * without anything in it, so nothing comes by itself.
    */
@@ -2361,24 +2611,26 @@ export class MailJob {
     let wrong = notAsAsked(opened, mail)
     const good = async (): Promise<boolean> => {
       const page = await look()
-      if (page) wrong = notAsAsked(page, mail)
+      if (page) wrong = this.wrongIn(page, mail, empty)
       return !!page && wrong.length === 0
     }
     if (!empty) await this.page.poll(good, this.by(2500), WRITE_STEP_MS)
 
     await this.address(mail, wrong)
+    const taken = await this.takePeople(mail)
     // A page keeps a draft only after a change.
     if (touch || wrong.includes('subject')) await this.page.call('setSubject', mail.subject)
     if (wrong.includes('body')) await this.page.call('setBody', mail.text)
 
-    if (!(await this.page.poll(good, this.by(5000), WRITE_STEP_MS))) {
-      const what = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'the subject', body: 'the text' }
+    // Without the people it goes the other way, and what is written tells which draft it was.
+    const ms = taken || !empty ? 5000 : 1000
+    if (!(await this.page.poll(good, this.by(ms), WRITE_STEP_MS))) {
       throw new Error(
-        `The page of ${this.box.name} did not take ${wrong.map((w) => what[w]).join(', ')} as asked. Nothing was sent.`,
+        `The page of ${this.box.name} did not take ${namesOf(wrong)} as asked. Nothing was sent.`,
       )
     }
-    const shared = sharedAddress(this.box)
-    if (shared && !(await look())?.emails.includes(shared)) {
+    if (!(await this.showsShared())) {
+      const shared = sharedAddress(this.box)
       throw new Final(
         `The page does not show that this mail goes out from ${shared}. Nothing was sent. Write it in Atrium yourself.`,
       )
