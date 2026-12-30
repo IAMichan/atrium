@@ -189,14 +189,18 @@ const MENU_MS = 5000
 const BAR_MS = 3000
 /** A folder that is not in the window to move after this long is not there. */
 const NO_FOLDER_MS = 2500
-/** With less time than this left, a mail that stayed where it was is not moved a second time. */
-const MOVE_AGAIN_MS = 15_000
+/** With less time than this left, a mail that stayed where it was does not go a second time. */
+const AWAY_AGAIN_MS = 15_000
 /** Gmail has these on its buttons in every language. */
 const GMAIL_ACT = { archive: '7', trash: '10', seen: '1', unread: '2' } as const
 
 type Change = keyof typeof GMAIL_ACT | 'star' | 'unstar'
 /** The two folders that a mail can move to without a name for them. */
 type MovePlace = 'inbox' | 'junk'
+/** What takes a mail out of its folder. Each has the name of the folder where it goes. */
+export type Away = 'archive' | 'trash'
+export const isAway = (change: string | undefined): change is Away =>
+  change === 'archive' || change === 'trash'
 type Several = NonNullable<MailWebJob['keys']>
 export type Part = NonNullable<MailWebNear['tab']>
 type Mail = NonNullable<MailWebJob['mail']>
@@ -231,6 +235,9 @@ export class Final extends Error {
     super(message)
   }
 }
+
+/** A button was pressed, and the page did not show what came of it. */
+export class Doubt extends Error {}
 
 /** What Atrium did last in the page, so the next job knows where it is. */
 export interface JobPage {
@@ -1450,7 +1457,8 @@ export class MailJob {
   private async change(
     key: string,
     change: Change,
-    near?: MailWebJob['near'],
+    near?: MailWebNear,
+    again = true,
   ): Promise<{ done: true }> {
     if (this.page.kind === 'gmail') return this.changeInGmail(key, change, near)
     // A draft that is open does not go away: it opens or saves itself again. So close it first.
@@ -1463,6 +1471,7 @@ export class MailJob {
       if (!near?.text && (await this.isInTrash(key))) return { done: true }
       if (await this.showsDrafts()) return this.trashDraft(key)
     }
+    const from = isAway(change) ? await this.placeNow() : null
     const done = (): Promise<boolean> => this.did(key, change)
     // A flag has its button on the row. Opening the mail for it could mark it as read.
     const pressed =
@@ -1472,7 +1481,27 @@ export class MailJob {
     if (!pressed) {
       throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
     }
-    return this.confirm(done)
+    if (!isAway(change)) return this.confirm(done)
+    if (await this.page.poll(done, this.by(EFFECT_MS))) return { done: true }
+    return this.settle(key, change, from, again)
+  }
+
+  /**
+   * Looks whether a mail went to the archive or the trash after the button for it was pressed, and
+   * presses it once more when the mail is still in its folder.
+   */
+  async settle(
+    key: string,
+    change: Away,
+    from: MailWebNear | null,
+    again = true,
+  ): Promise<{ done: true }> {
+    const went = from && (await this.wentTo(key, { folder: change }, from).catch(() => null))
+    if (went) return { done: true }
+    if (went === false && again && this.until - Date.now() > AWAY_AGAIN_MS) {
+      return this.change(key, change, from ?? undefined, false)
+    }
+    throw this.unsure()
   }
 
   private async isInTrash(key: string): Promise<boolean> {
@@ -1571,7 +1600,9 @@ export class MailJob {
       await this.page.call('moveButton', COMMANDS.cancel)
       throw noButton
     }
+    let agreed = false
     const gone = async (): Promise<boolean> => {
+      agreed ||= !!(await this.page.call<boolean>('confirmMove', name))
       const rows = await this.rows()
       if (rows && !rows.some((row) => row.key === key)) return true
       return isNew && !!(await says())
@@ -1581,7 +1612,7 @@ export class MailJob {
     const there = 'key' in to || to.place !== 'inbox' ? { path: folder } : {}
     const went = from || isNew ? await this.wentTo(key, there, from).catch(() => null) : null
     if (went) return { done: true }
-    if (went === false && from && again && this.until - Date.now() > MOVE_AGAIN_MS) {
+    if (went === false && from && again && this.until - Date.now() > AWAY_AGAIN_MS) {
       return this.move(key, to, from, false)
     }
     throw this.unsure()
@@ -1824,7 +1855,7 @@ export class MailJob {
   }
 
   private unsure(): Error {
-    return new Error(
+    return new Doubt(
       `The page of ${this.box.name} did not show that it worked. Look there before you try again.`,
     )
   }
@@ -1832,7 +1863,7 @@ export class MailJob {
   /** What the page shows now is old once the mail is gone, so nobody reads it as the next one. */
   private async pressOn(key: string, change: Change): Promise<boolean | null> {
     const { kind } = this.page
-    if (change === 'archive' || change === 'trash') await this.page.call('remember', kind)
+    if (isAway(change)) await this.page.call('remember', kind)
     return this.page.call<boolean>('command', kind, key, COMMANDS[change])
   }
 
