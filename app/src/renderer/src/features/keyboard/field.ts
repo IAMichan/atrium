@@ -28,6 +28,8 @@ export class PageField implements TextField {
     this.lines = el instanceof HTMLTextAreaElement
     this.plain =
       PLAIN_TYPES.has(el.type) ||
+      // A search with its own list below it.
+      el.getAttribute('role') === 'combobox' ||
       ['off', 'none'].includes(el.getAttribute('autocapitalize') ?? '') ||
       el.getAttribute('autocorrect') === 'off' ||
       // In a message that is only about the red lines.

@@ -460,6 +460,8 @@ mainly use with your fingers, and it goes along to your other devices.
 - It does not have what Apple keeps for its own keyboard: what your iPhone learned from you, other languages, Genmoji and
   stickers, and Writing Tools. An iPhone with iOS 26.5 or newer ticks for a tap on a key, but
   not for a swipe, for holding a key, or for the second of two thumbs.
+- It goes away when you leave the chat or open something else. Or pull it down yourself: slide down from the messages
+  onto the keys, or from the row with suggestions or the emoji button.
 - With a real keyboard connected it goes away as soon as you type on that.
 
 The desktop app has the same keyboard for a computer that you use with your fingers. With a mouse or trackpad the

@@ -371,7 +371,8 @@ export class Words {
     const word = this.byKey.get(key)
     // Right already, except perhaps for its capital: amsterdam.
     const named = word && word.text !== word.key && typed === key ? word.text : null
-    if (this.isOwn(key)) return named
+    // One letter says too little to know better: S is not 's yet.
+    if (this.isOwn(key) || key.length === 1) return named
     const read = this.readTaps(typed, taps)
     const cost = this.costAfter(this.before)
     const known = this.isKnown(typed)
