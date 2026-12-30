@@ -42,6 +42,8 @@ import { keepLearned, loadWords, words } from './wordStore'
 import { Writer, type Suggestion } from './writer'
 
 const HOLD_MS = 420
+/** Safari gives the click of a tap within this time, or not at all. */
+const CLICK_MS = 70
 /** How much of a swipe stays in sight behind the finger. */
 const TRAIL = 40
 
@@ -93,6 +95,7 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
         writer,
         options: useKeyboardOptions.getState,
         onReturn: () => finish.current(),
+        ticksOnLift: () => hapticsAllowed() && hapticsBy() === 'switch',
         onPress: () => {
           if (useKeyboardOptions.getState().sound) playKey()
           // An iPhone ticks by the label over the keys, below.
@@ -343,9 +346,28 @@ function Keys(props: {
     return () => el.removeEventListener('touchstart', hold)
   }, [ticks])
 
+  /** The finger that was lifted, whose key still has to be typed. */
+  const lifted = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const typeLifted = (): void => {
+    if (!lifted.current) return
+    const { id, timer } = lifted.current
+    lifted.current = null
+    clearTimeout(timer)
+    touches.up(id)
+  }
+  // Text that changes between lifting the finger and the click makes iOS drop that click, and with
+  // it the tick. So on an iPhone the click types.
+  const up = (event: ReactPointerEvent<HTMLElement>): void => {
+    const id = event.pointerId
+    typeLifted()
+    if (!ticks || !touches.isTap(id)) return touches.up(id)
+    lifted.current = { id, timer: setTimeout(typeLifted, CLICK_MS) }
+  }
+
   const down = (event: ReactPointerEvent<HTMLElement>): void => {
     if (event.button) return
     event.preventDefault()
+    typeLifted()
     const el = event.currentTarget
     if (el.hasPointerCapture(event.pointerId) === false) el.setPointerCapture(event.pointerId)
     const box = el.getBoundingClientRect()
@@ -382,8 +404,9 @@ function Keys(props: {
         htmlFor={ticks ? hapticSwitch() : undefined}
         onPointerDown={down}
         onPointerMove={move}
-        onPointerUp={(e) => touches.up(e.pointerId)}
+        onPointerUp={up}
         onPointerCancel={(e) => touches.cancel(e.pointerId)}
+        onClick={typeLifted}
       />
       {touches.bubbles.map((b) => (
         <KeyBubble key={b.finger} bubble={b} capital={layer === 'letters' && shift > 0} />

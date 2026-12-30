@@ -53,8 +53,11 @@ const type = (text: string): void => {
 }
 const first = (): string | undefined => writer.suggestions()[0]?.text
 
+let ticksOnLift = false
+
 beforeEach(() => {
   vi.useFakeTimers()
+  ticksOnLift = false
   onReturn.mockClear()
   options = { ...standard }
   words.useLearned({ words: {}, pairs: {} })
@@ -74,6 +77,7 @@ beforeEach(() => {
     writer,
     options: () => options,
     onReturn,
+    ticksOnLift: () => ticksOnLift,
     onPress: () => undefined,
     changed: () => undefined,
     onSwipe: () => undefined,
@@ -242,6 +246,27 @@ describe('fingers on the own keyboard', () => {
     touches.up(1)
     expect(field.start).toBe(3)
     expect(field.text).toBe('Hallo')
+  })
+
+  it('erases once for a tap on an iPhone, when the finger goes up, so that it can tick', () => {
+    ticksOnLift = true
+    type('abc')
+    touches.down(1, ...middle('delete'), size)
+    expect(field.text).toBe('Abc')
+    expect(touches.isTap(1)).toBe(true)
+    touches.up(1)
+    expect(field.text).toBe('Ab')
+    // Held just long enough to begin with more, but let go before that.
+    touches.down(1, ...middle('delete'), size)
+    vi.advanceTimersByTime(450)
+    touches.up(1)
+    expect(field.text).toBe('A')
+  })
+
+  it('waits for the tick with one finger only', () => {
+    touches.down(1, ...middle('a'), size)
+    touches.down(2, ...middle('b'), size)
+    expect(touches.isTap(2)).toBe(false)
   })
 
   it('goes on erasing while delete is held', () => {

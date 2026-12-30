@@ -45,6 +45,8 @@ interface Finger {
   bubble: Bubble | null
   timer?: ReturnType<typeof setTimeout>
   repeat?: ReturnType<typeof setInterval>
+  /** Delete took something away already, so lifting the finger does not. */
+  erased?: boolean
   /** What it did counts already; lifting it does nothing more. */
   done: boolean
 }
@@ -53,6 +55,8 @@ interface Tools {
   writer: Writer
   options: () => KeyboardOptions
   onReturn: () => void
+  /** Text that changes while the finger is down would take the tick away: an iPhone. */
+  ticksOnLift: () => boolean
   /** A key goes down: for its sound. */
   onPress: () => void
   /** What is pressed or shown above the keys has changed. */
@@ -79,6 +83,11 @@ export class Touches {
   }
   get movesCursor(): boolean {
     return this.live.some((f) => f.mode === 'cursor')
+  }
+  /** Is this one finger on a key, that types when it goes up? */
+  isTap(id: number): boolean {
+    const finger = this.fingers.get(id)
+    return this.fingers.size === 1 && !!finger && !finger.done && finger.mode === 'tap'
   }
   private get live(): Finger[] {
     return [...this.fingers.values()].filter((f) => !f.done)
@@ -246,6 +255,7 @@ export class Touches {
       if (mode === 'slide') writer.setLayer('letters')
     } else if (key.action === 'space') writer.type(' ', null)
     else if (key.action === 'return') onReturn()
+    else if (key.action === 'delete' && mode === 'tap' && !finger.erased) writer.erase()
   }
 
   private tapShift(): void {
@@ -261,10 +271,15 @@ export class Touches {
   }
 
   private holdDelete(finger: Finger): void {
-    const { writer } = this.tools
-    writer.erase()
+    const { writer, ticksOnLift } = this.tools
+    const first = (): void => {
+      if (!finger.erased) writer.erase()
+      finger.erased = true
+    }
+    if (!ticksOnLift()) first()
     let times = 0
     finger.timer = setTimeout(() => {
+      first()
       finger.repeat = setInterval(() => {
         times += 1
         if (times < LETTERS_FIRST) writer.erase()
