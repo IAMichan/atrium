@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- A browser that leaves out an account, or gets nothing of it, can no longer open a photo or file of its chats with an address from before. A file that is also in a chat that does show still opens ([docs/web.md](docs/web.md)).
 - You can turn on two-step verification for your Atrium account: signing in with your password or recovery key then also asks for a code of an authenticator app. You get backup codes for when you do not have your phone. Turn it on in Settings, Account and sync, in the app on your computer. The sync server has to be updated for it ([docs/sync.md](docs/sync.md#how-it-is-protected)).
 - The Cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
 - Turning on the Cloud from a browser now asks you to sign in again when you signed in there more than 15 minutes ago. Whoever gets hold of an open browser can then no longer get at what your account syncs that way. The app on your computer still turns it on at any time.
