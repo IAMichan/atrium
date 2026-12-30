@@ -532,7 +532,7 @@
 }
 
 .load-ring {
-  fill: #058479;
+  fill: var(--logo-ring, #058479);
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;

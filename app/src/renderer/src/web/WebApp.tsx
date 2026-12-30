@@ -4,7 +4,7 @@ import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
 import { setClient } from '@/api/session'
 import { Arcade } from '@/components/Arcade'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
 import { EmailFlow } from '@/features/sync/EmailFlow'
@@ -120,12 +120,12 @@ export function WebApp() {
           <h1 className="web-brand">
             {session ? (
               <>
-                <Logo size={32} />
+                <AppLogo size={32} />
                 Atrium
               </>
             ) : (
               <button type="button" title="What is Atrium?" onClick={() => go(false)}>
-                <Logo size={32} />
+                <AppLogo size={32} />
                 Atrium
               </button>
             )}

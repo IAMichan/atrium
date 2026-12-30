@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import original from '@/components/atrium.svg?raw'
-import { appIconSvg, ICON_STYLES, iconHex, isIconColor } from './appIcon'
+import { appIconSvg, ICON_STYLES, iconHex, isIconColor, logoVars } from './appIcon'
 import { contrast } from './colors'
 import { ACCENTS } from './palette'
 
@@ -33,6 +33,17 @@ describe('the icon of the app', () => {
         const arch = archOf(svg) === 'white' ? '#ffffff' : archOf(svg)
         expect(contrast(arch, skyOf(svg)), `${hex} ${style}`).toBeGreaterThan(2.8)
       }
+  })
+
+  it('gives the logo of the start the same colours', () => {
+    for (const style of ICON_STYLES) {
+      const vars = logoVars('#e11d48', style)
+      const svg = original
+        .replace(/#([0-9a-f]{6})\b/g, (_, name: string) => vars[`--logo-${name}`] ?? '')
+        .replace(/fill="white"(?=[^<]*Z"\/>\s*<\/svg>)/, `fill="${vars['--logo-arch']}"`)
+      expect(svg).toBe(appIconSvg('#e11d48', style))
+    }
+    expect(Object.values(logoVars(iconHex('original', 'blue'), 'color')).some(Boolean)).toBe(false)
   })
 
   it('only changes colours', () => {

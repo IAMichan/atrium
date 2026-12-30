@@ -1,7 +1,7 @@
 import { ArrowLeft, Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Network } from '@/api/types'
-import { Logo } from '@/components/Logo'
+import { AppLogo } from '@/components/AppLogo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { friendlyError } from '@/lib/loginError'
 import { networkInfo } from '@/lib/networks'
@@ -173,7 +173,7 @@ function Overview({
   const planned = list.filter((n) => n.status === 'planned')
   return (
     <Page stage={0} onBack={first ? undefined : () => useStore.getState().setView('inbox')}>
-      {first && <Logo size={52} />}
+      {first && <AppLogo size={52} />}
       <h1>{first ? 'Welcome to Atrium' : 'Add an account'}</h1>
       <p>
         {hosted
@@ -233,7 +233,7 @@ function Overview({
 export function Pair({ network, done = false }: { network: string; done?: boolean }) {
   return (
     <div className="pair" data-done={done} aria-hidden="true">
-      <Logo size={56} />
+      <AppLogo size={56} />
       <span className="pair-line">
         {done && (
           <span>
