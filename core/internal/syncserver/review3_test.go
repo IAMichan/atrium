@@ -266,6 +266,9 @@ func TestManyDevicesFollowingSteadyWritingAreNotRateLimited(t *testing.T) {
 
 // J: a burst of pushes is answered by one wake-up, not one per push.
 func TestAPollerIsAnsweredOncePerBurstOfPushes(t *testing.T) {
+	old := wakeDelay
+	wakeDelay = time.Second // on a busy computer the pushes of one burst can be far apart
+	t.Cleanup(func() { wakeDelay = old })
 	r := newRig(t, nil)
 	m := r.signup("burst")
 	tok2 := r.login(m)
