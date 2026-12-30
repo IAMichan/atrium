@@ -237,3 +237,23 @@ func TestSendingADraftOfAWebMailbox(t *testing.T) {
 		}
 	}
 }
+
+func TestSentIsReadAfterTheDraftWent(t *testing.T) {
+	s, box, _ := withDrafts(t)
+	ctx := t.Context()
+	id := webDraftID(box, "talk")
+	// Somebody was already reading the sent mail, and saw it as it was before.
+	before := make(chan struct{})
+	s.talks.reading.DoChan("folder "+box+" Sent", func() (any, error) {
+		<-before
+		return nil, nil
+	})
+	if err := s.SendWebDraft(ctx, id, strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // the look after the send now waits for that one
+	close(before)
+	eventually(t, "the sent mail", func() bool {
+		return subjectsOf(s.mustList(t, Query{Role: RoleSent})) == "Re: Stand,Before"
+	})
+}

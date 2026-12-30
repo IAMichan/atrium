@@ -177,6 +177,9 @@ func (s *Service) readSent(mailboxID string, drafts []webPlace) {
 		return
 	}
 	for _, p := range append(sent, drafts...) {
-		<-s.readAgain(p.box, p.path, true)
+		// One that was already on its way can have looked before the mail went.
+		if r := <-s.readAgain(p.box, p.path, true); r.Shared {
+			<-s.readAgain(p.box, p.path, true)
+		}
 	}
 }
