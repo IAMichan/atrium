@@ -43,8 +43,6 @@ export function hapticSwitch(): string {
     input.className = 'haptic-switch'
     input.setAttribute('switch', '')
     input.setAttribute('aria-hidden', 'true')
-    // The click that a label passes on is not one of the page.
-    input.addEventListener('click', (event) => event.stopPropagation())
     // The message field keeps the focus, and with it the keyboard.
     input.addEventListener('focus', (event) => {
       if (event.relatedTarget instanceof HTMLElement)
@@ -54,7 +52,15 @@ export function hapticSwitch(): string {
     const label = document.createElement('label')
     label.htmlFor = SWITCH_ID
     label.hidden = true
-    label.addEventListener('click', (event) => event.stopPropagation())
+    // The click that a label passes on is not one of the page. Stopped at the window on the way
+    // down: what closes on a tap elsewhere listens on the document, and would take it for one.
+    window.addEventListener(
+      'click',
+      (event) => {
+        if (event.target === input || event.target === label) event.stopPropagation()
+      },
+      true,
+    )
     document.body.append(input, label)
   }
   return SWITCH_ID
