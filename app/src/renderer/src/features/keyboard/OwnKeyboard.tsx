@@ -20,6 +20,7 @@ import { useStore } from '@/store'
 import { followChat, type OpenChat } from './chat'
 import { useDictation } from './dictation'
 import { emojiFor, readEmoji } from './emoji'
+import { phrases, readHistory } from './history'
 import { EmojiKeys } from './EmojiKeys'
 import { OwnField, PageField } from './field'
 import {
@@ -75,6 +76,7 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
           const asked = chat.current?.asked
           return asked ? repliesTo(asked, words.isDutch ? 'nl' : 'en') : []
         },
+        phraseFor: (before, typed) => phrases.after(before, typed),
         locale: dateLocale,
         changed: redraw,
         learned: keepLearned,
@@ -115,6 +117,7 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
     let gone = false
     void loadWords().then(() => {
       if (gone) return
+      void readHistory().then(() => !gone && writer.refresh())
       leave = followChat(field, (open) => {
         chat.current = open
         words.useChat(open)
@@ -185,8 +188,17 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
     }
   })
 
-  const spoken = options.languages === 'both' ? voiceLanguage : options.languages
-  const dictation = useDictation(spoken, (text) => writer.insertSaid(text))
+  const dictation = useDictation({
+    field,
+    // With both on, the one that this chat is in.
+    language: () => {
+      if (options.languages !== 'both') return options.languages
+      return words.ready ? (words.isDutch ? 'nl' : 'en') : voiceLanguage
+    },
+    onText: (text) => writer.insertSaid(text),
+    // Not by React: it changes twenty times a second.
+    onLevel: (level) => root.current?.style.setProperty('--level', level.toFixed(2)),
+  })
 
   // Most of the work, so the letter itself is on the screen first.
   const version = useDeferredValue(writer.version)
@@ -220,7 +232,19 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
             }}
           />
         )}
-        {panel === 'keys' && options.suggest && (
+        {panel === 'keys' && dictation.on && (
+          <div className="keys-suggest keys-heard" role="status">
+            <i aria-hidden="true" />
+            {dictation.sofar ? (
+              <span dir="auto">
+                <bdi>{dictation.sofar}</bdi>
+              </span>
+            ) : (
+              <span>{dictation.working ? 'Writing down what you said…' : 'Say something…'}</span>
+            )}
+          </div>
+        )}
+        {panel === 'keys' && !dictation.on && options.suggest && (
           <Suggestions
             items={suggestions}
             onPick={(s) => {
@@ -280,7 +304,7 @@ function Suggestions(props: { items: Suggestion[]; onPick: (s: Suggestion) => vo
         <button
           type="button"
           key={`${s.kind} ${s.text}`}
-          className={s.first ? 'first' : ''}
+          className={s.first ? 'first' : s.kind === 'phrase' ? 'phrase' : ''}
           onClick={() => props.onPick(s)}
         >
           {(s.kind === 'undo' || s.kind === 'back') && BACK}

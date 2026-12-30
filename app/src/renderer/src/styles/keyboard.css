@@ -143,6 +143,40 @@
   display: none;
 }
 
+/* Several words at once: room for them, and the end is what is new. */
+.own-keys .keys-suggest .phrase {
+  flex-grow: 1.9;
+  font-size: 16px;
+}
+
+/* ---- What it hears while you dictate ---- */
+.own-keys .keys-heard {
+  gap: 10px;
+  padding: 0 14px;
+  color: var(--key-text);
+  font-size: 16px;
+}
+
+/* The end is what you just said, so a long sentence loses its beginning. */
+.keys-heard span:has(bdi) {
+  flex: 1;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.keys-heard i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 12px) color-mix(in srgb, var(--danger) 28%, transparent);
+  transition: box-shadow 90ms linear;
+}
+
 /* ---- The keys. One layer over them takes the touches (touches.ts) ---- */
 .keys-rows {
   position: relative;

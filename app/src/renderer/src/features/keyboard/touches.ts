@@ -1,5 +1,5 @@
 import { haptic } from '@/lib/haptics'
-import { inKeys, keyAt, variantsOf, type Key, type Size } from './layout'
+import { inKeys, keyAt, ROWS, variantsOf, type Key, type Size } from './layout'
 import type { KeyboardOptions } from './options'
 import type { Point } from './words'
 import type { Writer } from './writer'
@@ -17,6 +17,8 @@ const LINE_PX = 26
 /** How far to the left the finger goes from delete for each word. */
 const WIPE_PX = 24
 export const VARIANT_PX = 34
+/** So near the edge of a key the one beside it can be meant, in widths and heights of a key. */
+const EDGE = 0.15
 
 /** The letter above a finger, or what a held key has under it. */
 export interface Bubble {
@@ -88,7 +90,7 @@ export class Touches {
     // With two thumbs the next key also ends the one before.
     for (const f of this.live)
       if (f.mode !== 'cursor' && ['char', 'space'].includes(f.key.action)) this.commit(f)
-    const key = keyAt(writer.layer, x, y, size)
+    const key = this.keyFor(x, y)
     const finger: Finger = {
       id,
       key,
@@ -201,6 +203,22 @@ export class Touches {
     }
     this.tools.onSwipe([])
     this.tools.changed()
+  }
+
+  /**
+   * The key under a finger. On the edge between two letters it is the one that this person means,
+   * by how far they tap beside the others.
+   */
+  private keyFor(x: number, y: number): Key {
+    const { writer } = this.tools
+    const { width, height } = this.size
+    const key = keyAt(writer.layer, x, y, this.size)
+    if (writer.layer !== 'letters' || key.action !== 'char') return key
+    const near = (off: number): number => Math.max(-EDGE, Math.min(EDGE, off))
+    const [offX, offY] = [near(writer.aim[0]), near(writer.aim[1])]
+    const [atX, atY] = [x - offX * (width / 10), y - offY * (height / ROWS)]
+    const meant = keyAt(writer.layer, atX, atY, this.size)
+    return meant.action === 'char' ? meant : key
   }
 
   private end(finger: Finger): void {

@@ -5881,5 +5881,14 @@
   "Words it learned": "Mots appris",
   "It remembers words you use often, on this phone only and until you sign out.": "Il retient les mots que vous utilisez souvent, sur ce téléphone seulement et jusqu’à la déconnexion.",
   "Forgotten": "Oublié",
-  "Forget": "Oublier"
+  "Forget": "Oublier",
+  "Say something…": "Dites quelque chose…",
+  "Writing down what you said…": "Transcription en cours…",
+  "Atrium cannot hear you here. The keyboard of your phone can.": "Atrium ne peut pas vous entendre ici. Le clavier de votre téléphone, si.",
+  "Your phone does not let Atrium listen. Its own keyboard can.": "Votre téléphone ne laisse pas Atrium écouter. Son propre clavier le peut.",
+  "Your phone can write down what you say. Google can get the recording.": "Votre téléphone peut transcrire ce que vous dites. Google peut recevoir l’enregistrement.",
+  "Use it": "Utiliser",
+  "Use that one": "Utiliser celui-là",
+  "Dictate with the speech of your phone": "Dicter avec la reconnaissance vocale de votre téléphone",
+  "Only when there is no speech model on your computer and no AI key in the Cloud. Apple or Google can get the recording then.": "Seulement s’il n’y a ni modèle vocal sur votre ordinateur ni clé d’IA dans le Cloud. Apple ou Google peut alors recevoir l’enregistrement."
 }

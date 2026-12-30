@@ -5,6 +5,7 @@ import { dateOf } from './dates'
 import { OwnField } from './field'
 import { inKeys, KEYS, keyAt, ROWS } from './layout'
 import type { KeyboardOptions } from './options'
+import { Phrases } from './phrases'
 import { repliesTo } from './replies'
 import { answerOf } from './sums'
 import { Touches } from './touches'
@@ -25,6 +26,7 @@ const standard: KeyboardOptions = {
   preview: true,
   sound: false,
   hand: null,
+  phoneSpeech: false,
   replacements: [['mvg', 'Met vriendelijke groet,']],
 }
 const size = { width: 400, height: 216 }
@@ -34,6 +36,7 @@ let field: OwnField
 let writer: Writer
 let touches: Touches
 let replies: string[] = []
+const phrases = new Phrases()
 const onReturn = vi.fn()
 
 const middle = (id: string): [number, number] => {
@@ -62,6 +65,7 @@ beforeEach(() => {
     options: () => options,
     emojiFor: (w) => (w === 'hart' ? '❤️' : undefined),
     replies: () => replies,
+    phraseFor: (before, typed) => phrases.after(before, typed),
     locale: 'nl-NL',
     changed: () => undefined,
     learned: () => undefined,
@@ -374,5 +378,43 @@ describe('dateOf', () => {
     expect(dateOf('vrijdag', 'volgende week ', tuesday)).toBe('vrijdag 8 januari')
     expect(dateOf('Sunday', 'next week ', tuesday)).toBe('Sunday 10 January')
     expect(dateOf('vandaag', '', tuesday)).toBeNull()
+  })
+})
+
+describe('typing faster', () => {
+  it('has the rest of the sentence ready, and writes it with one tap', () => {
+    phrases.read(['ik ben onderweg naar huis', 'Ben onderweg naar huis'])
+    type('ik ben on')
+    const phrase = writer.suggestions().find((s) => s.kind === 'phrase')
+    expect(phrase?.text).toBe('onderweg naar huis')
+    writer.choose(phrase!)
+    expect(field.text).toBe('Ik ben onderweg naar huis ')
+    phrases.read([])
+  })
+
+  it('learns how far beside the keys you tap', () => {
+    const beside = (text: string): void => {
+      for (const c of text) {
+        const [x, y] = c === ' ' ? middle('space') : middle(c)
+        touches.down(1, x + (c === ' ' ? 0 : 12), y, size)
+        touches.up(1)
+      }
+    }
+    expect(writer.aim[0]).toBe(0)
+    for (let i = 0; i < 12; i++) beside('ik ben morgen weer thuis ')
+    expect(writer.aim[0]).toBeGreaterThan(0.2)
+    // On the edge of the next key it is still the letter that is meant.
+    const [x, y] = middle('g')
+    touches.down(1, x + 23, y, size)
+    expect(touches.pressed).toEqual(['g'])
+    touches.up(1)
+  })
+
+  it('takes back what you said last', () => {
+    writer.insertSaid('tot morgen')
+    writer.insertSaid('of toch niet')
+    expect(field.text).toBe('Tot morgen of toch niet')
+    writer.insertSaid('Wis dat.')
+    expect(field.text).toBe('Tot morgen')
   })
 })

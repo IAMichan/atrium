@@ -2,6 +2,7 @@ import type { TextField } from './field'
 import type { Layer } from './layout'
 import type { KeyboardOptions } from './options'
 import { dateOf } from './dates'
+import { writtenAs } from './said'
 import { answerOf } from './sums'
 import { middleOf, type Point, type Words } from './words'
 
@@ -16,6 +17,8 @@ export interface Suggestion {
   first?: boolean
   kind:
     | 'word'
+    /** The rest of what you wrote before in such a place. */
+    | 'phrase'
     | 'keep'
     | 'undo'
     | 'swipe'
@@ -57,6 +60,8 @@ interface Tools {
   emojiFor: (word: string) => string | undefined
   /** Short answers to the last message, while nothing is typed. */
   replies: () => string[]
+  /** How you went on before, after this text and with these letters. */
+  phraseFor: (before: string, typed: string) => string | null
   locale: string
   /** Something that shows has changed. */
   changed: () => void
@@ -83,6 +88,8 @@ export class Writer {
   private found: { version: number; from: number; text: string; to: string | null } | null = null
   private swiped: { from: number; words: string[] } | null = null
   private lastSpace = -Infinity
+  /** What you said last, to take it back. */
+  private said: { at: number; text: string } | null = null
   /** The text and the cursor as this left them, to see that something else changed them. */
   private left = { text: '', start: 0, end: 0 }
   /** The page hears of a change while it is being made, and then asks to look. */
@@ -104,6 +111,9 @@ export class Writer {
 
   get isEmpty(): boolean {
     return this.field.text === ''
+  }
+  get aim(): Point {
+    return this.tools.words.aim
   }
   get lines(): boolean {
     return this.field.lines
@@ -267,8 +277,22 @@ export class Writer {
   /** What you said, as a sentence of its own. */
   insertSaid(text: string): void {
     const { field } = this
+    let written = writtenAs(text)
+    if (written === null) {
+      const { said } = this
+      if (!said || field.text.slice(said.at, field.start) !== said.text) return
+      this.put('', said.at)
+      this.moved()
+      return
+    }
+    if (field.plain) written = written.replace(/[.\s]+$/, '')
     const before = field.text.slice(0, field.start)
-    this.insert((before && !/\s$/.test(before) ? ' ' : '') + text)
+    if (/(^|[.!?]\s*|\n)$/.test(before) && !field.plain && this.tools.options().capitals)
+      written = written.replace(/^\p{Ll}/u, (c) => c.toUpperCase())
+    const space = before && !/\s$/.test(before) && !/^[\s.,!?:]/.test(written) ? ' ' : ''
+    const at = field.start
+    this.insert(space + written)
+    this.said = { at, text: space + written }
   }
 
   choose(suggestion: Suggestion): void {
@@ -303,6 +327,10 @@ export class Writer {
     const from = current?.from ?? field.start
     if (kind === 'keep') words.learn(text, 3)
     else if (kind === 'word' && !text.includes(' ')) words.learnPair(this.wordBefore(from), text)
+    else if (kind === 'phrase')
+      text
+        .split(' ')
+        .reduce((last, word) => (words.learnPair(last, word), word), this.wordBefore(from))
     this.tools.learned()
     this.put(`${text} `, from)
     this.movedWithSpace()
@@ -351,15 +379,28 @@ export class Writer {
       for (const text of words.complete(current.text, MOST_SUGGESTIONS + 1))
         add({ text, kind: 'word' })
       if (out.length === 0) add({ text: current.text, kind: 'word' })
+      const phrase = this.phrase(before, current.text)
       const emoji = this.tools.emojiFor(current.text.toLowerCase())
-      if (emoji) out.splice(MOST_SUGGESTIONS - 1, 1, { text: emoji, kind: 'emoji' })
+      const last: Suggestion | null = phrase ?? (emoji ? { text: emoji, kind: 'emoji' } : null)
+      if (last) out.splice(MOST_SUGGESTIONS - 1, 1, last)
     } else if (field.start === field.end && !field.plain) {
       if (!field.text) for (const text of this.tools.replies()) add({ text, kind: 'reply' })
       const starts = /[.!?]\s*$|^$|\n$/.test(before)
       for (const text of words.next(starts ? '' : this.wordBefore(field.start), this.shift > 0))
         add({ text, kind: 'word' })
+      const phrase = field.text.trim() ? this.phrase(before, '') : null
+      if (phrase) out.splice(MOST_SUGGESTIONS - 1, 1, phrase)
     }
     return out
+  }
+
+  private phrase(before: string, typed: string): Suggestion | null {
+    if (this.field.plain) return null
+    const found = this.tools.phraseFor(before, typed)
+    if (!found) return null
+    const first = typed.charAt(0)
+    const capital = typed ? first !== first.toLowerCase() : this.shift > 0
+    return { text: capital ? capitalised(found) : found, kind: 'phrase' }
   }
 
   /** The word is done: puts right what was meant, and remembers it. */
@@ -378,6 +419,16 @@ export class Writer {
       words.learn(current.text)
     }
     const written = to ?? current.text
+    const { taps } = this
+    if (
+      taps[0]?.at === current.from &&
+      taps.length === current.text.length &&
+      words.isKnown(written)
+    )
+      words.learnAim(
+        written,
+        taps.map((t) => t.where),
+      )
     if (!/\s/.test(written)) words.learnPair(this.wordBefore(current.from), written)
     this.tools.learned()
   }
@@ -456,6 +507,8 @@ export class Writer {
     this.tools.changed()
   }
 }
+
+const capitalised = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 function lastGrapheme(text: string): string {
   // Only the end: cutting up a long text at every key would be slow.

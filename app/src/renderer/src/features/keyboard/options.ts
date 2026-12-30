@@ -14,6 +14,8 @@ export interface KeyboardOptions {
   preview: boolean
   sound: boolean
   hand: 'left' | 'right' | null
+  /** Dictate with the speech of the phone when Atrium has none. */
+  phoneSpeech: boolean
   /** What you type, and what it becomes. */
   replacements: [from: string, to: string][]
 }
@@ -22,6 +24,9 @@ const OPTIONS = 'atrium.keyboard'
 const LEARNED = 'atrium.keyboard.words'
 const MOST_WORDS = 1500
 const MOST_PAIRS = 1500
+
+const isApple = (): boolean =>
+  typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/.test(navigator.userAgent)
 
 const standard: KeyboardOptions = {
   languages: 'both',
@@ -33,6 +38,8 @@ const standard: KeyboardOptions = {
   preview: true,
   sound: false,
   hand: null,
+  // An iPhone asks for it itself.
+  phoneSpeech: isApple(),
   replacements: [],
 }
 
@@ -61,7 +68,7 @@ export function setKeyboardOptions(change: Partial<KeyboardOptions>): void {
 export const readLearned = (): Learned => read(LEARNED, { words: {}, pairs: {} })
 
 /** Keeps what came back at least once, so no sentence can be read from it, and not without end. */
-export function saveLearned({ words, pairs }: Learned): void {
+export function saveLearned({ words, pairs, aim }: Learned): void {
   const often = Object.entries(pairs).flatMap(([before, after]) =>
     Object.entries(after)
       .filter(([, count]) => count > 1)
@@ -75,7 +82,7 @@ export function saveLearned({ words, pairs }: Learned): void {
   const most = Object.entries(words)
     .sort((a, b) => b[1] - a[1])
     .slice(0, MOST_WORDS)
-  write(LEARNED, { words: Object.fromEntries(most), pairs: kept })
+  write(LEARNED, { words: Object.fromEntries(most), pairs: kept, aim })
 }
 
 /** Goes up when everything that was learned has to go; an open keyboard then forgets it as well. */

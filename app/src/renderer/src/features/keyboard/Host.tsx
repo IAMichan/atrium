@@ -4,6 +4,7 @@ import { later } from '@/lib/later'
 import { isOnKeys, ownKeysHeight } from '@/lib/ownKeys'
 import { isTouch } from '@/lib/screen'
 import { useStore, type AppState } from '@/store'
+import { claim, giveBack, OWN_MODE, wantsPhone } from './phone'
 
 /** Nobody may be left without a keyboard, so then the one of the phone comes back. */
 function Broken() {
@@ -29,8 +30,6 @@ const AFTER_TAP_MS = 60
 const WARM_MS = 1500
 /** So far down is not a tap that slipped. */
 const PULL = 40
-/** The mode that a field had of itself. */
-const OWN_MODE = 'data-own-mode'
 /** Fields for a password, a code, a number or an address: the phone has more to offer there. */
 const LEAVE = /password|one-time-code|username|email|url|tel|cc-/
 
@@ -45,21 +44,8 @@ function takes(target: EventTarget | null): Field | null {
     !LEAVE.test(target.autocomplete) &&
     // Behind an open chat the list is still there, but not to write in.
     target.checkVisibility?.({ visibilityProperty: true }) !== false &&
-    !target.closest('[data-phone-keyboard]')
+    !wantsPhone(target)
   return fits ? target : null
-}
-
-/** Without a mode the phone shows no keyboard of its own, and an iPhone also no bar above it. */
-function claim(field: Field): void {
-  if (field.hasAttribute(OWN_MODE)) return
-  field.setAttribute(OWN_MODE, field.getAttribute('inputmode') ?? '')
-  field.setAttribute('inputmode', 'none')
-}
-function giveBack(field: Element): void {
-  const mode = field.getAttribute(OWN_MODE)
-  if (mode) field.setAttribute('inputmode', mode)
-  else field.removeAttribute('inputmode')
-  field.removeAttribute(OWN_MODE)
 }
 
 /** What is open. With something else open you are no longer writing where you were. */
@@ -82,7 +68,10 @@ export function KeyboardHost() {
     if (!on) return
     const timer = setTimeout(() => {
       void import('./OwnKeyboard')
-      void import('./wordStore').then((m) => m.loadWords())
+      void import('./wordStore')
+        .then((m) => m.loadWords())
+        .then(() => import('./history'))
+        .then((m) => m.readHistory())
     }, WARM_MS)
     return () => clearTimeout(timer)
   }, [on])
