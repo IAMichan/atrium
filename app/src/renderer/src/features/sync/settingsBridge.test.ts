@@ -9,7 +9,13 @@ import { startSettingsBridge } from './settingsBridge'
 import { resetSyncStateForTests } from './syncState'
 
 vi.hoisted(() => {
-  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+    clear: () => kept.clear(),
+  })
   vi.stubGlobal('location', { search: '' })
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('HTMLTextAreaElement', class {})
@@ -33,6 +39,7 @@ const read = (id: string): void => useStore.getState().markConversationRead(`cha
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
+  localStorage.clear()
   resetSyncStateForTests()
   doc = {}
   settings.mockImplementation(async () => doc)
@@ -151,5 +158,76 @@ describe('another screen on the same Atrium', () => {
     expect(markRead).not.toHaveBeenCalled()
     await wait()
     expect(markRead.mock.calls).toEqual([['c1', false]])
+  })
+})
+
+describe('a page that closes right after a change', () => {
+  const again = async (): Promise<void> => {
+    stop()
+    stop = startSettingsBridge()
+    say('hello', { resync: false })
+    await wait()
+  }
+  beforeEach(async () => {
+    doc = { 'pref:uiLanguage': 'nl' }
+    say('hello', { resync: false })
+    await wait()
+  })
+
+  it('sends it the next time, also when it is back to the standard', async () => {
+    useStore.getState().setPref('uiLanguage', 'en')
+    await wait(400)
+    await again()
+    expect(useStore.getState().prefs.uiLanguage).toBe('en')
+    await wait(1500)
+    expect(put.mock.calls.map(([changes]) => changes)).toEqual([{ 'pref:uiLanguage': null }])
+  })
+
+  it('takes over what changed elsewhere once it went out', async () => {
+    useStore.getState().setPref('uiLanguage', 'de')
+    await wait(1500)
+    doc = { 'pref:uiLanguage': 'fr' }
+    await again()
+    expect(useStore.getState().prefs.uiLanguage).toBe('fr')
+  })
+
+  it('takes over what changed elsewhere after a change that was turned back', async () => {
+    useStore.getState().setPref('uiLanguage', 'de')
+    useStore.getState().setPref('uiLanguage', 'nl')
+    await wait(1500)
+    expect(put).not.toHaveBeenCalled()
+    doc = { 'pref:uiLanguage': 'fr' }
+    await again()
+    expect(useStore.getState().prefs.uiLanguage).toBe('fr')
+  })
+
+  it('does not hold on to a setting that the core does not know', async () => {
+    put.mockRejectedValue(new ApiError(400, 'unknown', 'unknown'))
+    useStore.getState().setPref('uiLanguage', 'de')
+    await wait(1500)
+    put.mockReset()
+    expect(localStorage.getItem('atrium.sync.unsent')).toBe('[]')
+  })
+
+  it('keeps a choice for a chat that only comes in later', async () => {
+    doc = { 'chatpref:k1': { incognito: true } }
+    await again()
+    expect(privately('c1')).toBe(true)
+    const { chats, setPref } = useStore.getState()
+    put.mockRejectedValue(new Error('offline')) // this kind of choice goes out at once
+    setPref('chats', { 'chat:c1': { incognito: false } })
+    await wait(400)
+    stop()
+    put.mockReset()
+    useStore.setState({ chats: {} })
+    await again()
+    await wait(1500)
+    expect(put).not.toHaveBeenCalled() // above all it is not removed
+    useStore.setState({ chats })
+    await wait(4000)
+    expect(privately('c1')).toBe(false)
+    expect(put.mock.calls.map(([changes]) => changes)).toEqual([
+      { 'chatpref:k1': { incognito: false } },
+    ])
   })
 })

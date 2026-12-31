@@ -2,15 +2,17 @@ import { getClient } from '@/api/session'
 import { ApiError } from '@/api/client'
 import type { Chat, StreamEvent } from '@/api/types'
 import { everyConversation } from '@/store/selectors'
-import { savePrefs, saveDrafts } from '@/lib/prefs'
+import { savePrefs, saveDrafts, type Prefs } from '@/lib/prefs'
 import { useStore } from '@/store'
 import {
   applyChanges,
+  DEVICE_PREFS,
   desiredDoc,
   diffDoc,
   mirrored,
   putKnown,
   reconcile,
+  same,
   type Changes,
   type Doc,
   type Names,
@@ -19,6 +21,7 @@ import { startPictureBridge } from './pictureBridge'
 import { refreshSyncStatus, setSyncStatus, syncStatus } from './syncState'
 
 const KNOWN = 'atrium.sync.known'
+const UNSENT = 'atrium.sync.unsent'
 /** How long to wait when the settings could not be read. */
 const READ_AGAIN = 3000
 /** The name of this window or tab, to know its own changes by. */
@@ -26,21 +29,25 @@ const ME = Math.random().toString(36).slice(2)
 const PUSH_DELAY = 1200
 const PUSH_MAX_WAIT = 6000
 
-/** Keys that were in the document the last time, so a missing one means "removed elsewhere". */
-function loadKnown(): Set<string> {
+/**
+ * KNOWN: keys that were in the document the last time, so a missing one means "removed elsewhere".
+ * UNSENT: keys that changed here and are not in the document yet.
+ */
+function loadKeys(name: string): Set<string> {
   try {
-    const raw = JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as unknown
+    const raw = JSON.parse(localStorage.getItem(name) ?? '[]') as unknown
     return new Set(Array.isArray(raw) ? raw.filter((k): k is string => typeof k === 'string') : [])
   } catch {
     return new Set()
   }
 }
 
-function saveKnown(known: Set<string>): void {
+function saveKeys(name: string, keys: Set<string>): void {
   try {
-    localStorage.setItem(KNOWN, JSON.stringify([...known]))
+    localStorage.setItem(name, JSON.stringify([...keys]))
   } catch {
-    // Without it a removal made elsewhere is treated as a new local key once; nothing is lost.
+    // Without KNOWN a removal made elsewhere is treated as a new local key once. Without UNSENT a
+    // change is lost when the page closes right after it.
   }
 }
 
@@ -91,7 +98,9 @@ export function startSettingsBridge(): () => void {
   let alive = true
   const names = new NameBook()
   const pictures = startPictureBridge()
-  const known = loadKnown()
+  const known = loadKeys(KNOWN)
+  const unsent = loadKeys(UNSENT)
+  let applying = false // what comes in is not a change of this person
   let mirror: Doc = {} // what the core's document holds as far as we know
   let waiting: Changes = {} // remote changes that cannot be applied yet
   const refused = new Set<string>() // the core does not know these keys
@@ -113,11 +122,14 @@ export function startSettingsBridge(): () => void {
     mirror = mirrored(mirror, changes, result)
     waiting = { ...waiting }
     for (const k of result.done) delete waiting[k]
+    if (result.done.filter((k) => unsent.delete(k)).length > 0) saveKeys(UNSENT, unsent)
     Object.assign(waiting, result.waiting)
     if (!result.changed) return
     if (result.state.prefs !== state.prefs) savePrefs(result.state.prefs)
     if (result.state.drafts !== state.drafts) saveDrafts(result.state.drafts)
+    applying = true
     useStore.setState({ prefs: result.state.prefs, drafts: result.state.drafts })
+    applying = false
   }
 
   const desired = (): Doc => {
@@ -128,6 +140,39 @@ export function startSettingsBridge(): () => void {
     return doc
   }
 
+  /** Kept at once: choosing a language starts the page again before the change goes out. */
+  const remember = (before: Prefs, now: Prefs): void => {
+    const docOf = (prefs: Prefs): Doc => desiredDoc({ prefs, drafts: {} }, deviceSettings(), names)
+    const size = unsent.size
+    for (const k of Object.keys(diffDoc(docOf(before), docOf(now)))) unsent.add(k)
+    if (unsent.size !== size) saveKeys(UNSENT, unsent)
+  }
+
+  /** A choice for a chat that is not on the screen yet: what it is here cannot be told. */
+  const unnamed = (k: string): boolean =>
+    k.startsWith('chatpref:') && names.local(k.slice('chatpref:'.length)) === null
+
+  /** Forgets what is in the document by now, also when somebody turned a change back. */
+  const tidyUnsent = (): void => {
+    const now = desired()
+    for (const k of unsent) {
+      if (refused.has(k) || (!unnamed(k) && same(now[k] ?? null, mirror[k] ?? null))) {
+        unsent.delete(k)
+      }
+    }
+    saveKeys(UNSENT, unsent)
+  }
+
+  /** What had to wait for its chat. A change made here that never went out wins. */
+  const applyWaiting = (): void => {
+    const mine = Object.keys(waiting).filter((k) => unsent.has(k) && !unnamed(k))
+    if (mine.length > 0) {
+      waiting = Object.fromEntries(Object.entries(waiting).filter(([k]) => !mine.includes(k)))
+      schedule()
+    }
+    applyRemote(waiting)
+  }
+
   const push = async (): Promise<void> => {
     pushTimer = undefined
     firstDirty = 0
@@ -135,7 +180,7 @@ export function startSettingsBridge(): () => void {
     const changes = Object.fromEntries(
       Object.entries(diffDoc(mirror, desired())).filter(([k]) => !refused.has(k)),
     )
-    if (Object.keys(changes).length === 0) return
+    if (Object.keys(changes).length === 0) return tidyUnsent()
     try {
       await putKnown(changes, (all) => getClient().syncPutSettings(all, ME), refused)
     } catch {
@@ -152,7 +197,8 @@ export function startSettingsBridge(): () => void {
         known.add(k)
       }
     }
-    saveKnown(known)
+    saveKeys(KNOWN, known)
+    tidyUnsent()
   }
 
   function schedule(delay = PUSH_DELAY): void {
@@ -183,12 +229,16 @@ export function startSettingsBridge(): () => void {
     }
     const s = useStore.getState()
     const local = desiredDoc({ prefs: s.prefs, drafts: s.drafts }, deviceSettings(), names)
-    const { apply, push: mine } = reconcile(doc, local, known)
+    // A setting of this device that does not travel any more is not one that was removed.
+    if (!deviceSettings()) for (const name of DEVICE_PREFS) unsent.delete(`pref:${name}`)
+    const sure = new Set([...unsent].filter((k) => !unnamed(k)))
+    const { apply, push: mine } = reconcile(doc, local, known, sure)
     mirror = { ...doc }
     applyRemote(apply)
     for (const k of Object.keys(doc)) known.add(k)
-    saveKnown(known)
+    saveKeys(KNOWN, known)
     ready = true
+    tidyUnsent()
     if (Object.keys(mine).length > 0) schedule()
   }
 
@@ -244,6 +294,7 @@ export function startSettingsBridge(): () => void {
 
   // Local changes go out a moment after they settle.
   const unsubscribe = useStore.subscribe((state, before) => {
+    if (state.prefs !== before.prefs && !applying) remember(before.prefs, state.prefs)
     if (state.prefs !== before.prefs || state.drafts !== before.drafts) {
       // Reading privately counts at once: the core looks at it when an answer goes out, and a phone
       // can put the page to sleep right after.
@@ -263,13 +314,13 @@ export function startSettingsBridge(): () => void {
       Object.keys(state.chats).length !== Object.keys(before.chats).length
     ) {
       names.rebuild(state.chats)
-      applyRemote(waiting)
+      applyWaiting()
     }
     if (ready && (state.chats !== before.chats || state.contacts !== before.contacts)) {
       clearTimeout(namesTimer)
       namesTimer = setTimeout(() => {
         void names.refresh(useStore.getState().chats).then(() => {
-          if (Object.keys(waiting).length > 0) applyRemote(waiting)
+          if (Object.keys(waiting).length > 0) applyWaiting()
           schedule()
         })
       }, 2000)
@@ -278,7 +329,7 @@ export function startSettingsBridge(): () => void {
 
   // Text waiting for the person to stop typing goes in later.
   const retry = setInterval(() => {
-    if (ready && Object.keys(waiting).length > 0) applyRemote(waiting)
+    if (ready && Object.keys(waiting).length > 0) applyWaiting()
   }, 3000)
 
   return () => {
