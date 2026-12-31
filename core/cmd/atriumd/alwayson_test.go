@@ -256,3 +256,19 @@ func TestOneAtATime(t *testing.T) {
 	}
 	unlock()
 }
+
+// A folder from before the standard server got its new address stays with its account.
+func TestOwnerAfterNewAddress(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ownerFile), []byte("u1 https://atrium-sync.infaris.app\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkOwner(dir, &sync.WebLogin{UserID: "u1", Server: sync.StandardServer}); err != nil {
+		t.Error(err)
+	}
+	for _, l := range []sync.WebLogin{{UserID: "u2", Server: sync.StandardServer}, {UserID: "u1", Server: "https://sync.example.org"}} {
+		if checkOwner(dir, &l) == nil {
+			t.Errorf("%+v took the folder over", l)
+		}
+	}
+}

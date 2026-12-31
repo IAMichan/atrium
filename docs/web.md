@@ -776,7 +776,8 @@ The files, the API and every other address of the same server still ask to be le
 ## More than one address
 
 The page of Infaris is on `https://atrium.infaris.app` and on `https://atrium-sync.infaris.app`. It is
-the same server with the same accounts. The app keeps using the second one to sync.
+the same server with the same accounts. An app that signs in now syncs with the first one. An
+app that was signed in already keeps using the second one, and shows and opens the first.
 
 A browser keeps what it knows for each address apart: you sign in once on each, and a passkey only
 works on the address where you made it. On another address, sign in another way first and make a
