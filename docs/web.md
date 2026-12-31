@@ -588,6 +588,10 @@ mainly use with your fingers, and it goes along to your other devices.
   It reads the chat for this on your phone only, and forgets it when you close the chat.
 - It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
+- **Paste** stands first above the keys while the field is empty, for text and for a photo or file you copied. It needs
+  **Suggestions above the keys**. A browser does not tell a page whether you copied something, so there the button always shows
+  in an empty field, and Atrium only reads the clipboard when you tap it. An iPhone then asks you to tap its own **Paste** as well,
+  unless you copied it in Atrium. The desktop app does know, and shows the button only when there is something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
   middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a

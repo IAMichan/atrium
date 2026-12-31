@@ -27,6 +27,7 @@ import {
   DeleteIcon,
   KeysIcon,
   MicIcon,
+  PasteIcon,
   ReturnIcon,
   ShiftIcon,
   SmileIcon,
@@ -34,6 +35,7 @@ import {
 } from './icons'
 import { KEYS, ROWS, type Key } from './layout'
 import { setKeyboardOptions, useKeyboardOptions, type KeyboardOptions } from './options'
+import { pasteInto, useCanPaste } from './paste'
 import { repliesTo } from './replies'
 import { playKey } from './sound'
 import { capitalOf, Touches, type Bubble } from './touches'
@@ -211,6 +213,7 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
     if (panel === 'keys' && writer.layer === 'letters') writer.keyCosts()
   }, [panel, writer, version])
   const emoji = panel !== 'keys'
+  const canPaste = useCanPaste(panel === 'keys' && options.suggest && writer.isEmpty)
   return createPortal(
     <div
       ref={root}
@@ -250,6 +253,14 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
         {panel === 'keys' && !dictation.on && options.suggest && (
           <Suggestions
             items={suggestions}
+            onPaste={
+              canPaste
+                ? () => {
+                    if (options.sound) playKey()
+                    void pasteInto(field, (text) => writer.insert(text))
+                  }
+                : null
+            }
             onPick={(s) => {
               if (options.sound) playKey()
               writer.choose(s)
@@ -320,12 +331,24 @@ function useAfterPaint(now: number): number {
 const SENTENCES = new Set<Suggestion['kind']>(['answer', 'back', 'reply'])
 const COLUMNS = [0, 1, 2]
 
-function Suggestions(props: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
-  const { items, onPick } = props
+function Suggestions(props: {
+  items: Suggestion[]
+  onPick: (s: Suggestion) => void
+  /** Takes the first place while there is something to paste. */
+  onPaste: (() => void) | null
+}) {
+  const { items, onPick, onPaste } = props
   const fill = items.length > 0 && !items.some((s) => SENTENCES.has(s.kind))
   return (
     <div className="keys-suggest">
-      {COLUMNS.map((i) => {
+      {onPaste && (
+        // Without a tick: an iPhone only lets a page read the clipboard right in the tap itself.
+        <button type="button" className="paste" onClick={onPaste}>
+          <PasteIcon />
+          Paste
+        </button>
+      )}
+      {COLUMNS.slice(0, onPaste ? 2 : 3).map((i) => {
         const s = items[i]
         if (!s) return fill && <span key={i} />
         // By place: only the text changes at a letter, not the button.
