@@ -341,7 +341,8 @@ function ChatActions({ account, place }: { account: Account; place?: string }) {
           place,
           accountStatusText(account, name, now),
           account.custom_name && account.display_name,
-          account.handle !== title && account.handle,
+          // WhatsApp gives the phone number as the name too.
+          account.handle !== title && account.handle !== account.display_name && account.handle,
           chatCount > 0 && `${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}`,
         ]
           .filter(Boolean)
