@@ -56,7 +56,7 @@ const LEVEL_HINTS: Record<AgentLevel, string> = {
   full: 'Also send, edit and delete messages in your name without asking. A message from someone else could mislead an agent, so only choose this when you trust it.',
 }
 
-/** The switch for AI agents, and what to paste to connect one. */
+/** Settings page "AI agents": the switch for them, and what to paste to connect one. */
 export function AgentSettings() {
   const [access, setAccess] = useState<AgentAccess | null>(null)
   const [app, setApp] = useState<AgentApp>('claude')
@@ -93,17 +93,9 @@ export function AgentSettings() {
     )
   }
 
-  const level = (id?: MailLevel): string => MAIL_LEVELS.find((l) => l.value === id)?.label ?? ''
-  const apart = [
-    access?.mail && `Mail: ${level(access.mail)}`,
-    access?.calendar && `Calendar: ${level(access.calendar)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
   return (
     <>
-      <Group title="AI agents">
+      <Group>
         <Switch
           id="agents"
           title="Let AI agents use Atrium"
@@ -197,7 +189,7 @@ export function AgentSettings() {
         )}
       </Group>
       {access?.enabled && (access.mail || access.calendar) && (
-        <Group title="Agents in your mail and calendar" summary={apart} fold>
+        <Group title="Mail and calendar">
           {access?.enabled && access.mail && (
             <Row
               id="agents-mail"

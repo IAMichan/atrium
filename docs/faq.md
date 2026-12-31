@@ -22,7 +22,7 @@ In a database on your computer. [privacy.md](privacy.md) lists every file and ev
 
 ## Does Atrium send anything to you?
 
-No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, to GitHub to look for a new version (you can turn that off in Settings, About), and, if you choose to use them, to an AI service of your choice, a GIF service and a sync server (which only gets encrypted records and what is needed to sign you in, see [privacy.md](privacy.md)).
+No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, to GitHub to look for a new version (you can turn that off in Settings, About and updates), and, if you choose to use them, to an AI service of your choice, a GIF service and a sync server (which only gets encrypted records and what is needed to sign you in, see [privacy.md](privacy.md)).
 
 ## Which networks work?
 
@@ -125,7 +125,7 @@ When WhatsApp reports that the other person played your voice message, **Played*
 
 At the least, yes. The app of the other person says once that a message was read, and nothing when they open the chat again to look. So no network can tell the exact number. But reading something new, writing, reacting, voting and changing a message all take an open chat, and Atrium has the times of those. **Numbers**, in the details of a direct chat, counts them as visits: what happens within half an hour is one. So the real number can only be higher. For somebody who turned off read receipts it leaves out when they only read.
 
-On WhatsApp every signal that they read or played something counts, also when there was nothing new, such as a voice message they play later. Other networks do not say when that was, or tell the last one again after every start, so there only something new counts. With **Show who typed, but sent nothing** on in Settings, Privacy, those moments count too.
+On WhatsApp every signal that they read or played something counts, also when there was nothing new, such as a voice message they play later. Other networks do not say when that was, or tell the last one again after every start, so there only something new counts. With **Show who typed, but sent nothing** on in Settings, Chats, those moments count too.
 
 Atrium counts this on your own computer, from what the networks tell it anyway. It sends nothing to the other person to find out more.
 
@@ -143,7 +143,7 @@ Yes. Choose **Bring accounts over from another app** in Settings, Accounts. You 
 
 ## Can my AI agent use Atrium?
 
-Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, AI and speech. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
+Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, AI agents. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
 
 ## Is there a phone app?
 

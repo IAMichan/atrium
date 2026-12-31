@@ -291,7 +291,7 @@ export function MoveDialog({
           </li>
           <li>
             The accounts stop on this computer. The chats of until now stay here. Your mailboxes
-            move apart from this, under Devices.
+            move apart from this, under Devices and Cloud.
           </li>
         </ul>
       )}

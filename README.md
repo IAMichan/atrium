@@ -140,7 +140,7 @@ The app talks to a small core on your own computer, and the core talks directly 
 ## Privacy and security
 
 - **Local.** Chats, contacts and media stay on your device, except for what you send to a network or to an extra you turned on.
-- **No telemetry.** Atrium only asks GitHub for new versions, without any id. You can turn that off in Settings, About.
+- **No telemetry.** Atrium only asks GitHub for new versions, without any id. You can turn that off in Settings, About and updates.
 - **Closed off.** The core listens on `127.0.0.1` only and requires a random token. Browser sign-ins run in an isolated session that is discarded afterwards.
 - **Keys in your keychain.** GIPHY and AI keys are encrypted with the keychain of your operating system.
 - **Not encrypted at rest yet.** The database is a plain file, so use full-disk encryption.

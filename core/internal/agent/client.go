@@ -26,7 +26,7 @@ type client struct {
 	inCore bool
 }
 
-var errNotRunning = errors.New("Atrium is not running, or access for AI agents is off. Ask the user to open Atrium and turn on \"Let AI agents use Atrium\" in Settings, AI and speech") //nolint:revive // a sentence for people
+var errNotRunning = errors.New("Atrium is not running, or access for AI agents is off. Ask the user to open Atrium and turn on \"Let AI agents use Atrium\" in Settings, AI agents") //nolint:revive // a sentence for people
 
 // Reuse local connections, never the access file or the answers. A nil Proxy keeps requests
 // on this computer even when the environment has a proxy.

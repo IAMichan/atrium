@@ -48,7 +48,7 @@ func (l *sendLimit) take(now time.Time) bool {
 }
 
 func notAllowedMail() error {
-	return &apiError{http.StatusForbidden, "not_allowed", "The user does not allow this. They can change it in Atrium: Settings, AI and speech, AI agents, Mail"}
+	return &apiError{http.StatusForbidden, "not_allowed", "The user does not allow this. They can change it in Atrium: Settings, AI agents, What agents may do with your mail"}
 }
 
 func (s *Server) agentMailRoutes(mux *http.ServeMux, route func(string, handlerFunc)) {

@@ -62,7 +62,7 @@ function Locked() {
         const s = useStore.getState()
         if (!s.soloKey) s.openSettings('privacy', 'app-lock')
         s.showToast(
-          'Atrium no longer asks for a passcode. You can set a new one in Settings, Privacy.',
+          'Atrium no longer asks for a passcode. You can set a new one in Settings, Privacy and security.',
           { tone: 'done' },
         )
       }

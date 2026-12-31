@@ -196,7 +196,7 @@ func levelError(have, need agent.Level) error {
 		want = `"Ask me first" or "Everything"`
 	}
 	return &apiError{http.StatusForbidden, "not_allowed", "The user has not allowed AI agents to do this. " +
-		"They can change it in Atrium: Settings, AI and speech, What agents may do: " + want}
+		"They can change it in Atrium: Settings, AI agents, What agents may do: " + want}
 }
 
 // levelFor is what the person allows for this call: the calendars have a choice of their own.
@@ -222,7 +222,7 @@ func (s *Server) calendarLevel(need agent.Level) (agent.Level, error) {
 		want = `"Ask me" or "Everything"`
 	}
 	return level, &apiError{http.StatusForbidden, "not_allowed", "The user has not allowed AI agents to do this with the calendars. " +
-		"They can change it in Atrium: Settings, AI and speech, What agents may do with your calendar: " + want}
+		"They can change it in Atrium: Settings, AI agents, What agents may do with your calendar: " + want}
 }
 
 // agentServe passes a call of an agent on to the API, or asks the person first.
@@ -371,7 +371,7 @@ func ownTxn(body []byte) []byte {
 }
 
 // whereMark is where the user turns the mark on, for an agent to pass on.
-const whereMark = "in Atrium: Settings, AI and speech, Allow agent messages"
+const whereMark = "in Atrium: Settings, AI agents, Allow agent messages"
 
 // mayMark says whether an agent may write as an agent in a chat. The setting counts for every chat.
 // Until the user makes that choice, the chats keep it where they turned it on one by one before.

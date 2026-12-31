@@ -542,7 +542,7 @@ func createEvent(ctx context.Context, c *client, a args) (any, error) {
 			}
 		}
 		if body["calendar_id"] == nil && all.NotShared > 0 {
-			return nil, errors.New("there is no calendar that you can change. The user can share more of them with you in Atrium: Settings, AI and speech")
+			return nil, errors.New("there is no calendar that you can change. The user can share more of them with you in Atrium: Settings, AI agents")
 		}
 		if body["calendar_id"] == nil {
 			return nil, errors.New("there is no calendar that can be changed. Ask the user to connect one with connect_calendar")

@@ -1488,7 +1488,7 @@ func (b brain) noAgents() string {
 		return l.say("T3 Code staat niet op je computer.", "T3 Code is not on your computer.")
 	}
 	if !b.s.Config().Agents {
-		return l.say("Agents starten met je stem staat uit. Zet het aan in Atrium, bij Instellingen, Handsfree.", "Starting agents by voice is off. Turn it on in Atrium, under Settings, Hands-free.")
+		return l.say("Agents starten met je stem staat uit. Zet het aan in Atrium, bij Instellingen, Spraak en handsfree.", "Starting agents by voice is off. Turn it on in Atrium, under Settings, Voice and hands-free.")
 	}
 	return ""
 }

@@ -312,7 +312,7 @@ export function CalendarPage() {
                   >
                     <CalendarClock size={18} aria-hidden="true" /> <span>Find free time</span>
                   </button>
-                  <CalendarOptions stacked />
+                  <CalendarOptions />
                 </>
               )}
             </Popover>
@@ -444,7 +444,7 @@ export function CalendarPage() {
                   </button>
                 )}
               >
-                {() => <CalendarOptions stacked />}
+                {() => <CalendarOptions />}
               </Popover>
             </>
           )}

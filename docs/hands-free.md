@@ -24,8 +24,8 @@ A conversation on the way sounds like this:
 | AirPods, iPhone, Apple Watch, HomePod | “Hey Siri, Atrium” | [An address](#use-it-on-the-way) and [a shortcut](#siri-airpods-and-apple-watch) that you make once |
 | Android, with any earbuds | Tap once before you leave. Then say “Atrium”, or press the button on your earbuds | [An address](#use-it-on-the-way), and Chrome |
 | iPhone or Android, without doing anything | [By itself, when a message comes in](#start-by-itself-at-a-new-message) | An address, and iOS 27 or the Android app MacroDroid |
-| A browser on your computer | Settings, Hands-free, **On this computer, in a browser** | Chrome or Edge, no AI key |
-| Atrium in the browser, on any computer or phone | **More** (⋯), Settings, Hands-free, or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> in the page | [Your chats in the Cloud](#with-your-chats-in-the-cloud), and [your computer on or an AI key](#without-an-ai-key) to hear you |
+| A browser on your computer | Settings, Voice and hands-free, **On this computer, in a browser** | Chrome or Edge, no AI key |
+| Atrium in the browser, on any computer or phone | **More** (⋯), Settings, Voice and hands-free, or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> in the page | [Your chats in the Cloud](#with-your-chats-in-the-cloud), and [your computer on or an AI key](#without-an-ai-key) to hear you |
 
 Your computer has to be on and awake, with Atrium running (in the tray is fine): your messages and your agents live there. Only Atrium in the browser with your chats in the Cloud and an AI key there does without.
 
@@ -82,13 +82,13 @@ When two people have the same name, the one you wrote with in the last two weeks
 
 ## At your computer
 
-1. Open Settings, **Hands-free** and press **Download** to get the speech model: 660 MB, once. It is the same one that turns voice messages into text, and what you say never leaves your computer. It uses about 2 GB of memory while it works, and all the time with **Listen for “Atrium”** on. Or add an AI key in Settings, AI and speech: any OpenAI-compatible service that turns speech into text will do. With both, Atrium uses the model.
+1. Open Settings, **Voice and hands-free** and press **Download** to get the speech model: 660 MB, once. It is the same one that turns voice messages into text, and what you say never leaves your computer. It uses about 2 GB of memory while it works, and all the time with **Listen for “Atrium”** on. Or add an AI key in Settings, AI help: any OpenAI-compatible service that turns speech into text will do. With both, Atrium uses the model.
 2. Turn on **Hands-free**.
 3. Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and talk. A rising tone means that it is your turn. It stops listening when you stop talking: almost at once after a short answer such as “yes” or “next”, and later when your sentence is not finished. It keeps learning how loud the room is, also while you talk. The words are worked out while you are still quiet. With an AI service that means that a sentence with a pause in it can be sent to it more than once.
 
 **Listen for “Atrium”** starts a conversation without a key. Your computer cannot tell the word apart by itself, so while this is on every sentence near the microphone is turned into text: by the speech model on your computer, or without it by your AI service. It is off by default.
 
-The speech model is free and works without internet. When you have an AI key, Settings, **Hands-free** still offers it under **Hear you on this computer, for free**.
+The speech model is free and works without internet, also when you have an AI key: it is under **Speech as text**, on the same page.
 
 You can talk through Atrium with the speech model on this computer: say “Atrium”, *next*, *stop* or a whole new command, and it is quiet at once. With headphones this works best. With speakers it hears itself too, and may miss you: press the key then. A yes counts only after the whole question was read out. Without the speech model it does not listen while it talks.
 
@@ -103,7 +103,7 @@ With [the Cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, 
 - *Send this to Tom* also works from a chat in the Cloud to one on your computer, and the other way round. The text then goes as a new message. Photos and files do not cross over: Atrium says so.
 - When the Cloud cannot be reached, Atrium tells you, and sends nothing from your computer instead.
 
-**In the browser** the Cloud does it itself, with an AI key so that your computers can be off, or without one with the help of your computer. Turn it on in Settings, Hands-free, and allow the microphone. Keep the page open: a phone stops it when the screen locks.
+**In the browser** the Cloud does it itself, with an AI key so that your computers can be off, or without one with the help of your computer. Turn it on in Settings, Voice and hands-free, and allow the microphone. Keep the page open: a phone stops it when the screen locks.
 
 - To hear you it needs an [AI key in the Cloud](cloud.md#keys-and-settings), or [your computer](#without-an-ai-key). Without either you can type, and Atrium still says the answers.
 - It is about the chats in the Cloud. Those of a computer that show beside them, and your mail, are only in the app.
@@ -115,9 +115,9 @@ With [the Cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, 
 
 Your computer can do what the key is for, also when you talk to Atrium in the browser of your phone. In the app on that computer:
 
-1. In Settings, Hands-free, download the [speech model](#at-your-computer). It turns what you say into text.
-2. In Settings, AI and speech, choose **Claude Code** under **What to use**, or a model on this computer. It works out commands that Atrium does not know, once you turn on **Understand more with AI** in the browser. Claude Code cannot turn speech into text, so it does not replace the speech model.
-3. In Settings, Devices, turn on **Open this computer elsewhere**.
+1. In Settings, Voice and hands-free, download the [speech model](#at-your-computer). It turns what you say into text.
+2. In Settings, AI help, choose **Claude Code** under **What to use**, or a model on this computer. It works out commands that Atrium does not know, once you turn on **Understand more with AI** in the browser. Claude Code cannot turn speech into text, so it does not replace the speech model.
+3. In Settings, Devices and Cloud, turn on **Open this computer elsewhere**.
 
 The computer has to be on and awake, with Atrium running. What you say goes from the browser to that computer over the [encrypted connection](web.md), and not through the Cloud. A sentence that Atrium does not know does come from the Cloud, which has your chats. The first sentence can take a few seconds longer, while the speech model loads. With a key in the Cloud, the Cloud always uses that.
 
@@ -125,7 +125,7 @@ The computer has to be on and awake, with Atrium running. What you say goes from
 
 ## Agents in T3 Code
 
-Turn on **Start agents in T3 Code by voice** in Settings, Hands-free. T3 Code has to be installed and running on the same computer. Choose a project, or have Atrium ask every time.
+Turn on **Start agents in T3 Code by voice** in Settings, Voice and hands-free. T3 Code has to be installed and running on the same computer. Choose a project, or have Atrium ask every time.
 
 The agent gets your words, the message you mean and the few before it, with their pictures and files. When it is done, Atrium says its short answer. 
 When it needs to know something on the way, Atrium asks you:
@@ -145,7 +145,7 @@ Two things can only be answered in T3 Code itself, and Atrium tells you so: seve
 
 Your phone and watch need a way to your computer.
 
-1. In Settings, Hands-free, turn on **Use your phone, watch and AirPods**.
+1. In Settings, Voice and hands-free, turn on **Use your phone, watch and AirPods**.
 2. Make the page reachable. One of these:
    - [Tailscale](https://tailscale.com/kb/1223/funnel): `tailscale funnel --bg 8765`. Free, and the address stays the same.
    - [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/): `cloudflared tunnel --url http://127.0.0.1:8765`. Without a domain of your own the address changes with every start.
@@ -173,7 +173,7 @@ A copy with the name **T3 Code**, and `Start an agent` as its first text, starts
 
 **Hear it when an agent is done.** A shortcut cannot start by itself, so this goes with a notification:
 
-1. Turn on **Notify my phone** in Settings, Hands-free.
+1. Turn on **Notify my phone** in Settings, Voice and hands-free.
 2. Install [ntfy](https://ntfy.sh) on your iPhone and subscribe to the topic that Atrium shows.
 3. On the iPhone, open Settings, Notifications, **Announce Notifications**, and turn it on for headphones and for ntfy.
 
@@ -194,7 +194,7 @@ Chrome turns your voice into text with Google's speech service.
 
 Your phone can begin the conversation when a message comes in: you hear who wrote what, and answer at once. It is about what just came in, and not about everything you missed. When you read or heard the message already, it stays silent. A message that comes in during the conversation is named after your next answer: say *next* to hear it. When you say nothing, it ends and nothing is sent.
 
-Keep **Say new messages out loud** on in Settings, Hands-free. Chats that may not notify you start nothing. The steps are also on the page on your phone, with buttons to copy the values.
+Keep **Say new messages out loud** on in Settings, Voice and hands-free. Chats that may not notify you start nothing. The steps are also on the page on your phone, with buttons to copy the values.
 
 **iPhone, with iOS 27 or newer.** Names in Shortcuts can differ a little.
 
@@ -224,13 +224,13 @@ What leaves your computer, and to whom, is in [privacy.md](privacy.md). In short
 
 | You notice | Try this |
 | --- | --- |
-| Atrium cannot hear you | Check **Microphone** in Settings, System, and the AI key in Settings, AI and speech |
+| Atrium cannot hear you | Check **Microphone** in Settings, Voice and hands-free, and the AI key in Settings, AI help |
 | “Nothing answers at that address” | Start the tunnel again, and check that Atrium is open |
 | Siri says that the key is not right | You made a new key: copy it into the shortcut again |
 | Siri stops in the middle | Say “Hey Siri, Atrium” again. Atrium remembers what you were talking about for a while |
 | The wrong person | Say “no, I mean” with the name. Atrium remembers it. See [names](#names) |
 | Your phone does not start by itself | Check that **Say new messages out loud** is on, that the chat may notify you, and that the message is still unread. News older than ten minutes starts nothing |
 | T3 Code cannot be started | Open T3 Code on your computer |
-| The browser does not hear you | Open Atrium on your computer, [with the speech model](#without-an-ai-key), or save an AI key in Settings, AI and speech while the browser shows the Cloud. Allow the microphone for the page |
+| The browser does not hear you | Open Atrium on your computer, [with the speech model](#without-an-ai-key), or save an AI key in Settings, AI help while the browser shows the Cloud. Allow the microphone for the page |
 
 Mind the traffic. Laws on phones and earbuds on a bike differ, and a message can always wait.

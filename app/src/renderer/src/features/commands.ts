@@ -21,7 +21,7 @@ import { snoozePresets } from '@/lib/time'
 import type { Message } from '@/api/types'
 import { useStore, type AppState } from '@/store'
 import { conversationByKey, mergeTimeline } from '@/store/selectors'
-import type { SettingsSection } from '@/store/types'
+import { SECTION_TITLES, SETTINGS_MENU } from './settings-parts/sections'
 import { mailActions, targetMails } from './mail/keys'
 import { askLeave } from './mail/leave'
 import {
@@ -633,21 +633,6 @@ export const MAIL_PAGES: [MailPageId, string, string, MailKey?][] = [
   ['texts', 'Mail: Signatures and templates', 'snippets'],
 ]
 
-const SETTINGS: [SettingsSection, string][] = [
-  ['accounts', 'Accounts'],
-  ['devices', 'Devices'],
-  ['appearance', 'Appearance'],
-  ['privacy', 'Privacy'],
-  ['notifications', 'Notifications'],
-  ['writing', 'Writing'],
-  ['rules', 'Labels and rules'],
-  ['shortcuts', 'Actions and shortcuts'],
-  ['extras', 'AI and speech'],
-  ['sync', 'Your Atrium account'],
-  ['system', 'System'],
-  ['about', 'About'],
-]
-
 const SHOW: [string, string, Parameters<AppState['setTab']>[0], HotkeyId?][] = [
   ['unread', 'Show unread chats', 'unread', 'showUnread'],
   ['later', 'Show chats for later', 'later', 'showLater'],
@@ -1039,9 +1024,9 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'preferences',
       run: () => s.openSettings(),
     },
-    ...SETTINGS.map<Command>(([section, label]) => ({
+    ...SETTINGS_MENU.flatMap((group) => group.sections).map<Command>((section) => ({
       id: `settings-${section}`,
-      label: `Settings: ${label}`,
+      label: `Settings: ${SECTION_TITLES[section]}`,
       keywords: 'preferences',
       run: () => s.openSettings(section),
     })),

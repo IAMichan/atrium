@@ -14,7 +14,6 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { QrImage } from './connect/Steps'
 import { Group, Problem, Row, Segmented, Switch, TextSetting } from './kit'
-import { SpeechModelRow } from './SpeechModel'
 
 const RATES = [
   { value: 0.85, label: 'Slow' },
@@ -104,7 +103,7 @@ function Browser() {
 
   return (
     <Group
-      title="On this device"
+      title="Hands-free on this device"
       hint={
         lent
           ? 'Atrium says new messages out loud and you answer by voice, about the accounts in the Cloud. Your computer turns what you say into text, so you need no AI key while it is on with Atrium open. Keep this page open too. In the app on your computer hands-free also knows your mail, your agents and the networks of that computer.'
@@ -130,7 +129,7 @@ function Browser() {
           <button
             type="button"
             className="btn"
-            onClick={() => useStore.getState().openSettings('extras')}
+            onClick={() => useStore.getState().openSettings('extras', 'ai-key')}
           >
             Add a key
           </button>
@@ -166,11 +165,11 @@ function Computer() {
 
   return (
     <Group
-      title="At this computer"
+      title="Hands-free at this computer"
       hint={
         here
           ? 'Atrium says new messages out loud and you answer by voice, through your headphones or speakers. The speech model turns what you say into text on this computer: the recording goes nowhere. You can talk through Atrium to interrupt it.'
-          : 'Atrium says new messages out loud and you answer by voice, through your headphones or speakers. What you say goes to the AI service under AI and speech to become text, unless you download the speech model there.'
+          : 'Atrium says new messages out loud and you answer by voice, through your headphones or speakers. What you say goes to the AI service under AI help to become text, unless you download the speech model above.'
       }
     >
       <Switch
@@ -181,24 +180,18 @@ function Computer() {
         onChange={toggle}
       />
       {deaf && (
-        <SpeechModelRow
+        <Row
           title="Atrium cannot hear you yet"
-          hint="Download the speech model: 660 MB, once. It turns your voice into text on this computer, and voice messages too. An AI key works as well. Without either you can type, and Atrium still speaks."
+          hint="Download the speech model above, or add an AI key. Without either you can type, and Atrium still speaks."
         >
           <button
             type="button"
             className="btn"
-            onClick={() => useStore.getState().openSettings('extras')}
+            onClick={() => useStore.getState().openSettings('extras', 'ai-key')}
           >
             Add a key
           </button>
-        </SpeechModelRow>
-      )}
-      {!here && !deaf && (
-        <SpeechModelRow
-          title="Hear you on this computer, for free"
-          hint="Download the speech model: 660 MB, once. What you say then stays on this computer and costs nothing, and it knows the names of your chats. Until then your AI service does this."
-        />
+        </Row>
       )}
       <Switch
         id="hf-wake"
@@ -438,7 +431,7 @@ function Phone({
 
   return (
     <Group
-      title="On the go"
+      title="Hands-free on the go"
       hint="Talk to Atrium with Siri on AirPods, Apple Watch, iPhone and HomePod, or with the hands-free page on Android. Your computer has to be on, with Atrium running."
     >
       <Switch

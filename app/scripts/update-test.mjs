@@ -5,7 +5,7 @@
 //   block map of the installed version, ATRIUM_RELAUNCH_PORT=<port> looks into the restarted app
 //   when it got that DevTools port. ATRIUM_UPDATE_DOWNLOAD_ONLY=1 stops before anything is
 // installed (check, download and verification only); ATRIUM_UPDATE_SHOTS=<folder> then also
-// saves pictures of the notice and of Settings, About.
+// saves pictures of the notice and of Settings, About and updates.
 //
 // The updated app restarts the way a user would get it: without --user-data-dir and without
 // --atrium-dev, so it opens the normal profile of that build. The profile is therefore checked by

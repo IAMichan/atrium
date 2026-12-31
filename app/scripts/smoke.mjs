@@ -366,7 +366,7 @@ try {
   let agent
   await step('an AI agent connects and lists the accounts', async () => {
     await page.click('button', 'Settings')
-    await page.click('.settings-tab', 'AI and speech')
+    await page.click('.settings-tab', 'AI agents')
     await page.waitFor(`document.querySelector('#s-agents input:not(:disabled)')`)
     await page.click('#s-agents')
     // Turning it on copies the whole core, which takes a while on a busy computer.
@@ -496,7 +496,6 @@ try {
       (error) => error.message.includes('does not allow'),
     )
     assert(refused, 'the mail was open to an agent that may use the chats')
-    await page.click('summary', 'Agents in your mail and calendar')
     await page.click('#s-agents-mail button', 'Ask me')
     await page.waitFor(
       `document.querySelector('#s-agents-mail [aria-pressed="true"]').innerText === 'Ask me'`,

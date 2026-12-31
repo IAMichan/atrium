@@ -210,7 +210,7 @@ function MainPlace({ status, found }: { status: SyncStatus; found: SyncSource[] 
       {list.length === 0 && (
         <Row
           title="Show the chats of another computer"
-          hint="On that computer, turn on “Open this computer elsewhere” in Settings, Devices. It then shows up here while it is on."
+          hint="On that computer, turn on “Open this computer elsewhere” in Settings, Devices and Cloud. It then shows up here while it is on."
         />
       )}
       {error && (

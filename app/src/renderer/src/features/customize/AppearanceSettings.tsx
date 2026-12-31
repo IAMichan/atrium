@@ -47,7 +47,6 @@ import { defaultPrefs, type ChatBackground, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { CalendarOptions } from '../calendar/CalendarOptions'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import {
   chooseAccent,
@@ -859,7 +858,6 @@ export function AppearanceSettings() {
   const logos = usePref('logoSize')
   const logoTone = usePref('logoTone')
   const accountPhotos = usePref('accountPhotos')
-  const clock = usePref('clock')
   const side = usePref('panelSide')
   const isDefault = useStore(
     (s) => JSON.stringify(lookOfPrefs(s.prefs)) === JSON.stringify(lookOfPrefs(defaultPrefs)),
@@ -1089,18 +1087,6 @@ export function AppearanceSettings() {
           checked={accountPhotos}
           onChange={set('accountPhotos')}
         />
-        <Row id="clock" title="Clock" hint="System uses the format of your computer.">
-          <Segmented
-            label="Clock"
-            value={clock}
-            options={[
-              { value: 'system', label: 'System' },
-              { value: '12', label: '12-hour' },
-              { value: '24', label: '24-hour' },
-            ]}
-            onChange={set('clock')}
-          />
-        </Row>
       </Group>
 
       <Group
@@ -1123,10 +1109,6 @@ export function AppearanceSettings() {
           <PhoneBarEditor />
         </div>
       </Group>
-      <Group title="Calendar" summary="Events, days and week" fold>
-        <CalendarOptions />
-      </Group>
-
       <Group title="Share" summary="Copy your look or use one from someone else" fold>
         <ShareLook />
       </Group>

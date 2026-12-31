@@ -136,8 +136,8 @@ export function AgentsDialog({ chatKey }: { chatKey: string }) {
       )}
       <p className="dlg-meta">
         {isWebVersion
-          ? 'Whether your own agent may send agent messages is one setting for all chats, in Atrium on your computer: Settings, AI and speech, Allow agent messages.'
-          : 'Whether your own agent may send agent messages is one setting for all chats: Settings, AI and speech, Allow agent messages.'}
+          ? 'Whether your own agent may send agent messages is one setting for all chats, in Atrium on your computer: Settings, AI agents, Allow agent messages.'
+          : 'Whether your own agent may send agent messages is one setting for all chats: Settings, AI agents, Allow agent messages.'}
       </p>
       {found && isOn && (
         <>
@@ -176,14 +176,14 @@ export function AgentsDialog({ chatKey }: { chatKey: string }) {
           <p className="dlg-note">{TRIGGER_WARNING}</p>
           {!answers && (
             <p className="dlg-note">
-              Your agent cannot answer in the chat yet. Turn that on in Settings, AI and speech,
-              Allow agent messages.
+              Your agent cannot answer in the chat yet. Turn that on in Settings, AI agents, Allow
+              agent messages.
             </p>
           )}
           {(!found.access?.enabled || found.access.level === 'accounts') && (
             <p className="dlg-note">
-              This works once agents may read your messages: Settings, AI and speech, Let AI agents
-              use Atrium.
+              This works once agents may read your messages: Settings, AI agents, Let AI agents use
+              Atrium.
             </p>
           )}
         </>
