@@ -371,8 +371,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- The week in the calendar shows the time now as a light red line over all days, and not only on today.
+- An open account in Settings, Accounts is easier to read: one line says whether it is connected, with its buttons at the end of that line. Chats, mail and calendars look the same.
 - The menu behind the plus next to the message field is calmer: what belongs together stands together, and "Send later" stays on one line.
+- The week in the calendar shows the time now as a light red line over all days, and not only on today.
 - Your Atrium account now shows and opens [atrium.infaris.app](https://atrium.infaris.app), and new sign-ins sync with it. If you are signed in already nothing changes: the old address keeps working and you do not have to sign in again ([docs/web.md](docs/web.md#more-than-one-address)).
 - The **More** menu of the side bar and of the bar on a phone is shorter and easier to read: the other pages are tiles on top, and what belongs together stands together below them.
 - Suggestions while you write come about twice as fast from a model on your own computer. Atrium asks sooner after a key, sends that model at most 12 messages of the chat, gets it ready when the cursor is in the field, and stops a question once you typed something else. Answers that are made ready wait for it. Settings, AI help, says how the last suggestion went.

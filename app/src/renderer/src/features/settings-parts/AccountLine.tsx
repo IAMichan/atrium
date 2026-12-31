@@ -90,6 +90,38 @@ export function NoticeLine({ notice: { place, why, act } }: { notice: Notice }) 
   )
 }
 
+/** What there is to know about an account, with what you can do with it at the end of the line. */
+export function AccountDetails({
+  status,
+  level = 'ok',
+  facts = [],
+  note,
+  children,
+}: {
+  /** Leave it out when the line already says what is wrong. */
+  status?: string | false
+  /** The colour of the dot before the status. */
+  level?: 'ok' | 'syncing' | 'warn'
+  facts?: (string | false | null | undefined)[]
+  note?: ReactNode
+  children?: ReactNode
+}) {
+  const known = [status, ...facts].filter(Boolean).join(' · ')
+  return (
+    <div className="acct-details">
+      <div className="acct-facts">
+        {known && (
+          <p>
+            {status && <span className={`status-dot ${level}`} />} {known}
+          </p>
+        )}
+        {note && <p>{note}</p>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 /** One account: when it works, a switch for every screen, and the rest after a click. */
 export function AccountLine({
   mark,
