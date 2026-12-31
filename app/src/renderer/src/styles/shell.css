@@ -792,7 +792,49 @@
 
 .rail-menu {
   width: max-content;
+  min-width: 340px;
   white-space: nowrap;
+}
+
+/* The other pages, on top of the More menu. */
+.menu-tiles {
+  display: grid;
+  gap: 2px;
+}
+
+.menu-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 4px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.menu-tile > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.menu-tile > span {
+  max-width: 100%;
+}
+
+.menu-tile:hover,
+.menu-tile:focus-visible {
+  background: var(--hover);
+}
+
+.menu-tile[aria-current] {
+  background: var(--accent-soft);
+}
+
+.menu-tile[aria-current] > svg {
+  color: inherit;
 }
 
 .rail-sep {

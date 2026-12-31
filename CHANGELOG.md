@@ -370,6 +370,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The **More** menu of the side bar and of the bar on a phone is shorter and easier to read: the other pages are tiles on top, and what belongs together stands together below them.
 - Your Atrium account now shows and opens [atrium.infaris.app](https://atrium.infaris.app), and new sign-ins sync with it. If you are signed in already nothing changes: the old address keeps working and you do not have to sign in again ([docs/web.md](docs/web.md#more-than-one-address)).
 - Suggestions while you write come about twice as fast from a model on your own computer. Atrium asks sooner after a key, sends that model at most 12 messages of the chat, gets it ready when the cursor is in the field, and stops a question once you typed something else. Answers that are made ready wait for it. Settings, AI help, says how the last suggestion went.
 - The settings for your accounts and devices are simpler, in the app and in the browser. **Accounts** has every chat account, mailbox and calendar once, says when it works, such as “Always works” or “Works while Laptop is on”, and has a switch for each place where you can see it. **Map** above the list still shows the same with lines, and Atrium keeps your choice. **Devices** has the Cloud, your computers, and your phones and browsers, and **Your Atrium account** has signing in and what syncs. They take the place of Cloud and browser, and Account and sync ([docs/web.md](docs/web.md#what-shows-where)).

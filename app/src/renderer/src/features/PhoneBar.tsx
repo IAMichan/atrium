@@ -20,6 +20,7 @@ import { PHONE_TABS, type PhoneTab } from '@/lib/phoneTabs'
 import { resolveTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { useAiReady } from './chatActions'
+import { MenuGroups, menuGroup, PageTiles } from './MoreMenu'
 import { toggleBoth, useBoth } from './sync/both'
 
 interface TabProps {
@@ -151,28 +152,44 @@ export function PhoneBar() {
             </button>
           )
           return (
-            <>
-              {others.map((id) =>
-                item(PHONE_PAGES[id].icon, PHONE_PAGES[id].label, () => open(id)),
-              )}
-              {ai &&
-                item(Sparkles, 'Ask your messages', () =>
-                  useStore.setState({ view: 'ask', askIn: null }),
-                )}
-              <div className="menu-sep" role="separator" />
-              {both.can && item(Laptop, both.label, () => toggleBoth(both), both.on)}
-              {item(Plus, 'Add account', () => useStore.getState().setView('add-account'))}
-              {canTalk &&
-                item(AudioLines, talking ? 'Stop hands-free' : 'Hands-free', () =>
-                  useHands.getState().toggle(),
-                )}
-              {item(dark ? Sun : Moon, dark ? 'Switch to light mode' : 'Switch to dark mode', () =>
-                useStore.getState().toggleTheme(),
-              )}
-              {item(SlidersHorizontal, 'Change this bar', () =>
-                useStore.getState().openSettings('appearance', 'phone-bar'),
-              )}
-            </>
+            <MenuGroups
+              groups={[
+                menuGroup(
+                  others.length > 0 && (
+                    <PageTiles
+                      pages={others}
+                      current={page}
+                      onPage={(id) => {
+                        close()
+                        open(id)
+                      }}
+                    />
+                  ),
+                ),
+                menuGroup(
+                  ai &&
+                    item(Sparkles, 'Ask your messages', () =>
+                      useStore.setState({ view: 'ask', askIn: null }),
+                    ),
+                  canTalk &&
+                    item(AudioLines, talking ? 'Stop hands-free' : 'Hands-free', () =>
+                      useHands.getState().toggle(),
+                    ),
+                ),
+                menuGroup(
+                  item(Plus, 'Add account', () => useStore.getState().setView('add-account')),
+                  both.can && item(Laptop, both.label, () => toggleBoth(both), both.on),
+                  item(
+                    dark ? Sun : Moon,
+                    dark ? 'Switch to light mode' : 'Switch to dark mode',
+                    () => useStore.getState().toggleTheme(),
+                  ),
+                  item(SlidersHorizontal, 'Change this bar', () =>
+                    useStore.getState().openSettings('appearance', 'phone-bar'),
+                  ),
+                ),
+              ]}
+            />
           )
         }}
       </Popover>
