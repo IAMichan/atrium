@@ -105,6 +105,22 @@ describe('asking for it', () => {
     expect(await after('Sure, fine')).toBe('other')
   })
 
+  it('shows nothing that is written as somebody else, or that they said already', async () => {
+    const chat = [message('Not everybody has answered yet')]
+    const rest = (answer: string, draft = ''): Promise<string | null> => {
+      askToComplete.mockResolvedValue(answer)
+      return completeDraft(draft, chat)
+    }
+    expect(await rest('Ana: But I am glad')).toBeNull()
+    expect(useOutcome.getState().last?.how).toBe('other')
+    expect(await rest('not everybody has answered yet')).toBeNull()
+    expect(await rest('Me: Give it a day')).toBe('Give it a day')
+    expect(await rest('Anagrams: fun')).toBe('Anagrams: fun')
+    expect(await rest('Ana: hello', 'Ana: h')).toBe('ello')
+    chat.push(message('Sleep well'))
+    expect(await rest('Sleep well')).toBe('Sleep well')
+  })
+
   it('gives a model of the person less to read, and first the same as the next question', async () => {
     askToComplete.mockResolvedValue('')
     const chat = Array.from({ length: 30 }, (_, i) => message(`${i} ${'word '.repeat(30)}`))
