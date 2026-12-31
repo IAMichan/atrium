@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useStore } from '@/store'
+import { forgetCopied, hasCopied, watchCopied } from '@/web/copied'
 import { readClipboard } from '@/web/shared'
 
 /** So often it looks whether something was copied, while the button could show. */
 const LOOK_MS = 1000
 
 /**
- * Is there something to paste? The desktop app knows. A browser only tells once you tap, and then
- * asks you first, so there it can always be.
+ * Is there something that a tap pastes at once? The desktop app knows. A browser does not tell, so
+ * there it is only what Atrium copied itself (web/copied.ts).
  */
 export function useCanPaste(wanted: boolean): boolean {
   const desktop = window.atrium
   const [there, setThere] = useState(false)
+  const copied = useSyncExternalStore(watchCopied, hasCopied)
   useEffect(() => {
     if (!wanted || !desktop?.canPaste) return
     let gone = false
@@ -28,7 +30,7 @@ export function useCanPaste(wanted: boolean): boolean {
     }
   }, [wanted, desktop])
   if (!wanted) return false
-  return desktop ? there : typeof navigator.clipboard?.read === 'function'
+  return desktop ? there : copied
 }
 
 /** Pastes as the phone itself does: the page hears of it first, and takes the photos and files. */
@@ -43,6 +45,7 @@ export async function pasteInto(
   try {
     found = await readClipboard()
   } catch {
+    forgetCopied()
     showToast('Could not paste. Allow it when your phone asks.', { tone: 'error' })
     return
   }
@@ -55,5 +58,8 @@ export async function pasteInto(
   const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
   if (!field.dispatchEvent(event)) return
   if (text) insert(text)
-  else showToast('There is nothing to paste')
+  else {
+    forgetCopied()
+    showToast('There is nothing to paste')
+  }
 }
