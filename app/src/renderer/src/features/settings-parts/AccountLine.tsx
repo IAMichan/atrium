@@ -13,6 +13,8 @@ export interface Where {
   screens: string[]
   rows: ListRow[]
   notices: (kind: FlowKind) => Notice[]
+  /** Why switches cannot be changed from here. */
+  fixed?: Notice[]
   /** The Cloud can be turned on, so that an account always works. */
   offersCloud?: boolean
 }
@@ -57,7 +59,7 @@ export function AccountKind({
   )
 }
 
-function NoticeLine({ notice: { place, why, act } }: { notice: Notice }) {
+export function NoticeLine({ notice: { place, why, act } }: { notice: Notice }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = async (): Promise<void> => {
@@ -157,7 +159,9 @@ export function AccountLine({
             <label
               key={screen}
               className="toggle acct-on"
-              title={toggle.fixed ? 'This cannot be changed from here now.' : undefined}
+              title={
+                toggle.fixed ? (toggle.why ?? 'This cannot be changed from here now.') : undefined
+              }
             >
               <input
                 type="checkbox"

@@ -79,6 +79,7 @@
   "Looking for models…": "Buscando modelos…",
   "No program with models found. Install Ollama or LM Studio, get a model in it, start it and look again.": "No se ha encontrado ningún programa con modelos. Instala Ollama o LM Studio, descarga un modelo, inícialo y busca de nuevo.",
   "Not signed in. Run “claude auth login” in a terminal and check again.": "Sin sesión iniciada. Ejecuta «claude auth login» en un terminal y comprueba de nuevo.",
+  "This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.": "Primero necesita una actualización. Hasta entonces, eliges en el teléfono o en el navegador qué se ve de ahí.",
   "Online service": "Servicio en línea",
   "Online service for voice messages": "Servicio en línea para mensajes de voz",
   "Opus thinks best, Haiku is fastest. Suggestions while you write always use Haiku.": "Opus es el que mejor piensa y Haiku el más rápido. Las sugerencias mientras escribes usan siempre Haiku.",
