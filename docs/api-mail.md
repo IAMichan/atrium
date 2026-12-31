@@ -162,7 +162,7 @@ These kinds of `mail.job` have an answer of their own:
 - `mail` in a `PATCH` replaces the whole mail. `keep_files` are the places (from 0) of the stored files that stay, all when it is left out; files in `mail` come after them. A new `send_at` makes a `failed` or `unsure` mail wait again.
 - `rev` refuses the change when the mail is not that version any more.
 - What a mail answers and the files it forwards are looked up when it is planned, so the original can move in the meantime.
-- Atrium has to be open at `send_at`. Otherwise the mail goes out at the next start.
+- A mailbox with `in_cloud` sends from the always-on Atrium, also with this computer off. For the others Atrium has to be open at `send_at`. Otherwise the mail goes out at the next start.
 - Web mailboxes work too: the app gets a `mail.job` with the action `send`.
 
 A `send_at` a few seconds ahead is an "undo send".
