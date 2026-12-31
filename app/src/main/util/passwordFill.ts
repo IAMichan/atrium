@@ -1,4 +1,5 @@
 /** Which saved login belongs to which page, and what to type where. Pure, no electron imports. */
+import { hostWithin } from './loginScope'
 
 /** Companies that sign in at one place for all their sites. */
 const FAMILIES = [
@@ -11,11 +12,11 @@ const FAMILIES = [
     'outlook.com',
     'microsoft365.com',
     'cloud.microsoft',
+    // An old sign-in page. The rest of windows.net is of customers: anybody can put a page there.
+    'login.windows.net',
   ],
   ['google.com', 'gmail.com', 'googlemail.com'],
 ]
-
-const COUNTRY_SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'gov', 'ac'])
 
 function parse(url: string): URL | null {
   try {
@@ -25,33 +26,20 @@ function parse(url: string): URL | null {
   }
 }
 
-/** "login.microsoftonline.com" is "microsoftonline.com"; "x.co.uk" keeps its three parts. */
-export function siteOf(host: string): string {
-  const parts = host.toLowerCase().replace(/\.$/, '').split('.')
-  if (parts.length <= 2) return parts.join('.')
-  const [second, top] = parts.slice(-2)
-  const keep = second && top && COUNTRY_SECOND_LEVEL.has(second) && top.length === 2 ? 3 : 2
-  return parts.slice(-keep).join('.')
-}
+const familyOf = (host: string): number =>
+  FAMILIES.findIndex((sites) => sites.some((site) => hostWithin(host, site)))
 
-const isAddress = (host: string): boolean => /^[\d.]+$/.test(host) || host.includes(':')
-
-/** An old sign-in page of Microsoft. The rest of windows.net is of customers: anybody can put a page there. */
-const siteFor = (host: string): string =>
-  host.toLowerCase() === 'login.windows.net' ? 'microsoftonline.com' : siteOf(host)
-
-const family = (site: string): string => {
-  const i = FAMILIES.findIndex((f) => f.includes(site))
-  return i < 0 ? site : `family:${i}`
-}
-
-/** Whether a saved login may be typed into this page. A name that only ends alike is not enough. */
+/**
+ * Whether a saved login may be typed into this page. Outside the families above only on the very
+ * host it was saved for: other names on the same domain can be of somebody else.
+ */
 export function sameSite(pageUrl: string, savedUrl: string): boolean {
   const page = parse(pageUrl)
   const saved = parse(savedUrl)
   if (!page || !saved || page.protocol !== 'https:' || page.username || page.password) return false
-  if (isAddress(page.hostname) || isAddress(saved.hostname)) return page.hostname === saved.hostname
-  return family(siteFor(page.hostname)) === family(siteFor(saved.hostname))
+  if (page.hostname === saved.hostname) return true
+  const family = familyOf(page.hostname)
+  return family >= 0 && family === familyOf(saved.hostname)
 }
 
 const ID = /^[A-Za-z0-9]{20,40}$/
@@ -246,7 +234,7 @@ export const REFUSED_SCRIPT = `(() => {
 /** The page of Microsoft that asks for a passkey, which only the computer or a phone can give. */
 export const asksPasskey = (url: string): boolean => {
   const page = parse(url)
-  return !!page && siteOf(page.hostname) === 'microsoft.com' && /\/fido(\/|$)/i.test(page.pathname)
+  return !!page && hostWithin(page.hostname, 'microsoft.com') && /\/fido(\/|$)/i.test(page.pathname)
 }
 
 /**

@@ -401,13 +401,14 @@ ManifestDPIAware true
 # up to half a minute per update counting the old uninstaller). tasklist answers at once. Only the
 # app counts: its core (atriumd) stops with it, and that name may also be a core run from source.
 # On an update the app has already quit, so this mostly finds nothing.
+# With their full paths, so that no other folder is searched. cmd takes off the outer quotes (/S).
 !macro customCheckAppRunning
   !ifndef BUILD_UNINSTALLER
     !include "installer-extract.nsh"
   !endif
   StrCpy $R1 0
   ${Do}
-    nsExec::Exec `"$CmdPath" /C tasklist /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
+    nsExec::Exec `"$CmdPath" /S /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\"""`
     Pop $R0
     ${If} $R0 != 0
       ${Break}
@@ -420,7 +421,7 @@ ManifestDPIAware true
     ${If} $R1 == 0
       DetailPrint "$(appClosing)"
     ${EndIf}
-    nsExec::Exec `"$CmdPath" /C taskkill /F /FI "USERNAME eq %USERNAME%" /IM "${APP_EXECUTABLE_FILENAME}"`
+    nsExec::Exec `"$CmdPath" /S /C ""$SYSDIR\taskkill.exe" /F /FI "USERNAME eq %USERNAME%" /IM "${APP_EXECUTABLE_FILENAME}""`
     Pop $R0
     Sleep 500
     IntOp $R1 $R1 + 1
