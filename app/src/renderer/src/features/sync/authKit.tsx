@@ -1,10 +1,12 @@
-import { ArrowLeft, CircleAlert } from 'lucide-react'
+import { useAction } from '@/hooks/useAction'
+import { Problem } from '@/components/Problem'
+import { Spinner } from '@/components/Spinner'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { SyncPairStatus } from '@/api/types'
 import { AppLogo } from '@/components/AppLogo'
-import { td } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { syncError } from './forms'
 import { refreshSyncStatus } from './syncState'
@@ -57,34 +59,10 @@ export function Field({
   )
 }
 
-export function Problem({ text }: { text: string }) {
-  return (
-    <p className="sproblem" role="alert">
-      <CircleAlert size={14} aria-hidden="true" /> {td(text)}
-    </p>
-  )
-}
+const say = (error: unknown): string => syncError(error)
 
-export function useSubmit() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const running = useRef(false)
-  const run = async (action: () => Promise<void>): Promise<void> => {
-    if (running.current) return
-    running.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (e) {
-      setError(syncError(e))
-    } finally {
-      running.current = false
-      setBusy(false)
-    }
-  }
-  return { busy, error, setError, run }
-}
+/** An action of the sync account, with its own texts for what went wrong. */
+export const useSubmit = () => useAction(say)
 
 const POLL = 1000
 /** How many times in a row the server may be out of reach before waiting ends: about a minute. */
@@ -180,7 +158,7 @@ export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void })
         </>
       ) : (
         <>
-          <span className="spinner" role="status" aria-label="Waiting for approval" />
+          <Spinner label="Waiting for approval" />
           <p className="sync-step">
             <b>Open Atrium on a computer where you are signed in.</b> Press “Enter the code” there
             and the code shows up here. This works for 10 minutes.

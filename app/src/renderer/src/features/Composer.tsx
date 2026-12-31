@@ -42,7 +42,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { getClient } from '@/api/session'
-import type { Chat, Mention, Message } from '@/api/types'
+import type { Chat, Mention, Message, Person } from '@/api/types'
 import { useNetwork } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { Tick } from '@/components/Tick'
@@ -66,8 +66,9 @@ import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
+import { T3CODE } from '@/lib/coders'
 import { isAppleTouch } from '@/web/installed'
-import { T3CODE, useCoder } from './coder/useCoder'
+import { useCoder } from './coder/useCoder'
 import { hotkeyActions } from './commands'
 import { errorMessage } from './dialogs/kit'
 import { bake, type History } from './staging/edits'
@@ -79,7 +80,7 @@ import { AddPanel, type AddActions } from './thread-parts/AddPanel'
 import { Floating } from './thread-parts/Floating'
 import { firstName } from './thread-parts/format'
 import { GifPanel } from './thread-parts/GifPanel'
-import { useMembers } from './thread-parts/hooks'
+import { MEMBERS_TTL_MS, useMembers } from './members'
 import { useKeyboardPanel, type PanelKind } from './thread-parts/KeyboardPanel'
 import {
   GateBar,
@@ -290,6 +291,8 @@ export function Composer(props: Props) {
   return <Writer {...props} />
 }
 
+const NOBODY: Person[] = []
+
 function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Props) {
   const { key } = conversation
   const [text, setText] = useState(() => useStore.getState().drafts[key]?.text ?? '')
@@ -348,11 +351,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const caps = chat.capabilities
   const isGroup = chat.kind !== 'dm'
-  const members = useMembers(chat.id, isGroup && !editing)
+  const { people: members = NOBODY } = useMembers(
+    isGroup && !editing ? chat.id : null,
+    MEMBERS_TTL_MS,
+  )
   const maxLength = caps.max_text_length ?? 0
   const over = maxLength > 0 ? [...text].length - maxLength : 0
   const hasContent = text.trim() !== '' || files.length > 0
-  const canSend = over <= 0 && hasContent
+  /** The changed photos are being made. Until then the files and the caption stay as they are. */
+  const [making, setMaking] = useState(false)
+  const canSend = over <= 0 && hasContent && !making
   // A network without voice messages gets the recording as an audio file.
   const canRecord = caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
   const merged = conversation.chats.length > 1 && canSwitch && !editing
@@ -586,7 +594,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   const withCaption = (): PendingFile[] =>
     editing ? files : files.map((f) => (f === active ? { ...f, caption: text } : f))
   const showFile = (item: PendingFile): void => {
-    if (item === active) return
+    if (item === active || making) return
     setFiles(withCaption())
     setActiveId(item.id)
     putText(item.caption)
@@ -632,10 +640,17 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   // The pictures of files that were not sent stay in memory until they are let go.
   const waiting = useRef(files)
+  const here = useRef(false)
   useEffect(() => {
     waiting.current = files
   }, [files])
-  useEffect(() => () => release(waiting.current), [])
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+      release(waiting.current)
+    }
+  }, [])
 
   // Files dropped on this chat in the inbox.
   const dropped = useStore((s) => (s.dropped?.key === key ? s.dropped : null))
@@ -653,6 +668,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }, [dropped, chat.id, canSwitch, onSwitch])
 
   const removeFile = (item: PendingFile): void => {
+    if (making) return
     release([item])
     const rest = files.filter((f) => f !== item)
     setFiles(rest)
@@ -664,6 +680,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     putText(next.caption)
   }
   const closeFiles = (): void => {
+    if (making) return
     const captions = withCaption().flatMap((f) => f.caption.trim() || [])
     release(files)
     setFiles([])
@@ -710,8 +727,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       reply_to: i === 0 ? reply?.id : undefined,
       mentions: keptMentions(f.caption),
     }))
-    setFiles([])
-    clear()
+    setMaking(true)
+    // Somebody who goes to another chat now does not find the caption again as a message.
+    setDraft(key, '')
     try {
       // All of them first, so they go out in their order.
       const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now, f.hd)))
@@ -726,12 +744,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         } else void sendFile(chat.id, file, caption, outs[i], options)
       })
       release(queue)
+      if (!here.current) return
+      // One that was added meanwhile stays.
+      const sent = new Set(queue.map((f) => f.id))
+      setFiles((current) => current.filter((f) => !sent.has(f.id)))
+      clear()
     } catch {
-      setFiles((current) => [...queue, ...current])
-      setActiveId(queue[0]?.id ?? null)
-      putText(queue[0]?.caption ?? '')
-      setReplyTo(reply)
+      setDraft(key, text)
       showToast('Could not change the photo. Undo the changes and try again.', { tone: 'error' })
+    } finally {
+      setMaking(false)
     }
   }
 
@@ -1235,6 +1257,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   ref={input}
                   rows={1}
                   value={text}
+                  readOnly={making}
                   placeholder={rest && !text ? ' ' : placeholder}
                   aria-label="Message"
                   aria-autocomplete={showSuggest ? 'list' : undefined}

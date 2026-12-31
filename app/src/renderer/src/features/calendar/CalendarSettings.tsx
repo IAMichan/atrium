@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Calendar, CalendarAccount, CalendarPlace } from '@/api/calendar'
@@ -10,8 +11,8 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { canSignInHere, useCalendar, useCanConnect } from '@/store/calendar'
 import { errorMessage } from '../dialogs/kit'
-import { AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
-import { Problem, Row } from '../settings-parts/kit'
+import { AccountDetails, AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
+import { Row } from '../settings-parts/kit'
 import { joinRows, type ListRow } from '../sync/accountList'
 import { CalendarMark } from './CalendarMark'
 
@@ -146,15 +147,17 @@ function CalendarLine({
       {a ? (
         <CalendarActions account={a} />
       ) : here && row && !isWebVersion ? (
-        <div className="acct-actions">
-          <button
-            type="button"
-            className="btn quiet"
-            onClick={() => confirmRemove({ id: row.item.id, name }, true)}
-          >
-            Remove
-          </button>
-        </div>
+        <AccountDetails>
+          <div className="acct-actions">
+            <button
+              type="button"
+              className="btn quiet"
+              onClick={() => confirmRemove({ id: row.item.id, name }, true)}
+            >
+              Remove
+            </button>
+          </div>
+        </AccountDetails>
       ) : undefined}
     </AccountLine>
   )
@@ -212,35 +215,36 @@ function CalendarActions({ account: a }: { account: CalendarAccount }) {
   const canConnect = useCanConnect()
   return (
     <>
-      <div className="acct-actions">
-        <p className="fine">
-          {STATES[a.state]}
-          {/* What comes along with it has rows of its own, with their calendars. */}
-          {(own.length > 0 || sources.length === 0) && ` · ${countOf(own)}`}
-        </p>
-        {a.secret_in === 'file' && (
-          <p className="fine">
-            No keychain on this computer: the password is in a file only you can read.
-          </p>
-        )}
-        {a.provider === 'infaris' && a.state === 'connected' && !isWebVersion && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              useStore.getState().openDialog({ type: 'calendar-mail', accountId: a.id })
-            }
-          >
-            Mailboxes
-          </button>
-        )}
-        <LogoButton calendar={own[0]} name={a.name} />
-        {canConnect && (
-          <button type="button" className="btn quiet" onClick={() => confirmRemove(a, !server)}>
-            Remove
-          </button>
-        )}
-      </div>
+      <AccountDetails
+        status={!hasProblem(a) && STATES[a.state]}
+        level={a.state === 'connecting' ? 'syncing' : 'ok'}
+        // What comes along with it has rows of its own, with their calendars.
+        facts={[(own.length > 0 || sources.length === 0) && countOf(own)]}
+        note={
+          a.secret_in === 'file' &&
+          'No keychain on this computer: the password is in a file only you can read.'
+        }
+      >
+        <div className="acct-actions">
+          {a.provider === 'infaris' && a.state === 'connected' && !isWebVersion && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                useStore.getState().openDialog({ type: 'calendar-mail', accountId: a.id })
+              }
+            >
+              Mailboxes
+            </button>
+          )}
+          <LogoButton calendar={own[0]} name={a.name} />
+          {canConnect && (
+            <button type="button" className="btn quiet" onClick={() => confirmRemove(a, !server)}>
+              Remove
+            </button>
+          )}
+        </div>
+      </AccountDetails>
       {sources.map((s) => (
         <SourceRow key={s.group} source={s} through={a} />
       ))}

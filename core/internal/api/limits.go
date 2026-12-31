@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -266,11 +268,22 @@ var bodyRoutes = map[string]bool{
 	"POST /v1/style/check":           true,
 }
 
+// pathParts splits a path like the router does: a %2F inside an id does not start another part.
+func pathParts(u *url.URL) []string {
+	parts := strings.Split(u.EscapedPath(), "/")
+	for i, part := range parts {
+		if plain, err := url.PathUnescape(part); err == nil {
+			parts[i] = plain
+		}
+	}
+	return parts
+}
+
 // forbidden says whether a request is about something that this browser does not get.
 func (s *Server) forbidden(ctx context.Context, l *limit, pattern string, r *http.Request) bool {
 	p := s.pruner(ctx, l.all)
 	_, path, _ := strings.Cut(pattern, " ")
-	names, parts := strings.Split(path, "/"), strings.Split(r.URL.Path, "/")
+	names, parts := strings.Split(path, "/"), pathParts(r.URL)
 	if len(names) > 3 && len(names) == len(parts) && strings.HasPrefix(names[3], "{") && p.hides(parts[2], parts[3]) {
 		return true
 	}
@@ -314,6 +327,9 @@ func (s *Server) pruner(ctx context.Context, ids map[string]bool) *pruner {
 	return &pruner{ids: ids, s: s, ctx: ctx, chats: map[string]bool{}}
 }
 
+// unsure: whose something is could not be looked up. It then stays away, and the next time may tell.
+func unsure(err error) bool { return err != nil && !errors.Is(err, store.ErrNotFound) }
+
 func (p *pruner) chat(id string) bool {
 	if id == "" || p.s.Store == nil {
 		return false
@@ -321,6 +337,9 @@ func (p *pruner) chat(id string) bool {
 	hidden, known := p.chats[id]
 	if !known {
 		account, err := p.s.Store.ChatAccountID(p.ctx, id)
+		if unsure(err) {
+			return true
+		}
 		hidden = err == nil && p.ids[account]
 		p.chats[id] = hidden
 	}
@@ -330,7 +349,7 @@ func (p *pruner) chat(id string) bool {
 // contact: somebody who is only on accounts that are left out.
 func (p *pruner) contact(id string) bool {
 	c, err := p.s.Store.GetContact(p.ctx, id)
-	return err == nil && len(c.Identities) > 0 && !slices.ContainsFunc(c.Identities, func(i model.Identity) bool { return !p.ids[i.AccountID] })
+	return unsure(err) || err == nil && len(c.Identities) > 0 && !slices.ContainsFunc(c.Identities, func(i model.Identity) bool { return !p.ids[i.AccountID] })
 }
 
 // hides is about the first two parts of a path: /v1/{kind}/{id}.
@@ -342,12 +361,12 @@ func (p *pruner) hides(kind, id string) bool {
 		return p.chat(id)
 	case "messages":
 		m, err := p.s.Store.GetMessage(p.ctx, id)
-		return err == nil && p.chat(m.ChatID)
+		return unsure(err) || err == nil && p.chat(m.ChatID)
 	case "contacts":
 		return p.contact(id)
 	case "scheduled":
 		m, err := p.s.Store.GetScheduled(p.ctx, id)
-		return err == nil && p.chat(m.ChatID)
+		return unsure(err) || err == nil && p.chat(m.ChatID)
 	case "reminders":
 		list, err := p.s.Store.ListReminders(p.ctx)
 		return err != nil || slices.ContainsFunc(list, func(r *model.Reminder) bool { return r.ID == id && p.chat(r.ChatID) })

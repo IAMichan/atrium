@@ -57,6 +57,17 @@ it('forgets it when another proxy comes in its place', async () => {
   expect(await kept()).toBe('')
 })
 
+it('keeps both of two settings that change at the same moment', async () => {
+  const store = new DesktopSettingsStore(hooks)
+  await store.load()
+  await Promise.all([
+    store.update({ proxy: 'http://me:secret@other.example:8080' }),
+    store.update({ autoUpdate: false }),
+  ])
+  expect(await kept()).toBe('sealed http://me:secret@other.example:8080')
+  expect(JSON.parse(await readFile(file(), 'utf8'))).toMatchObject({ autoUpdate: false })
+})
+
 const offline = 'socks5://127.0.0.1:1'
 const coreProxy = (): unknown =>
   (hooks.setCoreEnv.mock.lastCall?.[0] as Record<string, string>).ALL_PROXY

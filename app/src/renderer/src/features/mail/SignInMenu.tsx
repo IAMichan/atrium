@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { KeyRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Mailbox } from '@/api/mail'
@@ -79,11 +80,7 @@ export function SignInMenu({ box, needed }: { box: Mailbox; needed: boolean }) {
         disabled={busy}
         onClick={() => void start()}
       >
-        {busy ? (
-          <span className="spinner" aria-hidden="true" />
-        ) : (
-          <KeyRound size={15} aria-hidden="true" />
-        )}
+        {busy ? <Spinner /> : <KeyRound size={15} aria-hidden="true" />}
         <span role="status">{busy ? td(view.text) : 'Sign in with 1Password'}</span>
       </button>
       {view?.type === 'pick' && (

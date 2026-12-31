@@ -1,3 +1,4 @@
+import { Tab, Tabs } from '@/components/Tabs'
 import { Tick } from '@/components/Tick'
 import { Search, Users, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -15,7 +16,7 @@ import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { conversationByKey } from '@/store/selectors'
-import { T3CODE } from '../coder/useCoder'
+import { T3CODE } from '@/lib/coders'
 import { JOINS, JoinForm } from './GroupDialogs'
 import { NewCoderDialog } from '../coder/CoderDialogs'
 import { matches } from '../commands'
@@ -304,31 +305,20 @@ export function NewChatDialog() {
 
   const header = (
     <>
-      <div className="dlg-tabs" role="tablist" aria-label="Kind of chat">
+      <Tabs label="Kind of chat" className="dlg-tabs">
         {(joining.length > 0 ? (['dm', 'group', 'join'] as const) : (['dm', 'group'] as const)).map(
           (m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => switchMode(m)}
-            >
+            <Tab key={m} on={mode === m} onPick={() => switchMode(m)}>
               {{ dm: 'One person', group: 'Group', join: 'With a link' }[m]}
-            </button>
+            </Tab>
           ),
         )}
         {hasCoder && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={false}
-            onClick={() => useStore.getState().openDialog({ type: 'new-coder' })}
-          >
+          <Tab on={false} onPick={() => useStore.getState().openDialog({ type: 'new-coder' })}>
             Agent
-          </button>
+          </Tab>
         )}
-      </div>
+      </Tabs>
     </>
   )
 

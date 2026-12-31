@@ -1,5 +1,6 @@
+import { Problem } from '@/components/Problem'
+import { Spinner } from '@/components/Spinner'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Problem } from '@/features/settings-parts/kit'
 import { FlowMap, type FlowScreen } from '@/features/sync/FlowMap'
 import { besideHere, setBeside, useBoth } from '@/features/sync/both'
 import {
@@ -267,7 +268,7 @@ export function WebMap({ view }: { view: WebView }) {
   if (view.places.length === 0)
     return (
       <div className="flow-wait">
-        <span className="spinner" role="status" aria-label="Looking at your computers" />
+        <Spinner label="Looking at your computers" />
       </div>
     )
   return (

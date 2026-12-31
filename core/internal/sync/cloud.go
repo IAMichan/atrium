@@ -178,6 +178,7 @@ func (e *Engine) forgetOldCloudKey() error {
 		return err
 	}
 	e.creds = &next
+	e.shareAccount()
 	return nil
 }
 

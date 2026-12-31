@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { ChevronDown, CloudUpload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { td } from '@/lib/i18n'
@@ -5,7 +6,6 @@ import { useStore } from '@/store'
 import type { ListRow, Notice, Toggle } from '../sync/accountList'
 import type { FlowKind } from '../sync/flow'
 import { syncError } from '../sync/forms'
-import { Problem } from './kit'
 
 /** Where the accounts work and show. */
 export interface Where {
@@ -86,6 +86,38 @@ export function NoticeLine({ notice: { place, why, act } }: { notice: Notice }) 
         </button>
       )}
       {error && <Problem text={error} />}
+    </div>
+  )
+}
+
+/** What there is to know about an account, with what you can do with it at the end of the line. */
+export function AccountDetails({
+  status,
+  level = 'ok',
+  facts = [],
+  note,
+  children,
+}: {
+  /** Leave it out when the line already says what is wrong. */
+  status?: string | false
+  /** The colour of the dot before the status. */
+  level?: 'ok' | 'syncing' | 'warn'
+  facts?: (string | false | null | undefined)[]
+  note?: ReactNode
+  children?: ReactNode
+}) {
+  const known = [status, ...facts].filter(Boolean).join(' · ')
+  return (
+    <div className="acct-details">
+      <div className="acct-facts">
+        {known && (
+          <p>
+            {status && <span className={`status-dot ${level}`} />} {known}
+          </p>
+        )}
+        {note && <p>{note}</p>}
+      </div>
+      {children}
     </div>
   )
 }

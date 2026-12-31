@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Pencil, Send, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 import { useNow } from '@/hooks/useNow'
@@ -30,7 +31,7 @@ export default function Ready() {
     >
       {busy.length > 0 && (
         <p className="ready-busy" role="status">
-          <span className="spinner" aria-hidden="true" />
+          <Spinner />
           {busy.length === 1 ? 'Writing an answer…' : `Writing ${busy.length} answers…`}
         </p>
       )}

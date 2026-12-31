@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Check, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Message } from '@/api/types'
@@ -127,11 +128,7 @@ export function useWriteHelp({ text, messages, editing, canAhead, onText }: Prop
           disabled={busy}
           {...p}
         >
-          {busy ? (
-            <span className="spinner" role="status" aria-label="Writing…" />
-          ) : (
-            <Sparkles size={17} />
-          )}
+          {busy ? <Spinner label="Writing…" /> : <Sparkles size={17} />}
         </button>
       )}
     >

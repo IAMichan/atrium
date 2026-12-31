@@ -1,9 +1,10 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState, type ReactNode } from 'react'
 import { bridgeError } from '@/lib/ai'
 import { CLAUDE_CHOICES, lookForClaude, useClaude } from '@/lib/aiProvider'
 import { serviceName } from '@/lib/ask'
 import { useStore } from '@/store'
-import { Problem, Row, Segmented, TextSetting } from './kit'
+import { Row, Segmented, TextSetting } from './kit'
 
 export const checkUrl = (v: string): string | null => {
   try {

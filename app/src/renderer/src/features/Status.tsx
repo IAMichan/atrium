@@ -1,3 +1,4 @@
+import { Tab, Tabs } from '@/components/Tabs'
 import { CheckCheck, ChevronLeft, ChevronRight, ImageOff, Pause, Play, X } from 'lucide-react'
 import {
   useCallback,
@@ -149,19 +150,14 @@ export function StatusPage() {
           </p>
         </header>
         {networks.length > 1 && (
-          <div className="side-tabs" role="tablist" aria-label="Network">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!network}
-              onClick={() => useStore.getState().setStatusNetwork(null)}
-            >
+          <Tabs label="Network">
+            <Tab on={!network} onPick={() => useStore.getState().setStatusNetwork(null)}>
               All
-            </button>
+            </Tab>
             {networks.map((n) => (
               <NetworkTab key={n.id} id={n.id} fresh={n.fresh} on={n.id === network} />
             ))}
-          </div>
+          </Tabs>
         )}
         {groups.length === 0 && busy && <GhostTiles />}
         {groups.length === 0 && !busy && failed && (
@@ -238,16 +234,11 @@ export function StatusPage() {
 function NetworkTab({ id, fresh, on }: { id: NetworkID; fresh: number; on: boolean }) {
   const { name } = useNetwork(id)
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      onClick={() => useStore.getState().setStatusNetwork(id)}
-    >
+    <Tab on={on} onPick={() => useStore.getState().setStatusNetwork(id)}>
       <NetworkBadge id={id} size={16} />
       {name}
       {fresh > 0 && <span>{fresh}</span>}
-    </button>
+    </Tab>
   )
 }
 

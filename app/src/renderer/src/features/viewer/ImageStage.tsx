@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Minus, Plus, RotateCw } from 'lucide-react'
 import {
   useCallback,
@@ -320,9 +321,7 @@ export function ImageStage(props: Props) {
           draggable={false}
         />
       )}
-      {state === 'loading' && late && (
-        <span className="spinner lightbox-spin" role="status" aria-label="Loading" />
-      )}
+      {state === 'loading' && late && <Spinner label="Loading" className="lightbox-spin" />}
       <img
         key={attempt}
         ref={img}

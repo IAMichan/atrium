@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { ArrowLeft, Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Network } from '@/api/types'
@@ -184,9 +185,7 @@ function Overview({
       </p>
       {first && !hosted && <SyncWelcome />}
       {first && <LookAround />}
-      {available.length === 0 && (
-        <span className="spinner" role="status" aria-label="Loading networks" />
-      )}
+      {available.length === 0 && <Spinner label="Loading networks" />}
       <div className="networks">
         {available.map((n) => (
           <button key={n.id} onClick={() => onPick(n)}>
@@ -311,7 +310,7 @@ export function Step({
   if (!step) {
     return busy || !error ? (
       <span className="waiting">
-        <span className="spinner" role="status" aria-label="Starting" /> Starting…
+        <Spinner label="Starting" /> Starting…
       </span>
     ) : (
       <>

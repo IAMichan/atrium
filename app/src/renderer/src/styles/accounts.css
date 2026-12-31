@@ -88,6 +88,23 @@
   background: var(--hover);
 }
 
+/* An open account is one block with its details, not a lit up button above loose text. */
+.acct.open {
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+
+.acct.open .acct-main:hover {
+  background: none;
+}
+
+.acct.open + .acct.open {
+  border-top: 1px solid var(--border);
+}
+
+.acct-kind:last-child > .acct:last-child {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
 .acct-main > :is(.avatar, .box-mark) {
   flex-shrink: 0;
 }
@@ -169,6 +186,50 @@ label.acct-on {
   padding: 8px 0;
 }
 
+/* What you know at the start, what you can do at the end, under the switches. */
+.acct-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.acct-facts {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+.acct-details > .sproblem {
+  flex: 1 1 100%;
+}
+
+:is(.acct-details, .acct-problem) .btn {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: var(--fs-sm);
+}
+
+.acct-details .input {
+  height: 30px;
+  font-size: var(--fs-sm);
+}
+
+@media (pointer: coarse) {
+  :is(.acct-details, .acct-problem) .btn {
+    min-height: 40px;
+  }
+
+  /* Smaller text makes a phone zoom in. */
+  .acct-details .input {
+    height: 40px;
+    font-size: 16px;
+  }
+}
+
 .acct-cloud,
 .acct-actions {
   display: flex;
@@ -181,10 +242,6 @@ label.acct-on {
   flex: 1 1 100%;
   color: var(--soft);
   font-size: var(--fs-sm);
-}
-
-.acct-actions > .fine {
-  flex: 1 1 100%;
 }
 
 .acct > .sproblem {

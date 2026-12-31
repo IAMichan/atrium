@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
+- Signing in to a network in a window of its own only follows links over https.
 - A browser that leaves out an account, or gets nothing of it, can no longer open a photo or file of its chats with an address from before. A file that is also in a chat that does show still opens ([docs/web.md](docs/web.md)).
 - You can turn on two-step verification for your Atrium account: signing in with your password or recovery key then also asks for a code of an authenticator app. You get backup codes for when you do not have your phone. Turn it on in Settings, Your Atrium account, in the app on your computer. The sync server has to be updated for it ([docs/sync.md](docs/sync.md#how-it-is-protected)).
 - The Cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
@@ -67,6 +69,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Communities page shows the announcements and the latest groups of each community, so you open one at once.
 - Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
 - The privacy settings of WhatsApp itself, in Settings, Privacy and security: who sees when you were last seen, that you are online, your photo and your about text, who can add you to groups and call you, read receipts, and the timer for new chats. They change on your phone too.
+- The privacy settings of Telegram itself are there too: who sees when you were last seen, your photo, bio and phone number, who can link a forwarded message to you, add you to groups and call you, and the timer for new chats. Below them you see for which of your networks Atrium cannot change such settings.
 - AI agents can send an event, pin a message and read or change the permissions of a group. They ask you as for everything else they send ([docs/ai-agents.md](docs/ai-agents.md)). They do not see chats that you locked.
 - Choose what Atrium shows on this computer: in Settings, Accounts, each network account, mailbox and calendar has a switch for **This computer**, also one of the Cloud or of another computer. Your phone, browsers and other computers stay as they are ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
 - Under **Phone and browsers** you now choose on every computer what your phones and browsers get, also of the Cloud and of your other computers. Turn an account, mailbox or calendar off there to keep it off all of them at once. What you leave out there from now on still shows on your other computers. The Cloud, your other computers and the sync server have to be updated for it ([docs/web.md](docs/web.md#choosing-what-may-be-there)).
@@ -376,13 +379,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- An open account in Settings, Accounts is easier to read: one line says whether it is connected, with its buttons at the end of that line. Chats, mail and calendars look the same.
+- Atrium does more to keep an account from being banned. When a network says that something is too much, that account rests for a moment and then goes slower for some hours, or for days after a block. Writing to many chats in a row, marking many chats as read, reactions, searching for people and the people in a new group now also have a calm pace, and the limit on new chats stays after a restart. You do not notice it in ordinary chatting ([docs/faq.md](docs/faq.md#can-my-account-be-banned)).
 - The menu behind the plus next to the message field is calmer: what belongs together stands together, and "Send later" stays on one line.
+- The week in the calendar shows the time now as a light red line over all days, and not only on today.
 - Your Atrium account now shows and opens [atrium.infaris.app](https://atrium.infaris.app), and new sign-ins sync with it. If you are signed in already nothing changes: the old address keeps working and you do not have to sign in again ([docs/web.md](docs/web.md#more-than-one-address)).
 - The **More** menu of the side bar and of the bar on a phone is shorter and easier to read: the other pages are tiles on top, and what belongs together stands together below them.
 - Suggestions while you write come about twice as fast from a model on your own computer. Atrium asks sooner after a key, sends that model at most 12 messages of the chat, gets it ready when the cursor is in the field, and stops a question once you typed something else. Answers that are made ready wait for it. Settings, AI help, says how the last suggestion went.
 - The settings for your accounts and devices are simpler, in the app and in the browser. **Accounts** has every chat account, mailbox and calendar once, says when it works, such as “Always works” or “Works while Laptop is on”, and has a switch for each place where you can see it. **Map** above the list still shows the same with lines, and Atrium keeps your choice. **Devices** has the Cloud, your computers, and your phones and browsers, and **Your Atrium account** has signing in and what syncs. They take the place of Cloud and browser, and Account and sync ([docs/web.md](docs/web.md#what-shows-where)).
 - The names in the settings are the same everywhere: it is always the Cloud, also in messages and errors, and no longer “Atrium in the cloud” or “an always-on Atrium”. The page says at once whether the Cloud is on. **Which chats this app shows** is now **Main place for your chats** and says what that means, in the browser too, the settings have **This computer** and **Phone and browsers**, and the menu names the computer whose chats it adds ([docs/web.md](docs/web.md#what-shows-where)).
-- A new version now shows as a button at the bottom of the side bar, in the app and in the browser, instead of on a card over your chats. On a phone and with a split screen the card stays.
+- A new version now shows as a button at the bottom of the side bar, in the app and in the browser, instead of on a card over your chats. An arrow up is an update that is ready, an arrow down is one that you have to download. On a phone and with a split screen the card stays.
 - When the core of Atrium starts again, the side bar shows it with a small button instead of a bar above everything. On a phone the bar stays.
 - AI agents can read unread messages from up to 40 chats in one request. Looking up people and listing mail with attachments also takes less work. Simultaneous searches for the same mail in a web mailbox can share the result, and IMAP searches make fewer trips back to the inbox between folders.
 - AI agents can get message details, planned mail, mail rules, templates and calendar events faster. They can also find chats by account or label without going through every page of chats ([docs/ai-agents.md](docs/ai-agents.md)).
@@ -536,10 +542,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- A setting that you change right before Atrium closes or starts again is kept. Another language could jump back to the old one.
-- **Save all** in the files of a chat works again in the browser through the sync server: it said that it could not save the file. When getting files takes long, Atrium now says that it is busy.
+- Atrium in the browser can be open in more than one tab: closing or signing out one no longer takes away what the others keep there ([docs/web.md](docs/web.md)).
+- After your connection was away for long, a chat no longer misses the messages between what it had and what is new. Atrium gets them when you scroll there.
 - A chat that you open from a notification no longer opens behind the search or the window for a new chat.
 - Atrium in the browser opens again without internet in Safari 27. It showed an error page there.
+- A scheduled message goes out as you last wrote it, also when you change it right before its time, and a message that is being sent right now can no longer be removed as if it did not go out.
+- A mail that is on its way cannot change under your hands, and when saving or sending fails after you closed it, Atrium says so and keeps the mail.
+- When the answer of the sync server gets lost while your key is replaced, your computer finds out which key counts. It could be left with a key that opens nothing ([docs/sync.md](docs/sync.md#how-it-is-protected)).
+- Atrium says so when something is too large to sync, such as a chat background. It just did not arrive before.
+- Signing in to a network no longer shows the answer of another network that you left just before.
+- Voting twice in a row on a poll keeps your last vote, and a vote that fails only puts back that poll.
+- The photos and the text you typed with them stay in the message field until the photos are ready to send.
+- The members of a group that could not be loaded once are asked for again, also for mentions and group calls.
+- Two settings of the app that change at the same moment are both kept, and a large download no longer fills the memory when your disk is slow.
+- Undoing what a rule did, editing a message and dropping a reminder after an answer happen completely or not at all when Atrium stops halfway.
+- The tabs, switches and errors look and work the same everywhere, also with a screen reader, and the red of today in the calendar and the text of a chosen button are easier to read.
+- The arrow of every dropdown has room between it and the border.
+- A setting that you change right before Atrium closes or starts again is kept. Another language could jump back to the old one.
+- **Save all** in the files of a chat works again in the browser through the sync server: it said that it could not save the file. When getting files takes long, Atrium now says that it is busy.
 - Mail in Outlook on the web always shows the files that its page shows, also when Outlook does not hand over the conversation itself. A file of an older mail in a conversation opens too, and when several mails have a file with the same name you get the one of the mail you chose. AI agents get the one of the newest mail, unless they name another.
 - AI agents know that a message they plan goes out from the Cloud or an always-on Atrium when your chats are there, also with your computer off. They told you to leave Atrium open for it.
 - When you send a mail later, Atrium says what is needed for that mailbox: nothing when it is in the Cloud, and otherwise Atrium open at that time. It asked you to leave Atrium open for every mailbox, and so did AI agents ([docs/mail.md](docs/mail.md)).

@@ -222,7 +222,7 @@ export function HourGrid({ days, today, events, writable, look, onPan }: Props) 
             ))}
             {days.includes(today) && <NowTime />}
           </div>
-          {few && days.includes(today) && <NowRest />}
+          {days.includes(today) && <NowRest />}
           <Pages days={days} by={by}>
             {(shown) =>
               shown.map((d) =>

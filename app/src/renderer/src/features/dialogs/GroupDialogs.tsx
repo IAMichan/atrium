@@ -1,8 +1,8 @@
+import { SwitchButton } from '@/components/SwitchButton'
 import { useEffect, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Account, GroupPermissions, Invite, Person } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
-import { Tick } from '@/components/Tick'
 import { useNetwork } from '@/components/NetworkBadge'
 import { isComposing } from '@/lib/keys'
 import { plainText } from '@/lib/richtext'
@@ -294,17 +294,12 @@ export function PermissionsDialog({ chatId }: { chatId: string }) {
               <span>{title}</span>
               <span>{hint}</span>
             </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={now[id]}
-              aria-label={title}
-              className="switch"
+            <SwitchButton
+              label={title}
+              on={now[id]}
               disabled={busy}
               onClick={() => change(id, !now[id])}
-            >
-              <Tick />
-            </button>
+            />
           </div>
         ))}
     </Modal>

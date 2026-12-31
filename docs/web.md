@@ -23,7 +23,9 @@ settings shows how many browsers are connected right now.
 To go to another computer or the Cloud later, use **Choose another** at **Main place for your chats** under
 Settings, Devices and Cloud in the browser. When that one cannot be reached, the back button brings you to the one you came from.
 
-A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**. It
+A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**.
+You can have Atrium open in more than one tab: closing or signing out one leaves what the others keep
+in the browser alone, and the last one that closes takes it away. It
 is in Settings, Devices and Cloud in the app, where you can sign it out. That also ends its
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.
@@ -399,7 +401,7 @@ to skip it. The app does both. A document opens in the page, not in a window of 
 that keeps it away from your chats.
 
 An event that somebody sends in a chat goes into your calendar here where the browser has your calendars. Locked
-chats, pins, group permissions and the privacy settings of WhatsApp itself work the same as in the app.
+chats, pins, group permissions and the privacy settings of WhatsApp and Telegram themselves work the same as in the app.
 
 Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
 that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.

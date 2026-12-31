@@ -1,8 +1,10 @@
+import { Spinner } from '@/components/Spinner'
 import {
   AppWindow,
   AudioLines,
   CalendarDays,
   Check,
+  CircleArrowUp,
   CircleDashed,
   Columns2,
   Download,
@@ -16,7 +18,6 @@ import {
   Moon,
   PanelLeftClose,
   Plus,
-  RotateCw,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -226,7 +227,7 @@ function CoreButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
       {/* A touch screen has no tooltip, so a press says it too. */}
       <RailButton label={text} onClick={() => useStore.getState().showToast(text)} onTip={onTip}>
         <span className="rail-new">
-          <span className="spinner" />
+          <Spinner />
         </span>
       </RailButton>
     </>
@@ -237,7 +238,8 @@ function CoreButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
 function UpdateButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
   const update = useWaitingUpdate()
   if (!update || isExtra) return null
-  const Icon = update.download ? Download : RotateCw
+  // Not a round arrow: that reads as refresh or restart, not as a new version.
+  const Icon = update.download ? Download : CircleArrowUp
   return (
     <RailButton
       label={update.action}
@@ -245,9 +247,7 @@ function UpdateButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
       onClick={() => !update.busy && update.run()}
       onTip={onTip}
     >
-      <span className="rail-new">
-        {update.busy ? <span className="spinner" /> : <Icon size={16} />}
-      </span>
+      <span className="rail-new">{update.busy ? <Spinner /> : <Icon size={16} />}</span>
     </RailButton>
   )
 }

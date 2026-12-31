@@ -50,6 +50,8 @@ const PREVIEW_MS = 30_000
 const lanes = new Map<string, Promise<unknown>>()
 /** Per message how many of your reactions are on their way to the core. */
 const reacting = new Map<string, number>()
+/** Per message how many of your votes are, and what the poll was before the first of them. */
+const voting = new Map<string, { left: number; before: Message['poll'] }>()
 
 /**
  * Runs send once the sends before it in the chat have reached the core, also when they failed.
@@ -363,10 +365,21 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     },
 
     async vote(message, answers) {
-      const before = message.poll
+      const { id } = message
+      const shown = shownNow(message) ?? message
+      const before = shown.poll
       if (!before) return
       const voted = before.options.some((o) => o.me)
       const account = get().accounts[message.account_id]
+      const mine = voting.get(id) ?? { left: 0, before }
+      mine.left += 1
+      voting.set(id, mine)
+      /** Whether this was the last one on its way: an older answer does not know the newer ones. */
+      const settled = (): boolean => {
+        mine.left -= 1
+        if (mine.left === 0) voting.delete(id)
+        return mine.left === 0
+      }
       const self = {
         id: '',
         name: 'You',
@@ -375,7 +388,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         voted_at: Date.now(),
       }
       put({
-        ...message,
+        ...shown,
         poll: {
           ...before,
           total_voters: before.total_voters + (answers.length > 0 ? 1 : 0) - (voted ? 1 : 0),
@@ -392,9 +405,14 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         },
       })
       try {
-        put(await getClient().vote(message.id, answers))
+        // One after the other: each vote replaces the whole one before it.
+        const answer = await inOrder(`votes:${id}`, () => getClient().vote(id, answers))
+        mine.before = answer.poll
+        if (settled()) put(answer)
       } catch (error) {
-        put(message)
+        // Only the poll goes back, to what the core last said.
+        const now = shownNow(message)
+        if (settled() && now) put({ ...now, poll: mine.before })
         get().showToast(errorText(error), { tone: 'error' })
       }
     },

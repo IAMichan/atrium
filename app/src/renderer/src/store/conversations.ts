@@ -1,5 +1,5 @@
 import { getClient } from '@/api/session'
-import type { Chat, ChatPatch } from '@/api/types'
+import type { Chat, ChatPatch, MessagePage } from '@/api/types'
 import { updateChats } from '@/lib/chatList'
 import { privacyOf } from '@/lib/prefs'
 import { NONE_SHOWN } from '@/lib/shownDeleted'
@@ -64,6 +64,19 @@ function applyPatch(chat: Chat, patch: ChatPatch): Chat {
   return { ...chat, ...patch }
 }
 
+/**
+ * The newest messages came in after events were missed. When they do not reach what was loaded
+ * before, there is a hole: the timeline then starts again from them, and older ones load as usual.
+ */
+function closeGap({ missed, ...line }: TimelineMeta, page: MessagePage): TimelineMeta {
+  const first = page.messages[0]?.timestamp
+  if (missed === undefined || !page.has_more || first === undefined || first <= missed) return line
+  return { ...line, from: first, hasMore: true, loadingMore: false }
+}
+
+const RETRY_MISSED_MS = 3000
+const MISSED_TRIES = 5
+
 /** Questions that are on their way, so the timeline and a list of files share the same one. */
 const asking = new Map<string, Promise<{ added: number; more: boolean }>>()
 
@@ -120,6 +133,19 @@ export function createConversationActions(
     void getClient()
       .markRead(chatId, privacyOf(get().prefs, key).receipts)
       .catch(() => undefined)
+  }
+
+  /** How often each timeline asked in vain for what it missed. */
+  const missedTries = new Map<string, number>()
+
+  /** Tries again for a chat that stays open. Another one asks again when it opens. */
+  function retryMissed(key: string, missed: number): void {
+    const tries = (missedTries.get(key) ?? 0) + 1
+    if (tries > MISSED_TRIES) return void missedTries.delete(key)
+    missedTries.set(key, tries)
+    setTimeout(() => {
+      if (get().timelines[key]?.missed === missed) void get().loadTimeline(key)
+    }, RETRY_MISSED_MS * tries)
   }
 
   /** After a conversation leaves the current list, open the neighbouring one. */
@@ -276,13 +302,14 @@ export function createConversationActions(
         const now = known()
         // Another account or network joined the conversation meanwhile, and has its own load.
         if (!now) return
+        missedTries.delete(key)
         set((s) => ({
           messages: upsertMessages(s.messages, page.messages),
           timelines: {
             ...s.timelines,
             [key]:
               now.status === 'ready'
-                ? now
+                ? closeGap(now, page)
                 : {
                     status: 'ready',
                     hasMore: page.has_more,
@@ -295,6 +322,7 @@ export function createConversationActions(
       } catch {
         const now = known()
         // What was read before stays, with the place from where the older messages go on.
+        if (now?.missed !== undefined) return retryMissed(key, now.missed)
         if (!now || now.status === 'ready') return
         set((s) => ({
           timelines: {
@@ -324,6 +352,8 @@ export function createConversationActions(
         set((s) => {
           const now = s.timelines[key]
           if (!now || now.chats !== meta.chats) return s
+          // The newest messages were loaded again meanwhile, after a hole: this page is below that.
+          if (now.from !== meta.from) return s
           return { timelines: { ...s.timelines, [key]: { ...now, ...patch } } }
         })
       update({ loadingMore: true })
@@ -495,7 +525,15 @@ export function createConversationActions(
       }))
       void getClient()
         .markUnread(chat.id, get().prefs.mirror)
-        .catch(() => undefined)
+        .catch(() => {
+          const now = get().chats[chat.id]
+          // Only the mark that was put here, not messages that came in meanwhile.
+          if (now && chat.unread_count === 0 && now.unread_count === 1)
+            set((s) => ({
+              chats: updateChats(s.chats, { [chat.id]: { ...now, unread_count: 0 } }),
+            }))
+          get().showToast('Could not mark the chat as unread', { tone: 'error' })
+        })
     },
 
     markDone(key) {

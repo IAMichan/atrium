@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import {
   Calendar,
   Check,
@@ -22,7 +23,6 @@ import {
 } from 'react'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { BoxMark } from '../mail/BoxMark'
-import { Problem } from '../settings-parts/kit'
 import { useSubmit } from './authKit'
 import {
   flows,

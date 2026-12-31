@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import type { Account, SyncStatus } from '@/api/types'
@@ -25,8 +26,15 @@ import { ConnectHere } from '../sync/ConnectHere'
 import { showPlace, useElsewhere } from '../sync/elsewhere'
 import { useSyncStatus } from '../sync/syncState'
 import { OLD_MESSAGES_FLOW } from './connect/Steps'
-import { AccountKind, AccountLine, NoticeLine, NOWHERE, type Where } from './AccountLine'
-import { Group, Problem, Row, Segmented } from './kit'
+import {
+  AccountDetails,
+  AccountKind,
+  AccountLine,
+  NoticeLine,
+  NOWHERE,
+  type Where,
+} from './AccountLine'
+import { Group, Row, Segmented } from './kit'
 
 const WebAccounts =
   import.meta.env.VITE_ATRIUM_WEB === true
@@ -339,19 +347,18 @@ function ChatActions({ account, place }: { account: Account; place?: string }) {
   }
 
   return (
-    <div className="acct-actions">
-      <p className="fine">
-        {[
-          place,
-          accountStatusText(account, name, now),
-          account.custom_name && account.display_name,
-          // WhatsApp gives the phone number as the name too.
-          account.handle !== title && account.handle !== account.display_name && account.handle,
-          chatCount > 0 && `${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}`,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
+    <AccountDetails
+      // Connected in more places, it has to say which of them has the problem.
+      status={(level === 'ok' || !!place) && accountStatusText(account, name, now)}
+      level={level}
+      facts={[
+        place,
+        account.custom_name && account.display_name,
+        // WhatsApp gives the phone number as the name too.
+        account.handle !== title && account.handle !== account.display_name && account.handle,
+        chatCount > 0 && `${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}`,
+      ]}
+    >
       {renaming ? (
         <form className="account-rename" onSubmit={(e) => void saveName(e)}>
           <input
@@ -372,7 +379,7 @@ function ChatActions({ account, place }: { account: Account; place?: string }) {
           </button>
         </form>
       ) : (
-        <>
+        <div className="acct-actions">
           <button
             type="button"
             className="btn"
@@ -433,9 +440,9 @@ function ChatActions({ account, place }: { account: Account; place?: string }) {
               Remove
             </button>
           )}
-        </>
+        </div>
       )}
       {error && <Problem text={error} />}
-    </div>
+    </AccountDetails>
   )
 }

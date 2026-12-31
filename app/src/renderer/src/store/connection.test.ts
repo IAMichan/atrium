@@ -180,6 +180,42 @@ describe('loadAll', () => {
     expect(messages.mock.calls).toEqual([[{ chatIds: ['c1'], limit: 50 }]])
   })
 
+  it('leaves no hole when more was missed than one page holds', async () => {
+    const all = Array.from({ length: 300 }, (_, i) =>
+      message(`m${i}`, { chat_id: 'c1', timestamp: i + 1 }),
+    )
+    let failures = 1
+    const messages = vi.fn(async ({ before, limit = 50 }: { before?: number; limit?: number }) => {
+      if (failures-- > 0) throw new Error('offline')
+      const list = all.filter((m) => before === undefined || m.timestamp < before)
+      return { messages: list.slice(-limit), has_more: list.length > limit }
+    })
+    setClient({ ...fakeClient(), messages } as unknown as AtriumClient)
+    await useStore.getState().loadAll()
+    vi.useFakeTimers()
+    try {
+      useStore.setState({
+        activeKey: 'chat:c1',
+        messages: { c1: all.slice(0, 100) },
+        timelines: {
+          'chat:c1': { status: 'ready', hasMore: false, loadingMore: false, from: 1, chats: 'c1' },
+        },
+      })
+      await useStore.getState().loadAll()
+      const line = () => useStore.getState().timelines['chat:c1']
+      // The first try fails, and what was missed stays known until it is there.
+      await vi.advanceTimersByTimeAsync(0)
+      expect(line()?.missed).toBe(100)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(line()).toMatchObject({ from: 251, hasMore: true })
+      expect(line()?.missed).toBeUndefined()
+      while (line()?.hasMore) await useStore.getState().loadOlder('chat:c1')
+      expect(useStore.getState().messages.c1).toHaveLength(300)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('replaces the list in one go when it was already on screen', async () => {
     setClient(fakeClient())
     await useStore.getState().loadAll()

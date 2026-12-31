@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -91,8 +92,7 @@ export function PageState<T>({ from, empty }: { from: MailData<T>; empty?: React
         </button>
       </div>
     )
-  if (from.data === null)
-    return <span className="spinner mail-page-wait" role="status" aria-label="Loading" />
+  if (from.data === null) return <Spinner label="Loading" className="mail-page-wait" />
   if (Array.isArray(from.data) && from.data.length === 0 && empty)
     return <div className="empty">{empty}</div>
   return null

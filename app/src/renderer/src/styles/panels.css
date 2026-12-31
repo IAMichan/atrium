@@ -410,8 +410,9 @@ mark {
 .panel-card .select {
   width: auto;
   max-width: 130px;
+  --select-end: 2px;
   margin-right: -3px;
-  padding: 0 2px;
+  padding: 0 20px 0 4px;
   border-color: transparent;
   background-color: transparent;
   color: var(--soft);
@@ -527,7 +528,7 @@ mark {
   padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-sm);
-  background: var(--bg);
+  background-color: var(--bg);
   font-size: var(--fs-base);
 }
 

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
@@ -110,7 +111,7 @@ export function MoveAccounts({
             </>
           }
         >
-          {move.state === 'finishing' && <span className="spinner" aria-hidden="true" />}
+          {move.state === 'finishing' && <Spinner />}
           {move.state === 'sending' && (
             <button className="btn" type="button" onClick={() => void stop().finally(look)}>
               Stop

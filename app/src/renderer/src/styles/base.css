@@ -252,8 +252,33 @@ a {
   padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background-color: var(--bg);
   user-select: text;
+}
+
+/*
+ * The arrow of the browser stands against the border and ignores the padding, so we draw our own.
+ * Give a select a background-color, not a background: that would take the arrow away.
+ */
+select {
+  appearance: none;
+  background-image: var(--select-arrow);
+  background-position: right var(--select-end, 10px) center;
+  background-repeat: no-repeat;
+  background-size: 14px;
+  text-overflow: ellipsis;
+}
+
+select:is(.input, .select) {
+  padding-right: 30px;
+}
+
+/* The picture would keep its colour here; the arrow of the browser follows the system. */
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
 }
 
 .input:focus-visible {

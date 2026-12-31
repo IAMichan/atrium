@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.useRealTimers()
   Object.assign(page, { build: 'b1', phone: true, controller: {}, hash: '', search: '' })
   root.innerHTML = 'logo'
-  forgetEverything()
+  void forgetEverything()
   sessionStorage.clear()
   localStorage.removeItem('atrium.lock')
   saveSession(session, true)
@@ -75,7 +75,7 @@ describe('the picture of the chat list', () => {
     dropCopy()
     expect(localStorage.getItem(PICTURE)).toBeNull()
     writePicture(session, 'h1', html)
-    forgetEverything()
+    void forgetEverything()
     expect(localStorage.getItem(PICTURE)).toBeNull()
   })
 

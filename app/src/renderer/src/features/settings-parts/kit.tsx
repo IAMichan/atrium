@@ -1,7 +1,7 @@
+import { Problem } from '@/components/Problem'
 import { Tick } from '@/components/Tick'
 import { splitHint } from '@/lib/hint'
-import { td } from '@/lib/i18n'
-import { ChevronDown, ChevronRight, CircleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsSection } from '@/store/types'
 
@@ -208,14 +208,6 @@ export function Segmented<T extends string | number>({
         </button>
       ))}
     </div>
-  )
-}
-
-export function Problem({ text }: { text: string }) {
-  return (
-    <p className="sproblem" role="alert">
-      <CircleAlert size={14} aria-hidden="true" /> {td(text)}
-    </p>
   )
 }
 

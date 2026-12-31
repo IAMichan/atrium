@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
 import {
@@ -11,7 +12,7 @@ import {
   type PushSupport,
 } from '@/web/push'
 import { errorMessage } from '../dialogs/kit'
-import { Group, Problem, Row, Switch } from './kit'
+import { Group, Row, Switch } from './kit'
 
 const WHY: Record<Exclude<PushSupport, 'ok'>, string> = {
   install:

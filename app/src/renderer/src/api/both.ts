@@ -11,6 +11,7 @@ import type {
   HistoryImport,
   MergeSuggestion,
   Message,
+  MessagePage,
   Network,
   Reminder,
   Scheduled,
@@ -58,12 +59,6 @@ const TELL_BOTH =
 interface ChatPage {
   chats: Chat[]
   next_cursor?: string
-}
-
-interface MessagePage {
-  messages: Message[]
-  has_more: boolean
-  has_newer?: boolean
 }
 
 /** How far apart in time the two copies of a message can be. Each side has an id of its own for what I sent. */

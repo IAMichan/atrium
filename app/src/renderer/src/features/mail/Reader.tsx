@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   Archive,
   ArrowLeft,
@@ -128,7 +129,7 @@ export function Reader({ id }: { id: string }) {
           </div>
         ) : (
           <div className="empty">
-            <span className="spinner" role="status" aria-label="Opening" />
+            <Spinner label="Opening" />
           </div>
         )}
       </section>
@@ -229,7 +230,7 @@ export function Reader({ id }: { id: string }) {
           )}
           {body?.hidden_pictures && pictures.busy && (
             <p className="mail-quiet" role="status">
-              <span className="spinner" aria-hidden="true" />
+              <Spinner />
               <span>Getting the pictures…</span>
             </p>
           )}
@@ -279,7 +280,7 @@ export function Reader({ id }: { id: string }) {
             </div>
           ) : (
             <div className="empty">
-              <span className="spinner" role="status" aria-label="Opening" />
+              <Spinner label="Opening" />
             </div>
           )}
         </div>
@@ -820,7 +821,7 @@ function ReadyNote({ id }: { id: string }) {
   if (busy)
     return (
       <p className="mail-quiet" role="status">
-        <span className="spinner" aria-hidden="true" />
+        <Spinner />
         <span>Writing an answer…</span>
       </p>
     )
@@ -1037,7 +1038,7 @@ function Files({
               disabled={busy === a.part}
               onClick={() => save(a)}
             >
-              {busy === a.part ? <span className="spinner" /> : <Download size={15} />}
+              {busy === a.part ? <Spinner /> : <Download size={15} />}
             </button>
           </li>
         )
@@ -1051,11 +1052,7 @@ function Files({
             disabled={busy !== null}
             onClick={() => void run(ALL, saveMailFiles(id, title, files))}
           >
-            {busy === ALL ? (
-              <span className="spinner" aria-hidden="true" />
-            ) : (
-              <Download size={15} aria-hidden="true" />
-            )}
+            {busy === ALL ? <Spinner /> : <Download size={15} aria-hidden="true" />}
             Download all
           </button>
         </li>

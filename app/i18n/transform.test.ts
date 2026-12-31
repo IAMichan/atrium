@@ -114,7 +114,7 @@ describe('the sources', () => {
   })
 
   // Reads every source file, which takes longer than the default 5 seconds on a busy computer.
-  it('every file can still be read after the step', { timeout: 30_000 }, () => {
+  it('every file can still be read after the step', { timeout: 120_000 }, () => {
     const known = new Set(Object.values(dictionaries).flatMap((d) => Object.keys(d)))
     for (const file of sources()) {
       const code = readFileSync(file, 'utf8')

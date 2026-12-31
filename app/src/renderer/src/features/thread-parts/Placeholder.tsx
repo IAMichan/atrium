@@ -1,10 +1,11 @@
+import { Spinner } from '@/components/Spinner'
 import { useState } from 'react'
 
 /** A spinner that only shows when something takes a moment, see .late in thread.css. */
 export function LateSpinner() {
   return (
     <span className="late">
-      <span className="spinner" aria-hidden="true" />
+      <Spinner />
     </span>
   )
 }

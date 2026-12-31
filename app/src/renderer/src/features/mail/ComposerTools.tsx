@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { CalendarClock, ChevronDown, FileText, Plus, Send, Settings2, Sparkles } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 import { Tick } from '@/components/Tick'
@@ -247,7 +248,7 @@ export function WriteHelp({
             disabled={busy}
             {...p}
           >
-            {busy ? <span className="spinner" /> : <Sparkles size={17} />}
+            {busy ? <Spinner /> : <Sparkles size={17} />}
           </button>
         )}
       >

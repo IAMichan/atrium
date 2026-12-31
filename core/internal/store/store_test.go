@@ -607,8 +607,11 @@ func TestAScheduledMessageBeingSentCannotBeChanged(t *testing.T) {
 	if _, err = s.AddScheduled(ctx, model.Scheduled{ID: "s1", ChatID: chat.ID, Text: "hi", SendAt: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.BeginSending(ctx, "s1"); err != nil {
+	if _, err = s.BeginSending(ctx, "s1", false); err != nil {
 		t.Fatal(err)
+	}
+	if err = s.CancelScheduled(ctx, "s1"); !errors.Is(err, ErrBusy) {
+		t.Errorf("cancelling while sending: %v, want ErrBusy", err)
 	}
 	text := "changed"
 	if _, err = s.PatchScheduled(ctx, "s1", ScheduledPatch{Text: &text}); !errors.Is(err, ErrBusy) {

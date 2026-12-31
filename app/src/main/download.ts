@@ -1,5 +1,6 @@
 import { createWriteStream, type WriteStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
+import type { Readable } from 'node:stream'
 import { app, net, type Session } from 'electron'
 import { proxyLogin } from './proxy'
 import {
@@ -233,8 +234,13 @@ function downloadOnce(
         if (written > options.limit) {
           return fail(new NonRetryableSessionError('The download is too large.'))
         }
-        if (out) out.write(chunk)
-        else text.push(chunk)
+        if (!out) text.push(chunk)
+        else if (!out.write(chunk)) {
+          // The disk is slower than the network: what waits for it must not fill the memory.
+          const flow = response as unknown as Readable // it is one, which its types leave out
+          flow.pause()
+          out.once('drain', () => flow.resume())
+        }
         options.progress?.(written, total)
       })
       response.on('error', (error: Error) => fail(error, true))

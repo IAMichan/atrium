@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { HtmlFrame } from '@/components/HtmlFrame'
 import { readDocument } from '@/lib/webDocument'
@@ -48,7 +49,7 @@ export function WebDocumentFrame({
   return (
     <div className="lightbox-stage document">
       {html === null ? (
-        <span className="spinner" role="status" aria-label="Loading" />
+        <Spinner label="Loading" />
       ) : (
         <HtmlFrame className="viewer-doc" html={html} title={name} />
       )}

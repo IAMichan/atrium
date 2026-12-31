@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import { LOCK_AFTER, lockNow, setBiometrics, setLockAfter, useLock } from '@/lib/appLock'
 import { biometricsName, hasBiometrics } from '@/lib/biometrics'
@@ -6,7 +7,7 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { useAction } from '../dialogs/kit'
 import { PasscodeFlow, type PasscodeTask } from '../lock/PasscodeFlow'
-import { Problem, Row, Switch } from './kit'
+import { Row, Switch } from './kit'
 
 const AFTER: Record<(typeof LOCK_AFTER)[number], string> = {
   1: '1 minute',

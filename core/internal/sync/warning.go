@@ -18,7 +18,26 @@ const (
 	// left out when the key was replaced. They were not made by a device that had
 	// the key (or are damaged), so nothing readable is lost.
 	WarnUnreadableLeft = "unreadable_left"
+	// WarnTooLarge: something is larger than the server takes, so it stays on this device.
+	WarnTooLarge = "too_large"
+	// WarnKeyReplaced: a new data key counts whose answer got lost, so nobody saw its recovery key.
+	WarnKeyReplaced = "key_replaced"
 )
+
+// tooLarge names what does not sync.
+func tooLarge(typ string) string {
+	switch typ {
+	case typeBackground:
+		return "A chat background is too large to sync, so it stays on this computer."
+	case "photo":
+		return "A photo that you chose for a chat is too large to sync, so it stays on this computer."
+	case "sch":
+		return "A scheduled message is too large to sync, so your other computers do not show it."
+	case "set":
+		return "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this."
+	}
+	return "Something is too large to sync, so it stays on this computer."
+}
 
 // Warning is something the person must be told about the server. It stays
 // until they accept it.
@@ -65,8 +84,10 @@ func (e *Engine) warning() *Warning {
 func (e *Engine) AcceptWarning() {
 	e.mu.Lock()
 	e.warnMu.Lock()
+	if w := e.loadWarning(); w != nil && w.Kind == WarnRollback {
+		_ = e.st.setMeta("high_rev", "0")
+	}
 	_ = e.st.setMeta("warning", "")
-	_ = e.st.setMeta("high_rev", "0")
 	e.warnMu.Unlock()
 	e.mu.Unlock()
 	e.smu.Lock()

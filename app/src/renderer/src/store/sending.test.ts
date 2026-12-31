@@ -622,6 +622,48 @@ describe('vote', () => {
     expect(toasts()).toEqual(['Poll closed'])
   })
 
+  it('ends with the last choice, whatever the answers do', async () => {
+    const m = message('p', { poll: poll(false) })
+    state.messages = { c1: [m] }
+    const chose = (id: string): Message => ({
+      ...m,
+      poll: {
+        ...poll(false),
+        options: poll(false).options.map((o) => ({ ...o, me: o.id === id })),
+      },
+    })
+    const given: ((m: Message) => void)[] = []
+    client.vote?.mockImplementation(() => new Promise((resolve) => given.push(resolve)))
+    const [a, b] = [actions.vote(m, ['a']), actions.vote(m, ['b'])]
+    const mine = () =>
+      list()[0]
+        ?.poll?.options.filter((o) => o.me)
+        .map((o) => o.id)
+    expect(mine()).toEqual(['b'])
+    await vi.waitFor(() => expect(given).toHaveLength(1)) // one at a time
+    given[0]?.(chose('a'))
+    await a
+    expect(mine()).toEqual(['b'])
+    await vi.waitFor(() => expect(given).toHaveLength(2))
+    // A reaction that comes in meanwhile stays.
+    state.messages = { c1: [{ ...(list()[0] as Message), text: 'edited' }] }
+    client.vote?.mockRejectedValue(new Error('no'))
+    given[1]?.(chose('b'))
+    await b
+    expect(mine()).toEqual(['b'])
+  })
+
+  it('goes back to what the core said last, and leaves the rest of the message', async () => {
+    const m = message('p', { poll: poll(false) })
+    state.messages = { c1: [m] }
+    client.vote?.mockImplementation(async () => {
+      state.messages = { c1: [{ ...(list()[0] as Message), text: 'edited' }] }
+      throw new Error('Poll closed')
+    })
+    await actions.vote(m, ['a'])
+    expect(list()[0]).toMatchObject({ text: 'edited', poll: m.poll })
+  })
+
   it('ignores a message without a poll', async () => {
     await actions.vote(message('x'), ['a'])
     expect(client.vote).not.toHaveBeenCalled()

@@ -431,15 +431,20 @@ const (
 	SeenLikeLast   = "last_seen" // the same people as see the last time online
 )
 
-// PrivacySettings are those that a network keeps for an account, for all its devices.
+// PrivacySettings are those that a network keeps for an account, for all its devices. What the
+// network does not have is left out.
 type PrivacySettings struct {
-	LastSeen     string `json:"last_seen"`
-	Online       string `json:"online"`
-	Photo        string `json:"photo"`
-	About        string `json:"about"`
+	LastSeen string `json:"last_seen"`
+	Online   string `json:"online,omitempty"`
+	Photo    string `json:"photo"`
+	About    string `json:"about"`
+	// Phone is who sees the phone number, and Forwards who gets a link to the user with a message of
+	// theirs that somebody forwards.
+	Phone        string `json:"phone,omitempty"`
+	Forwards     string `json:"forwards,omitempty"`
 	Groups       string `json:"groups"`
 	Calls        string `json:"calls"`
-	ReadReceipts bool   `json:"read_receipts"`
+	ReadReceipts *bool  `json:"read_receipts,omitempty"`
 	// Timer is how long messages stay in new chats, in seconds; 0 is forever. It is left out when
 	// Atrium does not know it, because the network does not tell.
 	Timer *int64 `json:"timer,omitempty"`
@@ -451,6 +456,8 @@ type PrivacyPatch struct {
 	Online       *string `json:"online"`
 	Photo        *string `json:"photo"`
 	About        *string `json:"about"`
+	Phone        *string `json:"phone"`
+	Forwards     *string `json:"forwards"`
 	Groups       *string `json:"groups"`
 	Calls        *string `json:"calls"`
 	ReadReceipts *bool   `json:"read_receipts"`

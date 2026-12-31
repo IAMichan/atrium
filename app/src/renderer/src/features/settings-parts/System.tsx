@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import type { DesktopSettings } from '@shared/ipc'
 import { LANGUAGES, languages } from '@shared/languages'
@@ -8,7 +9,7 @@ import { startAgain } from '@/lib/page'
 import { useStore } from '@/store'
 import { updatePrefs } from '../customize/actions'
 import { ShareSettings } from './ShareSettings'
-import { Group, Problem, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
+import { Group, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
 
 const checkProxy = (v: string): string | null => {
   if (!v) return null

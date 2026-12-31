@@ -195,6 +195,9 @@ func TestABrowserGetsNothingOfWhatIsLeftOut(t *testing.T) {
 		method, path string
 		body         any
 	}{
+		// An encoded slash is part of the id, not of the path.
+		{"POST", "/v1/mail/mailboxes/" + strings.Replace(box, "m", "%6D", 1) + "/warm", nil},
+		{"GET", "/v1/messages/" + messages[0] + "/%2F..", nil},
 		{"POST", "/v1/chats/" + chats[0].ID + "/messages", map[string]any{"text": "x", "client_txn_id": "a"}},
 		{"POST", "/v1/chats/" + chats[0].ID + "/read", nil},
 		{"PATCH", "/v1/chats", map[string]any{"ids": []string{open[at].ID, chats[0].ID}, "patch": map[string]any{"pinned": true}}},

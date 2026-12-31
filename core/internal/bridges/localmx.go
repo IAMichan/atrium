@@ -295,6 +295,7 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 	}
 	photo = mx.realPhoto(photo)
 	accountID := AccountID(mx.network, st.RemoteID)
+	mx.m.heardState(accountID, st)
 	mx.m.accountMu.Lock()
 	defer mx.m.accountMu.Unlock()
 	// States come in from a queue of their own, so one can still arrive after signing out.
@@ -394,6 +395,7 @@ func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageSt
 		if mx.m.again(info.SourceEventID, st.InternalError) {
 			return // it stays on its way
 		}
+		mx.m.heardSending(ctx, info.RoomID, st)
 		defer mx.m.settle(info.SourceEventID, false)
 	}
 	reason := st.Message

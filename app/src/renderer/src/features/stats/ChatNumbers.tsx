@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Stats } from '@/api/types'
@@ -66,7 +67,7 @@ export function ChatNumbers({ conversation }: { conversation: Conversation }) {
             }}
           />
         ) : (
-          <span className="spinner" role="status" aria-label="Loading" />
+          <Spinner label="Loading" />
         ))}
     </section>
   )

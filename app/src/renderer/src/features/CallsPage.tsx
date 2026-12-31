@@ -1,3 +1,5 @@
+import { Tab, Tabs } from '@/components/Tabs'
+import { Spinner } from '@/components/Spinner'
 import { MessageSquare, Phone, Search, Video } from 'lucide-react'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -71,14 +73,14 @@ export function CallsPage() {
             />
           </div>
         </div>
-        <div className="side-tabs" role="tablist" aria-label="Which calls">
-          <button role="tab" aria-selected={!missed} onClick={() => setMissed(false)}>
+        <Tabs label="Which calls">
+          <Tab on={!missed} onPick={() => setMissed(false)}>
             All
-          </button>
-          <button role="tab" aria-selected={missed} onClick={() => setMissed(true)}>
+          </Tab>
+          <Tab on={missed} onPick={() => setMissed(true)}>
             Missed
-          </button>
-        </div>
+          </Tab>
+        </Tabs>
         {calls?.length === 0 && (
           <div className="empty">
             <h2>{missed ? 'No missed calls' : 'No calls yet'}</h2>
@@ -98,7 +100,7 @@ export function CallsPage() {
         ) : (
           (!found || found.cursor) && (
             <div className="all-files-end" ref={end}>
-              <span className="spinner" role="status" aria-label="Loading" />
+              <Spinner label="Loading" />
             </div>
           )
         )}
