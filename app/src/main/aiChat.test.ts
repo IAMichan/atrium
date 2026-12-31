@@ -32,6 +32,18 @@ it('still says when a suggestion has no answer in it at all', async () => {
   await expect(ask(true)).rejects.toThrow('cannot read')
 })
 
+it('has no suggestion when Ollama stopped a model that went in circles', async () => {
+  const fails = (message: string): void => {
+    const body = Buffer.from(JSON.stringify({ error: { message, type: 'api_error' } }))
+    httpRequest.mockResolvedValue({ status: 500, headers: {}, body })
+  }
+  fails('prediction aborted, token repeat limit reached')
+  await expect(ask(true)).resolves.toBe('')
+  await expect(ask(false)).rejects.toThrow('has a problem')
+  fails('model failed to load')
+  await expect(ask(true)).rejects.toThrow('has a problem')
+})
+
 const sent = (): Record<string, unknown>[] =>
   httpRequest.mock.calls.map(([options]) => JSON.parse(String((options as { body: Buffer }).body)))
 const write = (model: string, more: object = {}): Promise<string | null> =>
