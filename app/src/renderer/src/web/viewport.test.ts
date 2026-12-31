@@ -137,7 +137,12 @@ describe('followKeyboard', () => {
 })
 
 describe('followKeyboard on the home screen of an iPhone', () => {
-  const field = { matches: () => true, scrollIntoView: () => undefined }
+  const fieldWith = (attributes: Record<string, string> = {}) => ({
+    matches: () => true,
+    scrollIntoView: () => undefined,
+    getAttribute: (name: string) => attributes[name] ?? null,
+  })
+  const field = fieldWith()
   const meta = { content: 'viewport-fit=cover, interactive-widget=resizes-content' }
   let stop: () => void
   let win: ReturnType<typeof screenOf>
@@ -212,10 +217,46 @@ describe('followKeyboard on the home screen of an iPhone', () => {
     expect(values.get('--app-height')).toBe('523px')
   })
 
-  it('leaves a keyboard without the row with suggestions as it is', () => {
+  it.each([
+    ['the row with suggestions', 504],
+    ['that row and its bar', 571],
+  ])('keeps the field in sight when iOS leaves out %s', (_, told) => {
     doc.activeElement = field
     show(456)
     vi.advanceTimersByTime(400)
+    show(852)
+    show(told)
+    expect(values.get('--app-height')).toBe('456px')
+    vi.advanceTimersByTime(2000) // and it keeps telling that
+    expect(values.get('--app-height')).toBe('456px')
+  })
+
+  it('leaves a keyboard that is lower for another reason as it is', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(400)
+    show(480)
+    expect(values.get('--app-height')).toBe('480px')
+  })
+
+  it('remembers the keyboard of another kind of field by itself', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(400)
+    doc.activeElement = fieldWith({ type: 'password' })
+    show(504)
+    expect(values.get('--app-height')).toBe('504px')
+    doc.activeElement = field
+    show(504)
+    expect(values.get('--app-height')).toBe('456px')
+  })
+
+  it('does not take the height of one field for that of the next', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(300)
+    doc.activeElement = fieldWith({ type: 'password' })
+    vi.advanceTimersByTime(100) // iOS has not told the new height yet
     show(504)
     expect(values.get('--app-height')).toBe('504px')
   })
