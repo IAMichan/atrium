@@ -2,7 +2,7 @@ import { hapticsBy } from '@/lib/haptics'
 import { isTouch } from '@/lib/screen'
 import { HOTKEYS } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
-import { canOpenInSafari } from '@/lib/openLink'
+import { canChooseBrowser } from '@/lib/openLink'
 import { isWebVersion } from '@/lib/web'
 import type { SettingEntry } from './kit'
 
@@ -790,10 +790,17 @@ const ENTRIES: SettingEntry[] = [
     words: 'share menu sheet send to screenshot file iphone android shortcut extension',
   },
   {
-    id: 'open-in-safari',
+    id: 'link-browser',
     section: 'system',
-    title: 'Open links in Safari',
-    words: 'link url website browser pwa home screen iphone ipad external openen',
+    title: 'Open links in',
+    words:
+      'link url website browser safari chrome firefox edge brave pwa home screen iphone ipad external openen',
+  },
+  {
+    id: 'maps',
+    section: 'system',
+    title: 'Show places on',
+    words: 'map maps google apple openstreetmap address location route kaart kaarten adres',
   },
   {
     id: 'ui-language',
@@ -851,7 +858,7 @@ export const SETTING_ENTRIES = ENTRIES.filter(
   (e) =>
     (e.id !== 'haptics' || hapticsBy() !== null) &&
     (e.id !== 'own-keyboard' || isTouch()) &&
-    (e.id !== 'open-in-safari' || canOpenInSafari()) &&
+    (e.id !== 'link-browser' || canChooseBrowser()) &&
     // Linux has no way to ask for it.
     (e.id !== 'hide-from-capture' || globalThis.window?.atrium?.platform !== 'linux') &&
     (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),
