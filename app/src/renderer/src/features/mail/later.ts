@@ -34,3 +34,9 @@ export function askRemind(run: (days: number) => void): void {
 
 export const goesOut = (at: number, now: number): string =>
   at <= now ? 'Goes out now' : `Goes out ${formatWake(at, now)}`
+
+/** What has to be on for a mail that goes out later: the Cloud sends it by itself, a computer does not. */
+export const sendsFrom = (mailboxId: string): string =>
+  useStore.getState().mail.boxes.find((b) => b.id === mailboxId)?.in_cloud
+    ? 'This mailbox is in the Cloud, so the mail also goes out with your computers off.'
+    : 'Atrium has to be open at that time. Otherwise it goes out at the next start.'

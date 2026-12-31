@@ -653,6 +653,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
           </button>
           {!web && (
             <LaterMenu
+              mailboxId={d.mailboxId}
               disabled={busy || boxes.length === 0}
               planned={!!planned?.waiting}
               onAt={later}

@@ -10,15 +10,18 @@ import { snoozePresets } from '@/lib/time'
 import { useStore } from '@/store'
 import { useAiReady } from '../chatActions'
 import { errorMessage } from '../dialogs/kit'
+import { sendsFrom } from './later'
 import type { RichHandle } from './RichText'
 
 /** The arrow beside Send: other moments to send. */
 export function LaterMenu({
+  mailboxId,
   disabled,
   planned,
   onAt,
   onNow,
 }: {
+  mailboxId: string
   disabled: boolean
   /** It is in the outbox already, so sending now is a choice of its own. */
   planned: boolean
@@ -82,7 +85,7 @@ export function LaterMenu({
               openDialog({
                 type: 'mail-when',
                 title: 'When does it go out?',
-                sub: 'Atrium has to be open at that time. Otherwise it goes out at the next start.',
+                sub: sendsFrom(mailboxId),
                 action: 'Send later',
                 run: onAt,
               })

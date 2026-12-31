@@ -9,7 +9,7 @@ import { formatMoment } from '@/lib/time'
 import { useStore } from '@/store'
 import { answerMail, changePlanned } from '../compose'
 import { RemindMenu } from '../RemindMenu'
-import { goesOut } from '../later'
+import { goesOut, sendsFrom } from '../later'
 import { attempt, Line, LineTool } from './kit'
 import { MailFace } from '../MailFace'
 
@@ -125,7 +125,7 @@ export function PlannedLine({ p, all, at }: { p: PlannedMail; all?: boolean; at?
     openDialog({
       type: 'mail-when',
       title: 'When does it go out?',
-      sub: 'Atrium has to be open at that time. Otherwise it goes out at the next start.',
+      sub: sendsFrom(p.mailbox_id),
       action: 'Plan',
       at: p.send_at > now ? p.send_at : undefined,
       run: async (at) => {
