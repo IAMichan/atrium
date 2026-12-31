@@ -372,6 +372,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - An open account in Settings, Accounts is easier to read: one line says whether it is connected, with its buttons at the end of that line. Chats, mail and calendars look the same.
+- Atrium does more to keep an account from being banned. When a network says that something is too much, that account rests for a moment and then goes slower for some hours, or for days after a block. Writing to many chats in a row, marking many chats as read, reactions, searching for people and the people in a new group now also have a calm pace, and the limit on new chats stays after a restart. You do not notice it in ordinary chatting ([docs/faq.md](docs/faq.md#can-my-account-be-banned)).
 - The menu behind the plus next to the message field is calmer: what belongs together stands together, and "Send later" stays on one line.
 - The week in the calendar shows the time now as a light red line over all days, and not only on today.
 - Your Atrium account now shows and opens [atrium.infaris.app](https://atrium.infaris.app), and new sign-ins sync with it. If you are signed in already nothing changes: the old address keeps working and you do not have to sign in again ([docs/web.md](docs/web.md#more-than-one-address)).

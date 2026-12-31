@@ -114,7 +114,7 @@ func (m *Manager) AcceptInvite(ctx context.Context, chat *model.Chat, msg *model
 	if !ok || meta.GroupInvite == nil {
 		return errOldInvite
 	}
-	if err = m.paces.mayReach(chat.AccountID, nb.conn.Pace, reachStart); err != nil {
+	if err = m.paces.mayStart(chat.AccountID, nb.conn.Pace); err != nil {
 		return err
 	}
 	in := meta.GroupInvite

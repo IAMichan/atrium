@@ -84,11 +84,15 @@ func (m *Manager) readBack(ctx context.Context, h *historyImport, nb *netBridge,
 			m.restHistory(ctx, h, model.HistoryFull, historyRest)
 			continue
 		}
+		if rest := m.paces.restOf(chat.AccountID, strainSend, time.Now()); rest > 0 {
+			h.next = time.Now().Add(rest) // the network just said that it is too much
+			continue
+		}
 		m.showHistory(ctx, h, chat.Title, false)
 		// What Signal has of a file is gone once the message is here, so there it comes along.
 		nb.mx.spare(chat.RoomID, !h.conn.HistoryHere)
 		more, err := m.LoadHistory(ctx, chat)
-		h.next = time.Now().Add(h.between())
+		h.next = time.Now().Add(h.between() * time.Duration(m.paces.slowerOf(chat.AccountID)))
 		before := at
 		at = nb.historyAt(ctx, chat)
 		switch {

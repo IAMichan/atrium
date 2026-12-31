@@ -84,12 +84,18 @@ func (m *Manager) drainAside(nb *netBridge, chat *model.Chat, key asideKey) {
 	l := &m.aside
 	for {
 		l.mu.Lock()
-		evt := l.next[key]
-		if evt == nil {
+		if l.next[key] == nil {
 			delete(l.next, key)
 			l.mu.Unlock()
 			return
 		}
+		l.mu.Unlock()
+		// What is overtaken while it waits here does not go at all.
+		if key.typ == event.EphemeralEventReceipt && !m.waitForSmall(m.ctx, nb.conn.Pace, chat.AccountID) {
+			return // Atrium stops
+		}
+		l.mu.Lock()
+		evt := l.next[key]
 		l.next[key] = nil
 		l.mu.Unlock()
 		m.handleAside(nb, chat, evt)

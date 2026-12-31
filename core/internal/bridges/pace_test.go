@@ -76,7 +76,7 @@ func TestStoppingEndsTheWait(t *testing.T) {
 
 func TestReachingManyNewPeopleHasToWait(t *testing.T) {
 	var p paces
-	r := reach{"trying", 2, time.Minute}
+	r := reach{"try", "trying", 2, time.Minute}
 	for range 2 {
 		if err := p.mayReach("a", chatPace, r); err != nil {
 			t.Fatal(err)

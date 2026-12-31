@@ -226,7 +226,7 @@ func (m *Manager) CreateGroup(ctx context.Context, accountID, groupType, name st
 	if err != nil {
 		return nil, err
 	}
-	if err = m.paces.mayReach(accountID, nb.conn.Pace, reachStart); err != nil {
+	if err = m.paces.mayStart(accountID, nb.conn.Pace); err != nil {
 		return nil, err
 	}
 	params := &bridgev2.GroupCreateParams{Type: groupType}
@@ -236,8 +236,10 @@ func (m *Manager) CreateGroup(ctx context.Context, accountID, groupType, name st
 	for _, p := range people {
 		params.Participants = append(params.Participants, networkid.UserID(p))
 	}
+	m.paces.added(accountID, nb.conn.Pace, len(people))
 	resp, err := provisionutil.CreateGroup(ctx, ul, params)
 	if err != nil {
+		m.heardReaching(accountID, err)
 		return nil, err
 	}
 	if resp.Portal == nil || resp.Portal.MXID == "" {
