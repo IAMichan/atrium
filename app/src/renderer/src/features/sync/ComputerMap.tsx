@@ -298,6 +298,7 @@ export function useComputerView(status: SyncStatus): ComputerView | null {
         ? (inCloud?.calendars ?? agenda.accounts).map((c) => ({ id: c.id, name: c.name }))
         : []
 
+      const isBeside = (id: string): boolean => beside.some((b) => b.id === id)
       const followed = (id: string, name: string): FlowItem[] => {
         const there = placeOf(id)
         if (there) return chatItems(there.accounts)
@@ -323,6 +324,8 @@ export function useComputerView(status: SyncStatus): ComputerView | null {
           name: placeTitle(name),
           cloud: true,
           note: 'Works while your computers are off',
+          fixed:
+            phone && shown ? whyFixed(inCloud, combined || isBeside(cloudId), true) : undefined,
           streams: [
             {
               kind: 'chats',
@@ -457,6 +460,7 @@ export function useComputerView(status: SyncStatus): ComputerView | null {
             cloud: s.always_on ?? false,
             away: !reached,
             note: reached ? 'Shows while that computer is on' : 'It cannot be reached right now.',
+            fixed: shown ? whyFixed(there, on, s.always_on ?? false) : undefined,
             streams: elsewhere(there, items, reached, !!cloudId, (list) => forPhones(list, s.id)),
           })
           continue
@@ -634,6 +638,22 @@ function choice(
       })
     },
   }
+}
+
+/** Why it cannot be chosen here what a place gives to phones and browsers. */
+function whyFixed(
+  there: SyncShownPlace | undefined,
+  showsHere: boolean,
+  cloud: boolean,
+): string | undefined {
+  if (there?.keeps) return undefined
+  if (!there)
+    return showsHere
+      ? undefined // it does not answer now
+      : 'To choose here what of it shows, first turn it on under “This computer”.'
+  return cloud
+    ? 'This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.'
+    : 'Update Atrium on that computer to choose here what of it shows.'
 }
 
 /** What another computer gives to a phone and browsers. That computer keeps the choice. */

@@ -4,7 +4,7 @@ An AI agent on your computer, such as Claude Code or Codex, can work in Atrium f
 
 ## Connect your agent
 
-1. In Atrium, open Settings, AI and speech and turn on **Let AI agents use Atrium**. It is off by default.
+1. In Atrium, open Settings, AI agents and turn on **Let AI agents use Atrium**. It is off by default.
 2. Choose **What agents may do**.
 3. Choose your agent, copy the text and run it once in a terminal. For other agents, paste the JSON in their MCP settings.
 4. Ask your agent, for example:
@@ -47,7 +47,7 @@ These are never open to an agent, at any level:
 
 ### Only some mailboxes or calendars
 
-An agent that may use your mail or calendar gets all mailboxes or calendars, until you choose otherwise. In Settings, AI and speech, under **Which mailboxes agents may use** and **Which calendars agents may use**, pick **Only what I choose** and take away the ones that an agent should not have, such as the mailbox of your work. It counts for MCP, the command line and HTTP, because the core checks it for every call.
+An agent that may use your mail or calendar gets all mailboxes or calendars, until you choose otherwise. In Settings, AI agents, under **Which mailboxes agents may use** and **Which calendars agents may use**, pick **Only what I choose** and take away the ones that an agent should not have, such as the mailbox of your work. It counts for MCP, the command line and HTTP, because the core checks it for every call.
 
 - Of the others an agent sees nothing: not their name, mail, events, people, files or rules. It only sees how many there are, so that it does not say that something does not exist or that you are free.
 - A mailbox or calendar that you add later is closed until you choose it, also when the agent asked to add it.
@@ -65,7 +65,7 @@ What an agent reads goes to the company behind its model, unless the model runs 
 
 ## With the Cloud
 
-Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), the Cloud or another computer in Settings, Devices, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
+Agents work in the chats that the app shows. When you chose an [always-on Atrium](always-on.md), the Cloud or another computer in Settings, Devices and Cloud, they read and send there. The level and the questions to you stay on the computer that the agent runs on, and so does the switch: an agent somewhere else gets no access through it.
 
 - Starting an agent by itself on a new message (`save_trigger`) and moving accounts only work with the chats of the computer itself.
 - Adding and removing an account, and cleaning up files, work with an always-on Atrium, not with another computer.
@@ -97,7 +97,7 @@ Use `account_id` and `label_id` with `list_chats` to narrow the list before Atri
 
 ## Calendar
 
-Your [calendars](calendar.md) have a level of their own, so an agent that may read your chats does not see your events with it. Choose it in Settings, AI and speech, **What agents may do with your calendar**:
+Your [calendars](calendar.md) have a level of their own, so an agent that may read your chats does not see your events with it. Choose it in Settings, AI agents, **What agents may do with your calendar**:
 
 | Level | What an agent may do |
 | --- | --- |
@@ -122,7 +122,7 @@ Try: "Use ~/Pictures/mountains.png as my chat background."
 
 ## Voice messages
 
-`transcribe_message` turns a voice message into text, only with the speech model on this computer (Settings, AI and speech) and while the Atrium window is open. Without that model it is refused: the voice of someone else never goes to a service without your click.
+`transcribe_message` turns a voice message into text, only with the speech model on this computer (Settings, Voice and hands-free) and while the Atrium window is open. Without that model it is refused: the voice of someone else never goes to a service without your click.
 
 ## Ready-made questions
 
@@ -156,7 +156,7 @@ People write differently to a friend than to a client, so it is per chat. All pr
 - You can add a description of your own, for example "informal, never kind regards". It goes before what was counted.
 - An agent can write that description for you with `save_writing_style`. With **Ask me first** you see the text before it is kept.
 
-See it yourself in the menu of a chat, More, AI and agents, **Your writing style…**, or for all chats in Settings, Writing.
+See it yourself in the menu of a chat, More, AI and agents, **Your writing style…**, or for all chats in Settings, AI help.
 
 Try: "Look at how I write to Sanne and tell her I will be late."
 
@@ -164,7 +164,7 @@ Try: "Look at how I write to Sanne and tell her I will be late."
 
 Colleagues who both use Atrium can let their agents talk in the chat they already have.
 
-**Allowing it.** In Settings, AI and speech, turn on **Allow agent messages**. It is one switch for all chats, off by default, and it counts at once. While it is off, Atrium refuses `as_agent`, and your agent sends the message as a normal message from you. The levels above still count: with **Ask me first** you see every message before it goes. An agent sees the choice (`agents` in `list_chats` and `get_chat`) but cannot change it.
+**Allowing it.** In Settings, AI agents, turn on **Allow agent messages**. It is one switch for all chats, off by default, and it counts at once. While it is off, Atrium refuses `as_agent`, and your agent sends the message as a normal message from you. The levels above still count: with **Ask me first** you see every message before it goes. An agent sees the choice (`agents` in `list_chats` and `get_chat`) but cannot change it.
 
 Did you turn this on for some chats in an earlier version? It keeps working in those chats and nowhere else, until you choose. The settings say how many there are. Turn the switch on for every chat, or choose **Turn off everywhere**. The switch belongs to this computer, as the levels do.
 
@@ -236,7 +236,7 @@ curl -s -H "Authorization: Bearer $(jq -r .token access.json)" \
 
 ## Mail
 
-Mail has a level of its own, so an agent that may read your chats does not get your mail with it. Choose it in Settings, AI and speech, **What agents may do with your mail**:
+Mail has a level of its own, so an agent that may read your chats does not get your mail with it. Choose it in Settings, AI agents, **What agents may do with your mail**:
 
 | Level | What an agent may do |
 | --- | --- |

@@ -62,8 +62,9 @@ import {
 import { MailFace } from './mail/MailFace'
 import { searchAllMail } from './mail/searchAll'
 import { COMMAND_BAR_SETTINGS } from './settings-parts/entries'
-import { SECTION_ICONS, SECTION_TITLES, type SettingEntry } from './settings-parts/kit'
+import type { SettingEntry } from './settings-parts/kit'
 import { searchSettings } from './settings-parts/search'
+import { SECTION_ICONS, SECTION_TITLES } from './settings-parts/sections'
 import { searchWords, Snippet } from './Snippet'
 
 const SEARCH_DELAY_MS = 32

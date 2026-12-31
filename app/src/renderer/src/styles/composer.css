@@ -73,12 +73,19 @@
 }
 
 .composer .ghost button {
-  margin-inline-start: 6px;
-  padding: 0 6px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-inline-start: 10px;
+  padding: 0 7px;
   border: 1px solid var(--border-strong);
+  /* As a key on a keyboard. No higher than the line, or the field would grow with it. */
+  border-bottom-width: 2px;
   border-radius: var(--r-sm);
   font-size: var(--fs-xs);
   line-height: 16px;
+  white-space: nowrap;
+  vertical-align: top;
   pointer-events: auto;
 }
 

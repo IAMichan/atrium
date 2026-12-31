@@ -86,21 +86,7 @@ export function WritingSettings() {
       <Snippets />
       {isTouch() && <KeyboardSettings />}
 
-      <Group title="GIFs and style">
-        <Row
-          id="writing-style"
-          title="Your writing style"
-          brief
-          hint="How you write, so that an AI agent can write the way you do. In the menu of a chat, More, you see it for that chat."
-        >
-          <button
-            type="button"
-            className="btn"
-            onClick={() => useStore.getState().openDialog({ type: 'style' })}
-          >
-            Show
-          </button>
-        </Row>
+      <Group title="GIFs">
         {secrets ? (
           <SecretRow
             id="giphy-key"

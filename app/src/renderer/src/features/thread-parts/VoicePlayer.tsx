@@ -300,7 +300,7 @@ function useText(
     if (here || service) return void makeText(message, a)
     const { showToast, openSettings } = useStore.getState()
     showToast('Voice messages as text need a speech model first', {
-      action: { label: 'Set up', run: () => openSettings('extras') },
+      action: { label: 'Set up', run: () => openSettings('handsfree', 'speech-model') },
     })
   }
   const visible = has && !hidden

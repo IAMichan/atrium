@@ -27,7 +27,7 @@ import (
 // onlyHere is for what only works with the chats of this computer.
 func onlyHere() error {
 	return &apiError{http.StatusConflict, "elsewhere", "This only works with the chats of this computer, and Atrium shows those of another computer or " +
-		"the Cloud now. The user can change that in Atrium: Settings, Devices, Main place for your chats"}
+		"the Cloud now. The user can change that in Atrium: Settings, Devices and Cloud, Main place for your chats"}
 }
 
 // opensThere says whether the app sends such a request to the followed Atrium.

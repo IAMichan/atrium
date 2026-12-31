@@ -6,6 +6,7 @@
 //   ATRIUM_VERSION=1.2.3 to check that the app says it is that version
 import { execFileSync, spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import { createServer } from 'node:http'
 import { createInterface } from 'node:readline'
 import { launch } from './drive.mjs'
 
@@ -159,6 +160,8 @@ try {
     await page.waitFor(`!${field} && document.querySelector('.inbox-list .row')`)
     await page.click('.inbox-list .row', 'Sanne')
     await page.waitFor(`${field}?.value === 'half a thought'`)
+    // Typing on goes after the draft, not before it.
+    assert(await page.evaluate(`${field}.selectionStart === 14`), 'the cursor is not at the end')
   })
 
   await step('the edge of the list makes it wider', async () => {
@@ -363,7 +366,7 @@ try {
   let agent
   await step('an AI agent connects and lists the accounts', async () => {
     await page.click('button', 'Settings')
-    await page.click('.settings-tab', 'AI and speech')
+    await page.click('.settings-tab', 'AI agents')
     await page.waitFor(`document.querySelector('#s-agents input:not(:disabled)')`)
     await page.click('#s-agents')
     // Turning it on copies the whole core, which takes a while on a busy computer.
@@ -493,7 +496,6 @@ try {
       (error) => error.message.includes('does not allow'),
     )
     assert(refused, 'the mail was open to an agent that may use the chats')
-    await page.click('summary', 'Agents in your mail and calendar')
     await page.click('#s-agents-mail button', 'Ask me')
     await page.waitFor(
       `document.querySelector('#s-agents-mail [aria-pressed="true"]').innerText === 'Ask me'`,
@@ -612,6 +614,50 @@ try {
     assert(/When +20\d\d-/.test(invite) && /Jonas/.test(invite), `${found}\n${invite}`)
   })
   agent?.stop()
+
+  await step(
+    'a model of your own suggests the rest, also in a draft you come back to',
+    async () => {
+      // Answers as Ollama does, always with the draft and two words more.
+      const model = createServer(async (request, response) => {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const draft = /<draft>\n([^]*)\n<\/draft>/.exec(JSON.parse(body).messages[1].content)?.[1]
+        const content = `${draft?.trim()} and more`
+        response.end(JSON.stringify({ choices: [{ message: { content } }] }))
+      })
+      await new Promise((resolve) => model.listen(0, '127.0.0.1', resolve))
+      try {
+        const chosen = {
+          completeMessages: true,
+          completeUrl: `http://127.0.0.1:${model.address().port}/v1`,
+          completeModel: 'mine',
+        }
+        await page.evaluate(`localStorage.setItem('atrium.prefs', JSON.stringify({
+        ...JSON.parse(localStorage.getItem('atrium.prefs') ?? '{}'), ...${JSON.stringify(chosen)} }))`)
+        await page.send('Page.reload')
+        const field = `document.querySelector('textarea[aria-label="Message"]')`
+        const rest = `document.querySelector('.composer .ghost')?.innerText.includes('and more')`
+        await page.waitFor(`document.querySelector('.inbox-list .row')`, 20_000)
+        await page.click('.inbox-list .row', 'Emma')
+        await page.waitFor(`document.activeElement === ${field}`)
+        await page.type('See you')
+        await page.waitFor(rest)
+        // The first hides the suggestion, the second closes the chat.
+        await page.key('Escape')
+        await page.key('Escape')
+        await page.waitFor(`!${field}`)
+        await page.click('.inbox-list .row', 'Emma')
+        await page.waitFor(`document.activeElement === ${field}`)
+        await page.type(' soon')
+        await page.waitFor(`${field}.value === 'See you soon' && ${rest}`)
+        await page.key('Tab')
+        await page.waitFor(`${field}.value === 'See you soon and more'`)
+      } finally {
+        model.close()
+      }
+    },
+  )
 
   await step('no errors in the console', async () => {
     assert(page.problems.length === 0, page.problems.slice(0, 3).join(' | '))

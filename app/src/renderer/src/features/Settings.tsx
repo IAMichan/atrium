@@ -14,55 +14,59 @@ import { isComposing } from '@/lib/keys'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
+import { CalendarSettings } from './calendar/CalendarOptions'
+import { MailSettings } from './mail/MailSettings'
 import { SampleOnly } from './Sample'
 import { AboutSettings } from './settings-parts/About'
 import { AccountsSettings } from './settings-parts/Accounts'
+import { ActionSettings } from './settings-parts/Actions'
+import { AgentSettings } from './settings-parts/Agents'
 import { AppearanceSettings } from './settings-parts/Appearance'
+import { ChatSettings } from './settings-parts/Chats'
+import { DataSettings } from './settings-parts/Data'
 import { ExtrasSettings } from './settings-parts/Extras'
-import { HandsfreeSettings } from './settings-parts/Handsfree'
 import { NotificationSettings } from './settings-parts/Notifications'
 import { PrivacySettings } from './settings-parts/Privacy'
 import { RuleSettings } from './settings-parts/RuleSettings'
 import { ShortcutSettings } from './settings-parts/Shortcuts'
 import { SystemSettings } from './settings-parts/System'
 import { DevicesPage, SyncSettings } from './sync'
+import { VoiceSettings } from './settings-parts/Voice'
 import { WritingSettings } from './settings-parts/Writing'
+import type { SettingEntry } from './settings-parts/kit'
+import { SETTING_ENTRIES } from './settings-parts/entries'
+import { searchSettings } from './settings-parts/search'
 import {
   SECTION_HINTS,
   SECTION_ICONS,
   SECTION_TITLES,
-  type SettingEntry,
-} from './settings-parts/kit'
-import { SETTING_ENTRIES } from './settings-parts/entries'
-import { searchSettings } from './settings-parts/search'
+  SETTINGS_MENU,
+} from './settings-parts/sections'
 
-const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
+const PAGES: Record<SettingsSection, () => ReactNode> = {
   accounts: () => <AccountsSettings />,
   sync: () => <SyncSettings />,
   devices: () => <DevicesPage />,
+  system: () => <SystemSettings />,
+  notifications: () => <NotificationSettings />,
   appearance: () => <AppearanceSettings />,
   privacy: () => <PrivacySettings />,
-  notifications: () => <NotificationSettings />,
+  gestures: () => <ActionSettings />,
+  shortcuts: () => <ShortcutSettings />,
+  chats: () => <ChatSettings />,
   writing: () => <WritingSettings />,
   rules: () => <RuleSettings />,
-  shortcuts: () => <ShortcutSettings />,
-  handsfree: () => <HandsfreeSettings />,
+  mail: () => <MailSettings />,
+  calendar: () => <CalendarSettings />,
   extras: () => <ExtrasSettings />,
-  system: () => <SystemSettings />,
+  agents: () => <AgentSettings />,
+  handsfree: () => <VoiceSettings />,
+  data: () => <DataSettings />,
   about: () => <AboutSettings />,
 }
 
-/** What most people look for comes first, and needs no name above it. */
-const MENU: { title: string; plain?: boolean; sections: SettingsSection[] }[] = [
-  {
-    title: 'General',
-    plain: true,
-    sections: ['accounts', 'devices', 'notifications', 'privacy', 'appearance'],
-  },
-  { title: 'Chats', sections: ['writing', 'rules', 'shortcuts'] },
-  { title: 'Help from AI', sections: ['extras', 'handsfree'] },
-  { title: 'Atrium', sections: ['sync', 'system', 'about'] },
-]
+/** Not with sample chats: an agent would be connected to a folder that is gone afterwards. */
+const OWN_ONLY = new Set<SettingsSection>(['sync', 'devices', 'agents'])
 
 export function Settings() {
   const section = useStore((s) => s.settingsSection)
@@ -145,7 +149,6 @@ export function Settings() {
     }
   }
 
-  const page = PAGES[section] ?? PAGES.accounts
   return (
     <main
       className={`settings ${searching ? 'searching' : ''} ${pageOpen && !searching ? 'page-open' : ''}`}
@@ -199,7 +202,7 @@ export function Settings() {
             )
           )}
         </div>
-        {MENU.map((group) => (
+        {SETTINGS_MENU.map((group) => (
           <div className="settings-group" role="group" aria-label={group.title} key={group.title}>
             {!group.plain && (
               <span className="settings-group-title" aria-hidden="true">
@@ -285,11 +288,7 @@ export function Settings() {
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>
               <PageBoundary resetKey={section}>
-                {sample && (section === 'sync' || section === 'devices') ? (
-                  <SampleOnly />
-                ) : (
-                  page?.()
-                )}
+                {sample && OWN_ONLY.has(section) ? <SampleOnly /> : PAGES[section]()}
               </PageBoundary>
             </>
           )}

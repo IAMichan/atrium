@@ -18,15 +18,15 @@ import { errorMessage } from '../dialogs/kit'
 import { hasSpaces } from '../dialogs/SpacesDialog'
 import { hasWorkStatus } from '../dialogs/WorkStatusDialog'
 import { CalendarLines } from '../calendar/CalendarSettings'
-import { MailLines, MailOptions } from '../mail/MailSettings'
-import { joinRows, listRows, noticesOf, type ListRow } from '../sync/accountList'
+import { MailLines } from '../mail/MailSettings'
+import { fixedBy, joinRows, listRows, noticesOf, type ListRow } from '../sync/accountList'
 import { ComputerMap, useComputerView } from '../sync/ComputerMap'
 import { ConnectHere } from '../sync/ConnectHere'
 import { showPlace, useElsewhere } from '../sync/elsewhere'
 import { useSyncStatus } from '../sync/syncState'
 import { OLD_MESSAGES_FLOW } from './connect/Steps'
-import { AccountKind, AccountLine, NOWHERE, type Where } from './AccountLine'
-import { Group, Problem, Row, Segmented, Switch } from './kit'
+import { AccountKind, AccountLine, NoticeLine, NOWHERE, type Where } from './AccountLine'
+import { Group, Problem, Row, Segmented } from './kit'
 
 const WebAccounts =
   import.meta.env.VITE_ATRIUM_WEB === true
@@ -73,6 +73,7 @@ function SignedInAccounts({ status }: { status: SyncStatus }) {
       rows: listRows(screens),
       // The same place says it on both screens; what is about the phone is also of use here.
       notices: (kind) => noticesOf(screens, kind),
+      fixed: fixedBy(screens),
       offersCloud: view?.here.some((p) => p.cloud && p.away) ?? false,
     }
   }, [view])
@@ -100,7 +101,6 @@ export function AccountsPage({
   children?: ReactNode
 }) {
   const [asMap, setAsMap] = useState(() => localStorage.getItem(AS_MAP) !== null)
-  const mirror = useStore((s) => s.prefs.mirror)
   // The search can point at the map, or at something in the list.
   const target = useStore((s) => s.settingsTarget)
   useEffect(() => {
@@ -127,16 +127,6 @@ export function AccountsPage({
       )}
       {asMap && map ? map : <AccountList where={where} />}
       {children}
-      <MailOptions />
-      <Group title="On the network itself" summary="Pin, mute and unread" fold>
-        <Switch
-          id="mirror"
-          title="Repeat pin, mute and unread on the network"
-          hint="What you pin, mute or mark as unread here also changes in the network’s own app, where it can. Archiving stays in Atrium."
-          checked={mirror}
-          onChange={(v) => useStore.getState().setPref('mirror', v)}
-        />
-      </Group>
     </>
   )
 }
@@ -170,6 +160,9 @@ function AccountList({ where }: { where: Where }) {
           ))}
         </div>
       )}
+      {where.fixed?.map((n) => (
+        <NoticeLine key={n.key} notice={n} />
+      ))}
       <AccountKind
         title="Chats"
         kind="chats"
@@ -352,7 +345,8 @@ function ChatActions({ account, place }: { account: Account; place?: string }) {
           place,
           accountStatusText(account, name, now),
           account.custom_name && account.display_name,
-          account.handle !== title && account.handle,
+          // WhatsApp gives the phone number as the name too.
+          account.handle !== title && account.handle !== account.display_name && account.handle,
           chatCount > 0 && `${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}`,
         ]
           .filter(Boolean)

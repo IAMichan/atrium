@@ -245,7 +245,7 @@ export async function textForAgent(
         throw new Error('This voice message is not here yet. Get it with fetch_file first')
       if (!hereReady())
         throw new Error(
-          'The speech model is not on this computer. The user can add it in Atrium: Settings, AI and speech. With an AI service the user can click the voice message instead',
+          'The speech model is not on this computer. The user can add it in Atrium: Settings, Voice and hands-free. With an AI service the user can click the voice message instead',
         )
       await makeText(message, a)
       const job = useVoiceText.getState().jobs[jobKey(message, a)]

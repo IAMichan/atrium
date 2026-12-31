@@ -70,7 +70,7 @@ export function MailLines({ where }: { where: Where }) {
             at === 'off'
               ? ask === 'waiting'
                 ? 'Atrium on your computer now asks whether mail may be in the browser.'
-                : 'Turn it on in Atrium on your computer: Settings, Devices.'
+                : 'Turn it on in Atrium on your computer: Settings, Devices and Cloud.'
               : 'You add and remove them in Atrium on your computer.'
           }
         >
@@ -102,29 +102,51 @@ export function MoveMail() {
   )
 }
 
-/** How mail shows and is found, for all mailboxes together. */
-export function MailOptions() {
+/** Settings page "Mail": how mail shows and is found, for all mailboxes together. */
+export function MailSettings() {
   const boxes = useStore((s) => s.mail.boxes)
   const settings = useStore((s) => s.mail.webSettings)
   const here = useHome((s) => s.mail) === 'here' || !isWebVersion
   const web = !isWebVersion && boxes.some((b) => b.kind === 'web')
   const imap = boxes.some((b) => b.kind === 'imap')
-  const { setMailWeb } = useStore.getState()
-  if (!here || boxes.length === 0) return null
+  const { setMailWeb, openMailPage, openSettings } = useStore.getState()
+  if (!here || boxes.length === 0)
+    return (
+      <Group>
+        <Row
+          title="No mail here yet"
+          hint="These settings show once there is a mailbox. Under Accounts you add one, or see where your mail is."
+        >
+          <button
+            type="button"
+            className="btn"
+            onClick={() => openSettings('accounts', 'add-mailbox')}
+          >
+            Open Accounts
+          </button>
+        </Row>
+      </Group>
+    )
   return (
-    <Group title="Mail options" summary="Pictures, logos and search" fold>
-      <AmongChats />
-      <Pictures />
-      <Logos />
+    <>
+      <Group title="Reading">
+        <AmongChats />
+        <Pictures />
+        <Logos />
+      </Group>
       {imap && !isWebVersion && (
-        <>
+        <Group title="Search and links">
           <SearchAll />
           <MailLinks />
-        </>
+        </Group>
       )}
-      {imap && isWebVersion && canTakeMailLinks() && <WebMailLinks />}
+      {imap && isWebVersion && canTakeMailLinks() && (
+        <Group title="Links">
+          <WebMailLinks />
+        </Group>
+      )}
       {web && (
-        <>
+        <Group title="Web mailboxes">
           <Row
             id="mail-awake"
             title="Web mailboxes that stay awake"
@@ -154,9 +176,29 @@ export function MailOptions() {
               onChange={(checkMinutes) => setMailWeb({ checkMinutes })}
             />
           </Row>
-        </>
+        </Group>
       )}
-    </Group>
+      <Group title="In Mail itself">
+        <Row
+          id="mail-rules"
+          title="Rules for mail"
+          hint="Sort new mail by itself. The rules for chats are under Labels and rules."
+        >
+          <button type="button" className="btn" onClick={() => openMailPage('rules')}>
+            Open
+          </button>
+        </Row>
+        <Row
+          id="mail-texts"
+          title="Signatures and templates"
+          hint="What stands below your mail, and text you use often."
+        >
+          <button type="button" className="btn" onClick={() => openMailPage('texts')}>
+            Open
+          </button>
+        </Row>
+      </Group>
+    </>
   )
 }
 

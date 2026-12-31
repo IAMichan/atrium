@@ -4,16 +4,14 @@ import type { SecretName } from '@shared/ipc'
 import { askAi, bridgeError } from '@/lib/ai'
 import { isOwnService, lookInCloud, moveToCloud, saveInCloud, useCloudKeys } from '@/lib/cloudKeys'
 import { ownHelper } from '@/lib/aiProvider'
+import { useOutcome, type Outcome } from '@/lib/complete'
 import { useCanComplete, useHasAi } from '@/lib/helper'
 import { td } from '@/lib/i18n'
-import { useVoiceText } from '@/lib/voiceText'
 import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
 import { useAnswers } from '../mail/ready'
-import { AgentSettings } from './Agents'
 import { ClaudeCode, CompleteModel, LocalModel, checkUrl } from './AiProviders'
 import { Group, Problem, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
-import { SpeechModelRow } from './SpeechModel'
 
 /** Keys are saved on the computer, or in the cloud with the chats. A browser only has the last. */
 export function useCanSaveKeys(): boolean {
@@ -148,37 +146,6 @@ export function SecretRow({
   )
 }
 
-/** Speech as text, made on this computer. */
-function VoiceTextGroup() {
-  const model = useVoiceText((s) => s.model)
-  const on = useStore((s) => s.prefs.voiceText)
-  if (!hasBridge('downloadSpeech')) return null
-  return (
-    <Group
-      title="Speech as text"
-      hint="One model for hands-free, voice messages and sound files such as mp3. Read a voice message instead of playing it, and find it in search. It happens on this computer: the recording goes nowhere."
-    >
-      <SpeechModelRow
-        id="speech-model"
-        title="Speech model"
-        hint={
-          model.status === 'ready'
-            ? 'On this computer. It uses about 2 GB of memory while it works, and gives it back a minute later.'
-            : 'A download of 660 MB, once. It knows 25 European languages, such as Dutch and English, and hears which one is spoken.'
-        }
-      />
-      <Switch
-        id="voice-text"
-        title="Turn new voice messages into text"
-        hint="As soon as they come in. For older ones, press the button next to the recording."
-        checked={on}
-        disabled={model.status !== 'ready'}
-        onChange={(v) => useStore.getState().setPref('voiceText', v)}
-      />
-    </Group>
-  )
-}
-
 /** Off until chosen: it is the one AI helper that works without a click for each mail. */
 function AnswersAhead() {
   const mail = useStore((s) => s.mail.boxes.some((b) => b.kind === 'imap'))
@@ -234,19 +201,38 @@ function CheckConnection() {
   )
 }
 
+/** Why there was no suggestion. The field itself stays quiet about that. */
+function LastSuggestion({ last }: { last: Outcome }) {
+  if (last.how === 'failed') return <Problem text={`The last suggestion failed: ${last.why}`} />
+  const seconds = Math.max(last.ms / 1000, 0.1).toFixed(1)
+  return (
+    <p className="secret-state last-suggestion">
+      {last.how === 'shown'
+        ? `The last suggestion came after ${seconds} seconds.`
+        : last.how === 'nothing'
+          ? 'The AI had nothing to add to the last text. That happens now and then.'
+          : 'The last answer of the AI did not go on with your text, so nothing showed. If that happens often, choose another model.'}
+    </p>
+  )
+}
+
 /** Off until chosen: it asks while you write, without a click. */
 function CompleteMessages() {
   const ready = useCanComplete()
   const on = useStore((s) => s.prefs.completeMessages)
+  const last = useOutcome((s) => s.last)
   return (
-    <Switch
-      id="complete-messages"
-      title="Suggest the rest of your message"
-      hint="In a chat you see in grey how your message could go on, or an answer when you have not typed yet. Tab puts it in the field, Esc hides it, and only you send. For this, the last 30 messages of the chat and what you typed go to the AI you use, without a click."
-      checked={on}
-      disabled={!ready && !on}
-      onChange={(v) => useStore.getState().setPref('completeMessages', v)}
-    />
+    <>
+      <Switch
+        id="complete-messages"
+        title="Suggest the rest of your message"
+        hint="In a chat you see in grey how your message could go on, or an answer when you have not typed yet and somebody else wrote last. Tab puts it in the field, Esc hides it, and only you send. For this, the last 30 messages of the chat at most and what you typed go to the AI you use, without a click."
+        checked={on}
+        disabled={!ready && !on}
+        onChange={(v) => useStore.getState().setPref('completeMessages', v)}
+      />
+      {on && last && <LastSuggestion last={last} />}
+    </>
   )
 }
 
@@ -265,10 +251,9 @@ function RepliesAhead({ ready }: { ready: boolean }) {
   )
 }
 
+/** Settings page "AI help". */
 export function ExtrasSettings() {
   const prefs = useStore((s) => s.prefs)
-  // An agent would be connected to a folder that is gone afterwards.
-  const sample = useStore((s) => s.sample)
   const { setPref } = useStore.getState()
   const ai = useHasAi()
   const secrets = useCanSaveKeys()
@@ -334,7 +319,7 @@ export function ExtrasSettings() {
     <TextSetting
       id="ai-transcribe"
       title="Voice message model"
-      hint="Turns speech into text when the speech model above is not on this computer."
+      hint="Turns speech into text when the speech model is not on this computer."
       value={prefs.transcribeModel}
       validate={(v) => (v ? null : 'Enter a model name.')}
       onCommit={(v) => setPref('transcribeModel', v)}
@@ -353,11 +338,7 @@ export function ExtrasSettings() {
 
   return (
     <>
-      <VoiceTextGroup />
-      <Group
-        title="AI help"
-        hint="Summarise a chat, translate a message and get help with writing. You choose what does it, and until then it stays off."
-      >
+      <Group>
         {choice && (
           <Row
             id="ai-provider"
@@ -413,7 +394,7 @@ export function ExtrasSettings() {
           </Group>
           <Group
             title="Online service for voice messages"
-            hint="Only for when the speech model above is not on this computer. A voice message then goes to this service."
+            hint="Only for when the speech model is not on this computer. A voice message then goes to this service."
             fold
           >
             {secrets && key}
@@ -436,7 +417,22 @@ export function ExtrasSettings() {
           {language}
         </Group>
       )}
-      {!isWebVersion && !sample && <AgentSettings />}
+      <Group title="Writing like you">
+        <Row
+          id="writing-style"
+          title="Your writing style"
+          brief
+          hint="How you write, so that an AI agent can write the way you do. In the menu of a chat, More, you see it for that chat."
+        >
+          <button
+            type="button"
+            className="btn"
+            onClick={() => useStore.getState().openDialog({ type: 'style' })}
+          >
+            Show
+          </button>
+        </Row>
+      </Group>
     </>
   )
 }

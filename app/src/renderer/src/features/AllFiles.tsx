@@ -247,7 +247,7 @@ const FileList = memo(function FileList({ messages }: { messages: Message[] }) {
   if (items.length === 0) return null
   return (
     <div className="file-table" role="table" aria-label="Files">
-      <div className="file-row file-heads" role="row">
+      <div className="file-table-row file-heads" role="row">
         <span role="columnheader">Document</span>
         <span role="columnheader">Caption</span>
         <span role="columnheader">Sent by</span>
@@ -276,7 +276,7 @@ function FileRow({ item, items }: { item: MediaItem; items: MediaItem[] }) {
   const { message: m } = item
   const caption = displayName(m.text.replace(/\s+/g, ' ').trim())
   return (
-    <div className="all-files-line file-row" role="row">
+    <div className="all-files-line file-table-row" role="row">
       <div role="cell">
         <FileLine item={item} items={items} from={chatOf(m)} />
       </div>

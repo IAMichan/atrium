@@ -34,7 +34,7 @@ how an app works can cost the whole developer account (2.3.1).
 >
 > User-generated content: the app shows private conversations of the user, there is no public feed. In the menu of a chat with one person the user can block them, or report and block them, on the networks that have that. Atrium itself does not check or filter what others send. Published contact information is on the support page.
 >
-> There are no purchases. Accounts are deleted in the desktop app, where they are made: Settings > Your Atrium account > Delete account.
+> There are no purchases. Accounts are deleted in the desktop app, where they are made: Settings > Your Atrium account > Leave > Delete account.
 
 ## Pictures
 

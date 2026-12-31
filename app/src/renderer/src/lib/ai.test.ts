@@ -23,7 +23,7 @@ vi.mock('@/api/session', () => ({ getClient: () => ({ aiChat: cloudChat, webWind
 vi.mock('@/lib/i18n', () => ({ td: (text: string) => text }))
 vi.mock('@/store', () => ({ useStore: { getState: () => ({ prefs: state.prefs }) } }))
 
-const { askAi, askToComplete } = await import('./ai')
+const { askAi, askToComplete, completesNear } = await import('./ai')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -48,8 +48,29 @@ describe('the model for the rest of a message', () => {
   it('is asked on the computer by a browser, also with a key in the cloud', async () => {
     Object.assign(state, { web: true, completer: 'desk' })
     expect(await askToComplete('finish', 'draft')).toBe('computer')
-    expect(webWindow).toHaveBeenCalledWith('complete', { instruction: 'finish', text: 'draft' })
+    expect(webWindow).toHaveBeenCalledWith('complete', {
+      instruction: 'finish',
+      text: 'draft',
+      warm: false,
+    })
     expect(cloudChat).not.toHaveBeenCalled()
+  })
+
+  it('goes first at a model on this computer that gives all AI help', async () => {
+    state.prefs = {
+      ...state.prefs,
+      aiProvider: 'local',
+      aiLocalUrl: 'http://x/v1',
+      aiLocalModel: 'all',
+    }
+    state.prefs.completeModel = ''
+    expect(completesNear()).toBe(true)
+    await askToComplete('finish', 'draft')
+    await askToComplete('finish', 'draft 2')
+    const [one, two] = aiChat.mock.calls.map(([params]) => params as Record<string, unknown>)
+    expect(one).toMatchObject({ model: 'all', own: true, soon: true })
+    expect(one?.lane).toBeTruthy()
+    expect(two?.lane).toBe(one?.lane)
   })
 
   it('leaves it to the other AI help when there is none', async () => {

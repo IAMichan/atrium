@@ -29,7 +29,6 @@ const CHOICES = {
   logos: ['small', 'normal', 'large'],
   tone: ['quiet', 'color'],
   iconstyle: ICON_STYLES,
-  clock: ['system', '12', '24'],
   panel: ['right', 'left'],
 } as const
 
@@ -67,7 +66,6 @@ const FIELDS: {
   { word: 'logos', pref: 'logoSize', out: (p) => p.logoSize, in: (v) => v },
   { word: 'tone', pref: 'logoTone', out: (p) => p.logoTone, in: (v) => v },
   { word: 'iconstyle', pref: 'iconStyle', out: (p) => p.iconStyle, in: (v) => v },
-  { word: 'clock', pref: 'clock', out: (p) => p.clock, in: (v) => v },
   { word: 'panel', pref: 'panelSide', out: (p) => p.panelSide, in: (v) => v },
 ]
 
@@ -143,6 +141,10 @@ export function decodeLook(code: string): Decoded {
       const color = cleanColors({ [name]: value })[name]
       if (!color) return { ok: false, error: `“${value}” does not fit “${word}”.` }
       own[pref][name] = color
+    } else if (word === 'clock') {
+      // The clock was part of a look until it moved to General. A code from then still works.
+      if (!['system', '12', '24'].includes(value))
+        return { ok: false, error: `“${value}” does not fit “${word}”.` }
     } else if (word === 'inbox') {
       const n = Number(value)
       if (!Number.isInteger(n) || n < 280 || n > 460) {

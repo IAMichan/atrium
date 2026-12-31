@@ -1028,6 +1028,11 @@ details.sgroup > .srows {
   font-size: var(--fs-sm);
 }
 
+/* Belongs to the switch above it. */
+.last-suggestion {
+  padding: 0 16px 12px;
+}
+
 .keybtn {
   min-height: 30px;
   /* The key itself lines up with the other controls, not the space around it. */
@@ -1786,7 +1791,7 @@ details.sgroup > .srows {
   container-type: inline-size;
 }
 
-.file-row > div:first-child {
+.file-table-row > div:first-child {
   flex: 1;
   min-width: 0;
 }
@@ -1797,7 +1802,7 @@ details.sgroup > .srows {
 }
 
 @container (min-width: 720px) {
-  .file-row {
+  .file-table-row {
     display: grid;
     align-items: center;
     gap: 16px;
@@ -1824,7 +1829,7 @@ details.sgroup > .srows {
     font-size: var(--fs-base);
   }
 
-  .file-row :is(.files-from, .files-day) {
+  .file-table-row :is(.files-from, .files-day) {
     display: none;
   }
 }

@@ -55,13 +55,11 @@ export const gesturesHere = (
 })
 
 const KEYS = [
-  'quickReactions',
   'hoverEmoji',
   'hoverButtons',
   'doubleClick',
   'doubleClickText',
   'middleClick',
-  'reactionClick',
   'swipeReply',
   'rowActions',
   'rowMiddleClick',
@@ -69,14 +67,13 @@ const KEYS = [
   'rowSwipeLeft',
   'rowSwipeRight',
   'haptics',
-  'playNextVoice',
-  'readOnArchive',
+  'swipeNotices',
 ] as const satisfies readonly (keyof Prefs)[]
 
 const setPref: ReturnType<typeof useStore.getState>['setPref'] = (key, value) =>
   useStore.getState().setPref(key, value)
 
-/** What one click, one gesture or a hover does to a message and to a chat. */
+/** Settings page "Mouse and touch": what a click, a gesture or a hover does to a message or a chat. */
 export function ActionSettings() {
   const prefs = useStore((s) => s.prefs)
   const t3 = useT3()
@@ -90,58 +87,7 @@ export function ActionSettings() {
 
   return (
     <>
-      <Group title="Reactions">
-        <Row
-          id="quick-reactions"
-          title="Your reactions"
-          hint="One click away on every message, and on the keys 1 to 8. The first is your favourite."
-          stacked
-        >
-          <ReactionEditor stored={prefs.quickReactions} />
-        </Row>
-        <Row id="reaction-click" title="Click on a reaction">
-          <Segmented
-            label="Click on a reaction"
-            value={prefs.reactionClick}
-            options={[
-              { value: 'who', label: 'Show who' },
-              { value: 'toggle', label: 'React too' },
-            ]}
-            onChange={(v) => setPref('reactionClick', v)}
-          />
-        </Row>
-      </Group>
-
-      <Group title="By itself">
-        <Switch
-          id="play-next-voice"
-          title="Play voice messages one after another"
-          hint="When one ends, the voice message right after it starts."
-          checked={prefs.playNextVoice}
-          onChange={(v) => setPref('playNextVoice', v)}
-        />
-        <Switch
-          id="read-on-archive"
-          title="Mark as read when you archive"
-          checked={prefs.readOnArchive}
-          onChange={(v) => setPref('readOnArchive', v)}
-        />
-        {hapticsBy() && (
-          <Switch
-            id="haptics"
-            title="Haptic feedback"
-            hint={
-              hapticsBy() === 'switch'
-                ? 'A small tick when you tap a button such as Send. Newer versions of iOS do not allow it for swipes.'
-                : 'A small tick when you swipe, hold a chat or message, or tap a button such as Send.'
-            }
-            checked={prefs.haptics}
-            onChange={(v) => setPref('haptics', v)}
-          />
-        )}
-      </Group>
-
-      <Group title="When you point at a message" summary="Reactions and buttons" fold>
+      <Group title="When you point at a message">
         <Preview prefs={prefs} t3={t3} />
         <Row id="hover-emoji" title="Reactions to show">
           <Segmented
@@ -171,11 +117,7 @@ export function ActionSettings() {
         </Row>
       </Group>
 
-      <Group
-        title="Mouse and trackpad on a message"
-        summary="Double click, middle button and swipe"
-        fold
-      >
+      <Group title="Clicks and swipes on a message">
         <Choice
           id="double-click"
           title="Double click beside a message"
@@ -210,7 +152,7 @@ export function ActionSettings() {
         />
       </Group>
 
-      <Group title="On a chat in the inbox" summary="Buttons, clicks and swipes" fold>
+      <Group title="On a chat in the inbox">
         <Row
           id="row-actions"
           title="Buttons to show"
@@ -271,16 +213,76 @@ export function ActionSettings() {
         />
       </Group>
 
+      <Group title="Touch">
+        {hapticsBy() && (
+          <Switch
+            id="haptics"
+            title="Haptic feedback"
+            hint={
+              hapticsBy() === 'switch'
+                ? 'A small tick when you tap a button such as Send. Newer versions of iOS do not allow it for swipes.'
+                : 'A small tick when you swipe, hold a chat or message, or tap a button such as Send.'
+            }
+            checked={prefs.haptics}
+            onChange={(v) => setPref('haptics', v)}
+          />
+        )}
+        <Row
+          id="swipe-notices"
+          title="Swipe notifications away"
+          hint="With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up."
+        >
+          <Segmented
+            label="Swipe notifications away"
+            value={prefs.swipeNotices}
+            options={[
+              { value: 'up', label: 'Up' },
+              { value: 'sides', label: 'Sideways' },
+              { value: 'all', label: 'Both' },
+            ]}
+            onChange={(v) => setPref('swipeNotices', v)}
+          />
+        </Row>
+      </Group>
+
       {changed && (
         <button
           type="button"
           className="btn"
           onClick={() => KEYS.forEach((k) => setPref(k, defaultPrefs[k]))}
         >
-          Reset quick actions
+          Reset mouse and touch
         </button>
       )}
     </>
+  )
+}
+
+/** Your own row of emoji, and what a click on a reaction does. */
+export function ReactionSettings() {
+  const prefs = useStore((s) => s.prefs)
+  return (
+    <Group title="Reactions">
+      <Row
+        id="quick-reactions"
+        title="Your reactions"
+        hint="One click away on every message, and on the keys 1 to 8. The first is your favourite."
+        stacked
+      >
+        <ReactionEditor stored={prefs.quickReactions} />
+      </Row>
+      <Row id="reaction-click" title="Click on a reaction">
+        <Segmented
+          label="Click on a reaction"
+          value={prefs.reactionClick}
+          options={[
+            { value: 'who', label: 'Show who' },
+            { value: 'toggle', label: 'React too' },
+          ]}
+          onChange={(v) => setPref('reactionClick', v)}
+        />
+      </Row>
+    </Group>
   )
 }
 

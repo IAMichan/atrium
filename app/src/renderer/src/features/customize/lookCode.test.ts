@@ -23,7 +23,6 @@ describe('look codes', () => {
       iconStyle: 'dark',
       showAvatars: false,
       logoSize: 'large',
-      clock: '12',
       inboxWidth: 400,
       panelSide: 'left',
       textSize: 'large',
@@ -50,6 +49,15 @@ describe('look codes', () => {
         darkColors: { text: '#abcdef' },
       },
     })
+  })
+
+  it('leaves the clock alone, also with a code that has one', () => {
+    expect(encodeLook(prefs({ clock: '12' }))).not.toContain('clock')
+    expect(decodeLook('atrium-look-1 theme=dark clock=12')).toEqual({
+      ok: true,
+      patch: { theme: 'dark' },
+    })
+    expect(decodeLook('atrium-look-1 clock=13').ok).toBe(false)
   })
 
   it('names the emoji only when they are not those of the system', () => {

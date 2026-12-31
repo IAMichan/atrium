@@ -32,6 +32,13 @@ export function ownCompleter(): { url: string; model: string } | null {
   return { url: completeUrl, model: completeModel }
 }
 
+/** The model on this computer, or in its network, that gives the rest of a message, or null. */
+export function completerHere(): { url: string; model: string } | null {
+  const { aiLocalUrl, aiLocalModel } = useStore.getState().prefs
+  const local = ownHelper() === 'local' && aiLocalModel
+  return ownCompleter() ?? (local ? { url: aiLocalUrl, model: aiLocalModel } : null)
+}
+
 /** Where the text goes with that, to tell the person. */
 export function ownAddress(): string | null {
   const own = ownHelper()

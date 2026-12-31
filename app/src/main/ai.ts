@@ -3,6 +3,7 @@ import { HttpError, httpRequest, type HttpResult } from './http'
 import type { Secrets } from './secrets'
 import { decideKey } from './util/keyOrigin'
 import { bareCoreMediaUrl, isCoreMediaUrl, parseAiBase } from './util/urls'
+import { Turns } from './util/turns'
 import { modelNames } from './util/modelNames'
 import { scrub, truncate } from './util/text'
 
@@ -125,11 +126,46 @@ export async function aiModels(baseUrl: unknown): Promise<string[]> {
   return modelNames(result.body.toString('utf8'))
 }
 
-export async function aiChat(secrets: Secrets, params: AiChatParams): Promise<string> {
+const turns = new Turns()
+/** Models that only think out loud unless they are told not to, by address and name. */
+const thinkers = new Set<string>()
+
+/** Null when a newer question in its lane came first. */
+export async function aiChat(secrets: Secrets, params: AiChatParams): Promise<string | null> {
   const { base, key } = params?.own
     ? { base: ownBase(params.baseUrl), key: null }
     : await target(secrets, params?.baseUrl)
   checkChat(params)
+  if (!params.own || !params.soon) return question(base, key, params)
+  const run = (signal: AbortSignal): Promise<string> => question(base, key, params, signal)
+  return typeof params.lane === 'string'
+    ? turns.first(params.lane, base, params.model, run)
+    : turns.later(base, params.model, run)
+}
+
+/** How a program on the computer has to answer a suggestion. */
+function quick(base: string, { model, lane, warm }: AiChatParams): object {
+  return {
+    max_tokens: warm ? 1 : SOON_TOKENS,
+    // What fits best, and the same again for the same text. Without this a model picks at random.
+    ...(lane !== undefined && { temperature: 0 }),
+    ...(thinkers.has(`${base}\n${model}`) && { reasoning_effort: 'none' }),
+  }
+}
+
+/**
+ * Ollama stops a model that keeps saying the same word, and calls that a failure of its own. The
+ * model works, it only has nothing for this text.
+ */
+const wentInCircles = ({ status, body }: HttpResult): boolean =>
+  status === 500 && body.toString('utf8').includes('token repeat limit reached')
+
+async function question(
+  base: string,
+  key: string | null,
+  params: AiChatParams,
+  signal?: AbortSignal,
+): Promise<string> {
   let result: HttpResult
   try {
     result = await httpRequest({
@@ -146,31 +182,45 @@ export async function aiChat(secrets: Secrets, params: AiChatParams): Promise<st
           messages: params.messages,
           stream: false,
           // Services on the internet differ in how they call this; programs on a computer do not.
-          ...(params.own && params.soon && { max_tokens: SOON_TOKENS }),
+          ...(params.own && params.soon && quick(base, params)),
         }),
       ),
       timeoutMs: CHAT_TIMEOUT_MS,
+      signal,
       maxBytes: REPLY_LIMIT,
     })
   } catch (error) {
     throw networkFailure(error)
   }
+  if (params.own && params.soon && wentInCircles(result)) return ''
   if (result.status < 200 || result.status >= 300) throw failure(result, key)
+  let again = false
   try {
     const json = JSON.parse(result.body.toString('utf8')) as {
-      choices?: { message?: { content?: unknown } }[]
+      choices?: {
+        message?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown }
+      }[]
     }
-    const content = json.choices?.[0]?.message?.content
+    const message = json.choices?.[0]?.message
+    const content = message?.content
     const text = Array.isArray(content)
       ? content
           .map((part: { text?: unknown }) => (typeof part?.text === 'string' ? part.text : ''))
           .join('')
       : content
     const answer = typeof text === 'string' ? withoutThinking(text).trim() : ''
-    if (answer) return answer
+    const thinker = `${base}\n${params.model}`
+    const thought = message?.reasoning || message?.reasoning_content
+    if (!answer && thought && params.own && params.soon && !thinkers.has(thinker)) {
+      thinkers.add(thinker)
+      again = true
+    } else if (answer || (params.soon && typeof text === 'string'))
+      // A suggestion that nobody asked for with a click may be empty: then the model has none.
+      return answer
   } catch {
     // Falls through to the error below.
   }
+  if (again) return question(base, key, params, signal)
   throw new Error(
     'The AI service sent an answer Atrium cannot read. Check the address in Settings.',
   )

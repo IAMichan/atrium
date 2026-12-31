@@ -2,7 +2,7 @@ import type { AgentAct } from '@/api/types'
 
 /** Stands with every choice that lets someone else's agent start yours. */
 export const TRIGGER_WARNING =
-  'Anyone in this chat can start your agent this way. It works with the permissions of that thread in T3 Code. Whether it may answer in the chat by itself is in Settings, AI and speech.'
+  'Anyone in this chat can start your agent this way. It works with the permissions of that thread in T3 Code. Whether it may answer in the chat by itself is in Settings, AI agents.'
 
 /** What comes with an import of all older messages. */
 export const importWarning = (askPhone: boolean): string =>

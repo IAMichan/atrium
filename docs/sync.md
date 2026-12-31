@@ -539,7 +539,7 @@ the message history in clear and the network sessions (`core/bridges`), which th
 app opens by itself, so the
 networks and the local messages are exposed too, and sync is the smaller part of
 it. What to do if it happens: from another computer remove the lost one with the
-password (Settings, Devices, Sign out, which replaces the key so the copy cannot read
+password (Settings, Devices and Cloud, Sign out, which replaces the key so the copy cannot read
 what is written after), change the password, and on each network sign out the
 linked devices (Signal, WhatsApp and so on) because Atrium cannot do that for
 you. What the thief already copied stays copied. Full disk encryption and a

@@ -102,7 +102,7 @@ To add a language:
 3. In the core: the dates of mail templates (`internal/mail/templates.go`), the answer to an invitation (`internal/mail/invite.go`) and the notifications (`internal/push/words.go`).
 4. Optional: times that people type (`lib/when.ts`) and the filters of the mail search (`internal/mail/find.go`).
 
-Atrium starts in English; people choose another language in Settings, System.
+Atrium starts in English; people choose another language in Settings, General.
 
 ## Commits and pull requests
 

@@ -330,12 +330,12 @@ function mailOf(
     case 'denied':
       return {
         state: 'ask',
-        why: 'That computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Devices.',
+        why: 'That computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Devices and Cloud.',
       }
     case 'switch':
       return {
         state: 'ask',
-        why: 'Turn it on in Atrium on that computer: Settings, Devices.',
+        why: 'Turn it on in Atrium on that computer: Settings, Devices and Cloud.',
       }
     case 'old':
       return { state: 'ask', why: 'Update Atrium on that computer to see its mail here.' }

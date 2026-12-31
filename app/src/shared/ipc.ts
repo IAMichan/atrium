@@ -105,6 +105,13 @@ export interface AiChatParams {
   own?: boolean
   /** A suggestion while somebody writes: a short answer is enough. */
   soon?: boolean
+  /**
+   * With `own` and `soon`: somebody is writing, so this goes before answers that are only made
+   * ready. A new question takes the place of the one before with the same name.
+   */
+  lane?: string
+  /** Only gets the model ready, and lets it read the text up to where the next one differs. */
+  warm?: boolean
 }
 
 /** A question for the Claude Code that the person installed on this computer. */
@@ -559,6 +566,10 @@ export interface AtriumBridge {
    * copied since. Not in an older desktop shell.
    */
   copySecret?(text: string): Promise<void>
+  /** Is there something to paste? The page does not get to see what. Not in an older desktop shell. */
+  canPaste?(): Promise<boolean>
+  /** Pastes in the field that has the focus, as Ctrl+V does. Not in an older desktop shell. */
+  paste?(): void
   /** Scales the whole window; 1 is normal. */
   setZoom(factor: number): void
   /** Shows one conversation in its own window. */
@@ -578,7 +589,8 @@ export interface AtriumBridge {
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
   /** Moves a key to the always-on Atrium that the chats come from, and forgets it here. */
   shareSecret(name: SecretName, address?: string): Promise<void>
-  aiChat(params: AiChatParams): Promise<string>
+  /** Null when a newer question in its lane came first. */
+  aiChat(params: AiChatParams): Promise<string | null>
   /** The names of the models that a program on this computer or in its network has. */
   aiModels(baseUrl: string): Promise<string[]>
   aiClaude(params: AiClaudeParams): Promise<string>
@@ -730,6 +742,8 @@ export const IPC = {
   clearNotification: 'atrium:clear-notification',
   copyText: 'atrium:copy-text',
   copySecret: 'atrium:copy-secret',
+  canPaste: 'atrium:can-paste',
+  paste: 'atrium:paste',
   notificationClick: 'atrium:notification-click',
   openChatWindow: 'atrium:open-chat-window',
   openPageWindow: 'atrium:open-page-window',

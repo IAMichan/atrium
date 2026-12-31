@@ -20,6 +20,8 @@ export interface Toggle {
   on: boolean
   /** It cannot be changed from here. */
   fixed: boolean
+  /** Why not, when that is known. */
+  why?: string
   /**
    * Turning it on brings everything of this place along, because Atrium cannot ask that place what is
    * on it before it shows. The person hears that first.
@@ -69,14 +71,17 @@ const opens = ({ state, open, act, onChange }: FlowStream): FlowStream['open'] =
 export function toggleOf(spots: readonly Spot[]): Toggle | undefined {
   if (spots.length === 0) return undefined
   const shown = spots.filter(shows)
-  if (shown.length > 0)
+  if (shown.length > 0) {
+    const stuck = shown.filter((s) => !s.item.pick)
     return {
       on: true,
-      fixed: !shown.every((s) => s.item.pick),
+      fixed: stuck.length > 0,
+      why: stuck.find((s) => s.place.fixed)?.place.fixed,
       set: async () => {
         await Promise.all(shown.map((s) => choose(s.item, false)))
       },
     }
+  }
   const out = spots.filter((s) => s.stream.state === 'on' && s.item.pick)
   if (out.length > 0)
     return {
@@ -167,6 +172,17 @@ export function noticesOf(screens: readonly (readonly FlowPlace[])[], kind: Flow
         (place.away && s.items.length === 0)
       const key = `${place.id}:${s.why}`
       if (matters) found.set(key, { key, place: place.name, why: s.why, act: s.act })
+    }
+  return [...found.values()]
+}
+
+/** Why switches are stuck, once for each place, because it is about all that comes from there. */
+export function fixedBy(screens: readonly (readonly FlowPlace[])[]): Notice[] {
+  const found = new Map<string, Notice>()
+  for (const { place, item, stream } of screens.flatMap(spotsOf))
+    if (place.fixed && stream.state === 'on' && !item.pick) {
+      const key = `${place.id}:${place.fixed}`
+      found.set(key, { key, place: place.name, why: place.fixed })
     }
   return [...found.values()]
 }
