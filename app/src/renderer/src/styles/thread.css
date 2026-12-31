@@ -691,7 +691,9 @@ button.msg-sender:hover {
 }
 
 :root:is([data-message-style='bubbles'], [data-variant='infaris']) .bubble-time {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 :root:is([data-message-style='bubbles'], [data-variant='infaris'])
@@ -715,7 +717,12 @@ button.msg-sender:hover {
 /* The time under or beside a message would say the same twice. */
 :root:is([data-message-style='bubbles'], [data-variant='infaris'])
   .msg:has(.bubble-time)
-  :is(.meta-time, .msg-time, .msg-meta:not(:has(> :not(.meta-time)))) {
+  :is(
+    .meta-time,
+    .msg-time,
+    .msg-meta > .tick-mark,
+    .msg-meta:not(:has(> :not(.meta-time, .tick-mark)))
+  ) {
   display: none;
 }
 
@@ -759,8 +766,26 @@ button.msg-sender:hover {
   gap: 3px;
 }
 
+/* How far your own message got, behind its time */
+.tick-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.tick-mark.pending,
 .msg-meta .state.slow {
   animation: late-shown 0.2s ease 1s both;
+}
+
+.tick-mark.read {
+  color: var(--link);
+}
+
+/* A link colour is made for the page. On the colour of your bubbles read is a light blue, or a
+   dark one where the text on them is dark. */
+:root[data-message-style='bubbles']:not([data-variant='zinc']) .msg.me .bubble .tick-mark.read {
+  color: oklch(from var(--on-accent) calc(0.35 + 0.53 * l) 0.11 235);
 }
 
 .msg-meta .state.read {

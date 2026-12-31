@@ -76,7 +76,7 @@ import { ReactionList } from './thread-parts/ReactionList'
 import { AgentLabel } from './thread-parts/Agents'
 import { copyPicture, isPicture, saveAttachments } from './thread-parts/save'
 import { SenderCard } from './thread-parts/SenderCard'
-import { FailedLine, MetaLine } from './thread-parts/Status'
+import { FailedLine, MetaLine, SentTicks } from './thread-parts/Status'
 import { isSecret } from './secrets'
 import { SecretCard } from './thread-parts/SecretCard'
 import { isViewOnce, ViewOnceCard } from './thread-parts/ViewOnce'
@@ -102,7 +102,7 @@ export interface MessageRowProps {
    * link and no "reply in thread", and `onReply` can take over the reply button.
    */
   context?: 'timeline' | 'panel'
-  /** Show delivery state (sent, delivered, read) in the line under the message. */
+  /** Always show how far it got (sent, delivered, read), also when its time is on hover only. */
   showStatus?: boolean
   /** When the other person read it, for the message that shows its state. */
   readAt?: number
@@ -147,6 +147,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const answering = useStore((s) => context === 'timeline' && s.replyTo?.id === m.id)
   const bigEmoji = useStore((s) => s.prefs.bigEmoji)
   const linkPreviews = useStore((s) => s.prefs.linkPreviews)
+  const ticks = useStore((s) => s.prefs.messageTicks)
   const settled = isSettled(m)
   const row = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
@@ -536,9 +537,10 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
                 {!m.deleted && (m.edited_at || !big) && (
                   <span className="bubble-foot">
                     {!big && (
-                      <time className="bubble-time" aria-hidden="true">
-                        {formatClock(m.timestamp)}
-                      </time>
+                      <span className="bubble-time">
+                        <time aria-hidden="true">{formatClock(m.timestamp)}</time>
+                        {ticks && <SentTicks message={m} readAt={readAt} />}
+                      </span>
                     )}
                     {m.edited_at && (
                       <button
@@ -595,7 +597,8 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
         {showMeta && !m.deleted && (
           <MetaLine
             message={m}
-            withState={showStatus}
+            ticks={ticks}
+            withState={showStatus || (ticks && timeUnder && !m.call)}
             readAt={readAt}
             playedAt={playedAt}
             seenBy={seenBy}

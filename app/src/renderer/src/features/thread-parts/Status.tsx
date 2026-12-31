@@ -8,6 +8,7 @@ import { td } from '@/lib/i18n'
 import { ROBOT_CHECK, ROBOT_FLOW } from '@/lib/robotCheck'
 import { useStore } from '@/store'
 import { HoverCard, useHoverCard } from './HoverCard'
+import { SENT } from './sent'
 import { useReads } from './useReads'
 
 const MAX_SEEN = 5
@@ -113,11 +114,34 @@ export function HeldLine({ message }: { message: Message }) {
   )
 }
 
-const LABEL = { pending: 'Sending', sent: 'Sent', delivered: 'Delivered', read: 'Read' } as const
+/** Behind the time of your own message: how far it got. Point at it for when it was read. */
+export function SentTicks({ message, readAt }: { message: Message; readAt?: number }) {
+  // A message that failed says so in a line of its own.
+  if (!message.sender.is_me || !message.status || message.status === 'failed') return null
+  const { icon: Icon, label } = SENT[message.status]
+  const at = message.status === 'read' && readAt ? ` ${formatMoment(readAt, Date.now())}` : ''
+  const says = `${label}${at}`
+  // Most messages leave within a second, so only a slow one shows that it is on its way.
+  if (message.status === 'pending')
+    return <Icon size={12} className="tick-mark pending" role="img" aria-label={says} />
+  return (
+    <button
+      type="button"
+      className={`tick-mark ${message.status}`}
+      tabIndex={-1}
+      title={says}
+      aria-label={says}
+      onClick={() => showInfo(message)}
+    >
+      <Icon size={14} aria-hidden="true" />
+    </button>
+  )
+}
 
 /** The small line under the last message of a group: time, and for your own message its state. */
 export function MetaLine({
   message,
+  ticks,
   withState,
   readAt,
   playedAt,
@@ -125,6 +149,8 @@ export function MetaLine({
   showTime = true,
 }: {
   message: Message
+  /** Show the state as ticks, which are in the bubble when there is one, instead of in words. */
+  ticks: boolean
   withState: boolean
   readAt?: number
   playedAt?: number
@@ -133,35 +159,40 @@ export function MetaLine({
 }) {
   const time = formatClock(message.timestamp)
   if (message.status === 'pending') {
-    return message.client_txn_id ? <HeldOr message={message} time={showTime ? time : ''} /> : null
+    return message.client_txn_id ? (
+      <HeldOr message={message} time={showTime ? time : ''} ticks={ticks} />
+    ) : null
   }
   if (message.status === 'failed') return null
   const state = withState && message.sender.is_me ? (playedAt ? 'read' : message.status) : null
   const at = playedAt ?? (state === 'read' ? readAt : undefined)
-  const group = seenBy && seenBy.length > 0
+  const group = !!seenBy && seenBy.length > 0
+  // The faces of a group say more than the words; ticks fit beside them.
+  const words = state && !group && (!ticks || !!playedAt)
   return (
     <span className="msg-meta">
       {message.pinned_at && (
         <Pin size={11} className="meta-pin" role="img" aria-label="Pinned in this chat" />
       )}
       {showTime && <span className="meta-time">{time}</span>}
-      {state && !group && (
+      {words && (
         <button type="button" className={`state ${state}`} onClick={() => showInfo(message)}>
           {state === 'sent' ? (
             <Check size={12} aria-hidden="true" />
           ) : (
             <CheckCheck size={12} aria-hidden="true" />
           )}
-          {playedAt ? 'Played' : LABEL[state]}
+          {playedAt ? 'Played' : SENT[state].label}
           {at ? ` ${formatMoment(at, Date.now())}` : ''}
         </button>
       )}
+      {state && ticks && !playedAt && <SentTicks message={message} readAt={readAt} />}
       {group && <SeenBy people={seenBy} message={message} />}
     </span>
   )
 }
 
-function HeldOr({ message, time }: { message: Message; time: string }) {
+function HeldOr({ message, time, ticks }: { message: Message; time: string; ticks: boolean }) {
   const held = useStore((s) => s.held[message.client_txn_id ?? ''] !== undefined)
   // It goes out by itself once the network is back, so say what it waits for.
   const waiting = useStore((s) => {
@@ -173,9 +204,13 @@ function HeldOr({ message, time }: { message: Message; time: string }) {
     <span className="msg-meta">
       {time && <span className="meta-time">{time}</span>}
       {/* Most messages leave within a second, so only a slow one says that it is on its way. */}
-      <span key={String(waiting)} className={`state pending ${waiting ? '' : 'slow'}`}>
-        {waiting ? 'Waiting for a connection…' : 'Sending…'}
-      </span>
+      {ticks && !waiting ? (
+        <SentTicks message={message} />
+      ) : (
+        <span key={String(waiting)} className={`state pending ${waiting ? '' : 'slow'}`}>
+          {waiting ? 'Waiting for a connection…' : 'Sending…'}
+        </span>
+      )}
     </span>
   )
 }

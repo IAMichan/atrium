@@ -386,6 +386,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- How far your message got now shows as ticks behind the time, in the bubble of every message you sent, as in the chat list. Point at the ticks to read what they mean, or click them for when it was read. To have the words Sent, Delivered and Read under your last message instead, turn off Ticks in messages in Settings, Appearance.
 - An open account in Settings, Accounts is easier to read: one line says whether it is connected, with its buttons at the end of that line. Chats, mail and calendars look the same.
 - Atrium does more to keep an account from being banned. When a network says that something is too much, that account rests for a moment and then goes slower for some hours, or for days after a block. Writing to many chats in a row, marking many chats as read, reactions, searching for people and the people in a new group now also have a calm pace, and the limit on new chats stays after a restart. You do not notice it in ordinary chatting ([docs/faq.md](docs/faq.md#can-my-account-be-banned)).
 - The menu behind the plus next to the message field is calmer: what belongs together stands together, and "Send later" stays on one line.

@@ -205,6 +205,12 @@ const ENTRIES: SettingEntry[] = [
     title: 'Photo of merged people',
     words: 'avatar profile picture whatsapp instagram contact network',
   },
+  {
+    id: 'message-ticks',
+    section: 'appearance',
+    title: 'Ticks in messages',
+    words: 'check marks sent delivered read receipts status bubble blue',
+  },
   { id: 'big-emoji', section: 'appearance', title: 'Large emoji', words: 'jumbo only emoji' },
   {
     id: 'link-previews',
