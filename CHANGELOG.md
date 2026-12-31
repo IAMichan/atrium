@@ -521,6 +521,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A suggestion for an answer is always from you. A small model of your own sometimes went on as somebody else in the chat, with their name in front, or said again what they had just said. Atrium leaves those out.
 - The cursor stands after your draft when you come back to a chat, or from Settings. It stood before it, so what you typed went in front of it and suggestions while you write stayed away.
 - Suggestions while you write also show in an empty field with **Have answers ready** on, and no longer stop for a minute after the model had nothing to add. They stay when you type the same with other capitals, and also come when the model writes your text without its typing mistakes.
 - The message field no longer stays behind the keyboard of an iPhone, with Atrium on the home screen, when iOS leaves the row with suggestions out of the height it gives ([docs/web.md](docs/web.md)).

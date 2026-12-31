@@ -123,6 +123,21 @@ export function restOf(answer: string, draft: string): string | null {
   return rest.trim() ? short(rest) : null
 }
 
+/** From this many words on, the same text as somebody else is no answer but an echo. */
+const ECHO_WORDS = 4
+
+/** A small model sometimes goes on as somebody else in the chat, or says again what they said. */
+export function asSomebodyElse(answer: string, messages: readonly Message[]): boolean {
+  const said = plain(answer).trim()
+  const echo = said.split(/\s+/).length >= ECHO_WORDS
+  return messages.some(
+    ({ sender, text }) =>
+      !sender.is_me &&
+      ((sender.name.trim() !== '' && said.startsWith(`${plain(sender.name).trim()}:`)) ||
+        (echo && plain(text).trim() === said)),
+  )
+}
+
 /** The chat goes first and the draft last, so a model that read it once only reads what is new. */
 const question = (draft: string, messages: readonly Message[]): string =>
   `${inTags('chat', chatAsText(messages, completesNear()))}\n\n${inTags('draft', draft)}`
@@ -133,7 +148,9 @@ export async function completeDraft(
 ): Promise<string | null> {
   const started = Date.now()
   const answer = await askToComplete(INSTRUCTION, question(draft, messages))
-  const rest = restOf(answer, draft)
+  // Who types it themselves means it.
+  const theirs = !draft && asSomebodyElse(answer, messages)
+  const rest = theirs ? null : restOf(answer, draft)
   const nothing = !answer.trim() || answer.includes(NO_ANSWER) || goesOn(`${draft} `, answer.trim())
   const how = rest ? 'shown' : nothing ? 'nothing' : 'other'
   useOutcome.setState({ last: { how, ms: Date.now() - started } })
