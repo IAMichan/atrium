@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
 - Choose which browser opens your links from Atrium on the home screen of an iPhone or iPad: Safari, Chrome, Firefox, Edge or Brave, in the place of the small browser over Atrium. It is **Open links in** in Settings, General ([docs/web.md](docs/web.md)).
 - Choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and a location in a chat: **Show places on** in Settings, General.
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).

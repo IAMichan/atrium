@@ -59,6 +59,26 @@ describe('the menu entry of an AppImage', () => {
     expect(wanted).toContain(`\nCategories=${deb('category')};\n`)
     expect(wanted).toContain(`\nKeywords=${deb('Keywords')}\n`)
   })
+  it('has the shortcuts of the .deb', () => {
+    const config = readFileSync(resolve(__dirname, '../../../electron-builder.yml'), 'utf8')
+    const deb = config.replaceAll('\r', '').split(/^deb:\n/m)[1] ?? ''
+    const [entry = '', ...groups] = wanted.split('\n[Desktop Action ')
+    expect(entry).toContain(`\nActions=${/^ +Actions: (.+)$/m.exec(deb)?.[1]}\n`)
+    const inDeb = deb
+      .split(/^ {4}desktopActions:\n/m)[1]
+      ?.split(/^ {6}(?=\S)/m)
+      .slice(1)
+    const inImage = groups.map((group) =>
+      group
+        .trim()
+        .replace(']\n', ':\n')
+        .replace(/^([\w[\]]+)=/gm, '        $1: ')
+        .replace('"/home/a/My Apps/Atrium.AppImage" "--start', '/opt/Atrium/atrium-app --start')
+        .replace(/"$/, ''),
+    )
+    expect(inImage).toHaveLength(4)
+    expect(inDeb?.map((group) => group.trim())).toEqual(inImage)
+  })
   it('goes in the data folder of the user', () => {
     expect(entryPlaces({}, '/home/a').entry).toBe(
       '/home/a/.local/share/applications/atrium-app.desktop',

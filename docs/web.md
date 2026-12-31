@@ -650,6 +650,13 @@ The start screen, which the phone shows before Atrium itself is there, has the c
   then. Did you add it earlier or choose another theme? Remove it from the home screen and add it
   again; you then sign in again.
 
+The icon has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. On **Android** hold your
+finger on it; Android shows the first three. On a computer right-click the Atrium that Chrome or Edge
+installed. They follow the language of Atrium, but the browser decides when it takes that over. An
+**iPhone or iPad** has no such thing for web apps. The desktop app has the same shortcuts: right-click it
+in the taskbar (Windows) or the Dock (macOS), and on Linux in a dock or menu that shows them. The code:
+`app/src/shared/shortcuts.ts`.
+
 The icon that you choose in **Settings, Appearance, App icon** shows everywhere in Atrium
 itself, also while it starts, and on the tab of the browser. The icon
 on a home screen, or of an Atrium that the browser installed as an app, stays the original: the browser

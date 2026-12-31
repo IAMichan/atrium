@@ -20,6 +20,7 @@ import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
 import { ShareScreen } from './shareScreen'
 import { Shared } from './shared'
+import { Shortcuts } from './shortcuts'
 import { SnapchatHost } from './snapchat/host'
 import { TrayIcon } from './tray'
 import { Speech } from './speech'
@@ -139,6 +140,7 @@ const mailWeb = new MailWeb({
 })
 const mailto = new Mailto(() => windows.showMain())
 const shared = new Shared(() => windows.showMain())
+const shortcuts = new Shortcuts(() => windows.showMain())
 const snapchat = new SnapchatHost(core, () => windows.mainWindow)
 
 registerAppScheme()
@@ -159,11 +161,13 @@ if (installerBusyNow()) {
 } else {
   mailto.start()
   shared.start()
+  shortcuts.start()
   app.on('second-instance', (_event, argv) => {
     if (ending) return
     windows.showMain()
     mailto.openFrom(argv)
     shared.openFrom(argv)
+    shortcuts.openFrom(argv)
   })
   // A proxy that asks for a login gets the stored one, and nobody else does.
   app.on('login', (event, _contents, _request, authInfo, callback) => {
@@ -200,6 +204,7 @@ if (installerBusyNow()) {
       mailWeb,
       mailto,
       shared,
+      shortcuts,
       shareScreen,
       whereabouts,
       origins,
@@ -207,6 +212,7 @@ if (installerBusyNow()) {
     const menu = (): void => installMenu(() => windows.mainWindow, !!devOrigin)
     menu()
     onLanguage(menu)
+    shortcuts.show()
     // The proxy must be known before the core starts. The core and the window then start side by
     // side; the rest of the settings can wait for them.
     await Promise.all([windows.loadState(), desktop.load(), icon.load()])

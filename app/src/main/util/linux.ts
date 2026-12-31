@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
-import { desktopEntry } from './autostart'
+import { SHORTCUTS, shortcuts, START } from '../../shared/shortcuts'
+import { desktopEntry, execLine } from './autostart'
 
 type Env = Record<string, string | undefined>
 
@@ -44,15 +45,27 @@ const FILE_TYPES = [
   'application/pdf',
 ]
 
+/** The shortcuts in the menu of the icon. The .deb has the same, in electron-builder.yml. */
+const actions = (image: string): string =>
+  shortcuts
+    .map((id) => {
+      const { en, ...others } = SHORTCUTS[id]
+      const names = Object.entries(others).map(([language, name]) => `Name[${language}]=${name}`)
+      const lines = [`Name=${en}`, ...names, execLine(image, [START + id])]
+      return `\n[Desktop Action ${id}]\n${lines.join('\n')}\n`
+    })
+    .join('')
+
 export function menuEntry(image: string, icon: string): string {
-  return desktopEntry(image, ['%U'])
+  const entry = desktopEntry(image, ['%U'])
     .replace('"%%U"', '%U')
     .replace('X-GNOME-Autostart-enabled=true\n', '')
     .replace(
       'Terminal=false\n',
       `Icon=${icon}\nTerminal=false\nCategories=Network;InstantMessaging;Chat;Email;\nKeywords=${KEYWORDS}\n` +
-        `MimeType=${[...FILE_TYPES, 'x-scheme-handler/mailto'].join(';')};\nStartupWMClass=${ENTRY_NAME}\n${MARK}\n`,
+        `MimeType=${[...FILE_TYPES, 'x-scheme-handler/mailto'].join(';')};\nStartupWMClass=${ENTRY_NAME}\nActions=${shortcuts.join(';')};\n${MARK}\n`,
     )
+  return entry + actions(image)
 }
 
 export function entryPlaces(env: Env, home: string): { entry: string; icon: string } {

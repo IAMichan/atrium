@@ -17,6 +17,7 @@ import type { AppUpdater, NsisUpdater } from 'electron-updater'
 import { REPO_URL } from '../shared/repo'
 import updateKeys from '../shared/updateKeys.json'
 import type { UpdateState } from '../shared/ipc'
+import { START } from '../shared/shortcuts'
 import { resolveCoreBinary, type CoreSupervisor } from './core'
 import { downloadTo, userAgent, type DownloadOptions } from './download'
 import { httpRequest } from './http'
@@ -412,8 +413,12 @@ class MacInstaller implements Installer {
     if (!this.staged) throw new Error('Nothing to install.')
     await swapBundle(this.bundle, this.staged, tools)
     // Starts the new bundle at the same path once this process has left, with the same arguments
-    // but in sight: an app started hidden at login would otherwise come back only in the tray.
-    if (restart) app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== '--hidden') })
+    // but in sight: an app started hidden at login would otherwise come back only in the tray. What
+    // somebody chose on the icon was for that one time.
+    if (restart)
+      app.relaunch({
+        args: process.argv.slice(1).filter((arg) => arg !== '--hidden' && !arg.startsWith(START)),
+      })
     app.quit()
   }
 

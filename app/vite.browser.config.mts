@@ -13,6 +13,8 @@ import { fonts } from './fonts.mts'
 import { i18n } from './i18n/plugin.mts'
 import { scanFiles, scanNames } from './pdf-scans.mts'
 import { LogoLoading } from './src/renderer/src/components/LogoLoading'
+import { languages, type Language } from './src/shared/languages'
+import { SHORTCUTS, shortcuts, START_HASH } from './src/shared/shortcuts'
 import { PICTURE, pictureFile, SCREENS, sizesOf } from './src/renderer/src/web/startScreen'
 
 const brotli = promisify(brotliCompress)
@@ -60,7 +62,7 @@ const sharePicture = named(
 )
 const ABOUT = 'One calm inbox for all your chats and mail.'
 /** Makes Atrium an app of its own on the home screen of a phone. */
-const manifestOf = (colour: string) =>
+const manifestOf = (language: Language, colour: string) =>
   JSON.stringify({
     id: '/',
     name: 'Atrium',
@@ -90,6 +92,16 @@ const manifestOf = (colour: string) =>
         ],
       },
     },
+    // Behind the icon on Android and on computers. An iPhone has no such thing for web apps.
+    shortcuts: shortcuts.map((id) => ({
+      name: SHORTCUTS[id][language],
+      url: `/${START_HASH}${id}`,
+      icons: icons.slice(0, 1).map(({ size, fileName }) => ({
+        src: `/${fileName}`,
+        sizes: `${size}x${size}`,
+        type: 'image/png',
+      })),
+    })),
     icons: icons.map(({ size, fileName }) => ({
       src: `/${fileName}`,
       sizes: `${size}x${size}`,
@@ -105,11 +117,17 @@ const colours = [
     ),
   ),
 ]
-/** One for each colour, with the same name up to that colour: look.ts takes the one of your theme. */
-const manifestName = named('atrium', '', colours.map(manifestOf).join()).fileName.slice(0, -1)
-const manifests = colours.map((colour) => ({
-  fileName: `${manifestName}-${colour.slice(1)}.webmanifest`,
-  source: manifestOf(colour),
+/** One for each language and colour, with the same name up to those: startScreen.ts takes yours. */
+const looks = languages.flatMap((language) =>
+  colours.map((colour) => ({
+    name: `${language}-${colour.slice(1)}`,
+    source: manifestOf(language, colour),
+  })),
+)
+const manifestName = named('atrium', '', looks.map((l) => l.source).join()).fileName.slice(0, -1)
+const manifests = looks.map(({ name, source }) => ({
+  fileName: `${manifestName}-${name}.webmanifest`,
+  source,
 }))
 
 /** A picture of one colour: a few hundred bytes, whatever its size. */

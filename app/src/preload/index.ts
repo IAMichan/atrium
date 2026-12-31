@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron'
 import type { Language } from '../shared/languages'
+import type { Shortcut } from '../shared/shortcuts'
 import {
   IPC,
   NO_TITLE_BAR,
@@ -149,6 +150,12 @@ const bridge: AtriumBridge = {
     const stop = subscribe<SharedFiles>(IPC.shared, listener)
     // Files can be waiting from before the window was there.
     ipcRenderer.send(IPC.shared)
+    return stop
+  },
+  onShortcut: (listener) => {
+    const stop = subscribe<Shortcut>(IPC.shortcut, listener)
+    // One can be waiting from before the window was there.
+    ipcRenderer.send(IPC.shortcut)
     return stop
   },
 }

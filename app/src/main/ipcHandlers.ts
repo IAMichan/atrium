@@ -31,6 +31,7 @@ import type { Mailto } from './mailto'
 import { Notifications, parseNotification } from './notifications'
 import type { ShareScreen } from './shareScreen'
 import type { Shared } from './shared'
+import type { Shortcuts } from './shortcuts'
 import { shareSecret } from './shareSecret'
 import type { MailWeb } from './mailWeb'
 import { showFile } from './inlineReader'
@@ -61,6 +62,7 @@ export interface IpcDeps {
   mailWeb: MailWeb
   mailto: Mailto
   shared: Shared
+  shortcuts: Shortcuts
   shareScreen: ShareScreen
   whereabouts: Whereabouts
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
@@ -113,8 +115,19 @@ function isInFront(win: BrowserWindow | null): boolean {
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  const { core, windows, desktop, secrets, speech, updates, mailWeb, mailto, shared, origins } =
-    deps
+  const {
+    core,
+    windows,
+    desktop,
+    secrets,
+    speech,
+    updates,
+    mailWeb,
+    mailto,
+    shared,
+    shortcuts,
+    origins,
+  } = deps
 
   function handle<A extends unknown[], R>(
     channel: string,
@@ -406,6 +419,9 @@ export function registerIpc(deps: IpcDeps): void {
   })
   listen(IPC.shared, (event) => {
     if (fromMain(event)) shared.listens(event.sender)
+  })
+  listen(IPC.shortcut, (event) => {
+    if (fromMain(event)) shortcuts.listens(event.sender)
   })
 
   core.onStatus((status) => windows.broadcast(IPC.coreStatus, status))
