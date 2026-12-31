@@ -124,6 +124,7 @@ type engineCall struct {
 	groupEpochTxID    uint32
 	hasGroupEpoch     bool
 	started           bool
+	answered          bool               // the user took this incoming call, see atrium_media.go
 	cancel            context.CancelFunc // tears down this call's media goroutine
 	waitingRoomCancel context.CancelFunc
 	inviteSelfDevice  groupCallDevice
@@ -237,10 +238,10 @@ func (e *engine) install() {
 		case *events.CallAccept:
 			e.onAccept(ev)
 		case *events.CallRelayLatency:
-			e.onRelay(ev.CallID, ev.Data)
+			e.onPeerRelay(ev.CallID, ev.Data)
 			e.onRelayLatency(ev)
 		case *events.CallTransport:
-			e.onRelay(ev.CallID, ev.Data)
+			e.onPeerRelay(ev.CallID, ev.Data)
 		case *events.CallTerminate:
 			e.onTerminate(ev.CallID, ev.Reason)
 		case *events.CallReject:
@@ -789,14 +790,14 @@ func (e *engine) answer(c *Call) error {
 			return fmt.Errorf("meowcaller: send group accept: %w", err)
 		}
 		c.setPhase(CallPhaseConnecting)
-		e.maybeStartMedia(c.id)
+		e.startAnswered(c.id)
 		return nil
 	}
 	if err := e.sendAccept(c.id); err != nil {
 		return err
 	}
 	c.setPhase(CallPhaseConnecting)
-	e.maybeStartMedia(c.id)
+	e.startAnswered(c.id)
 	return nil
 }
 

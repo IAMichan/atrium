@@ -42,7 +42,7 @@ type videoReceiveState struct {
 func (e *engine) maybeStartMedia(callID string) {
 	e.mu.Lock()
 	m := e.calls[callID]
-	if m == nil || m.started {
+	if m == nil || m.started || m.waitsForAnswer() {
 		e.mu.Unlock()
 		return
 	}
@@ -99,6 +99,7 @@ func (e *engine) maybeStartMedia(callID string) {
 	}
 	e.c.log.Info().Str("call_id", callID).Msg("starting media")
 	go func() {
+		defer e.guardMedia(callID, m)
 		defer clear(callKey)
 		err := e.runMedia(mctx, callID, call, callKey, selfLID, peerLID, rd, inbound)
 		if err != nil {
@@ -199,6 +200,11 @@ func (e *engine) dialRelay(ctx context.Context, addr *net.UDPAddr) (*relay.Relay
 	}
 	done := make(chan result, 1)
 	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				done <- result{nil, fmt.Errorf("stopped by a %T", v)}
+			}
+		}()
 		ch, err := relay.ConnectRelayMedia(addr, relay.WithLogger(e.c.log), relay.WithPacketConn(e.c.mediaPacketConn))
 		done <- result{ch, err}
 	}()
@@ -475,6 +481,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 	audioMixer := newParticipantAudioMixer()
 	var audioSinkFramer participantAudioSinkFramer
 	go func() {
+		defer e.guardMedia(callID, m)
 		ticker := time.NewTicker(time.Duration(participantAudioMixChunkSamples) * time.Second / SampleRate)
 		defer ticker.Stop()
 		playoutStarted := false
@@ -549,6 +556,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 	// Inbound calls are torn down by the caller within ~400ms if the relay bind never
 	// comes alive; check at 400ms and 900ms and say so explicitly.
 	go func() {
+		defer e.guardMedia(callID, m)
 		for _, d := range []time.Duration{400 * time.Millisecond, 900 * time.Millisecond} {
 			select {
 			case <-ctx.Done():
@@ -567,6 +575,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 	// Binding-requests instead flip the relay into ICE-consent mode and the bridge never
 	// forms.
 	go func() {
+		defer e.guardMedia(callID, m)
 		t := time.NewTicker(time.Second)
 		defer t.Stop()
 		var tickCount uint64
@@ -631,13 +640,15 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 				activeParticipantIDs := audioReceivers.ActiveParticipantIDs()
 				audioMixer.Retain(activeParticipantIDs)
 				if shouldStartParticipantMixing(activeParticipantIDs) && !groupMixing.Load() {
-					audioPlayoutMu.Lock()
-					_, sink := callPlayerSink(call)
-					if err := audioPlayout.Drain(sink); err != nil {
-						log.Warn().Err(err).Msg("failed to drain direct audio before group playout")
-					}
-					groupMixing.Store(true)
-					audioPlayoutMu.Unlock()
+					func() {
+						audioPlayoutMu.Lock()
+						defer audioPlayoutMu.Unlock()
+						_, sink := callPlayerSink(call)
+						if err := audioPlayout.Drain(sink); err != nil {
+							log.Warn().Err(err).Msg("failed to drain direct audio before group playout")
+						}
+						groupMixing.Store(true)
+					}()
 				}
 			}
 			if !allocateSent {
@@ -663,6 +674,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 	// Player has real audio (nextFrame() == nil means send silence).
 	frameInterval := time.Duration(FrameSamples) * time.Second / SampleRate
 	go func() {
+		defer e.guardMedia(callID, m)
 		silence := make([]float32, FrameSamples)
 		ticker := time.NewTicker(frameInterval)
 		defer ticker.Stop()
@@ -844,6 +856,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 	// SR+SDES packets are required for the caller's video to start flowing to the
 	// answerer, and give the peer a target for PLI/FIR recovery feedback.
 	go func() {
+		defer e.guardMedia(callID, m)
 		ticker := time.NewTicker(1500 * time.Millisecond)
 		defer ticker.Stop()
 		var sent uint64
@@ -1235,16 +1248,15 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 			"seq": vh.SequenceNumber, "samples": len(audio.PCM),
 			"pcm_rms": rmsFloat32(audio.PCM), "participant_id": audio.ParticipantID,
 		})
-		mixedMode := groupMixing.Load()
-		playoutLocked := false
-		if !mixedMode {
-			audioPlayoutMu.Lock()
-			playoutLocked = true
-			mixedMode = groupMixing.Load()
-		}
-		if mixedMode {
-			audioMixer.Add(audio.ParticipantID, audio.PCM)
-		} else {
+		func() {
+			if !groupMixing.Load() {
+				audioPlayoutMu.Lock()
+				defer audioPlayoutMu.Unlock()
+			}
+			if groupMixing.Load() {
+				audioMixer.Add(audio.ParticipantID, audio.PCM)
+				return
+			}
 			_, sink := callPlayerSink(call)
 			playoutStarted, playoutErr := audioPlayout.Push(audio.Timestamp, audio.PCM, sink)
 			if playoutErr != nil {
@@ -1253,10 +1265,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 			if playoutStarted {
 				log.Info().Int("prefill_ms", audioPlayoutPrefillSamples*1000/SampleRate).Msg("started timestamp-aligned inbound audio playout")
 			}
-		}
-		if playoutLocked {
-			audioPlayoutMu.Unlock()
-		}
+		}()
 		if rtpIn++; rtpIn == 1 {
 			log.Info().Msg("first RTP decoded from relay, inbound audio flowing")
 			e.c.diag.Emit("meta", map[string]any{"event": "first_rtp_in", "call_id": callID})
