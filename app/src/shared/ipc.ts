@@ -105,6 +105,13 @@ export interface AiChatParams {
   own?: boolean
   /** A suggestion while somebody writes: a short answer is enough. */
   soon?: boolean
+  /**
+   * With `own` and `soon`: somebody is writing, so this goes before answers that are only made
+   * ready. A new question takes the place of the one before with the same name.
+   */
+  lane?: string
+  /** Only gets the model ready, and lets it read the text up to where the next one differs. */
+  warm?: boolean
 }
 
 /** A question for the Claude Code that the person installed on this computer. */
@@ -578,7 +585,8 @@ export interface AtriumBridge {
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
   /** Moves a key to the always-on Atrium that the chats come from, and forgets it here. */
   shareSecret(name: SecretName, address?: string): Promise<void>
-  aiChat(params: AiChatParams): Promise<string>
+  /** Null when a newer question in its lane came first. */
+  aiChat(params: AiChatParams): Promise<string | null>
   /** The names of the models that a program on this computer or in its network has. */
   aiModels(baseUrl: string): Promise<string[]>
   aiClaude(params: AiClaudeParams): Promise<string>

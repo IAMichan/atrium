@@ -4,6 +4,7 @@ import type { SecretName } from '@shared/ipc'
 import { askAi, bridgeError } from '@/lib/ai'
 import { isOwnService, lookInCloud, moveToCloud, saveInCloud, useCloudKeys } from '@/lib/cloudKeys'
 import { ownHelper } from '@/lib/aiProvider'
+import { useOutcome, type Outcome } from '@/lib/complete'
 import { useCanComplete, useHasAi } from '@/lib/helper'
 import { td } from '@/lib/i18n'
 import { useVoiceText } from '@/lib/voiceText'
@@ -234,19 +235,38 @@ function CheckConnection() {
   )
 }
 
+/** Why there was no suggestion. The field itself stays quiet about that. */
+function LastSuggestion({ last }: { last: Outcome }) {
+  if (last.how === 'failed') return <Problem text={`The last suggestion failed: ${last.why}`} />
+  const seconds = Math.max(last.ms / 1000, 0.1).toFixed(1)
+  return (
+    <p className="secret-state last-suggestion">
+      {last.how === 'shown'
+        ? `The last suggestion came after ${seconds} seconds.`
+        : last.how === 'nothing'
+          ? 'The AI had nothing to add to the last text. That happens now and then.'
+          : 'The last answer of the AI did not go on with your text, so nothing showed. If that happens often, choose another model.'}
+    </p>
+  )
+}
+
 /** Off until chosen: it asks while you write, without a click. */
 function CompleteMessages() {
   const ready = useCanComplete()
   const on = useStore((s) => s.prefs.completeMessages)
+  const last = useOutcome((s) => s.last)
   return (
-    <Switch
-      id="complete-messages"
-      title="Suggest the rest of your message"
-      hint="In a chat you see in grey how your message could go on, or an answer when you have not typed yet. Tab puts it in the field, Esc hides it, and only you send. For this, the last 30 messages of the chat and what you typed go to the AI you use, without a click."
-      checked={on}
-      disabled={!ready && !on}
-      onChange={(v) => useStore.getState().setPref('completeMessages', v)}
-    />
+    <>
+      <Switch
+        id="complete-messages"
+        title="Suggest the rest of your message"
+        hint="In a chat you see in grey how your message could go on, or an answer when you have not typed yet and somebody else wrote last. Tab puts it in the field, Esc hides it, and only you send. For this, the last 30 messages of the chat at most and what you typed go to the AI you use, without a click."
+        checked={on}
+        disabled={!ready && !on}
+        onChange={(v) => useStore.getState().setPref('completeMessages', v)}
+      />
+      {on && last && <LastSuggestion last={last} />}
+    </>
   )
 }
 

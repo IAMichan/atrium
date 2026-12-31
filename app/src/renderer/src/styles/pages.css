@@ -1028,6 +1028,11 @@ details.sgroup > .srows {
   font-size: var(--fs-sm);
 }
 
+/* Belongs to the switch above it. */
+.last-suggestion {
+  padding: 0 16px 12px;
+}
+
 .keybtn {
   min-height: 30px;
   /* The key itself lines up with the other controls, not the space around it. */

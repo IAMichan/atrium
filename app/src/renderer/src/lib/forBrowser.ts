@@ -4,6 +4,7 @@ import { useStore } from '@/store'
 import { ownAddress, ownCompleter } from './aiProvider'
 import { previewOf } from './gifs'
 import { downloadGif, gifPreview, hasAi, hasSecret, searchGifs, type Can } from './helper'
+import { newTxnId } from './id'
 import { readNames } from './voiceNames'
 import { hereReady, samplesOfWav, textOfSaid, warmSpeech } from './voiceText'
 
@@ -49,7 +50,10 @@ export async function doForBrowser(
     }
     case 'complete': {
       const { askToComplete } = await import('./ai')
-      return { text: await askToComplete(String(data.instruction ?? ''), String(data.text ?? '')) }
+      const { instruction, text, warm } = data
+      // A lane of its own: somebody on a phone does not stop what is asked here.
+      const how = { warm: warm === true, lane: newTxnId() }
+      return { text: await askToComplete(String(instruction ?? ''), String(text ?? ''), how) }
     }
     case 'transcribe': {
       const { textOf } = await import('./voiceText')

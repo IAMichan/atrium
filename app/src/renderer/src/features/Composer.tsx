@@ -2,6 +2,7 @@ import { AccountAvatar } from '@/components/AccountAvatar'
 import { AccountTag } from '@/components/AccountTag'
 import { accountLabel, otherWays, sharesNetwork, viaName, type OtherWay } from '@/lib/accounts'
 import {
+  ArrowRightToLine,
   Bold,
   Camera,
   Check,
@@ -382,6 +383,20 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   useEffect(() => {
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
+
+  // A field that gets its text from a draft has the cursor before it, so typing on would go in front.
+  // A tap says itself where it goes, and in Safari this would give the field the focus.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (el && !isTouch()) el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+  // Only a key or a click says where the cursor is, not a text that comes from elsewhere.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el) return
+    setCaret(el.selectionStart)
+    setMarked(el.selectionStart !== el.selectionEnd)
+  }, [text])
 
   // A conversation that opens puts the cursor in the field. Not after a shortcut such as archive,
   // so the next one keeps working (picking a chat with Enter does, see writeNext), and with a
@@ -1266,6 +1281,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={completion.accept}
                     >
+                      {!touch && <ArrowRightToLine size={12} aria-hidden="true" />}
                       {touch ? 'Use' : 'Tab'}
                     </button>
                   </div>

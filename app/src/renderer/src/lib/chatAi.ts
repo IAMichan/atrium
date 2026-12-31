@@ -13,6 +13,8 @@ import { withoutTags } from './mailAnswers'
 const LINES = 30
 const MAX_CHARS = 8000
 const MAX_EACH = 600
+/** For a model of the person that has to answer while they type: reading is most of its work. */
+const SHORT = { lines: 12, chars: 1200 }
 const REPLIES = 3
 
 export const DATA =
@@ -25,12 +27,13 @@ const talk = (messages: readonly Message[]): Message[] =>
   messages.filter((m) => (m.kind === 'text' || m.kind === 'media') && !m.deleted)
 
 /** The end of the chat as lines; the newest count most, so the oldest go when it does not fit. */
-export function chatAsText(messages: readonly Message[]): string {
+export function chatAsText(messages: readonly Message[], short = false): string {
+  const { lines, chars } = short ? SHORT : { lines: LINES, chars: MAX_CHARS }
   let out = ''
-  for (const m of talk(messages).slice(-LINES).reverse()) {
+  for (const m of talk(messages).slice(-lines).reverse()) {
     const words = m.text.trim().slice(0, MAX_EACH) || '[attachment]'
     const line = `${m.sender.is_me ? 'Me' : m.sender.name}: ${words}`
-    if (out.length + line.length > MAX_CHARS) break
+    if (out.length + line.length > chars) break
     out = out ? `${line}\n${out}` : line
   }
   return out
