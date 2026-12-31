@@ -32,8 +32,8 @@ func (e *Engine) kdf() proto.KDF {
 	if e.KDF != nil {
 		k = *e.KDF
 	}
-	if e.creds != nil {
-		k = maxKDF(k, e.creds.KDF)
+	if a := e.account.Load(); a != nil {
+		k = maxKDF(k, a.creds.KDF)
 	}
 	return k
 }
@@ -67,7 +67,7 @@ func (e *Engine) acceptKDF(base, user string, k proto.KDF) error {
 	if !crypt.ValidKDF(k) {
 		return errors.New("The server asked for password settings that are too weak or too heavy. Nothing was sent.")
 	}
-	if c := e.creds; c != nil && SameServer(c.Server, base) && c.User == user && c.KDF.Time > 0 && !crypt.KDFNotWeaker(k, c.KDF) {
+	if a := e.account.Load(); a != nil && SameServer(a.creds.Server, base) && a.creds.User == user && a.creds.KDF.Time > 0 && !crypt.KDFNotWeaker(k, a.creds.KDF) {
 		return errors.New("The server asked for weaker password settings than this account had before. Nothing was sent.")
 	}
 	return nil
@@ -257,10 +257,11 @@ func (e *Engine) signedInOnly() (*Credentials, error) {
 // that request. It shows that this device has the data key, without sending
 // anything that could be used for another request.
 func (e *Engine) proof(ctx context.Context, action string, bind []byte) (*proto.Proof, error) {
-	srv, c := e.srv, e.creds // Approve is here without the lock, so signing out can take them away
-	if srv == nil || c == nil {
+	a := e.account.Load() // Approve is here without the lock, so signing out can take it away
+	if a == nil {
 		return nil, errBusy
 	}
+	srv, c := a.srv, &a.creds
 	var ch proto.ChallengeResponse
 	if err := srv.do(ctx, "POST", "/v1/challenge", nil, &ch); err != nil {
 		return nil, err
@@ -316,6 +317,7 @@ func (e *Engine) ChangePassword(ctx context.Context, oldPassword, newPassword st
 		return "", err
 	}
 	c.KDF = maxKDF(c.KDF, req.KDF)
+	e.shareAccount()
 	_ = e.keep.save(c)
 	return "", nil
 }
@@ -355,7 +357,7 @@ func (e *Engine) RotateKey(ctx context.Context, password string) (string, error)
 // password: its new recovery key takes that place.
 func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byte, revokeOthers bool) (string, error) {
 	c := e.creds
-	unreadable := e.unreadable
+	unreadable := e.unreadable.Load()
 	var info proto.AccountInfo
 	for try := 0; ; try++ {
 		// Read everything and send what is waiting, so the swap starts from the whole truth.
@@ -433,18 +435,101 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 		Tag   string `json:"tag"`
 		Epoch int64  `json:"epoch"`
 	}
-	if err := e.srv.do(ctx, "POST", "/v1/rekey/commit", req, &out); err != nil {
+	// Kept before the server can take it: from then on it is the only key that opens the account.
+	c.NextKey = newKey
+	if err := e.keep.save(c); err != nil {
+		c.NextKey = nil
 		return "", err
+	}
+	if err := e.srv.do(ctx, "POST", "/v1/rekey/commit", req, &out); err != nil {
+		if turnedDown(err) {
+			c.NextKey = nil
+			_ = e.keep.save(c)
+			return "", err
+		}
+		// The answer got lost, which says nothing about whether the key counts.
+		now, aerr := e.askAccount(ctx)
+		switch {
+		case aerr != nil:
+			return "", errKeyUnsure
+		case !crypt.VerifyKeyCheck(newKey, now.KeyCheck):
+			return "", err // NextKey stays: the request can still be on its way
+		}
+		out.Rev, out.Epoch = now.Rev, now.Epoch
 	}
 	e.keyShown.Store(time.Now().UnixMilli())
 	next.Epoch, next.KDF = out.Epoch, maxKDF(c.KDF, kdf)
-	if next.OldCloudKey == nil {
-		next.OldCloudKey = crypt.CloudKey(c.DataKey)
-	}
-	if err := e.keep.save(&next); err != nil {
+	if err := e.takeKey(ctx, &next, passwords, out.Rev); err != nil {
 		return "", err
 	}
-	e.creds = &next
+	_ = e.st.setMeta("rekey_due", "")
+	if left := e.unreadable.Load() - unreadable; left > 0 {
+		e.raise(WarnUnreadableLeft, fmt.Sprintf("%d records of this account could not be opened on this computer and were left out of the new key. Nothing readable was lost.", left))
+	}
+	e.smu.Lock()
+	e.status.RecoveryConfirmed = false
+	e.status.RekeyAdvised = false
+	e.smu.Unlock()
+	e.Kick()
+	return rk.Format(), nil
+}
+
+var errKeyUnsure = errors.New("The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.")
+
+// turnedDown says that the server took the request and turned it down. A lost connection or a broken
+// proxy does not say that.
+func turnedDown(err error) bool {
+	var ae *APIError
+	return errors.As(err, &ae) && ae.Status >= 400 && ae.Status < 500
+}
+
+// askAccount asks how the account is after a request that got no answer, also when the person closed
+// the window by now.
+func (e *Engine) askAccount(ctx context.Context) (info proto.AccountInfo, err error) {
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer stop()
+	for try := 0; ; try++ {
+		if err = e.srv.do(ctx, "GET", "/v1/account", nil, &info); err == nil || try == 3 || turnedDown(err) {
+			return info, err
+		}
+		sleep(ctx, time.Duration(try+1)*300*time.Millisecond)
+	}
+}
+
+// settleKey takes the key of a swap whose answer got lost, when it turns out that it counts.
+func (e *Engine) settleKey(ctx context.Context) (bool, error) {
+	c := e.creds
+	var info proto.AccountInfo
+	if err := e.srv.do(ctx, "GET", "/v1/account", nil, &info); err != nil {
+		return false, err
+	}
+	if !crypt.VerifyKeyCheck(c.NextKey, info.KeyCheck) {
+		return false, nil
+	}
+	next := *c
+	next.DataKey, next.Epoch = c.NextKey, info.Epoch
+	if err := e.takeKey(ctx, &next, e.resealPasswords(&next), info.Rev); err != nil {
+		return false, err
+	}
+	// Its recovery key was never shown, so the person needs another one.
+	_ = e.st.setMeta("rekey_due", "1")
+	e.raise(WarnKeyReplaced, "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.")
+	e.smu.Lock()
+	e.status.RecoveryConfirmed = false
+	e.smu.Unlock()
+	return true, nil
+}
+
+// takeKey goes on with a new data key that the server has.
+func (e *Engine) takeKey(ctx context.Context, next *Credentials, passwords map[string]field, rev int64) error {
+	next.NextKey = nil
+	if next.OldCloudKey == nil {
+		next.OldCloudKey = crypt.CloudKey(e.creds.DataKey)
+	}
+	if err := e.keep.save(next); err != nil {
+		return err
+	}
+	e.creds = next
 	e.shareLogin()
 	cctx, stop := context.WithTimeout(ctx, 10*time.Second)
 	_ = e.cloudNewKey(cctx) // KeepCloud tries again
@@ -458,17 +543,8 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 	}
 	_ = e.st.saveRecs(recList(e.recs))
 	e.setCursor(0, "")
-	e.setHighRev(out.Rev)
-	_ = e.st.setMeta("rekey_due", "")
-	if left := e.unreadable - unreadable; left > 0 {
-		e.raise(WarnUnreadableLeft, fmt.Sprintf("%d records of this account could not be opened on this computer and were left out of the new key. Nothing readable was lost.", left))
-	}
-	e.smu.Lock()
-	e.status.RecoveryConfirmed = false
-	e.status.RekeyAdvised = false
-	e.smu.Unlock()
-	e.Kick()
-	return rk.Format(), nil
+	e.setHighRev(rev)
+	return nil
 }
 
 func recList(m map[string]*rec) []*rec {
@@ -1002,10 +1078,11 @@ func (e *Engine) PendingApprovals(ctx context.Context, take string) ([]Approval,
 func (e *Engine) approvals(ctx context.Context, take func(id string) bool) ([]Approval, error) {
 	e.approveMu.Lock() // two windows asking at once must not both offer a key
 	defer e.approveMu.Unlock()
-	srv := e.srv
-	if srv == nil {
+	a := e.account.Load()
+	if a == nil {
 		return []Approval{}, nil
 	}
+	srv := a.srv
 	var list []proto.PairState
 	if err := srv.do(ctx, "GET", "/v1/pair", nil, &list); err != nil {
 		return nil, err
@@ -1068,10 +1145,11 @@ func (e *Engine) Approve(ctx context.Context, id, typed string) error {
 	e.pairMu.Lock()
 	p := e.pairings[id]
 	e.pairMu.Unlock()
-	srv, c := e.srv, e.creds
-	if srv == nil || c == nil || p == nil || p.sess == nil {
+	a := e.account.Load()
+	if a == nil || p == nil || p.sess == nil {
 		return errors.New("This request is not ready yet")
 	}
+	srv, c := a.srv, &a.creds
 	if !p.sess.CodeMatches(typed) {
 		p.tries++
 		if p.tries >= maxCodeTries {
@@ -1100,11 +1178,11 @@ func (e *Engine) Approve(ctx context.Context, id, typed string) error {
 
 func (e *Engine) Deny(ctx context.Context, id string) error {
 	e.dropPairing(id)
-	srv := e.srv
-	if srv == nil {
+	a := e.account.Load()
+	if a == nil {
 		return errBusy
 	}
-	return srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
+	return a.srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
 }
 
 // --- settings document and options ------------------------------------------------------------

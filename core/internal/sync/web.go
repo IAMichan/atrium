@@ -42,6 +42,7 @@ type webState struct {
 
 func (e *Engine) shareLogin() {
 	c := e.creds
+	e.shareAccount()
 	if c == nil {
 		e.login.Store(nil)
 		return
