@@ -1294,6 +1294,16 @@
     color: inherit;
   }
 
+  .bottom-sheet .menu-tile {
+    min-height: 72px;
+    border-radius: var(--r-md);
+  }
+
+  .bottom-sheet .menu-tile > svg {
+    width: 22px;
+    height: 22px;
+  }
+
   .bottom-sheet .menu-title {
     padding: 8px 14px 4px;
   }
@@ -1594,7 +1604,8 @@
   }
 
   /* A finger that rests on an item does not point at it. */
-  .bottom-sheet .menu-item:hover:not(:active, :focus-visible) {
+  .bottom-sheet .menu-item:hover:not(:active, :focus-visible),
+  .bottom-sheet .menu-tile:hover:not(:active, :focus-visible, [aria-current]) {
     background: none;
   }
 

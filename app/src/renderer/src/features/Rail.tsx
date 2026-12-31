@@ -55,6 +55,7 @@ import { AccountBadge, AccountIcon } from './AccountIcon'
 import { LabelIcon } from './labelIcon'
 import { toggleBoth, useBoth } from './sync/both'
 import { placedName } from './sync/elsewhere'
+import { MenuGroups, menuGroup, PageTiles } from './MoreMenu'
 import { PhoneBar } from './PhoneBar'
 import { placeLabel } from './placeTitle'
 import { ContextMenu } from './RowMenu'
@@ -328,40 +329,57 @@ function MoreButton(props: {
           </button>
         )
         return (
-          <>
-            {pages.map((id) => (
-              <Fragment key={id}>
-                {item(
-                  PHONE_PAGES[id].label,
-                  PHONE_PAGES[id].icon,
-                  () => onPage(id),
-                  id === current,
-                  pageKeys(id, hotkeys),
-                )}
-              </Fragment>
-            ))}
-            {ai &&
-              item(
-                'Ask your messages',
-                Sparkles,
-                () => useStore.setState({ view: asking ? 'inbox' : 'ask', askIn: null }),
-                asking,
-                showCombo(keysOf('ask', hotkeys)),
-              )}
-            {handsFree &&
-              item(
-                'Hands-free',
-                AudioLines,
-                () => (isPane ? splitHost()?.handsfree() : useHands.getState().toggle()),
-                talking,
-                showCombo(keysOf('handsfree', hotkeys)),
-              )}
-            {networks.length > 0 && (
-              <>
-                {(pages.length > 0 || ai || handsFree) && (
-                  <div className="menu-sep" role="separator" />
-                )}
-                {networks.map((n) => {
+          <MenuGroups
+            groups={[
+              menuGroup(
+                pages.length > 0 && (
+                  <PageTiles
+                    pages={pages}
+                    current={current}
+                    onPage={(id) => {
+                      close()
+                      onPage(id)
+                    }}
+                    keysFor={(id) => pageKeys(id, hotkeys)}
+                  />
+                ),
+              ),
+              menuGroup(
+                ai &&
+                  item(
+                    'Ask your messages',
+                    Sparkles,
+                    () => useStore.setState({ view: asking ? 'inbox' : 'ask', askIn: null }),
+                    asking,
+                    showCombo(keysOf('ask', hotkeys)),
+                  ),
+                handsFree &&
+                  item(
+                    'Hands-free',
+                    AudioLines,
+                    () => (isPane ? splitHost()?.handsfree() : useHands.getState().toggle()),
+                    talking,
+                    showCombo(keysOf('handsfree', hotkeys)),
+                  ),
+                canSplit() &&
+                  item(
+                    'Split screen',
+                    Columns2,
+                    openOther,
+                    false,
+                    showCombo(keysOf('split', hotkeys)),
+                  ),
+                hasPageWindow() &&
+                  item(
+                    'New window',
+                    AppWindow,
+                    () => openInWindow(placeNow(useStore.getState())),
+                    false,
+                    showCombo(keysOf('newWindow', hotkeys)),
+                  ),
+              ),
+              menuGroup(
+                networks.map((n) => {
                   const on = isOpen(n)
                   const hint = n.problem ? 'needs attention' : unreadOf(n, unread)
                   return (
@@ -387,38 +405,32 @@ function MoreButton(props: {
                       )}
                     </button>
                   )
-                })}
-              </>
-            )}
-            <div className="menu-sep" role="separator" />
-            {canSplit() &&
-              item('Split screen', Columns2, openOther, false, showCombo(keysOf('split', hotkeys)))}
-            {hasPageWindow() &&
-              item(
-                'New window',
-                AppWindow,
-                () => openInWindow(placeNow(useStore.getState())),
-                false,
-                showCombo(keysOf('newWindow', hotkeys)),
-              )}
-            {both.can && item(both.label, Laptop, () => toggleBoth(both), both.on)}
-            {(canSplit() || hasPageWindow() || both.can) && (
-              <div className="menu-sep" role="separator" />
-            )}
-            {item('Add account', Plus, () => setView('add-account'), adding)}
-            {item(
-              dark ? 'Switch to light mode' : 'Switch to dark mode',
-              dark ? Sun : Moon,
-              toggleTheme,
-              false,
-              showCombo(keysOf('theme', hotkeys)),
-            )}
-            {item('Change this bar', SlidersHorizontal, () =>
-              useStore.getState().openSettings('appearance', 'side-bar'),
-            )}
-            {canLock &&
-              item('Lock', Lock, () => void lockNow(), false, showCombo(keysOf('lock', hotkeys)))}
-          </>
+                }),
+              ),
+              menuGroup(
+                item('Add account', Plus, () => setView('add-account'), adding),
+                both.can && item(both.label, Laptop, () => toggleBoth(both), both.on),
+                item(
+                  dark ? 'Switch to light mode' : 'Switch to dark mode',
+                  dark ? Sun : Moon,
+                  toggleTheme,
+                  false,
+                  showCombo(keysOf('theme', hotkeys)),
+                ),
+                item('Change this bar', SlidersHorizontal, () =>
+                  useStore.getState().openSettings('appearance', 'side-bar'),
+                ),
+                canLock &&
+                  item(
+                    'Lock',
+                    Lock,
+                    () => void lockNow(),
+                    false,
+                    showCombo(keysOf('lock', hotkeys)),
+                  ),
+              ),
+            ]}
+          />
         )
       }}
     </Popover>
