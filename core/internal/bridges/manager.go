@@ -295,6 +295,7 @@ func (m *Manager) Start(ctx context.Context) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	m.keepPaces(ctx)
 	// Networks start in parallel: each opens its own database and bridge.
 	m.mu.Lock()
 	m.started = make(map[string]chan struct{}, len(registry))

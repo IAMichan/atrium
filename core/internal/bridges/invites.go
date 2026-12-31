@@ -174,7 +174,7 @@ func inviterOf(client bridgev2.NetworkAPI) (inviter, error) {
 
 // LookAtInvite tells what a link leads to, without joining.
 func (m *Manager) LookAtInvite(ctx context.Context, accountID, link string) (*model.Invite, error) {
-	_, ul, err := m.connectedLogin(ctx, accountID)
+	nb, ul, err := m.connectedLogin(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,12 @@ func (m *Manager) LookAtInvite(ctx context.Context, accountID, link string) (*mo
 	if err != nil {
 		return nil, err
 	}
-	return in.look(ctx, link)
+	if err = m.paces.waitToSearch(ctx, accountID, nb.conn.Pace); err != nil {
+		return nil, err
+	}
+	out, err := in.look(ctx, link)
+	m.heardReaching(accountID, err)
+	return out, err
 }
 
 // Join joins the group or channel of a link. Its chat comes by itself, or once an admin agreed.
@@ -196,10 +201,12 @@ func (m *Manager) Join(ctx context.Context, accountID, link string) error {
 		return err
 	}
 	// Joining many groups in a row is what networks take for a program.
-	if err = m.paces.mayReach(accountID, nb.conn.Pace, reachStart); err != nil {
+	if err = m.paces.mayStart(accountID, nb.conn.Pace); err != nil {
 		return err
 	}
-	return in.join(ctx, link)
+	err = in.join(ctx, link)
+	m.heardReaching(accountID, err)
+	return err
 }
 
 type waInviter struct{ cli *whatsmeow.Client }

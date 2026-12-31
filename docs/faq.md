@@ -55,9 +55,21 @@ Atrium does make it smaller. It keeps every account at a calm pace, also when an
 | Messages on Slack and Microsoft Teams | 20 | One every second |
 | Adding people to a group | 20 | One every 5 seconds |
 | Looking up people | 40 | One every 30 seconds |
-| New chats and groups | 20 | One every 2 minutes |
+| New chats and groups | 20, and 60 in a day | One every 2 minutes, and after 60 one every 24 minutes |
+| Writing to one chat after the other, not on Slack and Teams | 8 chats | One chat every 10 seconds |
+| Searching for people, and looking at invitations | 40 | One every 3 seconds |
+| Reactions, read receipts, deleting, muting and other small things | Three times as many as messages | Three times as fast as messages |
 
-It works the same in the app, in the browser and with the Cloud. You do not notice this in ordinary chatting. A message that has to wait shows as being sent, and the one you wrote last goes first. The limits on people do not count for Slack and Teams. No network tells what it allows, so these numbers are a careful guess, and they start again when you restart Atrium.
+It works the same in the app, in the browser and with the Cloud. You do not notice this in ordinary chatting. A message that has to wait shows as being sent, and the one you wrote last goes first. The limits on people do not count for Slack and Teams. No network tells what it allows, so these numbers are a careful guess. The limit on new chats and groups stays when you restart Atrium.
+
+Atrium also listens to the network:
+
+- When a network says that it is too much, your messages wait for a minute, and longer when it happens again, up to 15 minutes. After that the account goes three times slower for two hours. The message that was refused shows as not sent, and you can send it again.
+- When looking up people or starting chats is too much, only that waits. You can go on chatting.
+- When WhatsApp keeps you from writing to new people, the account goes slower for a day. After a block for a while, or when Instagram or Messenger wants you to check your account, it goes slower for three days.
+- The import of older messages waits and slows down along with it.
+
+Atrium does not hide what it is from a network or pretend that a program is a person. It only does less at once.
 
 What you can do yourself: write to people who know you, do not connect an account that you just made, leave **All your messages** off for a network that is strict, and stop when a network gives a warning.
 

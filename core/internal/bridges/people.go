@@ -73,6 +73,7 @@ func (m *Manager) FindPerson(ctx context.Context, accountID, identifier string) 
 	}
 	resp, err := provisionutil.ResolveIdentifier(ctx, ul, identifier, false)
 	if err != nil {
+		m.heardReaching(accountID, err)
 		return nil, err
 	}
 	if resp == nil {
@@ -93,8 +94,12 @@ func (m *Manager) SearchPeople(ctx context.Context, accountID, query string) ([]
 	if _, ok := ul.Client.(bridgev2.UserSearchingNetworkAPI); !ok {
 		return out, nil
 	}
+	if err = m.paces.waitToSearch(ctx, accountID, nb.conn.Pace); err != nil {
+		return nil, err
+	}
 	resp, err := provisionutil.SearchUsers(ctx, ul, query)
 	if err != nil {
+		m.heardReaching(accountID, err)
 		return nil, err
 	}
 	for _, r := range resp.Results {
@@ -116,11 +121,12 @@ func (m *Manager) StartChat(ctx context.Context, accountID, personID string) (*m
 	if err != nil {
 		return nil, err
 	}
-	if err = m.paces.mayReach(accountID, nb.conn.Pace, reachStart); err != nil {
+	if err = m.paces.mayStart(accountID, nb.conn.Pace); err != nil {
 		return nil, err
 	}
 	resp, err := provisionutil.ResolveIdentifier(ctx, ul, string(nb.mx.FormatGhostMXID(networkid.UserID(personID))), true)
 	if err != nil {
+		m.heardReaching(accountID, err)
 		return nil, err
 	}
 	if resp == nil || resp.DMRoomID == "" {
