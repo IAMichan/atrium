@@ -16,7 +16,7 @@ import type {
 import { openAll, openTree, toFolder } from './mailWebFolders'
 import { wait, type MailPage } from './mailWebPage'
 import { expectFile } from './mailWebSession'
-import { isWhole, parsePerson, wholeOf } from './util/mailWebData'
+import { isWhole, parsePerson, wholeOf, type Talk } from './util/mailWebData'
 import { parseMailDate } from './util/mailWebDate'
 import {
   COMMANDS,
@@ -168,6 +168,9 @@ const TAB_MS = 4000
 /** How long Outlook may take to load a conversation, before the page itself is read. */
 const TALK_MS = 2500
 const TALK_STEP_MS = 50
+/** The files of a mail show a moment after its text. The second is for when the list says it has some. */
+const FILES_MS = 700
+const HAS_FILES_MS = 3000
 /** With less time than this left, no next mail is changed: it could end halfway. */
 const CHANGE_NEEDS_MS = 8000
 /** How much of the inbox is read to know what is new. */
@@ -321,7 +324,7 @@ export class MailJob {
       case 'pictures':
         return this.pictures(job.key ?? '', job.near, job.cids)
       case 'file':
-        return this.file(job.key ?? '', job.name ?? '', job.near)
+        return this.file(job.key ?? '', job.name ?? '', job.near, job.item)
       case 'move':
         if (job.keys) return this.moveAll(job.keys, target(job))
         return this.move(job.key ?? '', target(job), job.near)
@@ -1217,7 +1220,36 @@ export class MailJob {
     if (talk) return wholeOf(subject, talk.parts)
     // It came just now, so its date only looks older than what the row says.
     if (late && late !== known && isWhole(late, 0)) return wholeOf(subject, late.parts)
-    return this.shownWhole(key, row, await this.message(key, fresh))
+    return this.shownWhole(key, row, await this.message(key, fresh), late?.at)
+  }
+
+  /**
+   * The files that the page shows with a mail, or the conversation itself when Outlook gives that
+   * only now, later than `after`.
+   */
+  private async lateParts(
+    key: string,
+    row: MailRow | null,
+    after: number,
+  ): Promise<{ talk?: Talk; files: MailWebPart['files'] }> {
+    if (this.page.kind === 'gmail') return { files: [] }
+    let files: { name: string; mail: string }[] = []
+    let before = ''
+    const talk = await this.page.poll(
+      async () => {
+        this.goOn()
+        const next = await this.page.talk(key, after)
+        if (next && isWhole(next, 0)) return next
+        files = (await this.page.call<typeof files>('files', this.page.kind)) ?? []
+        const same = files.length > 0 && JSON.stringify(files) === before
+        before = JSON.stringify(files)
+        return same ? 'files' : null
+      },
+      this.by(row?.files ? HAS_FILES_MS : FILES_MS),
+      TALK_STEP_MS,
+    )
+    if (talk && talk !== 'files') return { talk, files: [] }
+    return { files: files.map((file) => ({ ...file, type: '', size: 0 })) }
   }
 
   /** The mail that is open, as one part, from the page itself. */
@@ -1225,7 +1257,10 @@ export class MailJob {
     key: string,
     row: MailRow | null,
     message: ShownMessage,
+    after = 0,
   ): Promise<MailWebWhole> {
+    const { talk, files } = await this.lateParts(key, row, after)
+    if (talk) return wholeOf(row?.subject || message.subject, talk.parts)
     const page =
       message.html !== undefined
         ? message
@@ -1243,7 +1278,7 @@ export class MailJob {
       },
       snippet: row?.snippet || tidy(message.text).slice(0, 200),
       ...{ html: page?.html ?? '', text: message.text, draft: page?.draft === true },
-      ...{ unread: row?.unread ?? false, files: [] },
+      ...{ unread: row?.unread ?? false, files },
     }
     return wholeOf(subject, [part])
   }
@@ -1359,20 +1394,25 @@ export class MailJob {
   }
 
   /** A file of a mail, by its name. */
-  private async file(key: string, name: string, near?: MailWebJob['near']): Promise<MailWebFile> {
+  private async file(
+    key: string,
+    name: string,
+    near?: MailWebJob['near'],
+    item?: string,
+  ): Promise<MailWebFile> {
     await this.bringNear(key, near)
-    return this.shownFile(name)
+    return this.shownFile(name, item)
   }
 
-  fileHere(key: string, name: string, part?: Part): Promise<MailWebFile | null> {
-    return this.onHere(key, part, () => this.shownFile(name))
+  fileHere(key: string, name: string, part?: Part, item?: string): Promise<MailWebFile | null> {
+    return this.onHere(key, part, () => this.shownFile(name, item))
   }
 
-  private async shownFile(name: string): Promise<MailWebFile> {
+  private async shownFile(name: string, item = ''): Promise<MailWebFile> {
     const { kind } = this.page
     const count = await this.page.poll(async () => {
       this.goOn()
-      return this.page.call<number>('fileMenu', kind, name)
+      return this.page.call<number>('fileMenu', kind, name, item)
     }, this.by(MENU_MS))
     if (!count) {
       throw new Error(`The page of ${this.box.name} does not show that file. Open the mail there.`)

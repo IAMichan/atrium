@@ -241,7 +241,9 @@ export async function startMailServer(options = {}) {
         return response.end(Buffer.from(LOGO, 'base64'))
       }
       if (url.pathname === '/fixture/file') {
-        return reply(200, 'application/pdf', `%PDF of ${url.searchParams.get('key')}`, {
+        const mail = url.searchParams.get('mail')
+        const text = `%PDF of ${url.searchParams.get('key')}${mail ? ` in mail ${mail}` : ''}`
+        return reply(200, 'application/pdf', text, {
           'Content-Disposition': 'attachment; filename="report.pdf"',
         })
       }
