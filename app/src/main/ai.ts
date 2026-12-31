@@ -153,6 +153,13 @@ function quick(base: string, { model, lane, warm }: AiChatParams): object {
   }
 }
 
+/**
+ * Ollama stops a model that keeps saying the same word, and calls that a failure of its own. The
+ * model works, it only has nothing for this text.
+ */
+const wentInCircles = ({ status, body }: HttpResult): boolean =>
+  status === 500 && body.toString('utf8').includes('token repeat limit reached')
+
 async function question(
   base: string,
   key: string | null,
@@ -185,6 +192,7 @@ async function question(
   } catch (error) {
     throw networkFailure(error)
   }
+  if (params.own && params.soon && wentInCircles(result)) return ''
   if (result.status < 200 || result.status >= 300) throw failure(result, key)
   let again = false
   try {
