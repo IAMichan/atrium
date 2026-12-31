@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { ArrowLeft, ExternalLink, Home, List, RefreshCw, Zap } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { Mailbox } from '@/api/mail'
@@ -207,7 +208,7 @@ export function WebMail({ box }: { box: Mailbox }) {
         ) : (
           opening && (
             <div className="empty">
-              <span className="spinner" aria-hidden="true" />
+              <Spinner />
               <p>{`Opening ${box.name}…`}</p>
             </div>
           )

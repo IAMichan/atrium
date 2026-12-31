@@ -1899,3 +1899,10 @@ export interface CoderStart {
   worktree: boolean
   client_txn_id: string
 }
+
+/** A part of the messages of chats, with whether there is more on either side. */
+export interface MessagePage {
+  messages: Message[]
+  has_more: boolean
+  has_newer?: boolean
+}

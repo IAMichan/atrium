@@ -79,6 +79,8 @@ export interface TimelineMeta {
   from?: number
   /** The chats this was loaded for. With other chats in the conversation it starts again. */
   chats?: string
+  /** Events were missed after this time, and what came since is not loaded yet. */
+  missed?: number
 }
 
 export interface LoginState {

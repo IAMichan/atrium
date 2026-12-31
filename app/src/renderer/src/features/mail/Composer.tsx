@@ -29,12 +29,14 @@ import { OldMail } from './OldMail'
 import { LaterMenu, TemplateMenu, WriteHelp } from './ComposerTools'
 import {
   MAX_FILES_SIZE,
+  handOver,
   keepPrepared,
   oldMail,
   planMail,
   savePlanned,
   saveToServer,
   sendMail,
+  useMailWork,
 } from './compose'
 import { goesOut } from './later'
 import { RemindMenu, afterDays } from './RemindMenu'
@@ -96,7 +98,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' })
   const [copies, setCopies] = useState(d.cc.length + d.bcc.length > 0)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const busy = useMailWork((s) => !!s[d.id])
   const root = useRef<HTMLElement>(null)
   const editor = useRef<RichHandle | null>(null)
   const pictures = useRef<HTMLInputElement>(null)
@@ -130,7 +132,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
     patchDraft(d.id, { problem: undefined, ...ai, ...patch })
   }
   const addFiles = (files: File[]): void => {
-    if (files.length === 0) return
+    if (files.length === 0 || busy) return
     const next = [...d.files, ...files]
     if (next.reduce((n, f) => n + f.size, 0) > MAX_FILES_SIZE)
       return setError('The files are larger than 25 MB together, which most mail servers refuse.')
@@ -307,6 +309,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
 
   /** Takes what was typed but is no chip yet along; null when it is no address. */
   const settle = (): MailDraft | null => {
+    setError(null)
     editor.current?.flush()
     const next = { ...current() }
     for (const kind of KINDS) {
@@ -348,33 +351,24 @@ function Form({ draft: d }: { draft: MailDraft }) {
       run: go,
     })
   }
-  const finish = async (work: Promise<void>): Promise<void> => {
-    setBusy(true)
-    try {
-      await work
-    } catch (e) {
-      setBusy(false)
-      setError(errorMessage(e, 'That did not work. Your text is still here.'))
-    }
-  }
+  const finish = (work: () => Promise<void>): void =>
+    void handOver(d.id, work, 'That did not work. Your text is still here.')
   const later = (at: number): void =>
-    checked(() => void finish(planned ? savePlanned(d.id, at) : planMail(d.id, at)))
+    checked(() => finish(() => (planned ? savePlanned(d.id, at) : planMail(d.id, at))))
   // A mail in the outbox keeps its time, unless that passed or somebody has to decide.
   const send = (): void =>
     checked(() => {
       if (!planned) sendMail(d.id)
-      else void finish(savePlanned(d.id, planned.waiting ? undefined : 'now'))
+      else finish(() => savePlanned(d.id, planned.waiting ? undefined : 'now'))
     })
 
-  const save = async (): Promise<void> => {
+  const save = (): void => {
     if (busy || !settle()) return
-    setBusy(true)
-    try {
-      await (planned ? savePlanned(d.id) : saveToServer(d.id))
-    } catch (e) {
-      setBusy(false)
-      setError(errorMessage(e, 'Could not save the draft. It is still here.'))
-    }
+    void handOver(
+      d.id,
+      () => (planned ? savePlanned(d.id) : saveToServer(d.id)),
+      'Could not save the draft. It is still here.',
+    )
   }
 
   const discard = (): void => {
@@ -441,7 +435,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
           <span>Your AI service wrote this. Read it before you send it.</span>
         </p>
       )}
-      <div className="mail-fields">
+      <div className="mail-fields" inert={busy}>
         <div className="mail-field">
           <label htmlFor="mail-from">From</label>
           <select
@@ -531,7 +525,12 @@ function Form({ draft: d }: { draft: MailDraft }) {
         </p>
       )}
       {/* Before the keys and files get to the editor, which has plans of its own with them. */}
-      <div className="mail-rich-wrap" onKeyDownCapture={onKeys} onPasteCapture={onPaste}>
+      <div
+        className="mail-rich-wrap"
+        inert={busy}
+        onKeyDownCapture={onKeys}
+        onPasteCapture={onPaste}
+      >
         {ready ? (
           <Suspense fallback={<div className="mail-body" />}>
             <RichText
@@ -565,7 +564,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
       )}
       {web && old && <OldMail key={old} id={old} />}
       {(d.files.length > 0 || !!d.forwardFiles?.length || !!planned?.keep.length) && (
-        <ul className="mail-files" aria-label="Files">
+        <ul className="mail-files" aria-label="Files" inert={busy}>
           {planned?.keep.map((n) => {
             const f = planned.files[n]
             return (
@@ -639,7 +638,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
         </ul>
       )}
       {problem && <ErrorLine text={td(problem)} />}
-      <footer className="mail-compose-foot">
+      <footer className="mail-compose-foot" inert={busy}>
         <span className="btn-split">
           <button
             className="btn primary"
@@ -657,7 +656,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
               disabled={busy || boxes.length === 0}
               planned={!!planned?.waiting}
               onAt={later}
-              onNow={() => checked(() => void finish(savePlanned(d.id, 'now')))}
+              onNow={() => checked(() => finish(() => savePlanned(d.id, 'now')))}
             />
           )}
         </span>
@@ -704,7 +703,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
         <WriteHelp draft={d} editor={editor} />
         <span className="mail-tools-gap" />
         {!planned && (
-          <button className="btn" disabled={busy} onClick={() => void save()}>
+          <button className="btn" disabled={busy} onClick={save}>
             Save draft
             <Tick />
           </button>
@@ -714,7 +713,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
             className="btn"
             disabled={busy}
             title="Your agent goes on with your version"
-            onClick={() => void save()}
+            onClick={save}
           >
             Save
           </button>

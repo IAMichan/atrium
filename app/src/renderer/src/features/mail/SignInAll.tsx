@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { KeyRound } from 'lucide-react'
 import { useStore } from '@/store'
 import { signInAll, signInsNeeded, useSigningIn } from './signInEverywhere'
@@ -22,11 +23,7 @@ export function SignInAll({ row = false }: { row?: boolean }) {
       onClick={() => void signInAll()}
     >
       <span className={row ? 'box-icon' : 'signin-icon'}>
-        {busy ? (
-          <span className="spinner" aria-hidden="true" />
-        ) : (
-          <KeyRound size={row ? 16 : 15} aria-hidden="true" />
-        )}
+        {busy ? <Spinner /> : <KeyRound size={row ? 16 : 15} aria-hidden="true" />}
       </span>
       <span className="truncate" role="status">
         {label}

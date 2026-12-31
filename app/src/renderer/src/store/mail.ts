@@ -1780,7 +1780,18 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       try {
         putBox(await getClient().mail.change(id, change))
       } catch (error) {
-        patch({ boxes: before })
+        // Only the order goes back: the rest can have changed meanwhile.
+        if (change.position !== undefined) {
+          const was = new Map(before.map((b) => [b.id, b]))
+          patch((m) => ({
+            boxes: sortBoxes(
+              m.boxes.map((b) => {
+                const old = was.get(b.id)
+                return old ? { ...b, position: old.position, group: old.group } : b
+              }),
+            ),
+          }))
+        }
         throw error
       }
     },

@@ -2,58 +2,68 @@ import { useCallback, useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Person } from '@/api/types'
 
-const cache = new Map<string, Person[]>()
-
 export interface Members {
   people: Person[] | undefined
-  failed: boolean
+  /** Why the list could not be loaded. */
+  error: unknown
   reload: () => void
 }
 
-/** Who is in a group. Kept for the session so the header and the panel ask only once. */
-export function useMembers(chatId: string | null): Members {
-  const [people, setPeople] = useState<Person[] | undefined>(chatId ? cache.get(chatId) : undefined)
-  const [failed, setFailed] = useState(false)
+/** Opening a chat again after this time asks who is in it now: people come and go. */
+export const MEMBERS_TTL_MS = 60_000
+/** The header, the panel and a dialog that open together ask only once. */
+const TOGETHER_MS = 2000
+const asked = new Map<string, { at: number; people: Promise<Person[]> }>()
+/** The last answer of each group, to show while a new one is on its way. */
+const answers = new Map<string, Person[]>()
+
+function ask(chatId: string, maxAge: number): Promise<Person[]> {
+  const known = asked.get(chatId)
+  if (known && Date.now() - known.at < maxAge) return known.people
+  const mine = { at: Date.now(), people: getClient().members(chatId) }
+  asked.set(chatId, mine)
+  mine.people.then(
+    (list) => void answers.set(chatId, list),
+    () => {
+      if (asked.get(chatId) !== mine) return
+      // Better who was in it before than nobody; the next time it asks again.
+      if (known) asked.set(chatId, known)
+      else asked.delete(chatId)
+    },
+  )
+  return mine.people
+}
+
+/** Who is in a group. `maxAge` is how old an answer may be. */
+export function useMembers(chatId: string | null, maxAge = TOGETHER_MS): Members {
+  const [state, setState] = useState<{ chatId: string; people?: Person[]; error?: unknown }>()
   const [round, setRound] = useState(0)
 
   useEffect(() => {
     if (!chatId) return
     let live = true
-    setPeople(cache.get(chatId))
-    setFailed(false)
-    getClient()
-      .members(chatId)
-      .then(
-        (list) => {
-          cache.set(chatId, list)
-          if (live) setPeople(list)
-        },
-        () => live && setFailed(true),
-      )
+    setState({ chatId, people: answers.get(chatId) })
+    ask(chatId, round > 0 ? 0 : maxAge).then(
+      (people) => live && setState({ chatId, people }),
+      (error: unknown) => live && setState({ chatId, people: answers.get(chatId), error }),
+    )
     return () => {
       live = false
     }
-  }, [chatId, round])
+  }, [chatId, round, maxAge])
 
   const reload = useCallback(() => setRound((n) => n + 1), [])
-  return { people, failed, reload }
+  const now = state?.chatId === chatId ? state : undefined
+  return { people: now?.people, error: now?.error, reload }
 }
 
-/** Opening a chat again after this time asks who is in it now: people come and go. */
-const MEMBERS_TTL_MS = 60_000
-const asked = new Map<string, { at: number; people: Promise<Person[]> }>()
-
-/** Who is in a group, for mentions. */
-export function askMembers(chatId: string): Promise<Person[]> {
-  const known = asked.get(chatId)
-  if (known && Date.now() - known.at < MEMBERS_TTL_MS) return known.people
-  const ask = { at: Date.now(), people: getClient().members(chatId) }
-  asked.set(chatId, ask)
-  ask.people.catch(() => {
-    if (asked.get(chatId) !== ask) return
-    // Better who was in it before than nobody; the next time it asks again.
-    if (known) asked.set(chatId, known)
-    else asked.delete(chatId)
-  })
-  return known ? ask.people.catch(() => known.people) : ask.people
+/** Who is in a group, for mentions. Without a connection it is who was in it before. */
+export async function askMembers(chatId: string): Promise<Person[]> {
+  try {
+    return await ask(chatId, MEMBERS_TTL_MS)
+  } catch (error) {
+    const known = answers.get(chatId)
+    if (known) return known
+    throw error
+  }
 }

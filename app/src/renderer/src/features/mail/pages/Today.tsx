@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Archive, Clock, Newspaper, Sparkles, TriangleAlert } from 'lucide-react'
 import { useEffect } from 'react'
 import type { Mailbox, MailOverview, PlannedMail } from '@/api/mail'
@@ -62,9 +63,7 @@ export default function Today() {
           <DayAgenda items={today.agenda.today} />
           <TodayChatSections today={today} />
           {o && news && <MailSections o={o} news={news} />}
-          {((!loaded && !loadError) || (!none && !o)) && (
-            <span className="spinner" role="status" aria-label="Loading" />
-          )}
+          {((!loaded && !loadError) || (!none && !o)) && <Spinner label="Loading" />}
           {quiet && (
             <div className="empty">
               <h2>Nothing needs you now</h2>
