@@ -68,10 +68,13 @@ type Server struct {
 
 	pictures pictures
 	slots    *slots
+	bodies   *slots        // the bytes of large requests that are here, or still coming in
+	partTime time.Duration // see partTime
 
-	sizeMu   sync.Mutex
-	sizeAt   time.Time
-	sizeLast int64
+	sizeMu    sync.Mutex
+	sizeAt    time.Time
+	sizeLast  int64
+	sizeAhead int64 // the same once the next snapshot was made
 }
 
 type failure struct {
@@ -103,6 +106,9 @@ func New(cfg Config) (*Server, error) {
 	if cfg.MaxDataBytes == 0 {
 		cfg.MaxDataBytes = 2 << 30
 	}
+	if cfg.ReservePercent == 0 {
+		cfg.ReservePercent = 20
+	}
 	if cfg.MaxAccounts == 0 {
 		cfg.MaxAccounts = 1000
 	}
@@ -122,7 +128,7 @@ func New(cfg Config) (*Server, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	s := &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity, relay: newRelay(), slots: newSlots(),
+	s := &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity, relay: newRelay(), slots: newSlots(), bodies: newBodies(), partTime: partTime,
 		waiters: map[string][]chan struct{}{}, fails: map[string]*failure{}, chal: map[string]challenge{}}
 	switch {
 	case cfg.PageURL == "":
@@ -555,6 +561,7 @@ type user struct {
 	Tag                 string
 	Used                int64
 	Kind                sessionKind
+	Newcomer            bool // see checkRoom
 }
 
 func (u *user) isCurrent() error {
@@ -562,6 +569,26 @@ func (u *user) isCurrent() error {
 		return conflict("epoch_stale", "The key of this account was replaced. Enter your password once to continue.")
 	}
 	return nil
+}
+
+// still is isCurrent inside the transaction that writes. The session can have ended, or the key can
+// have been replaced, while the request was coming in. A transaction is the only writer, so nothing
+// changes after this.
+func (u *user) still(tx *sql.Tx) error {
+	now := *u
+	err := tx.QueryRow(`SELECT s.epoch, u.key_epoch FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND u.id = ?`, u.SessionID, u.ID).
+		Scan(&now.SessionEpoch, &now.KeyEpoch)
+	if errors.Is(err, sql.ErrNoRows) {
+		return revoked()
+	}
+	if err != nil {
+		return err
+	}
+	return now.isCurrent()
+}
+
+func revoked() error {
+	return &apiErr{401, "session_revoked", "This device was signed out. Sign in again."}
 }
 
 func (s *Server) hash(b []byte) []byte { return crypt.ServerHash(s.pepper, b) }
@@ -579,17 +606,18 @@ func (s *Server) auth(r *http.Request) (*user, error) {
 // authToken gives the user of a token. r is only asked where it came from.
 func (s *Server) authToken(r *http.Request, tok string) (*user, error) {
 	u := &user{}
-	var last, created, resetAt int64
+	var last, created, resetAt, joined int64
 	err := s.db.QueryRowContext(r.Context(), `
-		SELECT u.id, u.name, u.epoch, u.rev, u.tag, u.used, s.id, s.created, s.last_seen, s.epoch, u.key_epoch, s.kind, u.reset_at
+		SELECT u.id, u.name, u.epoch, u.rev, u.tag, u.used, s.id, s.created, s.last_seen, s.epoch, u.key_epoch, s.kind, u.reset_at, u.newcomer, u.created
 		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, tokenHash(tok)).
-		Scan(&u.ID, &u.Name, &u.Epoch, &u.Rev, &u.Tag, &u.Used, &u.SessionID, &created, &last, &u.SessionEpoch, &u.KeyEpoch, &u.Kind, &resetAt)
+		Scan(&u.ID, &u.Name, &u.Epoch, &u.Rev, &u.Tag, &u.Used, &u.SessionID, &created, &last, &u.SessionEpoch, &u.KeyEpoch, &u.Kind, &resetAt, &u.Newcomer, &joined)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, &apiErr{401, "session_revoked", "This device was signed out. Sign in again."}
+		return nil, revoked()
 	}
 	if err != nil {
 		return nil, err
 	}
+	u.Newcomer = u.Newcomer && s.now().Sub(time.UnixMilli(joined)) < newcomerFor
 	nowMs := s.now().UnixMilli()
 	if u.Kind == onComputer && kindOf(r) == inBrowser {
 		// From before sessions had a kind.
@@ -648,25 +676,38 @@ func (s *Server) newSession(ctx context.Context, userID string, kind sessionKind
 	return proto.Session{Token: token, DeviceID: id, UserID: userID}, err
 }
 
-func (s *Server) checkRoom() error {
+// newcomerFor is how long an account counts as new for checkRoom.
+const newcomerFor = 7 * 24 * time.Hour
+
+// checkRoom refuses writes when the data is near its limit. For signing up (u is nil) and for new
+// accounts that is sooner, and it counts what the next snapshot will take: otherwise a row of new
+// accounts could fill the server, and those that were there before could not write any more.
+func (s *Server) checkRoom(u *user) error {
 	if s.cfg.MaxDataBytes < 0 {
 		return nil
 	}
 	s.sizeMu.Lock()
 	defer s.sizeMu.Unlock()
 	if s.now().Sub(s.sizeAt) > 5*time.Second {
-		var n int64
+		var n, snap int64
 		for _, f := range []string{"sync.db", "sync.db-wal", "sync.db-shm"} {
 			if st, err := os.Stat(filepath.Join(s.cfg.DataDir, f)); err == nil {
 				n += st.Size()
 			}
 		}
 		if st, err := os.Stat(filepath.Join(s.cfg.DataDir, "snapshots", "sync.db")); err == nil {
-			n += st.Size() * 2 // a new snapshot needs room next to the old one
+			snap = st.Size()
 		}
-		s.sizeLast, s.sizeAt = n, s.now()
+		s.sizeLast, s.sizeAt = n+snap*2, s.now() // a new snapshot needs room next to the old one
+		if s.sizeAhead = s.sizeLast; s.cfg.SnapshotEvery > 0 {
+			s.sizeAhead = n + max(snap, n)*2
+		}
 	}
-	if s.sizeLast > s.cfg.MaxDataBytes/100*95 {
+	part := s.cfg.MaxDataBytes / 100
+	if s.sizeLast > part*95 {
+		return errFull
+	}
+	if (u == nil || u.Newcomer) && s.cfg.ReservePercent > 0 && s.sizeAhead > part*int64(95-s.cfg.ReservePercent) {
 		return errFull
 	}
 	return nil
@@ -709,7 +750,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) (any, error) {
 		len(in.RecoveryBlob) == 0 || len(in.RecoveryBlob) > 512 || !crypt.ValidKDF(in.KDF) {
 		return nil, bad("Invalid account data")
 	}
-	if err = s.checkRoom(); err != nil {
+	if err = s.checkRoom(nil); err != nil {
 		return nil, err
 	}
 	if s.cfg.Signup == SignupOpen && s.cfg.MaxAccounts > 0 {
@@ -722,8 +763,8 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) (any, error) {
 	kdf, _ := json.Marshal(in.KDF)
 	id := newID()
 	_, err = s.db.ExecContext(r.Context(), `
-		INSERT INTO users (id, name, salt, kdf, auth_hash, wrapped_key, key_check, proof_hash, rec_hash, rec_blob, created)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		INSERT INTO users (id, name, salt, kdf, auth_hash, wrapped_key, key_check, proof_hash, rec_hash, rec_blob, created, newcomer)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`,
 		id, name, in.Salt, string(kdf), s.hash(in.AuthKey), in.WrappedKey, in.KeyCheck, in.ProofKey,
 		s.hash(in.RecoveryAuth), in.RecoveryBlob, s.now().UnixMilli())
 	if err != nil {
@@ -992,6 +1033,9 @@ func (s *Server) setPassword(u *user, w http.ResponseWriter, r *http.Request) (a
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err = u.still(tx); err != nil {
+		return nil, err
+	}
 	if _, err = tx.Exec(`UPDATE users SET salt=?, kdf=?, auth_hash=?, wrapped_key=?, epoch = epoch + 1 WHERE id = ?`,
 		in.Salt, string(kdf), s.hash(in.AuthKey), in.WrappedKey, u.ID); err != nil {
 		return nil, err
@@ -1024,9 +1068,19 @@ func (s *Server) setRecovery(u *user, w http.ResponseWriter, r *http.Request) (a
 	if len(in.RecoveryAuth) != 32 || len(in.RecoveryBlob) == 0 || len(in.RecoveryBlob) > 512 {
 		return nil, bad("Invalid account data")
 	}
-	_, err := s.db.ExecContext(r.Context(), `UPDATE users SET rec_hash=?, rec_blob=?, rec_confirmed=0, epoch = epoch + 1 WHERE id = ?`,
-		s.hash(in.RecoveryAuth), in.RecoveryBlob, u.ID)
-	return nil, err
+	tx, err := s.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err = u.still(tx); err != nil {
+		return nil, err
+	}
+	if _, err = tx.Exec(`UPDATE users SET rec_hash=?, rec_blob=?, rec_confirmed=0, epoch = epoch + 1 WHERE id = ?`,
+		s.hash(in.RecoveryAuth), in.RecoveryBlob, u.ID); err != nil {
+		return nil, err
+	}
+	return nil, tx.Commit()
 }
 
 func (s *Server) confirmRecovery(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
@@ -1413,7 +1467,7 @@ func (s *Server) push(u *user, w http.ResponseWriter, r *http.Request) (any, err
 			return nil, &apiErr{413, "too_large", "A record is empty or too large"}
 		}
 	}
-	if err := s.checkRoom(); err != nil {
+	if err := s.checkRoom(u); err != nil {
 		return nil, err
 	}
 	tx, err := s.db.BeginTx(r.Context(), nil)
@@ -1421,6 +1475,9 @@ func (s *Server) push(u *user, w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err = u.still(tx); err != nil {
+		return nil, err
+	}
 	var rev, used int64
 	var tag string
 	if err = tx.QueryRow(`SELECT rev, used, tag FROM users WHERE id = ?`, u.ID).Scan(&rev, &used, &tag); err != nil {

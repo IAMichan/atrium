@@ -175,10 +175,8 @@ func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Sessi
 	c := &Credentials{Server: base, User: user, Email: email, UserID: sess.UserID, DeviceID: sess.DeviceID, DeviceName: deviceName,
 		Token: sess.Token, DataKey: dataKey, Epoch: sess.Epoch, KDF: kdf}
 	if sameAccount { // the cloud may still have to hear of the new key
-		c.OldCloudKey = e.creds.OldCloudKey
-		if c.OldCloudKey == nil && !crypt.Equal(dataKey, e.creds.DataKey) {
-			c.OldCloudKey = crypt.CloudKey(e.creds.DataKey)
-		}
+		c.CloudAt, c.OldCloudKey, c.OldCloudProof = e.creds.CloudAt, e.creds.OldCloudKey, e.creds.OldCloudProof
+		c.rememberCloudKey(e.creds.DataKey)
 	}
 	if err := e.keep.save(c); err != nil {
 		return err
@@ -523,9 +521,7 @@ func (e *Engine) settleKey(ctx context.Context) (bool, error) {
 // takeKey goes on with a new data key that the server has.
 func (e *Engine) takeKey(ctx context.Context, next *Credentials, passwords map[string]field, rev int64) error {
 	next.NextKey = nil
-	if next.OldCloudKey == nil {
-		next.OldCloudKey = crypt.CloudKey(e.creds.DataKey)
-	}
+	next.rememberCloudKey(e.creds.DataKey)
 	if err := e.keep.save(next); err != nil {
 		return err
 	}
