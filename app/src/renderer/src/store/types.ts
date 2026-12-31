@@ -101,6 +101,8 @@ export interface Toast {
   tone: 'info' | 'done' | 'error'
   undo?: () => void
   action?: { label: string; run: () => void }
+  /** Until another one comes or the work is done: it does not go by itself. */
+  stays?: boolean
 }
 
 /** A photo or video, and the message it came with. */
@@ -411,7 +413,10 @@ export interface Actions {
   toggleDeleted(id: string): void
   showAllDeleted(all: boolean): void
   setEditing(message: Message | null): void
-  showToast(text: string, options?: Partial<Pick<Toast, 'tone' | 'undo' | 'action'>>): void
+  showToast(
+    text: string,
+    options?: Partial<Pick<Toast, 'tone' | 'undo' | 'action' | 'stays'>>,
+  ): void
   dismissToast(): void
   /** Takes back the last thing that offered Undo, also when its message is gone. */
   undoLast(): void

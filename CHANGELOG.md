@@ -531,6 +531,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A setting that you change right before Atrium closes or starts again is kept. Another language could jump back to the old one.
+- **Save all** in the files of a chat works again in the browser through the sync server: it said that it could not save the file. When getting files takes long, Atrium now says that it is busy.
 - AI agents know that a message they plan goes out from the Cloud or an always-on Atrium when your chats are there, also with your computer off. They told you to leave Atrium open for it.
 - When you send a mail later, Atrium says what is needed for that mailbox: nothing when it is in the Cloud, and otherwise Atrium open at that time. It asked you to leave Atrium open for every mailbox, and so did AI agents ([docs/mail.md](docs/mail.md)).
 - The card of a PDF or another file in a chat has its full width again. In a wide window it was squeezed, with its name cut off, and it did not stand at the side of your own messages.
