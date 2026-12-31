@@ -170,6 +170,8 @@ describe('parseJob', () => {
     for (const wrong of [{}, { to: ' ' }, { to: 5 }, { folder: 'trash' }, { to: 'x'.repeat(1001) }])
       expect(parseJob({ ...job, action: 'move', ...wrong })).toBeNull()
     expect(parseJob({ ...job, action: 'file', name: 'plan.pdf' })?.name).toBe('plan.pdf')
+    expect(parseJob({ ...job, action: 'file', name: 'a', item: 'AAMk1' })?.item).toBe('AAMk1')
+    expect(parseJob({ ...job, action: 'file', name: 'a', item: 5 })).toBeNull()
     for (const name of [undefined, '', ' ', 5, 'x'.repeat(301)])
       expect(parseJob({ ...job, action: 'file', name })).toBeNull()
     expect(parseJob({ ...job, action: 'pictures' })).toEqual({ ...job, action: 'pictures' })

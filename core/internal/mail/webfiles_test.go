@@ -156,19 +156,49 @@ func TestFilesOfWebMail(t *testing.T) {
 	if _, _, err = s.FileNamed(ctx, id, "x.pdf"); err == nil {
 		t.Error("a file that is not there")
 	}
-	// Two with the same name: the page could give the wrong one.
+	// Two mails with a file of the same name: the page is told which one.
 	app.parts[0]["files"] = app.parts[2]["files"]
 	s.talks.forget(box)
-	if _, _, err = s.File(ctx, id, "1"); err == nil || !strings.Contains(err.Error(), "several files") {
-		t.Errorf("two with one name: %v", err)
+	for from, item := range map[string]string{id: "three", id + partMark("one"): "one"} {
+		message, part, err := s.FileNamed(ctx, from, "map.pdf")
+		if err != nil || message != from {
+			t.Fatalf("one of two: %v %s", err, message)
+		}
+		if _, _, err = s.File(ctx, message, part); err != nil {
+			t.Error(err)
+		}
+		if _, j := app.count(JobFile); j.Item != item {
+			t.Errorf("asked for the file of %q, not %q", j.Item, item)
+		}
 	}
+	// The page showed all mails as one text, each file with the end of the id of its mail.
+	file := func(mail string) any { return map[string]any{"name": "map.pdf", "mail": mail} }
+	all := app.parts
+	app.parts = []map[string]any{{"id": "k", "text": "All of it", "files": []any{file("old"), file("new")}}}
+	s.talks.forget(box)
+	if message, part, err := s.FileNamed(ctx, id, "map.pdf"); err != nil || part != "2" {
+		t.Errorf("the newest of one text: %v %s", err, part)
+	} else if _, _, err = s.File(ctx, message, part); err != nil {
+		t.Error(err)
+	} else if _, j := app.count(JobFile); j.Item != "new" {
+		t.Errorf("asked for the file of %q", j.Item)
+	}
+	// In one mail, or when nothing says of which mail they are, the page could give the wrong one.
+	for _, mail := range []string{"new", ""} {
+		app.parts[0]["files"] = []any{file(mail), file(mail)}
+		s.talks.forget(box)
+		if _, _, err = s.File(ctx, id, "1"); err == nil || !strings.Contains(err.Error(), "several files") {
+			t.Errorf("two with one name in %q: %v", mail, err)
+		}
+	}
+	app.parts = all
 	app.parts[0]["files"] = nil
 	app.parts[2]["files"] = []any{map[string]any{"name": "film.mp4", "size": 31 << 20}}
 	s.talks.forget(box)
 	if _, _, err = s.File(ctx, id, "1"); err == nil || !strings.Contains(err.Error(), "larger") {
 		t.Errorf("too large: %v", err)
 	}
-	if n, _ := app.count(JobFile); n != 1 {
+	if n, _ := app.count(JobFile); n != 4 {
 		t.Errorf("%d jobs", n)
 	}
 }

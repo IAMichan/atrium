@@ -1154,6 +1154,7 @@ const testData = jobPart(
     plain: { lang: 'nl', count: 12, tree: true, late: true },
     twice: { lang: 'en', count: 6, tree: true, data: true, twice: 'Subject 1 ', files: 'window' },
     redraws: { lang: 'nl', count: 6, tree: true, data: true, redraws: 2 },
+    pair: { lang: 'nl', count: 6, tree: true, pair: true },
     data: { lang: 'nl', count: 60, tree: true, tabs: true, data: true, hover: true },
   },
   [],
@@ -1338,6 +1339,21 @@ const testData = jobPart(
       const ask = ({ key }) => page.run('twice', 'file', { key, name: 'report.pdf' })
       same(text(await ask(inbox[2])), `%PDF of ${inbox[2].key}`, 'the file')
       await page.refused(ask(inbox[1]), /several files/)
+    })
+    await step('files that only the page shows, each of its own mail', async () => {
+      const { inbox } = server.user('pair')
+      const { key } = inbox[1]
+      const ids = [1, 2].map((mail) => `${key}-${mail}`)
+      const { parts, ms } = await whole('pair', inbox[1])
+      const shown = { name: 'report.pdf', mail: ids[1].slice(-11), type: '', size: 0 }
+      same([parts.length, parts[0].files], [1, [shown]], 'the files')
+      const get = async (item) =>
+        text(await page.run('pair', 'file', { key, name: 'report.pdf', item }))
+      same(await get(shown.mail), `%PDF of ${key} in mail 2`, 'the file of the newest mail')
+      same(await get(ids[0]), `%PDF of ${key} in mail 1`, 'the file of a mail that was folded')
+      same(await get(ids[1]), `%PDF of ${key} in mail 2`, 'the newest again')
+      await page.refused(page.run('pair', 'file', { key, name: 'report.pdf' }), /several files/)
+      return `${ms} ms`
     })
     await step('to a folder inside others, and back to the inbox', async () => {
       const { inbox, nested, sent } = server.user('data')

@@ -394,6 +394,19 @@ function inlinePictures(kind) {
   }
   return out
 }
+/** The files of the mails that are open, not those that a row of the list shows. */
+const fileRows = (kind, root) => {
+  const mails = new Set(rowElements(kind))
+  return all('[role=listbox] [role=option]', root).filter((el) => !mails.has(el) && !el.closest('[data-convid],[role=search],[role=menu],[role=dialog]'))
+}
+/** One mail of the open conversation. The page names its parts after the end of its id. */
+function mailInPane(item) {
+  const from = all('[id^=MSG_][id$=_FROM]').find((el) => el.id.length > 14 && item.endsWith(el.id.slice(4, -5)))
+  if (!from) return null
+  const part = (name) => document.getElementById(from.id.slice(0, -4) + name)
+  return { from, files: part('ATTACHMENTS'), folded: !part('DATETIME') }
+}
+const unfolded = new WeakSet()
 const searchField = () => all('#topSearchInput,[role=search] input,input[type=search],input[role=combobox]').find((el) => shown(el) && !FIELD.to.test(attr(el, 'aria-label')))
 function listBox(kind) {
   let el = rowElements(kind)[0]
@@ -685,11 +698,34 @@ return {
     })
     return { type: blob.type, data: url.slice(url.indexOf(',') + 1) }
   },
-  /** Opens the menu of a file of the open mail. Gives how many have that name: only one will do. */
-  fileMenu(kind, name) {
-    const mails = new Set(rowElements(kind))
+  /** The names of the files that the page shows with the open mail, and the end of the id of their mail. */
+  files(kind) {
+    return fileRows(kind).slice(0, 100).map((el) => {
+      const own = all('*', el).filter((e) => !e.closest('button,[role=button]'))
+      const titled = own.find((e) => clean(attr(e, 'title')))
+      const box = el.closest('[id^=MSG_][id$=_ATTACHMENTS]')
+      return {
+        name: clean(titled ? attr(titled, 'title') : (own.find((e) => !e.children.length && clean(e.textContent)) || el).textContent).slice(0, 300),
+        mail: box ? box.id.slice(4, -12) : '',
+      }
+    }).filter(({ name }) => name)
+  },
+  /**
+   * Opens the menu of a file of the open mail. Gives how many have that name: only one will do. item
+   * is the id of its mail in the conversation, which is opened first when only its first words show.
+   */
+  fileMenu(kind, name, item) {
+    const mail = item ? mailInPane(item) : null
+    if (mail && !mail.files) {
+      if (mail.folded && !unfolded.has(mail.from)) {
+        unfolded.add(mail.from)
+        press(mail.from)
+      }
+      return 0
+    }
     const named = (el) => all('*', el).some((e) => !e.children.length && (clean(e.textContent) === clean(name) || clean(attr(e, 'title')) === clean(name)))
-    const hits = all('[role=listbox] [role=option]').filter((el) => !mails.has(el) && shown(el) && !el.closest('[role=search],[role=menu],[role=dialog]') && named(el))
+    // With more than a few files Outlook hides the last ones of a mail.
+    const hits = fileRows(kind, mail?.files).filter((el) => (mail || shown(el)) && named(el))
     const menu = hits.length === 1 && all('button,[role=button]', hits[0]).find((el) => attr(el, 'aria-haspopup') && canPress(el))
     if (menu && attr(menu, 'aria-expanded') !== 'true') press(menu)
     return hits.length === 1 && !menu ? 0 : hits.length
@@ -1069,6 +1105,7 @@ export type MailCall =
   | 'pictures'
   | 'picture'
   | 'fileMenu'
+  | 'files'
   | 'moveDialog'
   | 'moveRow'
   | 'moveButton'
