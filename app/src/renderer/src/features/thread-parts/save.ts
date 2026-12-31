@@ -3,6 +3,7 @@ import { getClient } from '@/api/session'
 import type { Attachment } from '@/api/types'
 import { fileOf, saveFiles, savesTogether, shareFiles } from '@/lib/saveBlob'
 import { useStore } from '@/store'
+import type { Toast } from '@/store/types'
 
 /**
  * Saves media through the desktop bridge, or as browser downloads when there is none. Answers false
@@ -41,8 +42,17 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
   return true
 }
 
+/** A large video takes minutes on a slow connection, and nothing else shows that it is on its way. */
+const SAY_SO_MS = 1500
+
 /** The files themselves: a browser does not send a download through the service worker. */
 async function getFiles(list: { url: string; name: string }[]): Promise<File[] | null> {
+  const { showToast } = useStore.getState()
+  let said: Toast | null = null
+  const slow = setTimeout(() => {
+    showToast('Getting the files…', { stays: true })
+    said = useStore.getState().toast
+  }, SAY_SO_MS)
   try {
     const files: File[] = []
     for (const { url, name } of list) {
@@ -52,8 +62,12 @@ async function getFiles(list: { url: string; name: string }[]): Promise<File[] |
     }
     return files
   } catch {
-    useStore.getState().showToast('Could not save the file', { tone: 'error' })
+    showToast('Could not save the file', { tone: 'error' })
     return null
+  } finally {
+    clearTimeout(slow)
+    const { toast, dismissToast } = useStore.getState()
+    if (said && toast === said) dismissToast()
   }
 }
 

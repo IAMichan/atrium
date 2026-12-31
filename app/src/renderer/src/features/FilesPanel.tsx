@@ -115,6 +115,13 @@ export function onSearchKey(e: KeyboardEvent, text: string, clear: () => void): 
   clear()
 }
 
+/** With a name for those that have none. The address is still the one of the message. */
+export const namedFiles = (list: MediaItem[]): Pick<Attachment, 'url' | 'name'>[] =>
+  list.map(({ attachment, message }) => ({
+    url: attachment.url,
+    name: attachment.name || `${message.id}-${attachment.id}.${extension(attachment)}`,
+  }))
+
 async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Promise<void> {
   const { showToast } = useStore.getState()
   let messages: Message[]
@@ -126,10 +133,7 @@ async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Pr
   // A browser downloads them one by one, so only the desktop has a most.
   const most = window.atrium ? SAVE_AT_ONCE : savesTogether() ? SHARE_AT_ONCE : Infinity
   const { list, total } = savable(messages, tab, most)
-  const files = list.map(({ attachment, message }) => ({
-    url: getClient().mediaUrl(attachment.url),
-    name: attachment.name || `${message.id}-${attachment.id}.${extension(attachment)}`,
-  }))
+  const files = namedFiles(list)
   const tell = (count: number): void =>
     showToast(savedText(count, total), { tone: count === total ? 'done' : 'info' })
   if (files.length === 0) return tell(0)
@@ -137,7 +141,8 @@ async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Pr
     if (await saveAttachments(files)) tell(files.length)
     return
   }
-  await window.atrium.saveMedia(files).then(
+  const { mediaUrl } = getClient()
+  await window.atrium.saveMedia(files.map((f) => ({ ...f, url: mediaUrl(f.url) }))).then(
     (count) => {
       if (count !== null) tell(count)
     },

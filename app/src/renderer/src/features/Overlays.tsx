@@ -65,7 +65,7 @@ function ToastView() {
           text={toast.text}
           tone={toast.tone === 'error' || !toast.undo ? toast.tone : 'undo'}
           action={toast.action ?? (toast.undo && { label: 'Undo', run: toast.undo })}
-          ms={TOAST_MS}
+          ms={toast.stays ? undefined : TOAST_MS}
           onClose={dismissToast}
         />
       )}
