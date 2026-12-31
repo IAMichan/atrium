@@ -22,6 +22,7 @@ import {
 } from './account'
 import { keepsCopy, setKeepsCopy } from './copy'
 import { addPasskey, canUsePasskeys, mayAddPasskey, passkeys, removePasskey } from './passkey'
+import { isPhoneApp } from './phone'
 import { signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -93,10 +94,10 @@ function MyPasskeys({ session }: { session: WebSession }) {
         remove={(id) => removePasskey(session, id)}
         hint={
           can === 'again'
-            ? 'You signed in here a while ago. Sign out and in again first, and the page asks whether you want a passkey. That way nobody who finds this browser open can add one.'
+            ? 'You signed in here a while ago. Sign out and in again first, and the page asks whether you want a passkey. That way nobody who finds Atrium open can add one.'
             : can === 'add'
               ? 'Next time you sign in with Face ID, a fingerprint or Windows Hello. Only make one on a device that is yours.'
-              : 'This browser cannot make passkeys for Atrium.'
+              : 'Atrium cannot make passkeys here.'
         }
         add={
           can && (
@@ -116,13 +117,13 @@ function ThisBrowser() {
   const [copy, setCopy] = useState(keepsCopy)
   const [stays] = useState(staysSignedIn)
   return (
-    <Group title="This browser">
+    <Group title={isPhoneApp() ? 'This device' : 'This browser'}>
       <Switch
         id="copy"
         title="Show the chat list right away"
         hint={
           stays
-            ? 'Keeps a copy of your newest chats in this browser, encrypted: names and the last message of each. Whoever can use this browser could see it, also while your computer is off. Only for a phone or computer that is yours.'
+            ? 'Keeps a copy of your newest chats here, encrypted: names and the last message of each. Whoever can use Atrium here could see it, also while your computer is off. Only for a phone or computer that is yours.'
             : 'Sign in with “Stay signed in” first. Without it nothing is kept here.'
         }
         checked={copy}

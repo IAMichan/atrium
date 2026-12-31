@@ -647,6 +647,11 @@ details.sgroup > .srows {
   }
 }
 
+/* The longest choice does not fit in the width of the others. */
+#s-calendar-alert.srow > .srow-control:has(> .input.select) {
+  flex-basis: 200px;
+}
+
 #s-global-hotkey.srow > .srow-text:has(> span) {
   flex-basis: 160px;
 }

@@ -8,6 +8,7 @@ import { releaseUrl, updateText } from '@/lib/update'
 import { isWebVersion } from '@/lib/web'
 import { checkWebUpdate, ownBuild, reloadPage, useWebUpdate } from '@/lib/webUpdate'
 import { useStore } from '@/store'
+import { isPhoneApp } from '@/web/phone'
 import { WhatsNew } from './WhatsNew'
 import { FoldRow, Group, Row, Switch } from './kit'
 
@@ -45,7 +46,9 @@ export function AboutSettings() {
       <div className="about">
         <AppLogo size={48} />
         <p>
-          <b>{isWebVersion ? 'Atrium in the browser' : `Atrium ${version}`}</b>
+          <b>
+            {isPhoneApp() ? 'Atrium' : isWebVersion ? 'Atrium in the browser' : `Atrium ${version}`}
+          </b>
           <br />
           {ownBuild && (
             <>

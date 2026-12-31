@@ -28,7 +28,7 @@ export function PasscodeSettings() {
         title="Lock Atrium with a passcode"
         hint={
           isWebVersion
-            ? 'Atrium asks for it when you open it and after you were away. Only in this browser. Notifications then do not say who wrote. It keeps out who picks up your device, not somebody who can read its files.'
+            ? 'Atrium asks for it when you open it and after you were away. Only here. Notifications then do not say who wrote. It keeps out who picks up your device, not somebody who can read its files.'
             : 'Atrium asks for it when it starts, after you were away and when your computer was locked. Only on this computer. It keeps out who walks by, not somebody who can read your files.'
         }
       >

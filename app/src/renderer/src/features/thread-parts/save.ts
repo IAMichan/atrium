@@ -1,7 +1,7 @@
 import { td } from '@/lib/i18n'
 import { getClient } from '@/api/session'
 import type { Attachment } from '@/api/types'
-import { fileOf, saveFiles, savesByShare, shareFiles } from '@/lib/saveBlob'
+import { fileOf, saveFiles, savesTogether, shareFiles } from '@/lib/saveBlob'
 import { useStore } from '@/store'
 
 /**
@@ -28,7 +28,7 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
       return false
     }
   }
-  if (savesByShare()) {
+  if (savesTogether()) {
     const got = await getFiles(files)
     return got !== null && saveFiles(got)
   }

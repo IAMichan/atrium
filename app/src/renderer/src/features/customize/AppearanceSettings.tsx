@@ -351,6 +351,7 @@ function IconPicker() {
 
 /** Where the icon changes: that differs for each system. */
 function iconHint(): string {
+  if (isPhoneApp()) return 'In Atrium itself. The icon on your home screen stays as it is.'
   if (isWebVersion)
     return 'On the tab of your browser, and in the app on your computer. An icon on a home screen stays as it is.'
   if (window.atrium?.platform === 'darwin')
@@ -892,7 +893,7 @@ export function AppearanceSettings() {
       <Preview />
 
       <Group title="Colour">
-        <Row id="theme" title="Theme" hint="System follows your computer, day and night." stacked>
+        <Row id="theme" title="Theme" hint="System follows your device, day and night." stacked>
           <ThemePicker />
         </Row>
         <Row
@@ -1054,9 +1055,15 @@ export function AppearanceSettings() {
         >
           <EmojiPicker />
         </Row>
-        <Row id="logos" title="Network logos" hint="The small logos next to names.">
+        <Row
+          id="logos"
+          title={isPhoneApp() ? 'Network letters' : 'Network logos'}
+          hint={
+            isPhoneApp() ? 'The small letters next to names.' : 'The small logos next to names.'
+          }
+        >
           <Segmented
-            label="Network logos"
+            label={isPhoneApp() ? 'Network letters' : 'Network logos'}
             value={logos}
             options={[
               { value: 'small', label: 'Small' },

@@ -238,7 +238,12 @@ const ENTRIES: SettingEntry[] = [
     title: 'Emoji style',
     words: 'emoticons smileys apple iphone google noto microsoft twitter twemoji font',
   },
-  { id: 'logos', section: 'appearance', title: 'Network logos', words: 'badges icons size' },
+  {
+    id: 'logos',
+    section: 'appearance',
+    title: isPhoneApp() ? 'Network letters' : 'Network logos',
+    words: 'badges icons size',
+  },
   {
     id: 'logo-tone',
     section: 'appearance',

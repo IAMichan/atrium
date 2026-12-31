@@ -31,6 +31,9 @@ export function fileOf(blob: Blob, name: string): File {
 export const savesByShare = (): boolean =>
   isWebVersion && isAppleTouch() && !isPhoneApp() && typeof navigator.share === 'function'
 
+/** Files that are saved at once go together: into one share menu, and not one after the other. */
+export const savesTogether = (): boolean => savesByShare() || isPhoneApp()
+
 /** Whether there is a share menu for files besides saving them. */
 export const canShareFiles = (): boolean =>
   isWebVersion &&

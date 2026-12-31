@@ -1,6 +1,6 @@
 import { CloudDownload, Download, Link2, Search } from 'lucide-react'
 import { displayName } from '@/lib/files'
-import { savesByShare } from '@/lib/saveBlob'
+import { savesTogether } from '@/lib/saveBlob'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { VList } from 'virtua'
 import { getClient } from '@/api/session'
@@ -124,7 +124,7 @@ async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Pr
     return showToast('Could not load older messages', { tone: 'error' })
   }
   // A browser downloads them one by one, so only the desktop has a most.
-  const most = window.atrium ? SAVE_AT_ONCE : savesByShare() ? SHARE_AT_ONCE : Infinity
+  const most = window.atrium ? SAVE_AT_ONCE : savesTogether() ? SHARE_AT_ONCE : Infinity
   const { list, total } = savable(messages, tab, most)
   const files = list.map(({ attachment, message }) => ({
     url: getClient().mediaUrl(attachment.url),
