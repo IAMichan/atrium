@@ -685,7 +685,8 @@ var sendTools = []tool{
 	},
 	{
 		group: "Messages", name: "schedule_message", title: "Schedule a message", level: LevelAsk, public: true,
-		help: "Sends a text message later. Atrium has to be open at that time.",
+		help: "Sends a text message later. When get_status says \"always_on\": true, the chats are in the Cloud or an always-on Atrium: " +
+			"it is sent from there, also with this computer off. Otherwise Atrium has to be open at that time on the computer with the chats.",
 		params: []param{
 			chatID, need(text("text", "The message.")), need(moment("send_at", "When, within a year.")),
 			yesNo("cancel_on_reply", "Do not send it when the other side writes first."), asAgent, replyTo, thread, mentions,
