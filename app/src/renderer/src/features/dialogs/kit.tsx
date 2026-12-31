@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useAllConversations } from '@/hooks/useConversations'
 import type { Conversation } from '@/lib/merge'
 import { Dialog } from '@/components/Dialog'
+import { HideKeysIcon } from '@/components/HideKeysIcon'
 import { useStore } from '@/store'
 
 export function errorMessage(error: unknown, fallback = 'That did not work. Try again.'): string {
@@ -169,6 +170,7 @@ export function Buttons({
   return (
     <>
       {extra && <span className="dlg-extra">{extra}</span>}
+      <HideKeyboard />
       <button type="button" className="btn" onClick={onClose}>
         {cancel}
       </button>
@@ -177,6 +179,21 @@ export function Buttons({
         <Tick />
       </button>
     </>
+  )
+}
+
+/** Only there while an on-screen keyboard is (`data-keyboard`, lib/ownKeys.ts): it hides half the form. */
+function HideKeyboard() {
+  return (
+    <button
+      type="button"
+      className="btn dlg-hide-keys"
+      aria-label="Hide the keyboard"
+      // The dialog takes the focus from the field, so that Escape and Tab keep working in it.
+      onClick={(e) => e.currentTarget.closest<HTMLElement>('.dialog')?.focus()}
+    >
+      <HideKeysIcon />
+    </button>
   )
 }
 

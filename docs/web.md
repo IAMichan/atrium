@@ -582,6 +582,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   GIFs you sent last and your favourites stay on that phone, until you sign out. So do the groups of
   GIFs, such as Trending, as they were the last time; what you search for is not kept.
 - A tap on the messages closes the keyboard. Your text stays in the message field.
+- In a dialog, such as the one for an event, the button with the keyboard next to **Cancel** closes the
+  keyboard, so that you see the rest. It is only there while a keyboard is on the screen. In the desktop
+  app that is the keyboard of Atrium.
 - When you go to another app while you write, Atrium on the home screen of an iPhone closes the keyboard.
   iOS would otherwise sometimes leave its bar with the arrows over the message field. Your text stays;
   tap the field to write on. The desktop app has no on-screen keyboard, so nothing changes there.
