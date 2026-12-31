@@ -579,10 +579,9 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 		return nil, err
 	}
 	var gone answered
+	var undone error // no reason to lose the message
 	if n.CountUnread && !n.IsMe && n.Kind != "system" {
-		if gone, err = cancelOnReply(ctx, tx, n.ChatID); err != nil {
-			return nil, err
-		}
+		gone, undone = cancelOnReply(ctx, tx, n.ChatID)
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
@@ -600,7 +599,7 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 	}
 	m, err := s.sendMessage(ctx, n.ID, alert)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, undone)
 	}
 	if n.ThreadRoot != "" {
 		_, _ = s.emitMessage(ctx, n.ThreadRoot) // its reply count changed
@@ -609,7 +608,7 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 	if err == nil && s.OnIncoming != nil && n.CountUnread && !n.IsMe {
 		s.OnIncoming(m, chat)
 	}
-	return m, nil
+	return m, undone
 }
 
 func stripURLs(in []model.Attachment) []model.Attachment {

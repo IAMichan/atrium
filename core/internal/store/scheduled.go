@@ -195,7 +195,8 @@ func (s *Store) RemoveScheduled(ctx context.Context, id string) error {
 type answered struct{ scheduled, reminders []string }
 
 // cancelOnReply belongs to the transaction that stores the answer, so a crash cannot leave the
-// answer here and the message still going out. emitAnswered tells the app after the commit.
+// answer here and the message still going out. emitAnswered tells the app after the commit. When it
+// fails the answer is stored all the same, and gone has what did go.
 func cancelOnReply(ctx context.Context, tx *sql.Tx, chatID string) (gone answered, err error) {
 	gone.scheduled, err = idsOf(tx.QueryContext(ctx, `DELETE FROM scheduled WHERE chat_id = ? AND cancel_on_reply = 1 AND error <> ? RETURNING id`, chatID, ScheduledSending))
 	if err == nil {

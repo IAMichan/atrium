@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"sort"
@@ -128,15 +129,13 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		}
 	}
 	var gone []answered
+	var errs []error // no reason to lose the messages
 	for chatID, b := range bumps {
 		if !b.counted || b.me {
 			continue
 		}
 		one, err := cancelOnReply(ctx, tx, chatID)
-		if err != nil {
-			return 0, err
-		}
-		gone = append(gone, one)
+		gone, errs = append(gone, one), append(errs, err)
 	}
 	if err = tx.Commit(); err != nil {
 		return 0, err
@@ -164,9 +163,9 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		}
 	}
 	ids = append(ids, slices.Collect(maps.Keys(roots))...) // their reply counts changed
-	err = s.emitMessages(ctx, ids)
+	errs = append(errs, s.emitMessages(ctx, ids))
 	for chatID := range bumps {
 		_, _ = s.emitChat(ctx, chatID)
 	}
-	return total, err
+	return total, errors.Join(errs...)
 }
