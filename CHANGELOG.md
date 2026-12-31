@@ -521,6 +521,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Settings, Accounts no longer shows the phone number of a WhatsApp account twice when you gave the account a name of your own.
 - The cursor stands after your draft when you come back to a chat, or from Settings. It stood before it, so what you typed went in front of it and suggestions while you write stayed away.
 - Suggestions while you write also show in an empty field with **Have answers ready** on, and no longer stop for a minute after the model had nothing to add. They stay when you type the same with other capitals, and also come when the model writes your text without its typing mistakes.
 - The message field no longer stays behind the keyboard of an iPhone, with Atrium on the home screen, when iOS leaves the row with suggestions out of the height it gives ([docs/web.md](docs/web.md)).
