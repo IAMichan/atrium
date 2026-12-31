@@ -89,6 +89,9 @@ export function openLoginWindow(
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith('https://')) event.preventDefault()
   })
+  win.webContents.on('will-redirect', (event) => {
+    if (event.isMainFrame && !event.url.startsWith('https://')) event.preventDefault()
+  })
   // The page must not rename the window: the host in the title is what the user can trust.
   win.on('page-title-updated', (event) => event.preventDefault())
   const retitle = (url: string): void => {

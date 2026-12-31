@@ -82,6 +82,7 @@ export class DesktopSettingsStore {
   private activeHotkey = ''
   /** A proxy with a password that the keyring could not open. Until it can, Atrium stays offline. */
   private lockedProxy = ''
+  private last: Promise<unknown> = Promise.resolve()
   private readonly file = join(app.getPath('userData'), 'desktop-settings.json')
 
   constructor(private readonly hooks: DesktopHooks) {}
@@ -134,8 +135,19 @@ export class DesktopSettingsStore {
     await setActiveProxy(route).catch(() => undefined)
   }
 
+  /** One change at a time: each starts from what the one before it left. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const mine = this.last.then(work)
+    this.last = mine.catch(() => undefined)
+    return mine
+  }
+
   /** Opens the locked proxy once more, after the person unlocked the keyring. */
-  async retryProxy(): Promise<DesktopSettings> {
+  retryProxy(): Promise<DesktopSettings> {
+    return this.inTurn(() => this.openLockedProxy())
+  }
+
+  private async openLockedProxy(): Promise<DesktopSettings> {
     const sealed = this.lockedProxy
     const proxy = sealed && (await openProxy(sealed))
     // Another proxy may have come in its place while the keyring asked for a password.
@@ -207,7 +219,11 @@ export class DesktopSettingsStore {
   }
 
   /** Applies the change, or changes nothing and throws a sentence a person can act on. */
-  async update(raw: unknown): Promise<DesktopSettings> {
+  update(raw: unknown): Promise<DesktopSettings> {
+    return this.inTurn(() => this.change(raw))
+  }
+
+  private async change(raw: unknown): Promise<DesktopSettings> {
     const patch = parsePatch(raw)
     if ('error' in patch) throw new Error(patch.error)
     const current = this.settings
