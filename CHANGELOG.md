@@ -52,6 +52,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Events in WhatsApp chats: see when and where, put it in your calendar with one click, and send one yourself under **+**. Saying whether you come is still for your phone.
 - Links to a WhatsApp call: make one under **+** in a chat, for a voice or a video call. Somebody who opens it joins in WhatsApp.
 - Raise your hand in a group call on WhatsApp, and see who raised theirs.
+- Your phone stays on during a call and while hands-free is on, and a computer in a call with a picture ([docs/web.md](docs/web.md)).
+- The lock screen shows who a voice message is from while it plays, with buttons to pause, jump and go to the next one. A computer shows it with its media keys.
 - The panel of a person shows the groups you are both in. In a WhatsApp group you see the tags of members and choose your own, and an admin chooses who sends messages, changes the group, adds people and lets new members in.
 - The Communities page shows the announcements and the latest groups of each community, so you open one at once.
 - Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
