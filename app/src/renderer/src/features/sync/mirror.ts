@@ -40,7 +40,7 @@ export const DEVICE_PREFS: ReadonlySet<string> = new Set([
 /** Handled by their own keys, not as plain preferences. */
 const OWN_KEYS: ReadonlySet<string> = new Set(['chats', 'snippets', 'hiddenAccounts'])
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Settings that never travel: an address says where requests go, so a hostile
@@ -168,17 +168,25 @@ export interface Reconciled {
 /**
  * First look at a document after start-up. The document wins where both have a
  * value. A key that is only here is new (push it) unless it was in the document the
- * last time, which means another computer removed it.
+ * last time, which means another computer removed it. What was changed here and never
+ * went out, as the page was closed too soon, wins from both.
  */
-export function reconcile(doc: Doc, local: Doc, known: ReadonlySet<string>): Reconciled {
+export function reconcile(
+  doc: Doc,
+  local: Doc,
+  known: ReadonlySet<string>,
+  unsent: ReadonlySet<string> = new Set(),
+): Reconciled {
   const apply: Changes = {}
   const push: Changes = {}
   for (const [key, value] of Object.entries(doc)) {
-    if (!same(local[key], value)) apply[key] = value
+    if (same(local[key], value)) continue
+    if (unsent.has(key)) push[key] = local[key] ?? null
+    else apply[key] = value
   }
   for (const [key, value] of Object.entries(local)) {
     if (key in doc) continue
-    if (known.has(key)) apply[key] = null
+    if (known.has(key) && !unsent.has(key)) apply[key] = null
     else push[key] = value
   }
   return { apply, push }
