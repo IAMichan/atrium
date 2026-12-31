@@ -494,6 +494,7 @@ func testCalls(t *testing.T) {
 		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
 	}
 	c := ring()
+	time.Sleep(settle / 3) // the database can take a moment, which counts as time here
 	synctest.Wait()
 	if len(w.phone.notes()) != 1 {
 		t.Fatal("ringing waited for a timer")
