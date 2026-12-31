@@ -1,3 +1,4 @@
+import { saveBlob } from '@/lib/saveBlob'
 import { Check, Copy, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -65,15 +66,8 @@ export function RecoveryKeyDialog({ recoveryKey, intro, onClose }: Props) {
       .catch(() => setError('Could not copy. Select the key and copy it by hand.'))
   }
   const save = (): void => {
-    const url = URL.createObjectURL(
-      new Blob([fileText(recoveryKey, passwordless)], { type: 'text/plain' }),
-    )
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'atrium-recovery-key.txt'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setSaved(true)
+    const file = new Blob([fileText(recoveryKey, passwordless)], { type: 'text/plain' })
+    void saveBlob(file, 'atrium-recovery-key.txt').then((saved) => saved && setSaved(true))
   }
   const matches =
     typed

@@ -2,7 +2,8 @@ import type { CalendarEvent } from '@shared/ipc'
 import type { CalendarItem } from '@/api/calendar'
 import { spanOf } from './agenda'
 import type { EventSource } from './eventSource'
-import { downloadBlob, fileName } from './files'
+import { fileName } from './files'
+import { saveBlob } from './saveBlob'
 import { IN_CALENDAR } from './searchScope'
 import { isWebVersion } from './web'
 import { useStore } from '@/store'
@@ -45,5 +46,5 @@ export async function openEvent(event: CalendarEvent, source?: EventSource): Pro
   const safe = readEvent(event)
   if (!safe) throw new Error('Not an appointment.')
   const text = calendarFile(safe, `${crypto.randomUUID()}@atrium`, Date.now())
-  downloadBlob(new Blob([text], { type: 'text/calendar' }), fileName(safe.title, 'ics'))
+  await saveBlob(new Blob([text], { type: 'text/calendar' }), fileName(safe.title, 'ics'))
 }

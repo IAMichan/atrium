@@ -1,11 +1,12 @@
 import { td } from '@/lib/i18n'
 import { getClient } from '@/api/session'
 import type { Attachment } from '@/api/types'
+import { fileOf, saveFiles, savesByShare, shareFiles } from '@/lib/saveBlob'
 import { useStore } from '@/store'
 
 /**
  * Saves media through the desktop bridge, or as browser downloads when there is none. Answers false
- * when it did not work, which it has then said.
+ * when it did not work, which it has then said, or when the person gave up.
  */
 export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]): Promise<boolean> {
   const { showToast } = useStore.getState()
@@ -27,23 +28,39 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
       return false
     }
   }
+  if (savesByShare()) {
+    const got = await getFiles(files)
+    return got !== null && saveFiles(got)
+  }
+  // One by one, so that not all of them are in memory together.
   for (const file of files) {
-    try {
-      // First the bytes: a browser does not send a download through the service worker.
-      const res = await fetch(file.url)
-      if (!res.ok) throw new Error(res.statusText)
-      const url = URL.createObjectURL(await res.blob())
-      const link = document.createElement('a')
-      link.href = url
-      link.download = file.name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch {
-      showToast('Could not save the file', { tone: 'error' })
-      return false
-    }
+    const got = await getFiles([file])
+    if (!got) return false
+    await saveFiles(got)
   }
   return true
+}
+
+/** The files themselves: a browser does not send a download through the service worker. */
+async function getFiles(list: { url: string; name: string }[]): Promise<File[] | null> {
+  try {
+    const files: File[] = []
+    for (const { url, name } of list) {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(res.statusText)
+      files.push(fileOf(await res.blob(), name))
+    }
+    return files
+  } catch {
+    useStore.getState().showToast('Could not save the file', { tone: 'error' })
+    return null
+  }
+}
+
+/** Hands media to another app, with the share menu of the phone. */
+export async function shareAttachments(list: Pick<Attachment, 'url' | 'name'>[]): Promise<void> {
+  const files = await getFiles(list.map((a) => ({ url: srcOf(a), name: a.name || 'file' })))
+  if (files) await shareFiles(files)
 }
 
 /** A picture that can go on the clipboard. */

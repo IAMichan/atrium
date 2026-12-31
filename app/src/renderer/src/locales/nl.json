@@ -974,6 +974,8 @@
   "Could not remove the bookmark.": "De bladwijzer verwijderen is niet gelukt.",
   "Could not remove the message. Try again.": "Het bericht verwijderen is niet gelukt. Probeer het opnieuw.",
   "Could not remove the reminder.": "De herinnering verwijderen is niet gelukt.",
+  "It is ready": "Het staat klaar",
+  "This device cannot share this file": "Dit apparaat kan dit bestand niet delen",
   "Could not save the file": "Het bestand opslaan is niet gelukt",
   "Could not save the files": "De bestanden opslaan is niet gelukt",
   "Could not save the files. {0}": "De bestanden konden niet worden opgeslagen. {0}",

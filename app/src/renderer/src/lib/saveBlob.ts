@@ -1,0 +1,73 @@
+import { useStore } from '@/store'
+import { isAppleTouch } from '@/web/installed'
+import { downloadBlob } from './files'
+import { isTouch } from './screen'
+import { isWebVersion } from './web'
+
+const ENDINGS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'application/pdf': 'pdf',
+}
+
+/** A file with an ending: a phone looks at that to see that it can go with the photos. */
+export function fileOf(blob: Blob, name: string): File {
+  const ending = ENDINGS[blob.type]
+  const whole = ending && !/\.\w{2,5}$/.test(name) ? `${name}.${ending}` : name
+  return new File([blob], whole, { type: blob.type })
+}
+
+/**
+ * An iPhone or iPad saves with its share menu, where Save Image puts a photo with the others. A
+ * download from the home screen opens a page there that is hard to leave.
+ */
+export const savesByShare = (): boolean =>
+  isWebVersion && isAppleTouch() && typeof navigator.share === 'function'
+
+/** Whether there is a share menu for files besides saving them. */
+export const canShareFiles = (): boolean =>
+  isWebVersion && isTouch() && !savesByShare() && typeof navigator.canShare === 'function'
+
+/** Opens the share menu. False when it cannot take these; giving up is an answer too. */
+async function share(files: File[], again: string): Promise<'done' | 'stopped' | 'no'> {
+  // Only the files: with a title or text beside them an iPhone no longer offers to save a photo.
+  const what = { files }
+  if (!navigator.canShare?.(what)) return 'no'
+  try {
+    await navigator.share(what)
+    return 'done'
+  } catch (error) {
+    const { name } = error as DOMException
+    if (name === 'AbortError' || name === 'InvalidStateError') return 'stopped'
+    if (name !== 'NotAllowedError') return 'no'
+    // Getting the files took so long that the tap no longer counts: this one is right away.
+    useStore.getState().showToast('It is ready', {
+      action: { label: again, run: () => void share(files, again) },
+    })
+    return 'stopped'
+  }
+}
+
+/** Saves files that are here. False when the person gave up, or has to tap once more. */
+export async function saveFiles(files: File[]): Promise<boolean> {
+  if (savesByShare()) {
+    const how = await share(files, 'Save')
+    if (how !== 'no') return how === 'done'
+  }
+  for (const file of files) downloadBlob(file, file.name)
+  return true
+}
+
+export const saveBlob = (blob: Blob, name: string): Promise<boolean> =>
+  saveFiles([fileOf(blob, name)])
+
+/** Hands files to another app of the phone. */
+export async function shareFiles(files: File[]): Promise<void> {
+  if ((await share(files, 'Share')) === 'no')
+    useStore.getState().showToast('This device cannot share this file', { tone: 'error' })
+}

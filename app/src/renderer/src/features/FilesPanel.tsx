@@ -1,5 +1,6 @@
 import { CloudDownload, Download, Link2, Search } from 'lucide-react'
 import { displayName } from '@/lib/files'
+import { savesByShare } from '@/lib/saveBlob'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { VList } from 'virtua'
 import { getClient } from '@/api/session'
@@ -26,6 +27,8 @@ type Tab = 'media' | 'links' | 'files'
 const SEARCH_MS = 200
 /** What the desktop saves in one go, see main/saveMedia.ts. */
 const SAVE_AT_ONCE = 500
+/** The share menu of a phone gets them all together, out of its memory. */
+const SHARE_AT_ONCE = 30
 const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const COLUMNS = 3
@@ -121,7 +124,8 @@ async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Pr
     return showToast('Could not load older messages', { tone: 'error' })
   }
   // A browser downloads them one by one, so only the desktop has a most.
-  const { list, total } = savable(messages, tab, window.atrium ? SAVE_AT_ONCE : Infinity)
+  const most = window.atrium ? SAVE_AT_ONCE : savesByShare() ? SHARE_AT_ONCE : Infinity
+  const { list, total } = savable(messages, tab, most)
   const files = list.map(({ attachment, message }) => ({
     url: getClient().mediaUrl(attachment.url),
     name: attachment.name || `${message.id}-${attachment.id}.${extension(attachment)}`,

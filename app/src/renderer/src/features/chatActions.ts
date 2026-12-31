@@ -15,7 +15,8 @@ import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { Chat, Message } from '@/api/types'
 import { useLock } from '@/lib/appLock'
-import { downloadBlob, displayName, fileName } from '@/lib/files'
+import { displayName, fileName } from '@/lib/files'
+import { saveBlob } from '@/lib/saveBlob'
 import type { HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { gist } from '@/lib/moments'
@@ -283,7 +284,7 @@ export async function exportConversation(c: Conversation, format: 'txt' | 'json'
     for (const chat of c.chats) {
       const blob = await getClient().exportChat(chat.id, format)
       const suffix = c.chats.length > 1 ? ` ${networkInfo(networks, chat.network).name}` : ''
-      downloadBlob(blob, fileName(`${c.title}${suffix}`, format))
+      if (!(await saveBlob(blob, fileName(`${c.title}${suffix}`, format)))) return
     }
     showToast(`Saved ${c.title} as ${format === 'txt' ? 'text' : 'JSON'}`, { tone: 'done' })
   } catch (error) {

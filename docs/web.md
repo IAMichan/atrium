@@ -503,6 +503,14 @@ field; you send it yourself.
   you share and opens `https://<your address>/#paste`. That opens in Safari, which has a sign-in of
   its own, so sign in there once with **Stay signed in**. Then it is Share, Atrium, Paste, and the chat.
 
+**Out of Atrium**, on a phone:
+
+- **iPhone and iPad**: saving a photo or file opens the share menu. **Save Image** puts a photo with your others, **Save
+  to Files** keeps a file, and you can also hand it to another app. All photos or files of a chat go 30 at a time.
+- **Android**: saving downloads the file, and **Share** in the menu of a message hands it to another app.
+
+The desktop app saves with the window of your computer.
+
 The desktop app does not need the browser: it is in the share menu of a Mac (turn it on once in
 System Settings, Login Items & Extensions, Sharing), under **Send to** on Windows after installing
 with the .exe, and under **Open with** on Linux. The Share button of Windows itself only takes
