@@ -3,6 +3,7 @@ import {
   AudioLines,
   CalendarDays,
   Check,
+  CircleArrowUp,
   CircleDashed,
   Columns2,
   Download,
@@ -16,7 +17,6 @@ import {
   Moon,
   PanelLeftClose,
   Plus,
-  RotateCw,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -237,7 +237,8 @@ function CoreButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
 function UpdateButton({ onTip }: Pick<ButtonProps, 'onTip'>) {
   const update = useWaitingUpdate()
   if (!update || isExtra) return null
-  const Icon = update.download ? Download : RotateCw
+  // Not a round arrow: that reads as refresh or restart, not as a new version.
+  const Icon = update.download ? Download : CircleArrowUp
   return (
     <RailButton
       label={update.action}
