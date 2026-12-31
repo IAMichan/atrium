@@ -139,7 +139,7 @@ remembers that on the device where you made it, and not in the calendar.
 
 ## Make it yours
 
-The button with the sliders above the calendar, or Settings, Appearance, **Calendar**:
+The button with the sliders above the calendar, or Settings, **Calendar**:
 
 - events in a light tint, a solid colour or with an outline
 - the height of an hour, your working hours, and how long a new event takes
@@ -173,7 +173,7 @@ right away, so a calendar or event that you removed there goes away here too.
 With [the Cloud](cloud.md), or an [always-on Atrium](always-on.md) of your own, your calendars can
 be there. They then work in the browser and on all your computers, also when those are off.
 
-- **Move them**: let the app show the chats of the Cloud, then Settings, Devices, **Move the calendars of
+- **Move them**: let the app show the chats of the Cloud, then Settings, Devices and Cloud, **Move the calendars of
   this computer to the Cloud**. The sign-ins go along, so you type nothing again. It is a move and not a copy:
   a sign-in of Infaris or Microsoft only works in one place.
 - **Connect them there**: while the app shows the chats of the Cloud and this computer has no calendars of its
@@ -181,7 +181,7 @@ be there. They then work in the browser and on all your computers, also when tho
   Calendar by Infaris and Microsoft need the app, because their page comes back to your computer.
 - **You see the calendars of one place.** Those of the Cloud when there are any, otherwise those of the
   computer. Calendars that are still on a computer are listed in Settings, Accounts, where you can
-  remove them, and move in Settings, Devices.
+  remove them, and move in Settings, Devices and Cloud.
 - The Cloud only reaches calendars on the internet. A server in your own network, or an address that starts with
   `http://` instead of `https://` for CalDAV, stays on the computer.
 - Whole days follow the time zone of the device on which you last opened the calendar.
@@ -207,6 +207,6 @@ be there. They then work in the browser and on all your computers, also when tho
   alerts, but you set them in the calendar itself.
 - Without the [cloud](#in-the-cloud) your calendars stay on the computer where you connected them. They do not
   sync to your other computers. In the [browser](web.md#calendar) you see them through that computer.
-- AI agents can ask you to connect a calendar, but see nothing of it, unless you choose otherwise in Settings, AI and speech ([docs](ai-agents.md#calendar)). There you can also choose which calendars they get.
+- AI agents can ask you to connect a calendar, but see nothing of it, unless you choose otherwise in Settings, AI agents ([docs](ai-agents.md#calendar)). There you can also choose which calendars they get.
 
 What is stored where is in [Privacy](privacy.md).

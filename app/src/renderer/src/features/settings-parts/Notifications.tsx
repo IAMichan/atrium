@@ -7,7 +7,7 @@ import { AlertWords } from './AlertWords'
 import { ChatNotices } from './ChatNotices'
 import { PushSettings } from './PushSettings'
 import { SoundPicker } from './SoundPicker'
-import { Group, Row, Segmented, Switch } from './kit'
+import { Group, Row, Switch } from './kit'
 
 const HOUR = 3_600_000
 
@@ -74,34 +74,6 @@ export function NotificationSettings() {
           stacked
         >
           <SoundPicker />
-        </Row>
-        <Switch
-          id="copy-codes"
-          title="Copy sign-in codes by themselves"
-          brief
-          hint={
-            isWebVersion
-              ? 'A code in a new direct message is ready to paste right away. It replaces what you had copied. In a browser this only works while you are looking at Atrium.'
-              : 'A code in a new direct message is ready to paste right away. It replaces what you had copied.'
-          }
-          checked={prefs.copyCodes}
-          onChange={(v) => setPref('copyCodes', v)}
-        />
-        <Row
-          id="swipe-notices"
-          title="Swipe notifications away"
-          hint="With a finger, for notifications in Atrium itself. Messages at the bottom of the screen go down instead of up."
-        >
-          <Segmented
-            label="Swipe notifications away"
-            value={prefs.swipeNotices}
-            options={[
-              { value: 'up', label: 'Up' },
-              { value: 'sides', label: 'Sideways' },
-              { value: 'all', label: 'Both' },
-            ]}
-            onChange={(v) => setPref('swipeNotices', v)}
-          />
         </Row>
       </Group>
       {isWebVersion && <PushSettings />}
@@ -175,14 +147,6 @@ export function NotificationSettings() {
       </Group>
       <Group title="Exceptions">
         <AlertWords />
-        <Switch
-          id="channels"
-          title="Channels among your chats"
-          brief
-          hint="Shows channels you follow in All chats and notifies you about them. Off: they are only in their own list."
-          checked={prefs.channelsInInbox}
-          onChange={(v) => setPref('channelsInInbox', v)}
-        />
       </Group>
       <ChatNotices />
     </>

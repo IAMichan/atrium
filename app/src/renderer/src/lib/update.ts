@@ -15,7 +15,7 @@ export const MANUAL_HINTS: Record<Reason, string> = {
   development: 'This copy was not installed, so it cannot update itself.',
 }
 
-/** The line under "Updates" in Settings, About. */
+/** The line under "Updates" in Settings, About and updates. */
 export function updateText(state: UpdateState): string {
   switch (state.status) {
     case 'idle':

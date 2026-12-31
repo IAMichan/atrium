@@ -18,7 +18,7 @@ import { errorMessage } from '../dialogs/kit'
 import { hasSpaces } from '../dialogs/SpacesDialog'
 import { hasWorkStatus } from '../dialogs/WorkStatusDialog'
 import { CalendarLines } from '../calendar/CalendarSettings'
-import { MailLines, MailOptions } from '../mail/MailSettings'
+import { MailLines } from '../mail/MailSettings'
 import { joinRows, listRows, noticesOf, type ListRow } from '../sync/accountList'
 import { ComputerMap, useComputerView } from '../sync/ComputerMap'
 import { ConnectHere } from '../sync/ConnectHere'
@@ -26,7 +26,7 @@ import { showPlace, useElsewhere } from '../sync/elsewhere'
 import { useSyncStatus } from '../sync/syncState'
 import { OLD_MESSAGES_FLOW } from './connect/Steps'
 import { AccountKind, AccountLine, NOWHERE, type Where } from './AccountLine'
-import { Group, Problem, Row, Segmented, Switch } from './kit'
+import { Group, Problem, Row, Segmented } from './kit'
 
 const WebAccounts =
   import.meta.env.VITE_ATRIUM_WEB === true
@@ -100,7 +100,6 @@ export function AccountsPage({
   children?: ReactNode
 }) {
   const [asMap, setAsMap] = useState(() => localStorage.getItem(AS_MAP) !== null)
-  const mirror = useStore((s) => s.prefs.mirror)
   // The search can point at the map, or at something in the list.
   const target = useStore((s) => s.settingsTarget)
   useEffect(() => {
@@ -127,16 +126,6 @@ export function AccountsPage({
       )}
       {asMap && map ? map : <AccountList where={where} />}
       {children}
-      <MailOptions />
-      <Group title="On the network itself" summary="Pin, mute and unread" fold>
-        <Switch
-          id="mirror"
-          title="Repeat pin, mute and unread on the network"
-          hint="What you pin, mute or mark as unread here also changes in the network’s own app, where it can. Archiving stays in Atrium."
-          checked={mirror}
-          onChange={(v) => useStore.getState().setPref('mirror', v)}
-        />
-      </Group>
     </>
   )
 }

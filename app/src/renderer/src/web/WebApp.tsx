@@ -488,7 +488,7 @@ function NoComputer({
       {cloud?.state === 'off' && cloud.full && <p>The Cloud is full right now. Try again later.</p>}
       <ol className="web-steps">
         <li>Turn the computer on and open Atrium.</li>
-        <li>Go to Settings, Devices.</li>
+        <li>Go to Settings, Devices and Cloud.</li>
         <li>Turn on “Open this computer elsewhere”.</li>
       </ol>
       {error && <Problem text={error} />}

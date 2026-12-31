@@ -1,4 +1,4 @@
-/* The map in Settings, Devices: what is where, with a line to the screen it shows on.
+/* The map in Settings, Devices and Cloud: what is where, with a line to the screen it shows on.
    Three layouts, by the room there is: the screen on top, beside the places, or between them. */
 
 .settings-body:has(.flow) {

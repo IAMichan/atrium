@@ -11,17 +11,17 @@ with Atrium running**.
 ## Turning it on
 
 1. In the Atrium app on your computer, sign in under Settings, Your Atrium account.
-2. Turn on **Open this computer elsewhere** under Settings, Devices. It is off until you do.
+2. Turn on **Open this computer elsewhere** under Settings, Devices and Cloud. It is off until you do.
 3. Open the address of your sync server in a browser and sign in to the same account.
 
 With more than one computer switched on you choose which one to open. The same page of the
 settings shows how many browsers are connected right now.
 
 To go to another computer or the Cloud later, use **Choose another** at **Main place for your chats** under
-Settings, Devices in the browser. When that one cannot be reached, the back button brings you to the one you came from.
+Settings, Devices and Cloud in the browser. When that one cannot be reached, the back button brings you to the one you came from.
 
 A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**. It
-is in Settings, Devices in the app, where you can sign it out. That also ends its
+is in Settings, Devices and Cloud in the app, where you can sign it out. That also ends its
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.
 
@@ -67,14 +67,14 @@ that moment is marked as read right after.
 
 When all accounts of the computer you opened last moved [to the Cloud](cloud.md#moving-the-accounts-of-a-computer)
 or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
-computer again with **Choose another** at **Main place for your chats** under Settings, Devices.
+computer again with **Choose another** at **Main place for your chats** under Settings, Devices and Cloud.
 
 ## What shows where
 
 The settings have three pages for this, in the app and in the browser:
 
 - **Accounts**: everything you connected, once, with a switch for where you see it.
-- **Devices**: where Atrium runs (the Cloud and your computers) and where you open it (your phones and browsers).
+- **Devices and Cloud**: where Atrium runs (the Cloud and your computers) and where you open it (your phones and browsers).
 - **Your Atrium account**: signing in, the password, passkeys and what syncs.
 
 They use the same few names everywhere:
@@ -84,7 +84,7 @@ They use the same few names everywhere:
 - **Phone and browsers** show what is in the Cloud and on your computers, and have nothing of their own.
 - **The main place for your chats** is the one of these that a screen starts from. Rules and AI agents work with its
   chats. The others stand beside it. Moving an account to the Cloud makes the Cloud the main place, and you
-  can choose another one at the bottom of Devices.
+  can choose another one at the bottom of Devices and Cloud.
 
 In Settings, Accounts every chat account, mailbox and calendar is one line, also when it is connected in more places.
 Under its name stands when it works: **Always works** when it is in the Cloud, otherwise the computers of
@@ -95,7 +95,7 @@ which one has to be on. When a place needs something from you, it says so below 
 - **Click a line** for the rest: its name, its state and removing it.
 - **Moving something to the Cloud** is only in the app, because the sign-ins are on the computer: click the line and
   choose **Always keep it working…**. Atrium first asks what you want to move.
-- **Renaming a computer** is only in the app on that computer: **Rename** in Settings, Devices.
+- **Renaming a computer** is only in the app on that computer: **Rename** in Settings, Devices and Cloud.
   A browser cannot do it, because it cannot change the settings of the
   account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
   at that moment connect again.
@@ -148,7 +148,7 @@ say what is missing while it is off. That goes when you sign out.
 ## The chat list right away
 
 With **Stay signed in** the page opens with the list of last time, while it connects behind it. Turn
-it off in that browser with **Show the chat list right away** in Settings, Devices.
+it off in that browser with **Show the chat list right away** in Settings, Devices and Cloud.
 
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
   accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
@@ -171,7 +171,7 @@ it off in that browser with **Show the chat list right away** in Settings, Devic
 ## Mail
 
 Mail is off in the browser until you turn on **Mail in the browser too** on the computer with your
-mailboxes, in Settings, Devices. Whoever gets into a browser that is signed in could then
+mailboxes, in Settings, Devices and Cloud. Whoever gets into a browser that is signed in could then
 read your mail as well, with the links that reset passwords of other services. A browser cannot turn
 the switch on, and turning **Open this computer elsewhere** off turns it off too.
 
@@ -212,7 +212,7 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   account in the Cloud that has access to it. A new Microsoft sign-in still needs the desktop app.
   The mailbox goes to the Cloud, never to your computer. While the page shows only the mail of a computer that does not
   show the chats of the Cloud, add it in the app: the page would show the Cloud's mail instead.
-- **Prepare answers to new mail**, in Settings, AI and speech, works here once there is an AI: with a key in the Cloud, or
+- **Prepare answers to new mail**, in Settings, AI help, works here once there is an AI: with a key in the Cloud, or
   the AI of a computer that is on. You turn it on in each browser by itself, and it works while Atrium is open in it.
 - When your chats are there and your mail is still on a computer, the browser connects to both. While no computer with
   mail is on, the Mail page says so and the chats go on.
@@ -280,7 +280,7 @@ computer of your account that is on, with **Open this computer elsewhere** on an
 Claude Code or a model of its own. The text then goes to that computer, over the same sealed connection. The app
 does not look for another computer: you choose its AI in the app itself.
 
-With **Have answers ready** on, in Settings, AI and speech or under the stars beside the message field, short
+With **Have answers ready** on, in Settings, AI help or under the stars beside the message field, short
 answers are there when you open a chat, on a phone too. You turn it on in each browser by itself.
 
 A key that you [saved in the Cloud](cloud.md#keys-and-settings) needs no computer: the Cloud does it then.
@@ -336,7 +336,7 @@ What you choose yourself in Settings goes first.
 
 ## Mail links
 
-**Open mail links in Atrium** in Settings, Accounts lets a click on an email address on a web page open a
+**Open mail links in Atrium** in Settings, Mail lets a click on an email address on a web page open a
 new mail here. The browser asks whether Atrium may. It needs a mailbox to write from and mail in
 the browser turned on. Chrome, Edge and Firefox on a computer can do it, Safari and phones cannot. The
 address stays in the browser: it is behind the `#`, which is not sent to the server.
@@ -362,8 +362,9 @@ These only work in the app on the computer, and the computer refuses them when a
   message**, which you turn on in each browser by itself. In a browser with chats from the Cloud, the Cloud
   does the AI help with the key that is kept there. Without a key there, your computer does it, also for
   [hands-free](hands-free.md#without-an-ai-key)
-- AI agents, backups and cleaning up files. Whether agents may send agent messages is one of
-  those settings, because it is about the agents on that computer. Hiding agent messages in a chat works here
+- AI agents, backups and cleaning up files. The page **AI agents** is only in the settings of the app, because
+  an agent works on that computer. Whether it may send agent messages is one of those settings.
+  Hiding agent messages in a chat works here
 - keeping view-once and disappearing messages, and showing who typed but sent nothing, unless your chats
   are in the Cloud or on an always-on Atrium: you see here whether they are on
 - [hands-free](hands-free.md#with-your-chats-in-the-cloud), unless your chats are in the Cloud or on an always-on
@@ -497,7 +498,7 @@ field; you send it yourself.
   is then in the share menu. What you share stays in the browser until you choose a chat, for at
   most an hour.
 - **iPhone and iPad**: Apple does not let web apps in the share menu, but a shortcut can be in it.
-  Settings, System, **Share to Atrium** has the steps: a shortcut in the share sheet that copies what
+  Settings, General, **Share to Atrium** has the steps: a shortcut in the share sheet that copies what
   you share and opens `https://<your address>/#paste`. That opens in Safari, which has a sign-in of
   its own, so sign in there once with **Stay signed in**. Then it is Share, Atrium, Paste, and the chat.
 
@@ -516,7 +517,7 @@ connection. Nothing is connected twice and the sync server cannot read any of it
 
 1. On the computer with your networks, turn on **Open this computer elsewhere**.
 2. On the other one, sign in to the same account and go to Settings, Accounts. Turn on what you want to
-   see there, or make the first computer the **Main place for your chats** in Settings, Devices.
+   see there, or make the first computer the **Main place for your chats** in Settings, Devices and Cloud.
 
 What you read, send, pin or archive is then the same on both, because there is one Atrium that does
 it. The first computer has to be on, with Atrium running. While it is off the other one shows no
@@ -537,19 +538,19 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   heading at its top to close it.
 - Swipe a chat a little to the right for **Read** and **Pin**, or to the left for **Archive** and
   **More**. Swipe it further and it is marked as read or archived at once, without a button.
-  Settings, Quick actions has other choices. Mail works the same way.
+  Settings, Mouse and touch has other choices. Mail works the same way.
 - **Mark all as read** is in the filter menu above the chats.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
 - Swipe a message to the right to answer it.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
-  with **Undo**, go down. Settings, Notifications, **Swipe notifications away** also has to a side, or both.
+  with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
   or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
   a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a
   menu does nothing. In mail and the calendar it ticks for what changes a mail or an event, for an answer to
   an invitation, and when your finger pulls the calendar to other days. Turn it off under Settings,
-  Actions and shortcuts, **Haptic feedback**. An iPhone with
+  Mouse and touch, **Haptic feedback**. An iPhone with
   iOS 26.5 or newer only ticks when you tap a button or switch: Safari does not let a web app do it for a
   swipe or a hold. An iPad and most computers have nothing that ticks, so the setting is not there, nor in
   the desktop app.
@@ -647,7 +648,7 @@ such as on a phone, and starts again with it by itself once nobody touched the p
 five minutes, unless you are in the middle of something such as a call or a file that is not sent. In
 a browser only the page itself counts: unlike the app, it cannot see whether you use the computer.
 
-Settings, About says which version you have, has **Check for updates**, and shows what is new in every version and who made it, as in the app. The app on your computer updates by itself, apart from this page.
+Settings, About and updates says which version you have, has **Check for updates**, and shows what is new in every version and who made it, as in the app. The app on your computer updates by itself, apart from this page.
 
 ## How it works
 
@@ -788,7 +789,7 @@ What a browser ties to an address cannot go along:
   hour before. Otherwise sign out later and choose **My passkey is from the old address**: sign in there, move, and
   make the new one.
 - **Face ID, a fingerprint or Windows Hello for the lock**: the passcode still works. Turn the other
-  on again in Settings, Privacy.
+  on again in Settings, Privacy and security.
 - **An icon on the home screen** opens its own address, so Atrium does not offer it there. Open the new
   address and add the icon again.
 - **Files in a mail you are writing**: send the mail or save it as a draft first. Atrium says so.
@@ -810,7 +811,7 @@ image with both in it, from the root of the repository:
 docker build -t atrium-sync .
 ```
 
-The build reads the history of Atrium on GitHub for **What’s new** in Settings, About. When you
+The build reads the history of Atrium on GitHub for **What’s new** in Settings, About and updates. When you
 build an older version, add `--build-arg ATRIUM_COMMIT=v0.3.0-beta.124` with its tag or commit.
 Without a connection to GitHub the page only links to the list there.
 

@@ -1,26 +1,7 @@
 import { Tick } from '@/components/Tick'
 import { splitHint } from '@/lib/hint'
 import { td } from '@/lib/i18n'
-import { isWebVersion } from '@/lib/web'
-import {
-  AudioLines,
-  Bell,
-  ChevronDown,
-  ChevronRight,
-  CircleAlert,
-  CircleUserRound,
-  Info,
-  Keyboard,
-  ListFilter,
-  Lock,
-  Monitor,
-  MonitorSmartphone,
-  Palette,
-  PenLine,
-  Sparkles,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleAlert } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsSection } from '@/store/types'
 
@@ -30,56 +11,6 @@ export interface SettingEntry {
   section: SettingsSection
   title: string
   words?: string
-}
-
-export const SECTION_TITLES: Record<SettingsSection, string> = {
-  accounts: 'Accounts',
-  sync: 'Your Atrium account',
-  devices: 'Devices',
-  appearance: 'Appearance',
-  privacy: 'Privacy',
-  notifications: 'Notifications',
-  writing: 'Writing',
-  rules: 'Labels and rules',
-  shortcuts: 'Actions and shortcuts',
-  handsfree: 'Hands-free',
-  extras: 'AI and speech',
-  system: 'System',
-  about: 'About',
-}
-
-export const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
-  accounts: Users,
-  sync: CircleUserRound,
-  devices: MonitorSmartphone,
-  appearance: Palette,
-  privacy: Lock,
-  notifications: Bell,
-  writing: PenLine,
-  rules: ListFilter,
-  shortcuts: Keyboard,
-  handsfree: AudioLines,
-  extras: Sparkles,
-  system: Monitor,
-  about: Info,
-}
-
-/** One line under the title of a page: what you find there. */
-export const SECTION_HINTS: Partial<Record<SettingsSection, string>> = {
-  accounts: 'Everything you connected, and where you see it.',
-  sync: 'Optional: you sign in with it on all your devices, and they get the same settings and labels.',
-  devices: 'Where Atrium runs, and where you open it.',
-  appearance: 'Colours, sizes and layout. You see every change at once.',
-  privacy: 'What others can see about you.',
-  notifications: 'When Atrium asks for your attention, and how.',
-  writing: 'The message field, text you use often and GIFs.',
-  rules: 'Sort your chats, by hand or automatically.',
-  shortcuts: 'What a click, a swipe or a key does to a message or a chat.',
-  handsfree: isWebVersion
-    ? 'Hear your messages and answer them by voice.'
-    : 'Do everything by voice: at your computer, on your phone, and with Siri on AirPods and Apple Watch.',
-  extras: 'Voice messages as text, help from AI, and agents. Optional and off by default.',
-  system: 'Startup, language, backups and storage.',
 }
 
 /** An explanation. A brief one shows its first sentence, and the rest after a click on More.

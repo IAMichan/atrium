@@ -182,7 +182,7 @@ export function WebDevices() {
           ))}
         <Row
           title={list.some((c) => !c.alwaysOn) ? 'Another computer' : 'No computer is on now'}
-          hint="A computer shows here while it is on, with Atrium running and “Open this computer elsewhere” turned on there: Settings, Devices. You sign devices out in the app too."
+          hint="A computer shows here while it is on, with Atrium running and “Open this computer elsewhere” turned on there: Settings, Devices and Cloud. You sign devices out in the app too."
         />
       </Group>
       <ThisBrowser />

@@ -269,7 +269,7 @@ func login(ctx context.Context, o options, c console) error {
 	if err = e.PairStart(ctx, m.Server, user, defaultName); err != nil {
 		return err
 	}
-	c.say("\nOpen Atrium on your computer, go to Settings, Devices, and approve the request there.")
+	c.say("\nOpen Atrium on your computer, go to Settings, Devices and Cloud, and approve the request there.")
 	if err = waitApproved(ctx, e, c); err != nil {
 		return err
 	}

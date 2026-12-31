@@ -91,11 +91,6 @@ const own = (s: AppState): Command[] => [
   { id: 'focus-off', label: 'Show the inbox', run: () => s.setInboxHidden(false) },
   { id: 'faster', label: 'Talk faster', run: () => pace(1) },
   { id: 'slower', label: 'Talk slower', run: () => pace(-1) },
-  {
-    id: 'settings-handsfree',
-    label: 'Settings: Hands-free',
-    run: () => s.openSettings('handsfree'),
-  },
   // Done by lib/handsfree.ts, after the goodbye.
   { id: 'hands-off', label: 'Turn off hands-free', run: () => undefined },
 ]
