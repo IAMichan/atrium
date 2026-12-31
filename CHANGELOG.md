@@ -521,6 +521,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The card of a PDF or another file in a chat has its full width again. In a wide window it was squeezed, with its name cut off, and it did not stand at the side of your own messages.
 - A suggestion for an answer is always from you. A small model of your own sometimes went on as somebody else in the chat, with their name in front, or said again what they had just said. Atrium leaves those out.
 - Suggestions while you write no longer stop for a minute, with a message about a problem, when a model in Ollama got stuck on one word. There is just no suggestion for that text.
 - Settings, Accounts now says above the list why switches under **Phone and browsers** are stuck, such as a Cloud that needs an update first. Until now you only saw a short text when you pointed at the switch ([docs/web.md](docs/web.md)).
