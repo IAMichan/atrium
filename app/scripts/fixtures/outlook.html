@@ -1092,7 +1092,7 @@
           return img
         }
         // The files of a mail are a list too, each with a menu. A mail of `twice` has two with one name.
-        function attached(names, m) {
+        function attached(names, m, mail = '') {
           const item = (name) =>
             el(
               'div',
@@ -1104,7 +1104,7 @@
                   const menu = el('div', { role: 'menu' })
                   const get = () => {
                     menu.remove()
-                    const href = `/fixture/file?key=${encodeURIComponent(m.key)}`
+                    const href = `/fixture/file?key=${encodeURIComponent(m.key)}&mail=${mail}`
                     if (settings.files === 'window') return void window.open(href)
                     const link = el('a', { href, download: name })
                     document.body.append(link)
@@ -1126,6 +1126,22 @@
             { role: 'listbox', class: 'files', 'aria-label': 'file attachments' },
             ...all.map(item),
           )
+        }
+        // A conversation of two mails that both have a file with this name. Of the first one only the
+        // sender shows, until somebody presses it, and the files come after the text.
+        function card(m, mail, open) {
+          const id = (part) => `MSG_${`${m.key}-${mail}`.slice(-11)}_${part}`
+          const box = el('div', {})
+          const from = el('span', { role: 'heading', id: id('FROM') }, `Sender of ${mail}`)
+          const unfold = () => {
+            box.append(el('div', { id: id('DATETIME') }, '22-12-2026 10:33'))
+            const files = el('div', { id: id('ATTACHMENTS') }, attached(['report.pdf'], m, mail))
+            setTimeout(() => box.append(files), 200)
+          }
+          from.onclick = () => (box.children.length > 1 ? box.replaceChildren(from) : unfold())
+          box.append(from)
+          if (open) unfold()
+          return box
         }
         function drawPane() {
           // The folder that is open goes first: the draft of an answer has the key of what it answers.
@@ -1181,7 +1197,11 @@
                     ...(settings.data ? [inlineLogo()] : []),
                     ...(settings.late ? [lateLogo()] : []),
                   ),
-                  ...(settings.data ? [attached(['report.pdf'], m)] : []),
+                  ...(settings.pair
+                    ? [card(m, 1, false), card(m, 2, true)]
+                    : settings.data
+                      ? [attached(['report.pdf'], m)]
+                      : []),
                 ),
               300,
             )

@@ -1076,7 +1076,7 @@ export class MailWeb {
     const { key = '', name = '', near } = job
     return this.inAwake<unknown>(box, until, true, (work) =>
       job.action === 'file'
-        ? work.fileHere(key, name, near?.tab)
+        ? work.fileHere(key, name, near?.tab, job.item)
         : work.picturesHere(key, near?.tab, job.cids),
     )
   }
