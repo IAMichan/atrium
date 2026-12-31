@@ -460,7 +460,14 @@ func (p *caldav) syncOne(ctx context.Context, l login, a *Account, c *Calendar, 
 		if cal == nil {
 			continue
 		}
-		for _, e := range expand(cal, from, to, from.Location()) {
+		events, err := expand(ctx, cal, from, to, from.Location())
+		if errors.Is(err, errTooMuch) && ctx.Err() == nil {
+			continue // an invitation of somebody else can be such a file, and the other events still show
+		}
+		if err != nil {
+			return false, err
+		}
+		for _, e := range events {
 			e.remote, e.etag, e.CanEdit = href, o.etag, !c.ReadOnly
 			out = append(out, e)
 		}

@@ -584,7 +584,7 @@ func (f file) explains(zone string) bool {
 
 // has says whether the series still has a time after the change: it can stop before that.
 func (s *seriesFile) has(c *change, clock time.Time) (found bool) {
-	walk(c.text(s.until(c.day)), c.start, c.day, func(t time.Time, until func(time.Time, time.Time) bool) bool {
+	walk(c.text(s.until(c.day)), c.start, c.day, clock.Year()+1, func(t time.Time, until func(time.Time, time.Time) bool) bool {
 		at := t
 		if !c.day {
 			at = s.cal.At(s.like, t)

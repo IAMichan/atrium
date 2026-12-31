@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"cmp"
+	"context"
 	"net/url"
 	"slices"
 	"strconv"
@@ -19,10 +20,18 @@ const (
 	maxTimes = 3000 // of one event in the window
 )
 
+// expandFor is how long the events of one file may take. A calendar of many years takes far less.
+var expandFor = 20 * time.Second
+
+var errTooMuch = invalid("There is more in this calendar than Atrium can read")
+
 // expand gives the events of a calendar file between two moments, with every time of those that
 // repeat. The rules are followed on the clock of their own time zone, so an event at nine stays at
 // nine after the clock changes. here is where the person is, for days and for times without a zone.
-func expand(cal *ical.Part, from, to time.Time, here *time.Location) []Event {
+// It stops when ctx ends, and with errTooMuch when the file takes too long.
+func expand(ctx context.Context, cal *ical.Part, from, to time.Time, here *time.Location) ([]Event, error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, expandFor, errTooMuch)
+	defer cancel()
 	cal.Here = here
 	type series struct {
 		main    []*ical.Part
@@ -74,6 +83,9 @@ func expand(cal *ical.Part, from, to time.Time, here *time.Location) []Event {
 	for _, uid := range order {
 		s := all[uid]
 		for _, p := range s.main {
+			if ctx.Err() != nil {
+				return nil, context.Cause(ctx)
+			}
 			start, length := span(cal, p)
 			if start == nil {
 				continue
@@ -83,7 +95,7 @@ func expand(cal *ical.Part, from, to time.Time, here *time.Location) []Event {
 				continue
 			}
 			s.rule = ical.ReadRepeats(p, start)
-			for _, t := range times(cal, p, start, from.Add(-length(start.Time).Sub(start.Time)), to) {
+			for _, t := range times(ctx, cal, p, start, from.Add(-length(start.Time).Sub(start.Time)), to) {
 				one := oneOf(&t)
 				if s.changed[one] == nil {
 					add(uid, one, p, t.Time, length(t.Time), t.AllDay, true, s.rule)
@@ -91,6 +103,9 @@ func expand(cal *ical.Part, from, to time.Time, here *time.Location) []Event {
 			}
 		}
 		for one, p := range s.changed {
+			if ctx.Err() != nil {
+				return nil, context.Cause(ctx)
+			}
 			if start, length := span(cal, p); start != nil {
 				add(uid, one, p, start.Time, length(start.Time), start.AllDay, true, s.rule)
 			}
@@ -99,7 +114,10 @@ func expand(cal *ical.Part, from, to time.Time, here *time.Location) []Event {
 	slices.SortFunc(out, func(a, b Event) int {
 		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.remote, b.remote), cmp.Compare(a.one, b.one))
 	})
-	return out
+	if ctx.Err() != nil { // the last rule was cut off
+		return nil, context.Cause(ctx)
+	}
+	return out, nil
 }
 
 // oneOf names one time of a series, by when it was before anybody moved it.
@@ -132,7 +150,7 @@ func span(cal, p *ical.Part) (*ical.Time, func(time.Time) time.Time) {
 }
 
 // times gives when an event that repeats is, between two moments.
-func times(cal, p *ical.Part, start *ical.Time, from, to time.Time) []ical.Time {
+func times(ctx context.Context, cal, p *ical.Part, start *ical.Time, from, to time.Time) []ical.Time {
 	first := p.Get("DTSTART")
 	clock, _, _, ok := ical.Wall(first.Value)
 	if !ok {
@@ -175,7 +193,10 @@ func times(cal, p *ical.Part, start *ical.Time, from, to time.Time) []ical.Time 
 		}
 	}
 	if rule := p.Get("RRULE"); rule != nil {
-		walk(rule.Value, clock, start.AllDay, func(clock time.Time, until func(time.Time, time.Time) bool) bool {
+		walk(rule.Value, clock, start.AllDay, to.Year()+1, func(clock time.Time, until func(time.Time, time.Time) bool) bool {
+			if ctx.Err() != nil {
+				return false
+			}
 			t := at(clock)
 			if until(clock, t.Time) || !t.Before(to) {
 				return false
@@ -194,8 +215,9 @@ func times(cal, p *ical.Part, start *ical.Time, from, to time.Time) []ical.Time 
 	return out
 }
 
-// walk follows a rule on the clock, until each says that it is enough.
-func walk(value string, clock time.Time, day bool, each func(time.Time, func(time.Time, time.Time) bool) bool) {
+// walk follows a rule on the clock, until each says that it is enough. Nobody asks for what is after
+// the year lastYear.
+func walk(value string, clock time.Time, day bool, lastYear int, each func(time.Time, func(time.Time, time.Time) bool) bool) {
 	r := ical.ReadRule(value)
 	switch r["FREQ"] {
 	case "DAILY", "WEEKLY", "MONTHLY", "YEARLY":
@@ -226,7 +248,12 @@ func walk(value string, clock time.Time, day bool, each func(time.Time, func(tim
 		each(clock, until)
 		return
 	}
-	o.Dtstart = clock
+	// The search for a next time only ends in the year 9999, which takes long for a rule that has none.
+	// Every 400 years the days and weekdays are the same again, so the rule is followed as late as it can be.
+	later := max(0, (rrule.MAXYEAR-max(lastYear, clock.Year()))/400*400)
+	o.Dtstart = clock.AddDate(later, 0, 0)
+	o.Bymonth, o.Bymonthday, o.Byyearday = once(o.Bymonth), once(o.Bymonthday), once(o.Byyearday)
+	o.Byweekno, o.Bysetpos, o.Byweekday = once(o.Byweekno), once(o.Bysetpos), once(o.Byweekday)
 	rule, err := rrule.NewRRule(*o)
 	if err != nil {
 		each(clock, until)
@@ -235,10 +262,20 @@ func walk(value string, clock time.Time, day bool, each func(time.Time, func(tim
 	next := rule.Iterator()
 	for range maxSteps {
 		t, ok := next()
-		if !ok || !each(t, until) {
+		if !ok || !each(t.AddDate(-later, 0, 0), until) {
 			return
 		}
 	}
+}
+
+// once leaves out what is in a list already: a rule can name the same day any number of times.
+func once[T comparable](list []T) []T {
+	seen := map[T]bool{}
+	return slices.DeleteFunc(list, func(v T) bool {
+		had := seen[v]
+		seen[v] = true
+		return had
+	})
 }
 
 func describe(e *Event, cal, p *ical.Part, start time.Time) {
