@@ -1,6 +1,7 @@
 package bridges
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -101,8 +102,8 @@ func TestPrivacyOfWhatsApp(t *testing.T) {
 		LastSeen: types.PrivacySettingNone, Online: types.PrivacySettingMatchLastSeen, Profile: types.PrivacySettingContactBlacklist,
 		Status: types.PrivacySettingContacts, GroupAdd: types.PrivacySettingAll, CallAdd: types.PrivacySettingKnown, ReadReceipts: types.PrivacySettingNone,
 	})
-	want := model.PrivacySettings{LastSeen: "nobody", Online: "last_seen", Photo: "contacts_except", About: "contacts", Groups: "all", Calls: "contacts"}
-	if got != want {
+	want := model.PrivacySettings{LastSeen: "nobody", Online: "last_seen", Photo: "contacts_except", About: "contacts", Groups: "all", Calls: "contacts", ReadReceipts: new(bool)}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
 }

@@ -161,31 +161,42 @@ func (s *Server) privacy(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 // privacyTimers are the times that a network can use for new chats, in seconds.
-var privacyTimers = []int64{0, 24 * 3600, 7 * 24 * 3600, 90 * 24 * 3600}
+var privacyTimers = map[string][]int64{
+	"whatsapp": {0, 24 * 3600, 7 * 24 * 3600, 90 * 24 * 3600},
+	"telegram": {0, 24 * 3600, 7 * 24 * 3600, 31 * 24 * 3600},
+}
 
 func (s *Server) setPrivacy(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in model.PrivacyPatch
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.Timer != nil && !slices.Contains(privacyTimers, *in.Timer) {
-		return nil, badRequest("Messages can disappear after a day, a week or 90 days")
+	acc, err := s.Store.GetAccount(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	if in.Timer != nil && !slices.Contains(privacyTimers[acc.Network], *in.Timer) {
+		return nil, badRequest("Messages in new chats cannot disappear after this time")
 	}
 	people := []string{model.SeenByAll, model.SeenByContacts, model.SeenByNobody}
+	online, calls := []string{model.SeenByAll, model.SeenLikeLast}, []string{model.SeenByAll, model.SeenByContacts}
+	var more []string // for what only Telegram has
+	if acc.Network == "telegram" {
+		online, calls, more = nil, people, people
+		if in.ReadReceipts != nil {
+			return nil, badRequest("This network does not have this setting")
+		}
+	}
 	for _, choice := range []struct {
 		to  *string
 		can []string
 	}{
 		{in.LastSeen, people}, {in.Photo, people}, {in.About, people}, {in.Groups, people},
-		{in.Online, []string{model.SeenByAll, model.SeenLikeLast}}, {in.Calls, []string{model.SeenByAll, model.SeenByContacts}},
+		{in.Online, online}, {in.Calls, calls}, {in.Phone, more}, {in.Forwards, more},
 	} {
 		if choice.to != nil && !slices.Contains(choice.can, *choice.to) {
 			return nil, badRequest("This choice does not exist for this setting")
 		}
-	}
-	acc, err := s.Store.GetAccount(r.Context(), r.PathValue("id"))
-	if err != nil {
-		return nil, err
 	}
 	if err = s.Backend.SetPrivacy(r.Context(), acc.ID, in); err != nil {
 		return nil, err

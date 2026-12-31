@@ -422,6 +422,13 @@ const ENTRIES: SettingEntry[] = [
     words:
       'last seen online profile photo about groups calls blue ticks disappearing timer who can see me',
   },
+  {
+    id: 'tg-privacy',
+    section: 'privacy',
+    title: 'Privacy settings of Telegram',
+    words:
+      'last seen profile photo bio phone number forwarded messages groups calls disappearing timer who can see me',
+  },
   { id: 'hide-deleted', section: 'chats', title: 'Hide deleted messages', words: 'removed' },
   {
     id: 'app-lock',

@@ -134,12 +134,36 @@ func TestPrivacyOfAnAccount(t *testing.T) {
 	ts := serve(t)
 	const privacy = "/v1/accounts/a-demo-whatsapp/privacy"
 	var s model.PrivacySettings
-	if code := call(t, ts, "PATCH", privacy, map[string]any{"last_seen": "nobody", "timer": 604800}, &s); code != 200 || s.LastSeen != "nobody" || s.Timer == nil || !s.ReadReceipts {
+	if code := call(t, ts, "PATCH", privacy, map[string]any{"last_seen": "nobody", "timer": 604800}, &s); code != 200 || s.LastSeen != "nobody" || s.Timer == nil || s.ReadReceipts == nil || !*s.ReadReceipts {
 		t.Errorf("%d %+v", code, s)
 	}
-	for _, in := range []map[string]any{{"calls": "nobody"}, {"about": "contacts_except"}, {"timer": 5}} {
+	for _, in := range []map[string]any{{"calls": "nobody"}, {"about": "contacts_except"}, {"timer": 5}, {"timer": 31 * 86400}, {"phone": "nobody"}} {
 		if code := call(t, ts, "PATCH", privacy, in, nil); code != 400 {
 			t.Errorf("%v returned %d", in, code)
 		}
+	}
+}
+
+func TestPrivacyOfATelegramAccount(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	const privacy = "/v1/accounts/a-demo-telegram/privacy"
+	var s map[string]any
+	if code := call(t, ts, "PATCH", privacy, map[string]any{"phone": "nobody", "calls": "nobody", "forwards": "contacts", "timer": 31 * 86400}, &s); code != 200 ||
+		s["phone"] != "nobody" || s["calls"] != "nobody" || s["forwards"] != "contacts" || s["timer"] != 31*86400.0 {
+		t.Errorf("%d %+v", code, s)
+	}
+	for _, field := range []string{"online", "read_receipts"} {
+		if _, there := s[field]; there {
+			t.Errorf("Telegram has no %s", field)
+		}
+	}
+	for _, in := range []map[string]any{{"online": "all"}, {"read_receipts": false}, {"photo": "contacts_except"}, {"timer": 90 * 86400}} {
+		if code := call(t, ts, "PATCH", privacy, in, nil); code != 400 {
+			t.Errorf("%v returned %d", in, code)
+		}
+	}
+	if code := call(t, ts, "GET", "/v1/accounts/a-demo-signal/privacy", nil, nil); code < 400 {
+		t.Errorf("Signal returned %d", code)
 	}
 }
