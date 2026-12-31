@@ -334,6 +334,10 @@ export function parseJob(value: unknown): MailWebJob | null {
   if (action === 'file') {
     if (!isText(value.name, 300) || !value.name.trim()) return null
     job.name = value.name.trim()
+    if (value.item) {
+      if (!isText(value.item, 1000)) return null
+      job.item = value.item
+    }
   }
   if (action === 'pictures' && value.cids !== undefined) {
     const ids = value.cids

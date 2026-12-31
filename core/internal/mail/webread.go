@@ -292,6 +292,7 @@ func readTalk(mailboxID, whole string, raw json.RawMessage) (*webTalk, error) {
 			Name string `json:"name"`
 			Type string `json:"type"`
 			Size int64  `json:"size"`
+			Mail string `json:"mail"`
 		} `json:"files"`
 	}
 	var in struct {
@@ -330,6 +331,7 @@ func readTalk(mailboxID, whole string, raw json.RawMessage) (*webTalk, error) {
 		return out
 	}
 	have := map[string]bool{}
+	_, key, _ := SplitWebID(whole)
 	for i, p := range in.Parts[max(0, len(in.Parts)-maxConversation):] {
 		m := webMessage{draft: p.Draft, mark: partMark(cmp.Or(p.ID, fmt.Sprintf("%d %d", i, p.Date)))}
 		if have[m.mark] {
@@ -349,7 +351,11 @@ func readTalk(mailboxID, whole string, raw json.RawMessage) (*webTalk, error) {
 		}
 		m.Snippet = cmp.Or(clip(oneLine(p.Snippet), 300), snippet(m.Text))
 		for n, f := range p.Files[:min(len(p.Files), maxWebFiles)] {
-			m.Attachments = append(m.Attachments, Attachment{Part: fmt.Sprint(n + 1), Name: cmp.Or(clip(oneLine(f.Name), 255), "file"), Type: clip(oneLine(f.Type), 100), Size: max(f.Size, 0)})
+			item := f.Mail
+			if item == "" && p.ID != key { // else it is what the page showed of all of them
+				item = p.ID
+			}
+			m.Attachments = append(m.Attachments, Attachment{Part: fmt.Sprint(n + 1), Name: cmp.Or(clip(oneLine(f.Name), 255), "file"), Type: clip(oneLine(f.Type), 100), Size: max(f.Size, 0), item: item})
 		}
 		m.HasFiles = len(m.Attachments) > 0
 		t.parts = append(t.parts, m)

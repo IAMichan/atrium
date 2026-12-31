@@ -550,6 +550,10 @@ progress::-webkit-progress-value {
   font-size: var(--fs-base);
 }
 
+.menu-item > svg {
+  flex-shrink: 0;
+}
+
 .menu-item:hover:not(:disabled),
 .menu-item:focus-visible {
   background: var(--hover);
@@ -561,7 +565,7 @@ progress::-webkit-progress-value {
 
 /* The menu grows with what is in it; a sheet on a phone cannot. */
 @media (min-width: 721px) {
-  .menu-item:has(> .hint) > span {
+  .menu-item:has(> .hint) {
     white-space: nowrap;
   }
 }
@@ -571,6 +575,13 @@ progress::-webkit-progress-value {
   padding-left: 16px;
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+/* A line between two groups, whichever of them a chat has. */
+.menu-group + .menu-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
 }
 
 /* Dialogs */

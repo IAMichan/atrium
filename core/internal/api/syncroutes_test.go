@@ -15,6 +15,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/syncserver"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 func init() { crypt.LowerKDFFloorForTests(crypt.TestKDF()) } // cheap derivations in tests only
@@ -32,7 +33,15 @@ func serveSynced(t *testing.T, name string) *httptest.Server {
 		}
 		o.Sync = eng
 	})
-	ts := httptest.NewServer(srv.Handler())
+	own, remote := srv.Handler(), srv.Remote()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		session := r.Header.Get("X-Browser") // as asBrowser sends it
+		if session == "" {
+			own.ServeHTTP(w, r)
+			return
+		}
+		remote.ServeHTTP(w, r.WithContext(webaccess.WithVisitor(r.Context(), session)))
+	}))
 	t.Cleanup(func() { ts.Close(); _ = eng.Close() })
 	return ts
 }
@@ -197,4 +206,73 @@ func TestRenamingTheComputer(t *testing.T) {
 	if st, code := rename(""); code != http.StatusOK || st.DeviceName != "device-171.home" {
 		t.Errorf("back to the name of the system: %d %q", code, st.DeviceName)
 	}
+}
+
+// A phone or browser gets its name from a computer: in the list there, or because it asks for one itself.
+func TestNamingABrowser(t *testing.T) {
+	t.Parallel()
+	server := syncServer(t)
+	home, work, phone := serveSynced(t, "home"), serveSynced(t, "work"), serveSynced(t, "phone")
+	login := map[string]string{"server": server, "user": "alex", "password": "correct horse battery"}
+	if code := call(t, home, "POST", "/v1/sync/signup", login, nil); code != http.StatusOK {
+		t.Fatalf("sign up: %d", code)
+	}
+	// The phone never syncs, just as a browser.
+	ids := map[*httptest.Server]string{}
+	for _, ts := range []*httptest.Server{work, phone} {
+		var st sync.Status
+		if code := call(t, ts, "POST", "/v1/sync/signin", login, &st); code != http.StatusOK {
+			t.Fatalf("sign in: %d", code)
+		}
+		ids[ts] = st.DeviceID
+	}
+	syncAll := func() {
+		for _, ts := range []*httptest.Server{home, work, home} {
+			call(t, ts, "POST", "/v1/sync/now", nil, nil)
+		}
+	}
+	syncAll()
+	seen := func(ts *httptest.Server, name, os string) {
+		t.Helper()
+		syncAll()
+		var list []sync.DeviceInfo
+		call(t, ts, "GET", "/v1/sync/devices", nil, &list)
+		for _, d := range list {
+			if d.ID == ids[phone] && (d.Name != name || d.OS != os) {
+				t.Errorf("the phone is %q on %q, not %q on %q", d.Name, d.OS, name, os)
+			}
+		}
+		if len(list) != 3 {
+			t.Errorf("%d devices", len(list))
+		}
+	}
+	name := func(id, to string) int {
+		return call(t, home, "PUT", "/v1/sync/devices/"+id+"/name", map[string]string{"name": to}, nil)
+	}
+	seen(work, "Another computer", "")
+	if code := name(ids[phone], "  My   phone "); code != http.StatusNoContent {
+		t.Fatalf("naming: %d", code)
+	}
+	seen(work, "My phone", "browser")
+	for id, to := range map[string]string{ids[work]: "Mine", "nobody": "Mine", ids[phone]: strings.Repeat("a", 61)} {
+		if code := name(id, to); code != http.StatusBadRequest {
+			t.Errorf("%s as %q: %d", id, to, code)
+		}
+	}
+
+	// The browser itself, through the other computer.
+	if code, out := asBrowser(t, work, ids[phone], "GET", "/v1/web/name", nil); code != http.StatusOK || !strings.Contains(out, `"My phone"`) {
+		t.Errorf("its own name: %d %s", code, out)
+	}
+	if code, out := asBrowser(t, work, ids[phone], "PUT", "/v1/web/name", map[string]string{"name": "Chrome"}); code != http.StatusNoContent {
+		t.Errorf("naming itself: %d %s", code, out)
+	}
+	seen(home, "Chrome", "browser")
+	if code, _ := asBrowser(t, work, ids[phone], "PUT", "/v1/sync/devices/"+ids[phone]+"/name", map[string]string{"name": "x"}); code != http.StatusForbidden {
+		t.Errorf("a browser in the list of devices: %d", code)
+	}
+	if code := name(ids[phone], ""); code != http.StatusNoContent {
+		t.Errorf("without a name: %d", code)
+	}
+	seen(work, "Another computer", "browser")
 }

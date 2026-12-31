@@ -279,6 +279,8 @@ export interface MailWebJob {
   to?: string
   /** Which file of the mail of `key` to get. */
   name?: string
+  /** Which mail of the conversation has that file: its id, or the end of it. */
+  item?: string
   /** Inline pictures in this message of the conversation. */
   cids?: string[]
   /** Several mails to archive, throw away, move or mark at once, instead of `key`. */
@@ -357,7 +359,8 @@ export interface MailWebPart {
   text: string
   draft: boolean
   unread: boolean
-  files: { name: string; type: string; size: number }[]
+  /** `mail` is the end of the id of the mail with that file, when one part has the text of several. */
+  files: { name: string; type: string; size: number; mail?: string }[]
 }
 
 /** The answer to a job that reads a whole conversation, the oldest mail first. */

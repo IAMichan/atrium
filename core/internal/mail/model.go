@@ -192,6 +192,7 @@ type Attachment struct {
 	CID    string `json:"cid,omitempty"`
 
 	encoding string
+	item     string // which message of a conversation in a web mailbox has it, for its page
 }
 
 // Message is one mail. The list leaves Text empty.

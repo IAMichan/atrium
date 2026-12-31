@@ -198,7 +198,7 @@ func (s *Service) webFile(ctx context.Context, id, part string) (*Attachment, []
 	same := 0
 	for _, p := range t.parts {
 		for _, o := range p.Attachments {
-			if o.Name == a.Name {
+			if o.Name == a.Name && (a.item == "" || o.item == a.item) {
 				same++
 			}
 		}
@@ -209,7 +209,7 @@ func (s *Service) webFile(ctx context.Context, id, part string) (*Attachment, []
 	if a.Size > maxWebFile {
 		return nil, nil, invalid("This file is larger than %d MB. Open the mail in its page", maxWebFile>>20)
 	}
-	raw, err := s.jobs.Run(ctx, Job{MailboxID: boxID, Action: JobFile, Key: key, Name: a.Name, Near: s.nearOf(ctx, id)})
+	raw, err := s.jobs.Run(ctx, Job{MailboxID: boxID, Action: JobFile, Key: key, Name: a.Name, Item: a.item, Near: s.nearOf(ctx, id)})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -228,10 +228,12 @@ func (s *Service) webFile(ctx context.Context, id, part string) (*Attachment, []
 }
 
 // FileNamed finds a file by its name in a message, and in a web mailbox in its whole conversation. The
-// name may be left out when there is only one.
+// name may be left out when there is only one. When more mails of the conversation have a file with that
+// name it is the one of the newest.
 func (s *Service) FileNamed(ctx context.Context, id, name string) (messageID, part string, err error) {
 	var mails []Message
-	if _, _, web := SplitWebID(id); web {
+	_, _, web := SplitWebID(id)
+	if web {
 		read, err := s.ReadWeb(ctx, id, nil)
 		if err != nil {
 			return "", "", err
@@ -256,7 +258,7 @@ func (s *Service) FileNamed(ctx context.Context, id, name string) (messageID, pa
 		}
 	}
 	switch {
-	case len(names) == 1:
+	case len(names) == 1, len(names) > 1 && want != "" && web:
 		return messageID, part, nil
 	case len(names) == 0 && want == "":
 		return "", "", invalid("This mail has no files")
