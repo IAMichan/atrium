@@ -1,3 +1,4 @@
+import { languageOf } from '@shared/languages'
 import { STASH } from './session-keys'
 import { followManifest, PICTURE } from './startScreen'
 
@@ -46,7 +47,7 @@ function read<T>(key: string): T | null {
 
 /** Before anything is on the screen. Without a look from last time only light or dark is right. */
 export function showLook(): void {
-  const theme = read<{ theme?: unknown }>(PREFS)?.theme
+  const { theme, uiLanguage } = read<{ theme?: unknown; uiLanguage?: unknown }>(PREFS) ?? {}
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
   const scheme: Scheme = theme === 'light' || theme === 'dark' ? theme : dark ? 'dark' : 'light'
   const root = document.documentElement
@@ -61,7 +62,8 @@ export function showLook(): void {
   const bg = look?.bg ?? PICTURE[scheme]
   meta('theme-color', bg)
   // Now: a browser reads the manifest once the page is there.
-  followManifest(bg, scheme)
+  const language = uiLanguage === 'system' ? languageOf(navigator.language) : uiLanguage
+  followManifest(bg, scheme, String(language))
 }
 
 /** Keeps how the page looks now for the next visit. */

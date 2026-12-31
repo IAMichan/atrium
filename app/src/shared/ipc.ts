@@ -1,6 +1,7 @@
 /** Contract between the main process, the preload bridge and the renderer. */
 
 import type { Language } from './languages'
+import type { Shortcut } from './shortcuts'
 
 export interface CalendarEvent {
   title: string
@@ -707,6 +708,8 @@ export interface AtriumBridge {
   mailtoDefault(choose: boolean): Promise<boolean>
   /** Someone shared files from another program. */
   onShared(listener: (shared: SharedFiles) => void): () => void
+  /** Someone chose a shortcut on the icon of Atrium. */
+  onShortcut?(listener: (what: Shortcut) => void): () => void
 }
 
 /** What a window opens with: a page, and the chat or mail that is open there. */
@@ -808,4 +811,5 @@ export const IPC = {
   mailto: 'atrium:mailto',
   mailtoDefault: 'atrium:mailto-default',
   shared: 'atrium:shared',
+  shortcut: 'atrium:shortcut',
 } as const

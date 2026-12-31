@@ -399,6 +399,13 @@ chats, pins, group permissions and the privacy settings of WhatsApp itself work 
 Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
 that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.
 
+The screen of a phone stays on during a call and while hands-free is on, because a phone that locks puts the page to sleep.
+On the home screen of an iPhone this needs iOS 18.4 or later. On a computer, in the app too, the screen stays on in a call
+with a picture. So it does in the [app for iPhone and iPad](ios.md), where a call goes on with the screen off.
+
+While a voice message plays, the lock screen of a phone shows who it is from, with buttons to pause, jump and go to the next one.
+A computer shows the same with its volume or media keys. Of a [locked chat](privacy.md#on-your-screen) it does not say who.
+
 The browser also decides how long it remembers that Atrium may use your microphone and camera. The
 desktop app does not ask; only macOS does, the first time and possibly again after an update, because Atrium
 has no certificate of Apple yet. With your chats in the [cloud](cloud.md) it is the same page, so what you allow there
@@ -655,6 +662,13 @@ The start screen, which the phone shows before Atrium itself is there, has the c
 - An **iPhone or iPad** keeps the one of the moment you added Atrium, in the light or dark of Safari
   then. Did you add it earlier or choose another theme? Remove it from the home screen and add it
   again; you then sign in again.
+
+The icon has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. On **Android** hold your
+finger on it; Android shows the first three. On a computer right-click the Atrium that Chrome or Edge
+installed. They follow the language of Atrium, but the browser decides when it takes that over. An
+**iPhone or iPad** has no such thing for web apps. The desktop app has the same shortcuts: right-click it
+in the taskbar (Windows) or the Dock (macOS), and on Linux in a dock or menu that shows them. The code:
+`app/src/shared/shortcuts.ts`.
 
 The icon that you choose in **Settings, Appearance, App icon** shows everywhere in Atrium
 itself, also while it starts, and on the tab of the browser. The icon

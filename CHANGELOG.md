@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
 - Choose which browser opens your links from Atrium on the home screen of an iPhone or iPad: Safari, Chrome, Firefox, Edge or Brave, in the place of the small browser over Atrium. It is **Open links in** in Settings, General ([docs/web.md](docs/web.md)).
 - Choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and a location in a chat: **Show places on** in Settings, General.
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
@@ -54,6 +55,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Links to a WhatsApp call: make one under **+** in a chat, for a voice or a video call. Somebody who opens it joins in WhatsApp.
 - Save a photo from Atrium with your other photos on an iPhone or iPad: saving opens the share menu there, for files, mail and exports too. On Android **Share** in the menu of a message hands a photo or file to another app ([docs/web.md](docs/web.md)).
 - Raise your hand in a group call on WhatsApp, and see who raised theirs.
+- Your phone stays on during a call and while hands-free is on, and a computer in a call with a picture ([docs/web.md](docs/web.md)).
+- The lock screen shows who a voice message is from while it plays, with buttons to pause, jump and go to the next one. A computer shows it with its media keys.
 - The panel of a person shows the groups you are both in. In a WhatsApp group you see the tags of members and choose your own, and an admin chooses who sends messages, changes the group, adds people and lets new members in.
 - The Communities page shows the announcements and the latest groups of each community, so you open one at once.
 - Files of all chats are a table with the caption, who sent it and the chat, and the tabs say how many photos, files and links there are.
@@ -530,6 +533,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- AI agents know that a message they plan goes out from the Cloud or an always-on Atrium when your chats are there, also with your computer off. They told you to leave Atrium open for it.
+- When you send a mail later, Atrium says what is needed for that mailbox: nothing when it is in the Cloud, and otherwise Atrium open at that time. It asked you to leave Atrium open for every mailbox, and so did AI agents ([docs/mail.md](docs/mail.md)).
 - The card of a PDF or another file in a chat has its full width again. In a wide window it was squeezed, with its name cut off, and it did not stand at the side of your own messages.
 - A suggestion for an answer is always from you. A small model of your own sometimes went on as somebody else in the chat, with their name in front, or said again what they had just said. Atrium leaves those out.
 - Suggestions while you write no longer stop for a minute, with a message about a problem, when a model in Ollama got stuck on one word. There is just no suggestion for that text.

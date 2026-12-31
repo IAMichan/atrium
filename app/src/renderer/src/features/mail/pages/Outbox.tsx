@@ -11,7 +11,7 @@ export default function Outbox() {
   return (
     <Page
       title="Outbox"
-      sub="Mail that goes out later. Atrium has to be open at that time; otherwise it goes out at the next start."
+      sub="Mail that goes out later, at any time from a mailbox in the Cloud. For the others Atrium has to be open at that time; otherwise it goes out at the next start."
     >
       <PageState
         from={mail}

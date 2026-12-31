@@ -13,7 +13,7 @@ vi.stubGlobal('document', {
   documentElement: { style, setAttribute: (k: string, v: string) => shown.set(k, v) },
   querySelector: (name: string) => ({
     dataset: { colours: 'ffffff fbf9f5 0f1115 000000' },
-    getAttribute: () => '/assets/atrium-1a2b3c4d-ffffff.webmanifest',
+    getAttribute: () => '/assets/atrium-1a2b3c4d-en-ffffff.webmanifest',
     setAttribute: (_: string, v: string) => shown.set(/"(.+)"/.exec(name)?.[1] ?? '', v),
   }),
 })
@@ -62,14 +62,24 @@ describe('the look before the app is there', () => {
 
   it('takes the start screen in the colour of the page, or else of light or dark', () => {
     showLook()
-    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-0f1115.webmanifest')
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-en-0f1115.webmanifest')
     const dark = { data: {}, style: '', bg: '#000' }
     kept.set('atrium.web.look', JSON.stringify({ dark }))
     showLook()
-    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-000000.webmanifest')
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-en-000000.webmanifest')
     kept.set('atrium.web.look', JSON.stringify({ dark: { ...dark, bg: '#123456' } }))
     showLook()
-    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-0f1115.webmanifest')
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-en-0f1115.webmanifest')
+  })
+
+  it('has the shortcuts on the icon in your language', () => {
+    kept.set('atrium.prefs', '{"uiLanguage":"nl"}')
+    showLook()
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-nl-0f1115.webmanifest')
+    vi.stubGlobal('navigator', { language: 'de-AT' })
+    kept.set('atrium.prefs', '{"uiLanguage":"system"}')
+    showLook()
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-de-0f1115.webmanifest')
   })
 
   it('reads the settings of a sign-in that ends with the tab, and survives damage', () => {

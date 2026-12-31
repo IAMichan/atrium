@@ -206,7 +206,7 @@ var mailToolsExtra = []tool{
 			return c.call(ctx, "POST", "/mail/messages/"+id+"/invite", map[string]string{"answer": in.Answer, "lang": in.Language})
 		}),
 	extraTool("schedule_mail", "Send a mail later",
-		"Plans a mail for later. The same rules as send_mail: only when the user asked for it, and it can need their yes first. Atrium has to be open at that time; otherwise it goes out at the next start.",
+		"Plans a mail for later. The same rules as send_mail: only when the user asked for it, and it can need their yes first. From a mailbox with \"in_cloud\": true in list_mailboxes it goes out from the Cloud or an always-on Atrium, also with this computer off. For the others Atrium has to be open at that time; otherwise it goes out at the next start.",
 		object([]string{"mailbox_id", "to", "subject", "text", "send_at"}, with(writeProps, props{"send_at": typed("string", whenHelp), "remind_days": remindProp})), hints(false, true),
 		func(ctx context.Context, c *client, in extraInput) (any, error) {
 			at, err := parseWhen(in.SendAt, time.Now())

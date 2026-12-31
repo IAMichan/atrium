@@ -37,7 +37,7 @@ export function followTheme(): () => void {
     timer = setTimeout(() => {
       keepLook(bar.content)
       const scheme = root.dataset.theme === 'dark' ? 'dark' : 'light'
-      followManifest(bar.content, scheme)
+      followManifest(bar.content, scheme, root.lang)
       if (isAppleTouch() && !isPhoneApp()) followPicture(scheme)
     }, 300)
   }

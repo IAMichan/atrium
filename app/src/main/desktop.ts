@@ -34,7 +34,7 @@ export interface DesktopHooks {
 const isLinux = process.platform === 'linux'
 
 /** The portable Windows build unpacks to a new temp folder on every start: use the real file. */
-const launcher = (): string =>
+export const launcher = (): string =>
   process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE || process.execPath
 
 function loginArgs(): string[] {
