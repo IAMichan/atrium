@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat, Storage } from '@/api/types'
 import { formatFileSize } from '@/lib/time'
+import { saveBlob } from '@/lib/saveBlob'
 import { useStore } from '@/store'
 import { matches } from '../commands'
 import { errorMessage } from '../dialogs/kit'
@@ -108,12 +109,7 @@ function ExportGroup() {
     setError(null)
     try {
       const blob = await getClient().exportChat(chat.id, format)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${chat.title.replace(/[^\w -]+/g, '').trim() || 'chat'}.${format}`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      await saveBlob(blob, `${chat.title.replace(/[^\w -]+/g, '').trim() || 'chat'}.${format}`)
     } catch (e) {
       setError(errorMessage(e, 'Could not export. Try again.'))
     }

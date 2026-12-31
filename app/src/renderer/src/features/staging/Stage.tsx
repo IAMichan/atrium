@@ -26,7 +26,7 @@ import {
 } from 'react'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { usePhone } from '@/hooks/useNarrow'
-import { downloadBlob } from '@/lib/files'
+import { saveBlob } from '@/lib/saveBlob'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { Floating } from '../thread-parts/Floating'
@@ -167,7 +167,7 @@ export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
   const save = async (): Promise<void> => {
     try {
       const done = await bake(file, edits.now)
-      downloadBlob(done.file, done.file.name)
+      await saveBlob(done.file, done.file.name)
     } catch {
       showToast('Could not save the file', { tone: 'error' })
     }

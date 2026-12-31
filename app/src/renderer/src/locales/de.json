@@ -973,6 +973,8 @@
   "Could not remove the bookmark.": "Das Lesezeichen konnte nicht entfernt werden.",
   "Could not remove the message. Try again.": "Die Nachricht konnte nicht entfernt werden. Versuch es noch einmal.",
   "Could not remove the reminder.": "Die Erinnerung konnte nicht entfernt werden.",
+  "It is ready": "Es ist bereit",
+  "This device cannot share this file": "Dieses Gerät kann diese Datei nicht teilen",
   "Could not save the file": "Die Datei konnte nicht gespeichert werden",
   "Could not save the files": "Die Dateien konnten nicht gespeichert werden",
   "Could not save the files. {0}": "Die Dateien konnten nicht gespeichert werden. {0}",

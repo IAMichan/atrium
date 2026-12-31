@@ -971,6 +971,8 @@
   "Could not remove the bookmark.": "Impossible de supprimer le signet.",
   "Could not remove the message. Try again.": "Impossible de supprimer le message. Réessayez.",
   "Could not remove the reminder.": "Impossible de supprimer le rappel.",
+  "It is ready": "C’est prêt",
+  "This device cannot share this file": "Cet appareil ne peut pas partager ce fichier",
   "Could not save the file": "Impossible d’enregistrer le fichier",
   "Could not save the files": "Impossible d’enregistrer les fichiers",
   "Could not save the files. {0}": "Impossible d’enregistrer les fichiers. {0}",

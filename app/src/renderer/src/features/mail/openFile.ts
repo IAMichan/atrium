@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
-import { downloadBlob, fileName, readerName } from '@/lib/files'
+import { fileName, readerName } from '@/lib/files'
+import { saveBlob } from '@/lib/saveBlob'
 import { isWebVersion } from '@/lib/web'
 import { zipOf, type ZipFile } from '@/lib/zip'
 import { useStore } from '@/store'
@@ -20,7 +21,7 @@ interface File {
 
 export async function saveMailFile(message: string, f: File): Promise<void> {
   try {
-    downloadBlob(await getClient().mail.file(message, f.part), f.name || 'file')
+    await saveBlob(await getClient().mail.file(message, f.part), f.name || 'file')
   } catch (error) {
     useStore.getState().showToast(errorMessage(error, 'Could not get this file'), { tone: 'error' })
   }
@@ -35,7 +36,7 @@ export async function saveMailFiles(message: string, title: string, files: File[
       const blob = await getClient().mail.file(message, f.part)
       got.push({ name: f.name || 'file', data: new Uint8Array(await blob.arrayBuffer()) })
     }
-    downloadBlob(zipOf(got), fileName(title || 'mail', 'zip'))
+    await saveBlob(zipOf(got), fileName(title || 'mail', 'zip'))
   } catch (error) {
     useStore
       .getState()

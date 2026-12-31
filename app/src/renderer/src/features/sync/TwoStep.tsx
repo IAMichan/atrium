@@ -1,3 +1,4 @@
+import { saveBlob } from '@/lib/saveBlob'
 import { Check, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -181,15 +182,8 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
     )
   }
   const save = (): void => {
-    const url = URL.createObjectURL(
-      new Blob([`Atrium backup codes\n\n${text}\n`], { type: 'text/plain' }),
-    )
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'atrium-backup-codes.txt'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setSaved(true)
+    const file = new Blob([`Atrium backup codes\n\n${text}\n`], { type: 'text/plain' })
+    void saveBlob(file, 'atrium-backup-codes.txt').then((saved) => saved && setSaved(true))
   }
   return (
     <Modal
