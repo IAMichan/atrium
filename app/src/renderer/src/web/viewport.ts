@@ -6,14 +6,17 @@ const KEYBOARD = 80
 const LOOK_AGAIN_MS = 400
 
 /**
- * The bar of iOS with the arrows and the check mark, with the room around it: about 67 on iOS 26.
- * The row with suggestions is lower, so a keyboard without that row is not taken for this.
+ * What iOS sometimes leaves out of the height of its keyboard: the row with suggestions, about 48 on
+ * iOS 26, the bar with the arrows and the check mark, about 67 with the room around it, or both.
  */
-const BAR = { min: 58, max: 76 }
+const LEFT_OUT = [
+  { min: 40, max: 76 },
+  { min: 98, max: 132 },
+]
 const KEYBOARDS_KEY = 'atrium.keyboards'
 const FORGET_MS = 7 * 24 * 60 * 60 * 1000
 
-/** The highest keyboard that iOS told, by the width of the page, and when it last did. */
+/** The highest keyboard that iOS told, by the width of the page and the kind of field, and when it last did. */
 type Keyboards = Record<string, { height: number; at: number }>
 
 function readKeyboards(): Keyboards {
@@ -41,6 +44,17 @@ const isWriting = (): boolean =>
     'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="file"], [type="color"])',
   )
 
+/** Fields with another keyboard, such as one for digits or without suggestions, count by themselves. */
+const keyboardKey = (): string =>
+  [
+    window.innerWidth,
+    ...['type', 'inputmode', 'autocomplete', 'autocorrect'].map((name) =>
+      document.activeElement?.getAttribute(name),
+    ),
+  ]
+    .filter(Boolean)
+    .join(' ')
+
 /** Scrolls to the field, or in a long text to the place where you write. */
 function showField(): void {
   const field = document.activeElement as HTMLElement | null
@@ -61,9 +75,11 @@ function showField(): void {
  * bar still in it, and leave it that small after the keyboard has gone, 100dvh as well. So the app
  * remembers how tall the page was without a keyboard.
  *
- * There iOS 26 also sometimes leaves its bar with the arrows and the check mark out of what it
- * tells, and that bar then lies over the message field. So the app remembers how high the keyboard
- * is with the bar, and takes that when exactly the bar is missing.
+ * There iOS 26 also sometimes leaves its bar with the arrows and the check mark, or the row with
+ * suggestions, out of what it tells, and the keyboard then lies over the message field. So the app
+ * remembers how high the keyboard is with them, and takes that when exactly those are missing. It
+ * cannot see whether you turned the suggestions off: then there is some room above the keyboard
+ * until it forgets, which is better than a field that you cannot see.
  *
  * And when you go to another app while you write and come back at once, iOS can put back only that
  * bar, without the keyboard, over the message field. So the field lets go when you leave.
@@ -100,18 +116,19 @@ export function followKeyboard(): () => void {
   }
   /** Only for a height that stayed: while the keyboard moves, iOS tells others too. */
   const learn = (height: number): void => {
-    const known = keyboards[window.innerWidth]
+    const key = keyboardKey()
+    const known = keyboards[key]
     const now = Date.now()
-    // Not seen for a week: another keyboard, or an iOS without the bar.
+    // Not seen for a week: another keyboard, or one without the bar or the suggestions.
     if (known && height < known.height && now - known.at < FORGET_MS) return
     if (known && height === known.height && now - known.at < FORGET_MS / 7) return
-    keyboards[window.innerWidth] = { height, at: now }
+    keyboards[key] = { height, at: now }
     saveKeyboards(keyboards)
   }
-  const withBar = (height: number): number => {
-    const known = keyboards[window.innerWidth]?.height ?? 0
+  const withLeftOut = (height: number): number => {
+    const known = keyboards[keyboardKey()]?.height ?? 0
     const missing = known - height
-    return missing >= BAR.min && missing <= BAR.max ? known : height
+    return LEFT_OUT.some(({ min, max }) => missing >= min && missing <= max) ? known : height
   }
   const reset = (): void => {
     takeRoomBack()
@@ -137,10 +154,13 @@ export function followKeyboard(): () => void {
     const told = Math.round(full - view.height)
     if (iPhone) {
       const { innerWidth: width } = window
+      const field = document.activeElement
       // iOS does not always tell that it closed.
       again = setTimeout(() => {
         const stayed =
-          width === window.innerWidth && told === Math.round(fullHeight() - view.height)
+          width === window.innerWidth &&
+          field === document.activeElement &&
+          told === Math.round(fullHeight() - view.height)
         if (stayed && view.scale < 1.05 && isWriting()) learn(told)
         fit()
       }, LOOK_AGAIN_MS)
@@ -149,7 +169,7 @@ export function followKeyboard(): () => void {
       reset()
       document.documentElement.style.setProperty('--app-height', `${full}px`)
     } else {
-      cover(full, withBar(told))
+      cover(full, iPhone ? withLeftOut(told) : told)
     }
     window.scrollTo(0, 0)
   }

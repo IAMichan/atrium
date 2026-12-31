@@ -563,6 +563,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - When you go to another app while you write, Atrium on the home screen of an iPhone closes the keyboard.
   iOS would otherwise sometimes leave its bar with the arrows over the message field. Your text stays;
   tap the field to write on. The desktop app has no on-screen keyboard, so nothing changes there.
+- There iOS also sometimes gives a height without its bar or its row with suggestions. Atrium remembers how
+  high the keyboard was with them and keeps the message field above it. When you turn the suggestions of iOS
+  off, there can be some room above the keyboard for up to a week.
 
 ### The keyboard of Atrium
 
