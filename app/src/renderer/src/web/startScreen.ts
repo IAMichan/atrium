@@ -1,3 +1,6 @@
+// The build reads this file too, and does not know @shared.
+import { isLanguage } from '../../../shared/languages'
+
 /**
  * What a phone shows while it opens Atrium from the home screen, before there is a page. Android and
  * computers take the colour of the manifest, an iPhone or iPad a picture of exactly its own size.
@@ -52,9 +55,10 @@ export const pictureFile = (scheme: 'light' | 'dark', size: string): string =>
 
 /**
  * Points to the manifest with this colour. An installed Atrium takes over the colour later, by
- * itself. A colour without a manifest of its own gets the standard one of light or dark.
+ * itself. A colour without a manifest of its own gets the standard one of light or dark. The language
+ * is that of the shortcuts on the icon.
  */
-export function followManifest(bg: string, scheme: 'light' | 'dark'): void {
+export function followManifest(bg: string, scheme: 'light' | 'dark', language: string): void {
   const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
   const colours = link?.dataset.colours?.split(' ')
   if (!link || !colours) return // the page of the development server
@@ -67,7 +71,10 @@ export function followManifest(bg: string, scheme: 'light' | 'dark'): void {
   )
   const colour = wanted.find((c) => colours.includes(c))
   const href = link.getAttribute('href') ?? ''
-  const next = href.replace(/\w+(?=\.webmanifest$)/, colour ?? '$&')
+  const next = href.replace(
+    /\w+-(\w+)(?=\.webmanifest$)/,
+    `${isLanguage(language) ? language : 'en'}-${colour ?? '$1'}`,
+  )
   if (next !== href) link.setAttribute('href', next)
 }
 

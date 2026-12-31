@@ -56,6 +56,7 @@ export function paneBridge(
     onMailWebPhotos: never,
     onMailto: never,
     onShared: never,
+    onShortcut: never,
     setBadgeCount: nothing,
     setBusy: nothing,
     setLocked: nothing,

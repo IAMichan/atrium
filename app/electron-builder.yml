@@ -191,3 +191,36 @@ appImage:
   artifactName: ${productName}-${os}-x64.${ext}
 deb:
   artifactName: ${productName}-${os}-x64.${ext}
+  # The shortcuts in the menu of the icon. The AppImage writes the same, in src/main/util/linux.ts.
+  desktop:
+    entry:
+      Actions: new-chat;new-mail;calendar;mail;
+    desktopActions:
+      new-chat:
+        Name: New chat
+        Name[nl]: Nieuwe chat
+        Name[de]: Neuer Chat
+        Name[fr]: Nouvelle discussion
+        Name[es]: Nuevo chat
+        Exec: /opt/Atrium/atrium-app --start=new-chat
+      new-mail:
+        Name: New mail
+        Name[nl]: Nieuwe mail
+        Name[de]: Neue E-Mail
+        Name[fr]: Nouvel e-mail
+        Name[es]: Nuevo correo
+        Exec: /opt/Atrium/atrium-app --start=new-mail
+      calendar:
+        Name: Calendar
+        Name[nl]: Agenda
+        Name[de]: Kalender
+        Name[fr]: Agenda
+        Name[es]: Calendario
+        Exec: /opt/Atrium/atrium-app --start=calendar
+      mail:
+        Name: Mail
+        Name[nl]: Mail
+        Name[de]: Mail
+        Name[fr]: E-mail
+        Name[es]: Correo
+        Exec: /opt/Atrium/atrium-app --start=mail
