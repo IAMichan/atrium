@@ -212,12 +212,13 @@ func (r *tgRoom) enter(ctx context.Context, info model.Call) (*calls.Call, error
 	info.Media, info.Group, info.AddMembersOnly = calls.MediaWebRTC, true, true
 	r.t.m.book.Open(info, func(c *calls.Call) calls.Line { r.c = c; return r })
 	r.c.Progress(calls.Connecting)
+	// Before who is in it, which a job tells: that order is then always the same.
+	r.c.PushSignal(map[string]string{"type": "room"})
 	r.t.do(func() {
 		r.t.rooms[r.call.ID] = r
 		r.version = call.Version
 		r.take(got.Participants, true)
 	})
-	r.c.PushSignal(map[string]string{"type": "room"})
 	go r.stay(tgStillIn)
 	return r.c, nil
 }
