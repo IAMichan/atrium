@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useFrameHeight } from '@/hooks/useFrameHeight'
+import { linksToSafari } from '@/lib/openLink'
 
 /**
  * HTML of somebody else in the browser version: a mail or a document. The sync server gives an empty
@@ -41,7 +42,8 @@ export function HtmlFrame({
         // Once: whatever the frame may show after this does not get the mail.
         if (given.current) return
         given.current = true
-        e.currentTarget.contentWindow?.postMessage({ html }, '*')
+        // With links, the frame tells which one was clicked and does not open it.
+        e.currentTarget.contentWindow?.postMessage({ html, links: linksToSafari() }, '*')
       }}
     />
   )

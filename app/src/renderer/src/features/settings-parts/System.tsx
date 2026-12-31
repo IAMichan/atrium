@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DesktopSettings } from '@shared/ipc'
 import { LANGUAGES, languages } from '@shared/languages'
 import type { UiLanguage } from '@/lib/i18n'
+import { canOpenInSafari } from '@/lib/openLink'
 import { startAgain } from '@/lib/page'
 import { useStore } from '@/store'
 import { updatePrefs } from '../customize/actions'
@@ -28,6 +29,7 @@ export function SystemSettings() {
         <LanguageRow />
         <ClockRow />
       </Group>
+      {canOpenInSafari() && <LinksGroup />}
       <Desktop />
       <ShareSettings />
     </>
@@ -49,6 +51,21 @@ function ClockRow() {
         onChange={(v) => updatePrefs({ clock: v })}
       />
     </Row>
+  )
+}
+
+function LinksGroup() {
+  const on = useStore((s) => s.prefs.openInSafari)
+  return (
+    <Group title="Links">
+      <Switch
+        id="open-in-safari"
+        title="Open links in Safari"
+        hint="A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later."
+        checked={on}
+        onChange={(v) => useStore.getState().setPref('openInSafari', v)}
+      />
+    </Group>
   )
 }
 

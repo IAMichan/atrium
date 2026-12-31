@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Open links in Safari itself from Atrium on the home screen of an iPhone or iPad, in the place of the small browser over Atrium: turn on **Open links in Safari** in Settings, General ([docs/web.md](docs/web.md)).
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
 - Lock one chat with your passcode, from its menu under More. It then leaves your lists, search and files, notifications do not say who wrote, and you find it under **Locked chats** in the filter menu. It is a lock on the screen, not encryption ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Pin a message for everyone in a WhatsApp chat, for 24 hours, 7 days or 30 days. What is pinned stands under the name of the chat, also when somebody else pinned it.

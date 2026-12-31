@@ -2,6 +2,7 @@ import { getClient } from '@/api/session'
 import type { MailLeaving, MailMessage, MailRole } from '@/api/mail'
 import { personName } from '@/lib/mail'
 import { td } from '@/lib/i18n'
+import { openLink } from '@/lib/openLink'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 
@@ -36,7 +37,7 @@ export async function askLeave(messageId: string): Promise<void> {
     danger: !web,
     run: async () => {
       if (web) {
-        window.open(plan.url, '_blank', 'noopener')
+        if (plan.url) openLink(plan.url)
         return
       }
       const done = await getClient().mail.leave(messageId)
