@@ -32,16 +32,27 @@ func (s *Service) claim(ctx context.Context) []*Announcement {
 	var out []*Announcement
 	for _, a := range s.news {
 		if !a.told && s.now().UnixMilli()-a.At <= startFresh.Milliseconds() {
-			a.told = true
 			out = append(out, a)
 		}
 	}
+	s.mu.Unlock()
+	// What this client does not get stays for one that does.
+	out = slices.DeleteFunc(out, func(a *Announcement) bool { return !s.visible(ctx, a.ChatID) })
+	s.mu.Lock()
+	out = slices.DeleteFunc(out, func(a *Announcement) bool {
+		was := a.told
+		a.told = true
+		return was
+	})
 	s.mu.Unlock()
 	return slices.DeleteFunc(out, func(a *Announcement) bool { return !s.current(ctx, a) })
 }
 
 // current is false for what the person read or heard elsewhere meanwhile.
 func (s *Service) current(ctx context.Context, a *Announcement) bool {
+	if !s.visible(ctx, a.ChatID) {
+		return false
+	}
 	switch a.Kind {
 	case "message":
 		c, err := s.chatsFrom().GetChat(ctx, a.ChatID)

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -408,6 +409,44 @@ func TestMovingWebMailAndGettingItsFiles(t *testing.T) {
 	_ = res.Body.Close()
 	if string(body) != "hi" || res.Header.Get("Content-Type") != "image/png" {
 		t.Errorf("a picture: %d %q", res.StatusCode, body)
+	}
+	// The page of a mail has a token for the pictures of that mail only.
+	ask := func(method, path string, key ...string) (int, string) {
+		req, err := http.NewRequestWithContext(t.Context(), method, ts.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(key) > 0 {
+			req.Header.Set("Authorization", "Bearer "+key[0])
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body)
+	}
+	_, frame := ask("GET", path+"/frame?token="+api.MediaToken(token))
+	m := regexp.MustCompile(`/files/0\.1\?token=([0-9a-f]{64})"`).FindStringSubmatch(frame)
+	if m == nil || strings.Contains(frame, api.MediaToken(token)) || strings.Contains(frame, token) {
+		t.Fatalf("the page of a mail: %s", frame)
+	}
+	if status, got := ask("GET", path+"/files/0.1?token="+m[1]); status != 200 || got != "hi" {
+		t.Errorf("a picture with its own token: %d %q", status, got)
+	}
+	other := "/v1/mail/messages/" + url.PathEscape(ids[1])
+	for _, x := range [][2]string{
+		{"GET", other + "/files/0.1"}, {"GET", path + "x/files/0.1"}, {"GET", path + "%2F/files/0.1"}, {"GET", path + "%2Ffiles/0.1"},
+		{"GET", path + "/frame"}, {"GET", path}, {"GET", "/v1/media/none"}, {"GET", "/v1/mail/mailboxes/" + one + "/signature/frame"}, {"GET", "/v1/stream"},
+		{"POST", path + "/files/0.1"}, {"DELETE", path + "/files/0.1"}, {"POST", path + "/pictures"},
+	} {
+		if status, _ := ask(x[0], x[1]+"?token="+m[1]); status != http.StatusUnauthorized {
+			t.Errorf("%s %s with the token of a picture: %d", x[0], x[1], status)
+		}
+	}
+	if _, frame = ask("GET", path+"/frame", token); !strings.Contains(frame, `/files/0.1?token="`) {
+		t.Errorf("the page for the browser version: %s", frame)
 	}
 	var saved struct{ Path string }
 	folder := downloadDir(t)

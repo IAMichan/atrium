@@ -123,6 +123,12 @@ export function actCopy(act: AgentAct): ActCopy {
         button: 'Delete chat',
         danger: true,
       }
+    case 'delete_chat_both':
+      return {
+        title: `Delete the chat ${chat}, also for the other person?`,
+        button: 'Delete chat',
+        danger: true,
+      }
     case 'remove_chat':
       return {
         title: `Delete the chat ${chat} only from Atrium?`,

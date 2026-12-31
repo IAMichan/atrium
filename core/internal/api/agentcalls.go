@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -186,6 +187,9 @@ var agentCalls = []agentCall{
 	{"POST /v1/chats/{id}/remove", agent.LevelAsk, "remove_chat"},
 }
 
+// askedOptions are the options in the address of a call that the question to the person tells about.
+var askedOptions = map[string]string{"delete_chat": "both", "change_event": "series", "delete_event": "series"}
+
 // levelError tells an agent, and through it the person, which setting is in the way.
 func levelError(have, need agent.Level) error {
 	if have.Includes(need) {
@@ -256,6 +260,15 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 	}
 	target := "/v1/" + strings.TrimPrefix(r.URL.EscapedPath(), "/v1/agent/")
 	query := r.URL.Query()
+	if call.notice != "" {
+		// The person would not see what another option changes.
+		for key := range query {
+			if key != askedOptions[call.notice] {
+				fail(badRequest("Unknown option " + strconv.Quote(key)))
+				return
+			}
+		}
+	}
 	if call.pattern == "GET /v1/chats" { // what the person locked is not for an agent either
 		query.Set("locked", "false")
 	}
@@ -859,6 +872,10 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		}
 	case "disappearing":
 		act.Seconds = in.Seconds
+	case "delete_chat":
+		if r.URL.Query().Get("both") == "true" {
+			act.Kind = "delete_chat_both"
+		}
 	default:
 		err := s.describeMore(r, call, body, &act, chat, msg)
 		return act, err

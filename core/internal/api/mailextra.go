@@ -439,7 +439,7 @@ type inviteAnswer struct {
 
 // decodeLarge is for a body with files.
 func decodeLarge(w http.ResponseWriter, r *http.Request, v any) error {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(v); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxMailBody), v); err != nil {
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
 			return badRequest("The files are larger than 25 MB together, which most mail servers refuse")

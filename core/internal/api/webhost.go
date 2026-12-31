@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -32,7 +31,7 @@ func (s *Server) webHostPoll(_ http.ResponseWriter, r *http.Request) (any, error
 
 func (s *Server) webHostResult(w http.ResponseWriter, r *http.Request) (any, error) {
 	var res webhost.Result
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWebHostResult)).Decode(&res); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxWebHostResult), &res); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	s.WebHost.Resolve(r.PathValue("id"), res)
@@ -43,7 +42,7 @@ func (s *Server) webHostEvents(w http.ResponseWriter, r *http.Request) (any, err
 	var body struct {
 		Events []webhost.Event `json:"events"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWebHostBody)).Decode(&body); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxWebHostBody), &body); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	for _, e := range body.Events {

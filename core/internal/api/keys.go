@@ -465,7 +465,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) (any, error) {
 		Messages []part `json:"messages"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxAPIAnswer) // the text can be more than decode takes
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+	if err := decodeAll(r.Body, &in); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	size := 0
@@ -571,6 +571,9 @@ func (s *Server) aiTranscribe(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
+	if s.hidesFile(r.Context(), in.MediaID) {
+		return nil, store.ErrNotFound
+	}
 	meta, err := s.Store.GetMediaMeta(r.Context(), in.MediaID)
 	if err != nil {
 		return nil, err
@@ -599,7 +602,7 @@ func (s *Server) aiHear(w http.ResponseWriter, r *http.Request) (any, error) {
 		// Names are those of contacts, when the person lets them go to the service.
 		Names []string `json:"names"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSaid*3/2)).Decode(&in); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxSaid*3/2), &in); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	if len(in.Audio) == 0 || len(in.Audio) > maxSaid {

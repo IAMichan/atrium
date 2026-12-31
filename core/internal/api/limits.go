@@ -284,7 +284,7 @@ func (s *Server) forbidden(ctx context.Context, l *limit, pattern string, r *htt
 	p := s.pruner(ctx, l.all)
 	_, path, _ := strings.Cut(pattern, " ")
 	names, parts := strings.Split(path, "/"), pathParts(r.URL)
-	if len(names) > 3 && len(names) == len(parts) && strings.HasPrefix(names[3], "{") && p.hides(parts[2], parts[3]) {
+	if len(names) > 3 && len(parts) > 3 && strings.HasPrefix(names[3], "{") && p.hides(parts[2], parts[3]) {
 		return true
 	}
 	if len(parts) > 4 && parts[2] == "mail" && parts[3] == "mailboxes" && l.all[parts[4]] ||
@@ -311,7 +311,10 @@ func (s *Server) forbidden(ctx context.Context, l *limit, pattern string, r *htt
 		ChatID string   `json:"chat_id"`
 		IDs    []string `json:"ids"`
 	}
-	_ = json.Unmarshal(raw, &in) // what is no JSON is refused later
+	// Not even the start of what is no JSON may be used later.
+	if json.Unmarshal(raw, &in) != nil {
+		return true
+	}
 	return p.chat(in.ChatID) || slices.ContainsFunc(in.IDs, p.chat)
 }
 
@@ -379,6 +382,12 @@ func (p *pruner) hides(kind, id string) bool {
 		return err != nil || only
 	}
 	return false
+}
+
+// hidesFile says whether a file that a request names in its body is one that the browser does not get.
+func (s *Server) hidesFile(ctx context.Context, id string) bool {
+	l := limitOf(ctx)
+	return l != nil && s.pruner(ctx, l.all).hides("media", id)
 }
 
 // clean gives what is left of something from JSON, and false when nothing may be left.
@@ -457,6 +466,12 @@ func (s *Server) EventFor(ctx context.Context, session, typ string, data any) (a
 	if typ == limitChanged {
 		by, _ := data.(map[string]string)
 		return map[string]string{}, by["session"] == "" || by["session"] == session
+	}
+	if typ == voiceAsk {
+		ask, _ := data.(map[string]any)
+		out := maps.Clone(ask)
+		delete(out, "session")
+		return out, ask["session"] == "" || ask["session"] == session
 	}
 	l, err := s.limitFor(ctx, session)
 	if err != nil {

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -122,7 +121,7 @@ func (s *Server) moveDrop(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) moveMissing(w http.ResponseWriter, r *http.Request) (any, error) {
 	var ids []string
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBody)).Decode(&ids); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxJSONBody), &ids); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	return s.MoveIn.Missing(ids), nil

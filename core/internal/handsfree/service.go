@@ -56,6 +56,9 @@ type Reach struct {
 	Chats Reader
 	// File reads a file of a message that is not on this computer.
 	File func(ctx context.Context, a model.Attachment) ([]byte, error)
+	// Scope tells callers apart that do not get the same chats, and is empty for one that gets everything.
+	// What is kept between two turns is never shared between scopes. Without it everybody gets everything.
+	Scope func(ctx context.Context) string
 }
 
 const (
@@ -101,8 +104,7 @@ type Service struct {
 	jobs     []*Job
 	seen     map[string]bool
 	coming   map[string][]string // chat ID -> new messages, until they are said
-	known    []*model.Chat       // see people
-	knownAt  time.Time
+	known    map[string]peopleOf // by scope, see people
 	learned  []learned
 }
 
