@@ -1,3 +1,5 @@
+import { MAPS } from './location'
+import { LINK_BROWSERS } from './openLink'
 import { EVENT_STYLES, LENGTHS } from './calendarLook'
 import { ALERTS } from './eventAlerts'
 import type { DesktopSettings } from '@shared/ipc'
@@ -432,9 +434,11 @@ const APP: Record<AppName, Setting<any>> = {
   spellcheck: onOff('Check spelling in the message box.'),
   smileys: onOff('Turn :) into an emoji while typing.'),
   cleanLinks: onOff('Take the tracking parts out of a link that is pasted in the message box.'),
-  openInSafari: onOff(
-    'Open links in Safari itself, from Atrium on the home screen of an iPhone or iPad. Does nothing elsewhere.',
+  linkBrowser: oneOf(
+    'Which browser opens links from Atrium on the home screen of an iPhone or iPad; atrium is a small one over Atrium. Does nothing elsewhere.',
+    ...LINK_BROWSERS,
   ),
+  maps: oneOf('Which map shows a place; auto is the one of the device.', ...MAPS),
   bigEmoji: onOff('Show a message of only emoji large.'),
   linkPreviews: onOff(
     'Show a preview of links in messages. For a link that is sent, its page is opened to make one.',

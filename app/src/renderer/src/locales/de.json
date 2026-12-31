@@ -973,6 +973,8 @@
   "Could not remove the bookmark.": "Das Lesezeichen konnte nicht entfernt werden.",
   "Could not remove the message. Try again.": "Die Nachricht konnte nicht entfernt werden. Versuch es noch einmal.",
   "Could not remove the reminder.": "Die Erinnerung konnte nicht entfernt werden.",
+  "It is ready": "Es ist bereit",
+  "This device cannot share this file": "Dieses Gerät kann diese Datei nicht teilen",
   "Could not save the file": "Die Datei konnte nicht gespeichert werden",
   "Could not save the files": "Die Dateien konnten nicht gespeichert werden",
   "Could not save the files. {0}": "Die Dateien konnten nicht gespeichert werden. {0}",
@@ -6286,6 +6288,10 @@
   "Deleted, disappearing and unsent": "Gelöscht, verschwindend und nicht gesendet",
   "Turns speech into text when the speech model is not on this computer.": "Wandelt Sprache in Text um, wenn das Spracherkennungsmodell nicht auf diesem Computer ist.",
   "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Nur wenn das Sprachmodell nicht auf diesem Computer ist. Eine Sprachnachricht geht dann an diesen Dienst.",
-  "Open links in Safari": "Links in Safari öffnen",
-  "A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later.": "Ein Link öffnet sich dann in Safari selbst und nicht in einem kleinen Browser über Atrium. Ab iOS 17."
+  "Links and places": "Links und Orte",
+  "Open links in": "Links öffnen in",
+  "Atrium shows a page in a small browser over your chats. Another browser has to be on this device. Safari needs iOS 17 or later.": "Atrium zeigt eine Seite in einem kleinen Browser über deinen Chats. Ein anderer Browser muss auf diesem Gerät sein. Safari geht ab iOS 17.",
+  "Show places on": "Orte zeigen auf",
+  "For the place of an event and a location in a chat.": "Für den Ort eines Termins und einen Standort in einem Chat.",
+  "The map of this device": "Die Karte dieses Geräts"
 }

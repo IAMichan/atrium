@@ -204,6 +204,7 @@ const labelOf = (found: FoundAddress): string =>
 export function LocationDialog({ chatId }: { chatId: string }) {
   // A network without locations gets a map link instead.
   const native = useStore((s) => !!s.chats[chatId]?.capabilities.location)
+  const maps = useStore((s) => s.prefs.maps)
   const [input, setInput] = useState('')
   const [name, setName] = useState('')
   /** The name came along with a choice, so the next choice may replace it. */
@@ -395,7 +396,7 @@ export function LocationDialog({ chatId }: { chatId: string }) {
           {chosen?.accuracy !== undefined && (
             <span>{`Accurate to about ${Math.max(1, Math.round(chosen.accuracy))} m`}</span>
           )}
-          <a href={mapUrl(place)} target="_blank" rel="noreferrer">
+          <a href={mapUrl(place, maps)} target="_blank" rel="noreferrer">
             Check it on a map
           </a>
         </div>

@@ -23,6 +23,7 @@ import {
   Plus,
   Reply,
   RotateCcw,
+  Share2,
   TextSelect,
   Trash2,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ import { EmojiGrid } from '@/components/EmojiGrid'
 import { Tick } from '@/components/Tick'
 import { T3Icon } from '@/components/T3Icon'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
+import { canShareFiles } from '@/lib/saveBlob'
 import { removePast } from '@/store/reducers'
 import { useStore } from '@/store'
 import { favouritesIn } from '@/lib/prefs'
@@ -48,7 +50,7 @@ import {
 import { Floating, type Anchor } from './Floating'
 import { MenuPreview } from './MenuPreview'
 import { mailMessage } from '../mail/share'
-import { copyPicture, isPicture, saveAttachments } from './save'
+import { copyPicture, isPicture, saveAttachments, shareAttachments } from './save'
 import { isViewOnce } from './ViewOnce'
 
 export type MenuMode = 'menu' | 'more' | 'react' | 'pin'
@@ -229,6 +231,9 @@ export function MessageMenu({
       // The key saves the picture when that is what the menu is about.
       picture ? {} : { hotkey: 'msgSave' },
     )
+  }
+  if (live && media.length > 0 && canShareFiles()) {
+    add('share', <Share2 size={15} />, 'Share', () => void shareAttachments(media))
   }
   sep('s2')
   if (live && settled) {

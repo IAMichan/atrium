@@ -974,6 +974,8 @@
   "Could not remove the bookmark.": "De bladwijzer verwijderen is niet gelukt.",
   "Could not remove the message. Try again.": "Het bericht verwijderen is niet gelukt. Probeer het opnieuw.",
   "Could not remove the reminder.": "De herinnering verwijderen is niet gelukt.",
+  "It is ready": "Het staat klaar",
+  "This device cannot share this file": "Dit apparaat kan dit bestand niet delen",
   "Could not save the file": "Het bestand opslaan is niet gelukt",
   "Could not save the files": "De bestanden opslaan is niet gelukt",
   "Could not save the files. {0}": "De bestanden konden niet worden opgeslagen. {0}",
@@ -6286,6 +6288,10 @@
   "Deleted, disappearing and unsent": "Verwijderd, verdwijnend en niet verstuurd",
   "Turns speech into text when the speech model is not on this computer.": "Zet spraak om in tekst als het spraakmodel niet op deze computer staat.",
   "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Alleen voor als het spraakmodel niet op deze computer staat. Een spraakbericht gaat dan naar deze dienst.",
-  "Open links in Safari": "Links openen in Safari",
-  "A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later.": "Een link opent dan in Safari zelf, en niet in een kleine browser over Atrium heen. Werkt vanaf iOS 17."
+  "Links and places": "Links en plaatsen",
+  "Open links in": "Links openen in",
+  "Atrium shows a page in a small browser over your chats. Another browser has to be on this device. Safari needs iOS 17 or later.": "Atrium toont een pagina in een kleine browser over je chats heen. Een andere browser moet op dit apparaat staan. Safari werkt vanaf iOS 17.",
+  "Show places on": "Plaatsen tonen op",
+  "For the place of an event and a location in a chat.": "Voor de plaats van een afspraak en een locatie in een chat.",
+  "The map of this device": "De kaart van dit apparaat"
 }

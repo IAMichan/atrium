@@ -1,7 +1,8 @@
 import { Copy, Download, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { YearStats, YearStory } from '@/api/types'
-import { downloadBlob, fileName } from '@/lib/files'
+import { fileName } from '@/lib/files'
+import { saveBlob } from '@/lib/saveBlob'
 import { trapTab } from '@/lib/focusTrap'
 import { t } from '@/lib/i18n'
 import { useStore } from '@/store'
@@ -185,7 +186,7 @@ function Card({ stats, story }: Omit<Props, 'onClose'>) {
             disabled={!picture}
             onClick={() =>
               picture &&
-              downloadBlob(picture.blob, fileName(`Atrium Wrapped ${stats.year || ''}`, 'png'))
+              void saveBlob(picture.blob, fileName(`Atrium Wrapped ${stats.year || ''}`, 'png'))
             }
           >
             <Download size={16} aria-hidden="true" /> Save image

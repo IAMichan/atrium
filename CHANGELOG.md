@@ -45,12 +45,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Open links in Safari itself from Atrium on the home screen of an iPhone or iPad, in the place of the small browser over Atrium: turn on **Open links in Safari** in Settings, General ([docs/web.md](docs/web.md)).
+- Choose which browser opens your links from Atrium on the home screen of an iPhone or iPad: Safari, Chrome, Firefox, Edge or Brave, in the place of the small browser over Atrium. It is **Open links in** in Settings, General ([docs/web.md](docs/web.md)).
+- Choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and a location in a chat: **Show places on** in Settings, General.
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
 - Lock one chat with your passcode, from its menu under More. It then leaves your lists, search and files, notifications do not say who wrote, and you find it under **Locked chats** in the filter menu. It is a lock on the screen, not encryption ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Pin a message for everyone in a WhatsApp chat, for 24 hours, 7 days or 30 days. What is pinned stands under the name of the chat, also when somebody else pinned it.
 - Events in WhatsApp chats: see when and where, put it in your calendar with one click, and send one yourself under **+**. Saying whether you come is still for your phone.
 - Links to a WhatsApp call: make one under **+** in a chat, for a voice or a video call. Somebody who opens it joins in WhatsApp.
+- Save a photo from Atrium with your other photos on an iPhone or iPad: saving opens the share menu there, for files, mail and exports too. On Android **Share** in the menu of a message hands a photo or file to another app ([docs/web.md](docs/web.md)).
 - Raise your hand in a group call on WhatsApp, and see who raised theirs.
 - The panel of a person shows the groups you are both in. In a WhatsApp group you see the tags of members and choose your own, and an admin chooses who sends messages, changes the group, adds people and lets new members in.
 - The Communities page shows the announcements and the latest groups of each community, so you open one at once.

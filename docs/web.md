@@ -506,6 +506,14 @@ field; you send it yourself.
   you share and opens `https://<your address>/#paste`. That opens in Safari, which has a sign-in of
   its own, so sign in there once with **Stay signed in**. Then it is Share, Atrium, Paste, and the chat.
 
+**Out of Atrium**, on a phone:
+
+- **iPhone and iPad**: saving a photo or file opens the share menu. **Save Image** puts a photo with your others, **Save
+  to Files** keeps a file, and you can also hand it to another app. All photos or files of a chat go 30 at a time.
+- **Android**: saving downloads the file, and **Share** in the menu of a message hands it to another app.
+
+The desktop app saves with the window of your computer.
+
 The desktop app does not need the browser: it is in the share menu of a Mac (turn it on once in
 System Settings, Login Items & Extensions, Sharing), under **Send to** on Windows after installing
 with the .exe, and under **Open with** on Linux. The Share button of Windows itself only takes
@@ -625,16 +633,20 @@ Put Atrium on your home screen to open it like an app, without the bars of the b
 to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked
 there, because without it closing the app would sign you out.
 
-On an iPhone or iPad a link then opens in a small browser over Atrium. To open links in Safari itself, turn on
-**Open links in Safari** in Settings, General. The setting is only there in Atrium on the home screen, not in the [app](ios.md), which opens links in your browser by itself:
+On an iPhone or iPad a link then opens in a small browser over Atrium. With **Open links in** in Settings, General
+you choose Safari, Chrome, Firefox, Edge or Brave itself. The setting is only there in Atrium on the home screen,
+not in the [app](ios.md), which opens links in your browser by itself:
 
-- It needs iOS 17 or later, and always takes Safari, also when you chose another browser as your default.
-- Links that start with `http://`, places on the map and pages to sign in to an account still open as before.
+- Atrium cannot see which browsers you have. When a link does not open, choose another one.
+- Safari needs iOS 17 or later, and does not take links that start with `http://`: those open as before. It uses an
+  address that Apple does not document (`x-safari-https:`), so a later iOS can stop it.
+- Places on Apple Maps and pages to sign in to an account always open as before.
 - Links in a mail or a document need the newest version of the sync server too.
-- It uses an address that Apple does not document (`x-safari-https:`), so a later iOS can stop it. Turn it off when
-  links no longer open.
 - Android has no way for this: there the menu of that small browser has **Open in Chrome**. The desktop app and Atrium
   in a tab always open links in your browser.
+
+With **Show places on**, in the app too, you choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and
+a location in a chat. A location that you send yourself on a network without locations stays a link to OpenStreetMap.
 
 The start screen, which the phone shows before Atrium itself is there, has the colour of your theme:
 

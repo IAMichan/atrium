@@ -1,3 +1,5 @@
+import type { Maps } from './location'
+import type { LinkBrowser } from './openLink'
 import { ORIGINAL_ICON, type IconStyle } from './appIcon'
 import type { EmojiChoice } from './emojiStyle'
 import type { ThemeMode } from '@shared/ipc'
@@ -225,8 +227,10 @@ export interface Prefs {
   smileys: boolean
   /** A link you paste in the message field loses the parts that only follow who clicks it. */
   cleanLinks: boolean
-  /** Links go to Safari, from Atrium on the home screen of an iPhone or iPad (lib/openLink.ts). */
-  openInSafari: boolean
+  /** Who opens a link from Atrium on the home screen of an iPhone or iPad (lib/openLink.ts). */
+  linkBrowser: LinkBrowser
+  /** Which map shows a place; auto is the one of the device (lib/location.ts). */
+  maps: Maps
   bigEmoji: boolean
   linkPreviews: boolean
   /** The technical details show beside a photo, video or file that is open. */
@@ -360,7 +364,8 @@ export const defaultPrefs: Prefs = {
   spellcheck: true,
   smileys: false,
   cleanLinks: true,
-  openInSafari: false,
+  linkBrowser: 'atrium',
+  maps: 'auto',
   bigEmoji: true,
   linkPreviews: true,
   viewerDetails: false,

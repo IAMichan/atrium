@@ -971,6 +971,8 @@
   "Could not remove the bookmark.": "Impossible de supprimer le signet.",
   "Could not remove the message. Try again.": "Impossible de supprimer le message. Réessayez.",
   "Could not remove the reminder.": "Impossible de supprimer le rappel.",
+  "It is ready": "C’est prêt",
+  "This device cannot share this file": "Cet appareil ne peut pas partager ce fichier",
   "Could not save the file": "Impossible d’enregistrer le fichier",
   "Could not save the files": "Impossible d’enregistrer les fichiers",
   "Could not save the files. {0}": "Impossible d’enregistrer les fichiers. {0}",
@@ -6286,6 +6288,10 @@
   "Deleted, disappearing and unsent": "Supprimés, éphémères et non envoyés",
   "Turns speech into text when the speech model is not on this computer.": "Convertit la parole en texte quand le modèle vocal n’est pas sur cet ordinateur.",
   "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Seulement si le modèle vocal n’est pas sur cet ordinateur. Un message vocal est alors envoyé à ce service.",
-  "Open links in Safari": "Ouvrir les liens dans Safari",
-  "A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later.": "Un lien s’ouvre alors dans Safari même, et non dans un petit navigateur par-dessus Atrium. À partir d’iOS 17."
+  "Links and places": "Liens et lieux",
+  "Open links in": "Ouvrir les liens dans",
+  "Atrium shows a page in a small browser over your chats. Another browser has to be on this device. Safari needs iOS 17 or later.": "Atrium affiche une page dans un petit navigateur par-dessus vos discussions. Un autre navigateur doit être sur cet appareil. Safari demande iOS 17 ou plus récent.",
+  "Show places on": "Afficher les lieux sur",
+  "For the place of an event and a location in a chat.": "Pour le lieu d’un événement et une position dans une discussion.",
+  "The map of this device": "La carte de cet appareil"
 }

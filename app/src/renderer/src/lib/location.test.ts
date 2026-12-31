@@ -51,6 +51,16 @@ describe('mapUrl', () => {
     )
     expect(parseLocation(mapUrl(place))).toEqual(place)
   })
+
+  it('points at the map that was chosen', () => {
+    const place = { lat: 52.3731, lng: -4.8926 }
+    expect(mapUrl(place, 'google')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=52.3731%2C-4.8926',
+    )
+    expect(mapUrl(place, 'apple')).toBe('https://maps.apple.com/?q=52.3731%2C-4.8926')
+    for (const maps of ['google', 'apple', 'osm'] as const)
+      expect(parseLocation(mapUrl(place, maps)), maps).toEqual(place)
+  })
 })
 
 describe('placeUrl', () => {
@@ -60,6 +70,16 @@ describe('placeUrl', () => {
     )
     expect(placeUrl('Zoomstraat 1', false)).toBe(
       'https://www.openstreetmap.org/search?query=Zoomstraat%201',
+    )
+  })
+
+  it('looks it up on the map that was chosen', () => {
+    expect(placeUrl('Dam 1', true, 'google')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Dam%201',
+    )
+    expect(placeUrl('Dam 1', false, 'apple')).toBe('https://maps.apple.com/?q=Dam%201')
+    expect(placeUrl('Dam 1', true, 'osm')).toBe(
+      'https://www.openstreetmap.org/search?query=Dam%201',
     )
   })
 
