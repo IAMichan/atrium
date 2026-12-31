@@ -566,6 +566,10 @@ export interface AtriumBridge {
    * copied since. Not in an older desktop shell.
    */
   copySecret?(text: string): Promise<void>
+  /** Is there something to paste? The page does not get to see what. Not in an older desktop shell. */
+  canPaste?(): Promise<boolean>
+  /** Pastes in the field that has the focus, as Ctrl+V does. Not in an older desktop shell. */
+  paste?(): void
   /** Scales the whole window; 1 is normal. */
   setZoom(factor: number): void
   /** Shows one conversation in its own window. */
@@ -738,6 +742,8 @@ export const IPC = {
   clearNotification: 'atrium:clear-notification',
   copyText: 'atrium:copy-text',
   copySecret: 'atrium:copy-secret',
+  canPaste: 'atrium:can-paste',
+  paste: 'atrium:paste',
   notificationClick: 'atrium:notification-click',
   openChatWindow: 'atrium:open-chat-window',
   openPageWindow: 'atrium:open-page-window',

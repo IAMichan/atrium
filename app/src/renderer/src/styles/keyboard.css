@@ -147,6 +147,18 @@
   display: none;
 }
 
+.own-keys .keys-suggest .paste {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--key-text);
+}
+
+.keys-suggest .paste svg {
+  flex: none;
+}
+
 /* Several words at once: room for them, and the end is what is new. */
 .own-keys .keys-suggest .phrase {
   flex-grow: 1.9;

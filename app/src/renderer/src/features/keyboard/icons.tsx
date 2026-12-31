@@ -30,6 +30,11 @@ export const ReturnIcon = () => (
     <path d="M20 5v7H5M9.5 7.5 5 12l4.5 4.5" />
   </Icon>
 )
+export const PasteIcon = () => (
+  <Icon size={18}>
+    <path d="M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13.5A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2M9 3h6v3.5H9z" />
+  </Icon>
+)
 export const KeysIcon = () => (
   <Icon size={28}>
     <rect x="2.5" y="5.5" width="19" height="13" rx="3" />

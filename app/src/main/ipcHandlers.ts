@@ -67,6 +67,9 @@ export interface IpcDeps {
   origins: string[]
 }
 
+/** What a message can take: text, a picture, or files that were copied in a folder. */
+const PASTES = ['text/plain', 'image/png', 'text/uri-list']
+
 /** Only the app's own top-level page may talk to the main process. */
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent, origins: string[]): boolean {
   const frame = event.senderFrame
@@ -212,6 +215,14 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.copySecret, (_event, text: unknown) => {
     if (!isString(text, 64 * 1024) || !text) throw new Error('Nothing to copy')
     return secretCopy.copy(text)
+  })
+  // For the button on the keyboard of Atrium. The page may not read the clipboard (security.ts).
+  handle(IPC.canPaste, async () => {
+    const has = await Promise.all(PASTES.map((type) => clipboard.has(type)))
+    return has.includes(true)
+  })
+  listen(IPC.paste, (event) => {
+    if (isInFront(senderWindow(event))) event.sender.paste()
   })
   const notifications = new Notifications(join(app.getPath('userData'), 'notices'))
   app.on('will-quit', () => notifications.empty())
