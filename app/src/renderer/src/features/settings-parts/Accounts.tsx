@@ -19,13 +19,13 @@ import { hasSpaces } from '../dialogs/SpacesDialog'
 import { hasWorkStatus } from '../dialogs/WorkStatusDialog'
 import { CalendarLines } from '../calendar/CalendarSettings'
 import { MailLines } from '../mail/MailSettings'
-import { joinRows, listRows, noticesOf, type ListRow } from '../sync/accountList'
+import { fixedBy, joinRows, listRows, noticesOf, type ListRow } from '../sync/accountList'
 import { ComputerMap, useComputerView } from '../sync/ComputerMap'
 import { ConnectHere } from '../sync/ConnectHere'
 import { showPlace, useElsewhere } from '../sync/elsewhere'
 import { useSyncStatus } from '../sync/syncState'
 import { OLD_MESSAGES_FLOW } from './connect/Steps'
-import { AccountKind, AccountLine, NOWHERE, type Where } from './AccountLine'
+import { AccountKind, AccountLine, NoticeLine, NOWHERE, type Where } from './AccountLine'
 import { Group, Problem, Row, Segmented } from './kit'
 
 const WebAccounts =
@@ -73,6 +73,7 @@ function SignedInAccounts({ status }: { status: SyncStatus }) {
       rows: listRows(screens),
       // The same place says it on both screens; what is about the phone is also of use here.
       notices: (kind) => noticesOf(screens, kind),
+      fixed: fixedBy(screens),
       offersCloud: view?.here.some((p) => p.cloud && p.away) ?? false,
     }
   }, [view])
@@ -159,6 +160,9 @@ function AccountList({ where }: { where: Where }) {
           ))}
         </div>
       )}
+      {where.fixed?.map((n) => (
+        <NoticeLine key={n.key} notice={n} />
+      ))}
       <AccountKind
         title="Chats"
         kind="chats"

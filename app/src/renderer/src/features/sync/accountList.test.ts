@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { joinRows, listRows, noticesOf } from './accountList'
+import { fixedBy, joinRows, listRows, noticesOf } from './accountList'
 import type { FlowItem, FlowPlace, FlowStream } from './flow'
 
 type Choose = (on: boolean) => Promise<void>
@@ -86,6 +86,20 @@ describe('the list of accounts', () => {
   it('has no switch that works for what an older Atrium cannot leave out', () => {
     const [row] = listRows([[place('Laptop', false, chats('on', wa('a')))], []])
     expect(row!.toggles).toEqual([expect.objectContaining({ on: true, fixed: true }), undefined])
+  })
+
+  it('says once which place keeps the switches stuck', () => {
+    const cloud = { ...place('cloud', true, chats('on', wa('a'), wa('b'))), fixed: 'Update it.' }
+    const here = place('here', false, chats('on', wa('c', true)))
+    expect(listRows([[here, cloud]])[0]!.toggles[0]).toMatchObject({
+      fixed: true,
+      why: 'Update it.',
+    })
+    expect(fixedBy([[here], [here, cloud]]).map((n) => [n.place, n.why])).toEqual([
+      ['cloud', 'Update it.'],
+    ])
+    const newer = { ...cloud, streams: [chats('on', wa('a', true))] }
+    expect(fixedBy([[newer]])).toEqual([])
   })
 
   it('puts what the app knows with its row, also what moved away', () => {

@@ -136,7 +136,8 @@ clicking its name on the map, where a check mark means that it shows.
 - What you connect later shows by itself, until you leave it out.
 - While this computer keeps a network account off all browsers, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
-- It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked. To choose
+- It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked and the
+  switches in the list are stuck. The app says above the list which place needs an update. To choose
   for all phones and browsers what they get of the Cloud or of another computer, the sync server has to be updated as well.
 
 The choice for all phones and browsers is not in the browser. Whoever gets into one could otherwise bring back what you
