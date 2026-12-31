@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
+- Signing in to a network in a window of its own only follows links over https.
 - A browser that leaves out an account, or gets nothing of it, can no longer open a photo or file of its chats with an address from before. A file that is also in a chat that does show still opens ([docs/web.md](docs/web.md)).
 - You can turn on two-step verification for your Atrium account: signing in with your password or recovery key then also asks for a code of an authenticator app. You get backup codes for when you do not have your phone. Turn it on in Settings, Your Atrium account, in the app on your computer. The sync server has to be updated for it ([docs/sync.md](docs/sync.md#how-it-is-protected)).
 - The Cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
@@ -535,6 +537,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Atrium in the browser can be open in more than one tab: closing or signing out one no longer takes away what the others keep there ([docs/web.md](docs/web.md)).
+- After your connection was away for long, a chat no longer misses the messages between what it had and what is new. Atrium gets them when you scroll there.
+- A scheduled message goes out as you last wrote it, also when you change it right before its time, and a message that is being sent right now can no longer be removed as if it did not go out.
+- A mail that is on its way cannot change under your hands, and when saving or sending fails after you closed it, Atrium says so and keeps the mail.
+- When the answer of the sync server gets lost while your key is replaced, your computer finds out which key counts. It could be left with a key that opens nothing ([docs/sync.md](docs/sync.md#how-it-is-protected)).
+- Atrium says so when something is too large to sync, such as a chat background. It just did not arrive before.
+- Signing in to a network no longer shows the answer of another network that you left just before.
+- Voting twice in a row on a poll keeps your last vote, and a vote that fails only puts back that poll.
+- The photos and the text you typed with them stay in the message field until the photos are ready to send.
+- The members of a group that could not be loaded once are asked for again, also for mentions and group calls.
+- Two settings of the app that change at the same moment are both kept, and a large download no longer fills the memory when your disk is slow.
+- Undoing what a rule did, editing a message and dropping a reminder after an answer happen completely or not at all when Atrium stops halfway.
+- The tabs, switches and errors look and work the same everywhere, also with a screen reader, and the red of today in the calendar and the text of a chosen button are easier to read.
 - The arrow of every dropdown has room between it and the border.
 - A setting that you change right before Atrium closes or starts again is kept. Another language could jump back to the old one.
 - **Save all** in the files of a chat works again in the browser through the sync server: it said that it could not save the file. When getting files takes long, Atrium now says that it is busy.

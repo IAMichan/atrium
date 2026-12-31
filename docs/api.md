@@ -445,7 +445,7 @@ A frame is one byte for its kind, one for flags (`1`: a key frame), the length a
 | `GET /v1/scheduled` | | List of `Scheduled`: `{id, chat_id, text, reply_to?, thread_root?, mentions?, send_at, cancel_on_reply, created_at, error?}`. `error` is a reason, or one of two states: `sending` (being handed to the network now) and `interrupted` (the program ended while it was being sent, so it may or may not have gone out; it is never sent again by itself, the person chooses `POST /v1/scheduled/{id}/send` or `DELETE`). |
 | `POST /v1/chats/{id}/scheduled` | `{text, send_at, client_txn_id, cancel_on_reply?, reply_to?, thread_root?, mentions?}` | The `Scheduled`. The `client_txn_id` becomes its `id`. `send_at` within the next year. |
 | `PATCH /v1/scheduled/{id}` | `{text?, send_at?}` | The `Scheduled`. |
-| `DELETE /v1/scheduled/{id}` | | `204`. |
+| `DELETE /v1/scheduled/{id}` | | `204`. `409 busy` when it is being sent right now. |
 | `POST /v1/scheduled/{id}/send` | | The sent `Message`. Sends it now. `409 busy` when it is being sent right now. |
 
 ### Rules and words
