@@ -227,6 +227,8 @@ var webRoutes = map[string]bool{
 	"GET /v1/web":                true,
 	"POST /v1/web/window/{call}": true,
 	"PUT /v1/web/hidden":         true, // only about its own screen, see limits.go
+	"GET /v1/web/name":           true, // only its own, see ownName
+	"PUT /v1/web/name":           true,
 	"PUT /v1/web/kept":           true, // only for the app on a computer, see setKept
 	"POST /v1/web/mail/ask":      true, // only asks: the yes is in PUT /v1/sync/options, which stays closed
 }
@@ -367,6 +369,16 @@ func (s *Server) mailboxesHere(ctx context.Context) bool {
 // canAskForMail: there is mail here, and an app where the person can answer.
 func (s *Server) canAskForMail() bool { return s.Mail != nil && s.Sync != nil && !s.AlwaysOn }
 
+// ownName is the sign-in of the browser that asks about its own name. Which one that is comes from the
+// sync server, so a browser cannot name another.
+func (s *Server) ownName(ctx context.Context) (string, error) {
+	id := webaccess.Visitor(ctx)
+	if id == "" || s.Sync == nil || webaccess.FromComputer(ctx) {
+		return "", &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}
+	}
+	return id, nil
+}
+
 func (s *Server) webRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/web", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		out := map[string]any{"window": !s.AlwaysOn, "has_mail": s.Mail != nil, "has_calendar": s.Calendar != nil, "calendars": s.calendarsHere(r.Context()), "mail": s.webMail(),
@@ -393,6 +405,24 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 	})
 	route("PUT /v1/web/hidden", s.setHidden)
 	route("PUT /v1/web/kept", s.setKept)
+	route("GET /v1/web/name", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		id, err := s.ownName(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		return deviceName{s.Sync.BrowserName(id)}, nil
+	})
+	route("PUT /v1/web/name", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		id, err := s.ownName(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		var in deviceName
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return nil, syncErr(s.Sync.RenameBrowser(r.Context(), id, in.Name))
+	})
 	route("POST /v1/web/mail/ask", func(http.ResponseWriter, *http.Request) (any, error) {
 		if !s.canAskForMail() {
 			return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}

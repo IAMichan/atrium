@@ -254,6 +254,9 @@ export function createHttpClient(
       post<T>(`/v1/web/window/${enc(call)}`, data),
     /** Only for the browser version: asks on the computer whether mail may be here. */
     webAskMail: () => post<{ mail_ask: MailAsk }>('/v1/web/mail/ask'),
+    /** Only for the browser version: what this browser is called in the list of devices. */
+    webName: () => get<{ name: string }>('/v1/web/name'),
+    webSetName: (name: string) => put<void>('/v1/web/name', { name }),
     /** The keys that an always-on Atrium keeps for all devices, and what it does with them. */
     keys: () => get<CloudKeys>('/v1/keys'),
     setKey: (name: string, change: { value?: string; url?: string }) =>
@@ -794,6 +797,9 @@ export function createHttpClient(
     syncTwoStepCodes: () => post<{ codes: string[] }>('/v1/sync/two-step/codes'),
     syncTwoStepOff: () => del('/v1/sync/two-step'),
     syncDevices: () => get<SyncDevice[]>('/v1/sync/devices'),
+    /** Names a phone or browser. A computer says itself what it is called, see syncOptions. */
+    syncRenameBrowser: (id: string, name: string) =>
+      put<void>(`/v1/sync/devices/${enc(id)}/name`, { name }),
     syncRevokeDevice: (id: string) => del(`/v1/sync/devices/${enc(id)}`),
     /** Signs a computer out and replaces the key (needs the password). */
     syncRevokeDeviceKey: (id: string, password: string) =>

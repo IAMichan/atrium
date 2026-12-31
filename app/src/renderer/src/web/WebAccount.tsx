@@ -1,8 +1,10 @@
 import { Cloud, Laptop } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { getClient } from '@/api/session'
 import type { SyncCloud } from '@/api/types'
 import { Popover } from '@/components/Popover'
 import { Group, Row, Switch } from '@/features/settings-parts/kit'
+import { RenameBrowserDialog } from '@/features/sync/AccountDialogs'
 import { CloudSettings } from '@/features/sync/Cloud'
 import { Problem, useSubmit } from '@/features/sync/authKit'
 import { useBoth } from '@/features/sync/both'
@@ -111,12 +113,49 @@ function MyPasskeys({ session }: { session: WebSession }) {
   )
 }
 
+/** What this browser is called on the computers of the account. An older Atrium there cannot keep it. */
+function BrowserName() {
+  const [name, setName] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  useEffect(() => {
+    getClient()
+      .webName()
+      .then(
+        (now) => setName(now.name),
+        () => undefined,
+      )
+  }, [])
+  if (name === null) return null
+  return (
+    <>
+      <Row
+        id="browser-name"
+        title={name || 'This browser has no name yet'}
+        hint="With a name you recognize this browser in the list of devices in the app on your computer."
+      >
+        <button className="btn" type="button" onClick={() => setRenaming(true)}>
+          Rename
+        </button>
+      </Row>
+      {renaming && (
+        <RenameBrowserDialog
+          name={name}
+          save={(next) => getClient().webSetName(next)}
+          onClose={() => setRenaming(false)}
+          onDone={setName}
+        />
+      )}
+    </>
+  )
+}
+
 /** What this browser keeps for itself. */
 function ThisBrowser() {
   const [copy, setCopy] = useState(keepsCopy)
   const [stays] = useState(staysSignedIn)
   return (
     <Group title="This browser">
+      <BrowserName />
       <Switch
         id="copy"
         title="Show the chat list right away"

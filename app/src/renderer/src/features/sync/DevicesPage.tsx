@@ -11,7 +11,7 @@ import { useStore } from '@/store'
 import { MoveCalendars } from '../calendar/CalendarSettings'
 import { MoveMail } from '../mail/MailSettings'
 import { Group, Row, Switch } from '../settings-parts/kit'
-import { RenameComputerDialog, RevokeDialog } from './AccountDialogs'
+import { RenameBrowserDialog, RenameComputerDialog, RevokeDialog } from './AccountDialogs'
 import { ago } from './ago'
 import { useApprovals } from './approvals'
 import { OWN_LABEL } from './both'
@@ -222,7 +222,7 @@ function MainPlace({ status, found }: { status: SyncStatus; found: SyncSource[] 
   )
 }
 
-/** The core does not know the name of a phone or browser, because only the app keeps one. */
+/** What the core calls a device without a name, such as a phone or browser that nobody named. */
 const NAMELESS = 'Another computer'
 
 const SYSTEMS: Record<string, string> = { windows: 'Windows', darwin: 'macOS', linux: 'Linux' }
@@ -240,6 +240,7 @@ function Devices({
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<SyncDevice | null>(null)
   const [renaming, setRenaming] = useState<SyncDevice | null>(null)
+  const [naming, setNaming] = useState<SyncDevice | null>(null)
   const now = useNow()
   const load = useCallback((): void => {
     getClient()
@@ -273,7 +274,8 @@ function Devices({
     const source = found.find((s) => s.id === d.id)
     return source && d.name === NAMELESS ? { ...d, name: source.name } : d
   })
-  const isBrowser = (d: SyncDevice): boolean => !d.os && !d.current && d.name === NAMELESS
+  const isBrowser = (d: SyncDevice): boolean =>
+    d.os === 'browser' || (!d.os && !d.current && d.name === NAMELESS)
   const browsers = named?.filter(isBrowser) ?? []
   return (
     <>
@@ -316,10 +318,17 @@ function Devices({
           <div className="srow account" key={d.id}>
             <Smartphone size={20} aria-hidden="true" />
             <div className="srow-text">
-              <b>Phone or browser</b>
+              <b>{d.name === NAMELESS ? td('Phone or browser') : d.name}</b>
               <span>{`Signed in ${ago(d.created, now)} · last seen ${ago(d.last_seen, now)}`}</span>
             </div>
-            {signOut(d)}
+            <div className="srow-actions">
+              <button className="btn" type="button" onClick={() => setNaming(d)}>
+                Rename
+              </button>
+              <button className="btn" type="button" onClick={() => setAsking(d)}>
+                Sign out
+              </button>
+            </div>
           </div>
         ))}
         <OpenElsewhere status={status} />
@@ -328,6 +337,14 @@ function Devices({
         <RenameComputerDialog
           name={renaming.name}
           onClose={() => setRenaming(null)}
+          onDone={load}
+        />
+      )}
+      {naming && (
+        <RenameBrowserDialog
+          name={naming.name === NAMELESS ? '' : naming.name}
+          save={(name) => getClient().syncRenameBrowser(naming.id, name)}
+          onClose={() => setNaming(null)}
           onDone={load}
         />
       )}

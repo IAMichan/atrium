@@ -670,6 +670,12 @@ const ENTRIES: SettingEntry[] = [
           words: 'cloud both merge combine together one list side bar snapchat',
         },
         {
+          id: 'browser-name',
+          section: 'devices' as const,
+          title: 'Name of this browser',
+          words: 'rename device phone list recognize',
+        },
+        {
           id: 'copy',
           section: 'devices' as const,
           title: 'Show the chat list right away',

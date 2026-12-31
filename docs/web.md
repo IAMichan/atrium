@@ -99,6 +99,11 @@ which one has to be on. When a place needs something from you, it says so below 
   A browser cannot do it, because it cannot change the settings of the
   account on a computer. The new name shows in your browsers and on your other computers. Browsers that use the computer
   at that moment connect again.
+- **Naming a phone or browser** works in two places: in that browser itself, under **This browser** in Settings, Devices
+  and Cloud, and in the app, with **Rename** next to it under **Phones and browsers**. The name is sealed with the key of
+  your account, so the sync server cannot read it. A browser cannot write what syncs, so the computer or the Cloud that
+  it is connected to does that for it, and only for the browser that asks. Both need the newest Atrium. A new sign-in
+  starts without a name.
 
 **Map**, above the list, shows the same as a picture: the Cloud and each computer, with their chats, mail and
 calendars, and a line to your screen for everything that shows on it. A dashed line is something that does not
