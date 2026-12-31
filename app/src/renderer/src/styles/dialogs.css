@@ -119,6 +119,15 @@
   font-size: var(--fs-sm);
 }
 
+.dlg-hide-keys {
+  display: none;
+  padding-inline: 11px;
+}
+
+:root[data-keyboard] .dlg-hide-keys {
+  display: inline-flex;
+}
+
 .dlg-error {
   display: flex;
   flex-shrink: 0;

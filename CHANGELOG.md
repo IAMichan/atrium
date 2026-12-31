@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).
 - You can give your phones and browsers a name, so that you know which is which in the list of devices: in the browser itself, or in the app on your computer, both in Settings, Devices and Cloud ([docs/web.md](docs/web.md)).
 - The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
 - Choose which browser opens your links from Atrium on the home screen of an iPhone or iPad: Safari, Chrome, Firefox, Edge or Brave, in the place of the small browser over Atrium. It is **Open links in** in Settings, General ([docs/web.md](docs/web.md)).
