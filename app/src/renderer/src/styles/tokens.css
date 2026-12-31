@@ -46,6 +46,9 @@
   --bubble: #f1f2f5;
   --scrim: rgba(21, 23, 28, 0.32);
 
+  /* The arrow of a select, in the muted colour. A picture cannot use a variable. */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23626877' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
   /* Colour: one accent */
   --accent: #058479;
   --accent-hover: #14736a;
@@ -162,6 +165,7 @@
   --text: #e8eaee;
   --soft: #b4bac6;
   --muted: #949bab;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23949bab' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --field: #1a1d24;
   --hover: #191c22;
   --bubble: #1f232b;

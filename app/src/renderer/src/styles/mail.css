@@ -1095,7 +1095,7 @@ button.mail-file:hover:not(:disabled) {
   height: 28px;
   padding: 0;
   border: 0;
-  background: none;
+  background-color: transparent;
   color: var(--text);
   font: inherit;
   outline: none;
@@ -1109,11 +1109,13 @@ button.mail-file:hover:not(:disabled) {
 }
 
 .mail-field select {
-  text-overflow: ellipsis;
+  --select-end: 2px;
+  padding-right: 22px;
 }
 
 .mail-field select:disabled {
   appearance: none;
+  background-image: none;
   opacity: 1;
 }
 
@@ -1292,18 +1294,19 @@ button.mail-file:hover:not(:disabled) {
 }
 
 .rich-tools select {
+  --select-end: 6px;
   height: 28px;
-  padding: 0 4px;
+  padding: 0 24px 0 6px;
   border: 0;
   border-radius: var(--r-sm);
-  background: none;
+  background-color: transparent;
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);
 }
 
 .rich-tools select:hover {
-  background: var(--hover);
+  background-color: var(--hover);
 }
 
 .rich-tools option {
