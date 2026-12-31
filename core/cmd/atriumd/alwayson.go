@@ -41,7 +41,7 @@ var alwaysOnCommands = map[string]func(context.Context, options, console) error{
 }
 
 const (
-	defaultServer = "https://atrium-sync.infaris.app"
+	defaultServer = sync.StandardServer
 	defaultName   = "Always-on Atrium"
 	// ownerFile names the account the data belongs to. It also marks a folder as one of an
 	// always-on Atrium, so that erase never touches another folder.
@@ -165,7 +165,8 @@ func checkOwner(dir string, l *sync.WebLogin) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return errors.New("this is not the folder of an always-on Atrium. Run atriumd login first")
 	}
-	if err == nil && strings.TrimSpace(string(raw)) != owner(l) {
+	user, server, _ := strings.Cut(strings.TrimSpace(string(raw)), " ")
+	if err == nil && (user != l.UserID || !sync.SameServer(server, l.Server)) {
 		err = errors.New("the data here belongs to another Atrium account. Sign in to that one, or run atriumd erase first")
 	}
 	return err

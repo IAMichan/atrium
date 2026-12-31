@@ -19,7 +19,7 @@ import { CloudSettings } from './Cloud'
 import { syncError } from './forms'
 import { MoveAccounts } from './Move'
 import { RecoveryKeyDialog } from './RecoveryKey'
-import { serverName } from './server'
+import { currentServer, serverName } from './server'
 import { SyncNotReady } from './SyncNotReady'
 import { refreshSyncStatus, useSyncStatus } from './syncState'
 
@@ -395,7 +395,7 @@ function OpenElsewhere({ status }: { status: SyncStatus }) {
     <>
       <Row title="Use Atrium on your phone or in a browser" hint={state}>
         {status.web_state !== 'unsupported' && status.server && (
-          <a className="btn" href={status.server} target="_blank" rel="noreferrer">
+          <a className="btn" href={currentServer(status.server)} target="_blank" rel="noreferrer">
             Open {serverName(status.server)}
           </a>
         )}

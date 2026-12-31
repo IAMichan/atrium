@@ -17,7 +17,7 @@ import { EmailFlow } from './EmailFlow'
 import { Passkeys } from './Passkeys'
 import { MailPasswords } from './MailSync'
 import { useSignIn } from './SecondStep'
-import { serverName } from './server'
+import { currentServer, serverName } from './server'
 import { TwoStep } from './TwoStep'
 import { refreshSyncStatus } from './syncState'
 
@@ -73,6 +73,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
   const now = useNow()
   const passwordless = status.method === 'infaris'
   const line = statusLine(status, now)
+  const server = currentServer(status.server ?? '')
   const [busy, setBusy] = useState(false)
 
   const syncNow = (): void => {
@@ -87,8 +88,8 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
           title={status.user ?? 'Signed in'}
           hint={
             <>
-              This is your Atrium account for sync, on <code>{status.server}</code>. It is separate
-              from your network accounts.
+              This is your Atrium account for sync, on <code>{server}</code>. It is separate from
+              your network accounts.
             </>
           }
         />
@@ -155,8 +156,8 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         remove={(id) => getClient().syncRemovePasskey(id)}
         add={
           status.web_state !== 'unsupported' && (
-            <a className="btn" href={status.server} target="_blank" rel="noreferrer">
-              Open {serverName(status.server ?? '')}
+            <a className="btn" href={server} target="_blank" rel="noreferrer">
+              Open {serverName(server)}
             </a>
           )
         }

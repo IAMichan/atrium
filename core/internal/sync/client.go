@@ -61,6 +61,25 @@ func NormalizeServer(raw string) (string, error) {
 	return strings.TrimRight(u.Scheme+"://"+u.Host+u.Path, "/"), nil
 }
 
+// StandardServer is the sync server that Infaris runs. oldStandardServer is its address from
+// before, which accounts from then still sync with.
+const (
+	StandardServer    = "https://atrium.infaris.app"
+	oldStandardServer = "https://atrium-sync.infaris.app"
+)
+
+// SameServer says whether two addresses are of the same server, so that an account that signs in
+// again on the new address stays the same account.
+func SameServer(a, b string) bool {
+	current := func(s string) string {
+		if s == oldStandardServer {
+			return StandardServer
+		}
+		return s
+	}
+	return current(a) == current(b)
+}
+
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true
