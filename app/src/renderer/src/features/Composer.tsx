@@ -5,6 +5,7 @@ import {
   ArrowRightToLine,
   Bold,
   Camera,
+  ChartBarBig,
   Check,
   ChevronDown,
   Code,
@@ -27,7 +28,6 @@ import {
   Strikethrough,
   User,
   Video,
-  Vote,
   X,
 } from 'lucide-react'
 import {
@@ -1197,6 +1197,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
               ) : (
                 <Popover
                   label="Add"
+                  className="add-menu"
                   side="top"
                   align="start"
                   trigger={(p) => (
@@ -1550,63 +1551,69 @@ function PlusMenu(props: AddActions & { chat: Chat; canSchedule: boolean }) {
   return (
     <>
       {chat.capabilities.attachments && (
-        <>
+        <div className="menu-group">
           <button type="button" className="menu-item" onClick={props.onMedia}>
-            <ImageIcon size={15} /> Photo or video
+            <ImageIcon size={16} /> Photo or video
           </button>
           <button type="button" className="menu-item" onClick={props.onFile}>
-            <Paperclip size={15} /> File
+            <Paperclip size={16} /> File
           </button>
-        </>
+        </div>
       )}
-      {/* A network without polls, locations or contacts gets them as text. */}
-      <button type="button" className="menu-item" onClick={props.onPoll}>
-        <Vote size={15} /> Poll
-        {!chat.capabilities.polls && <span className="hint">As text</span>}
-      </button>
-      <button type="button" className="menu-item" onClick={props.onLocation}>
-        <MapPin size={15} /> Location
-        {!chat.capabilities.location && <span className="hint">As a link</span>}
-      </button>
-      <button type="button" className="menu-item" onClick={props.onContact}>
-        <User size={15} /> Contact
-        {!chat.capabilities.contacts && <span className="hint">As text</span>}
-      </button>
-      {props.onSecret && (
-        <button type="button" className="menu-item" onClick={props.onSecret}>
-          <KeyRound size={15} /> Secret
-          <span className="hint">Only in Atrium</span>
+      <div className="menu-group">
+        {/* A network without polls, locations or contacts gets them as text. */}
+        <button type="button" className="menu-item" onClick={props.onPoll}>
+          <ChartBarBig size={16} /> Poll
+          {!chat.capabilities.polls && <span className="hint">As text</span>}
         </button>
-      )}
-      {chat.capabilities.events && (
-        <button type="button" className="menu-item" onClick={props.onEvent}>
-          <CalendarDays size={15} /> Event
+        <button type="button" className="menu-item" onClick={props.onLocation}>
+          <MapPin size={16} /> Location
+          {!chat.capabilities.location && <span className="hint">As a link</span>}
         </button>
-      )}
+        <button type="button" className="menu-item" onClick={props.onContact}>
+          <User size={16} /> Contact
+          {!chat.capabilities.contacts && <span className="hint">As text</span>}
+        </button>
+        {chat.capabilities.events && (
+          <button type="button" className="menu-item" onClick={props.onEvent}>
+            <CalendarDays size={16} /> Event
+          </button>
+        )}
+        {props.onSecret && (
+          <button type="button" className="menu-item" onClick={props.onSecret}>
+            <KeyRound size={16} /> Secret
+            <span className="hint">Only in Atrium</span>
+          </button>
+        )}
+      </div>
       {chat.capabilities.meeting && !chat.capabilities.call_link && (
-        <button type="button" className="menu-item" onClick={() => props.onMeeting()}>
-          <Video size={15} /> Link to a new meeting
-        </button>
+        <div className="menu-group">
+          <button type="button" className="menu-item" onClick={() => props.onMeeting()}>
+            <Video size={16} /> Link to a new meeting
+          </button>
+        </div>
       )}
       {chat.capabilities.call_link && (
-        <>
+        <div className="menu-group">
           <button type="button" className="menu-item" onClick={() => props.onMeeting(false)}>
-            <Phone size={15} /> Link to a voice call
+            <Phone size={16} /> Link to a voice call
           </button>
           <button type="button" className="menu-item" onClick={() => props.onMeeting(true)}>
-            <Video size={15} /> Link to a video call
+            <Video size={16} /> Link to a video call
           </button>
-        </>
+        </div>
       )}
-      <button
-        type="button"
-        className="menu-item"
-        disabled={!canSchedule}
-        onClick={props.onSchedule}
-      >
-        <CalendarClock size={15} /> Send later
-        {!canSchedule && <span className="hint">Write first</span>}
-      </button>
+      <div className="menu-group">
+        <button
+          type="button"
+          className="menu-item"
+          disabled={!canSchedule}
+          onClick={props.onSchedule}
+        >
+          <CalendarClock size={16} /> Send later
+          {!canSchedule && <span className="hint">Write first</span>}
+        </button>
+      </div>
     </>
   )
 }

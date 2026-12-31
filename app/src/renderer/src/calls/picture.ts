@@ -217,15 +217,46 @@ export function sendCamera(
   }
 }
 
-/** Gives every picture of the camera or screen; the taker closes it. */
+/**
+ * Draws pictures the way they are shown. The camera of a phone lies on its side in it, and a picture only
+ * notes how to turn it. The codec leaves that note out, so the other person would see it lying down.
+ */
+function upright(): (
+  from: CanvasImageSource,
+  width: number,
+  height: number,
+  at: number,
+) => VideoFrame {
+  let canvas: OffscreenCanvas | undefined
+  return (from, width, height, timestamp) => {
+    canvas ??= new OffscreenCanvas(width, height)
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    canvas.getContext('2d', { alpha: false })?.drawImage(from, 0, 0, width, height)
+    return new VideoFrame(canvas, { timestamp })
+  }
+}
+
+/** Gives every picture of the camera or screen, upright; the taker closes it. */
 export function read(track: MediaStreamTrack, take: (frame: VideoFrame) => void): () => void {
+  const draw = upright()
   if (typeof MediaStreamTrackProcessor !== 'undefined') {
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
     void (async () => {
       for (;;) {
         const { done, value } = await reader.read()
         if (done) return
-        take(value)
+        // Not in the types of TypeScript yet, and not in every browser.
+        const { rotation, flip } = value as { rotation?: number; flip?: boolean }
+        if (!rotation && !flip) {
+          take(value)
+          continue
+        }
+        const turned = draw(value, value.displayWidth, value.displayHeight, value.timestamp)
+        value.close()
+        take(turned)
       }
     })().catch(() => undefined)
     return () => void reader.cancel().catch(() => undefined)
@@ -237,7 +268,8 @@ export function read(track: MediaStreamTrack, take: (frame: VideoFrame) => void)
   void video.play().catch(() => undefined)
   const timer = setInterval(() => {
     if (video.readyState >= 2 && video.videoWidth > 0)
-      take(new VideoFrame(video, { timestamp: Math.round(performance.now() * 1000) }))
+      // Not a VideoFrame of the video itself: Safari does not always note there how to turn it.
+      take(draw(video, video.videoWidth, video.videoHeight, Math.round(performance.now() * 1000)))
   }, 1000 / FPS)
   return () => {
     clearInterval(timer)
