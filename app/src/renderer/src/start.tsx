@@ -21,6 +21,7 @@ import { watchSpeech } from '@/lib/voiceText'
 import { applyTheme } from '@/lib/theme'
 import { AppBoundary } from '@/components/ErrorBoundary'
 import { useStore } from '@/store'
+import { followCopies } from '@/web/copied'
 import { App } from './App'
 
 applyTheme(useStore.getState().prefs.theme)
@@ -28,6 +29,7 @@ startAppearance()
 startLock()
 startPrivacyScreen()
 watchLongPress()
+if (!window.atrium) followCopies()
 allowHaptics(useStore.getState().prefs.haptics)
 useStore.subscribe((s) => allowHaptics(s.prefs.haptics))
 watchTicks()
