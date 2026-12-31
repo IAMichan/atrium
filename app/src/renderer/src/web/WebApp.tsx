@@ -1,3 +1,5 @@
+import { Problem } from '@/components/Problem'
+import { Spinner } from '@/components/Spinner'
 import { ChevronRight, Cloud, KeyRound, Laptop } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { App } from '@/App'
@@ -6,7 +8,7 @@ import { setClient } from '@/api/session'
 import { Arcade } from '@/components/Arcade'
 import { AppLogo } from '@/components/AppLogo'
 import { LogoLoading } from '@/components/LogoLoading'
-import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
+import { AuthCard, Field, useSubmit } from '@/features/sync/authKit'
 import { EmailFlow } from '@/features/sync/EmailFlow'
 import { syncError } from '@/features/sync/forms'
 import { CloudTerms } from '@/features/sync/Cloud'
@@ -444,7 +446,7 @@ function NoComputer({
         title="The Cloud is starting"
         sub="This page goes on by itself as soon as it is there."
       >
-        <span className="spinner" role="status" aria-label="Connecting" />
+        <Spinner label="Connecting" />
         {error && <Problem text={error} />}
         {signOut}
       </AuthCard>

@@ -42,7 +42,7 @@ const list: ListCopy = {
 
 beforeEach(() => {
   vi.useRealTimers()
-  forgetEverything()
+  void forgetEverything()
   saveSession(session, true)
   chooseComputer('h1')
 })
@@ -59,7 +59,7 @@ describe('the copy of the chat list', () => {
 
   it('is never made for a sign-in that ends with the tab', () => {
     setKeepsCopy(true)
-    forgetEverything()
+    void forgetEverything()
     saveSession(session, false)
     setKeepsCopy(true)
     expect(keepsCopy()).toBe(false)
@@ -90,7 +90,7 @@ describe('the copy of the chat list', () => {
     expect(localStorage.getItem(COPY)).toBeNull()
     writeCopy(session, 'h2', list)
     clearGifPreviews.mockClear()
-    forgetEverything()
+    void forgetEverything()
     expect(localStorage.getItem(COPY)).toBeNull()
     expect(clearGifPreviews).toHaveBeenCalledTimes(1)
   })
