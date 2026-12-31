@@ -149,6 +149,17 @@ describe('reconcile', () => {
     expect(r.apply).toEqual({ shared: 1, theirs: 2, gone: null })
     expect(r.push).toEqual({ mine: 3 })
   })
+
+  it('keeps what was changed here and never went out', () => {
+    const r = reconcile(
+      { changed: 1, reset: 2, theirs: 3 },
+      { changed: 9, again: 4 },
+      new Set(['changed', 'reset', 'again']),
+      new Set(['changed', 'reset', 'again']),
+    )
+    expect(r.apply).toEqual({ theirs: 3 })
+    expect(r.push).toEqual({ changed: 9, reset: null, again: 4 })
+  })
 })
 
 describe('applyChanges', () => {

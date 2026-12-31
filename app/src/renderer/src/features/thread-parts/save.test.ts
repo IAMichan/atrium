@@ -6,11 +6,16 @@ const at = vi.hoisted(() => ({
   showToast: vi.fn(),
   dismissToast: vi.fn(),
   saveFiles: vi.fn(() => Promise.resolve(true)),
+  phoneApp: false,
 }))
 vi.mock('@/store', () => ({ useStore: { getState: () => at } }))
 vi.mock('@/api/session', () => ({
   // As through the sync server, where the address of a computer comes first.
   getClient: () => ({ mediaUrl: (url: string) => `/~computer${url}` }),
+}))
+vi.mock('@/web/phone', async (original) => ({
+  ...(await original<object>()),
+  isPhoneApp: () => at.phoneApp,
 }))
 vi.mock('@/lib/saveBlob', () => ({
   savesTogether: () => true,
@@ -25,6 +30,7 @@ const get = vi.fn((_url: string) => Promise.resolve(new Response('x')))
 
 beforeEach(() => {
   at.toast = null
+  at.phoneApp = false
   at.showToast.mockImplementation((text: string) => void (at.toast = { text }))
   vi.stubGlobal('window', {})
   vi.stubGlobal('fetch', get)
@@ -56,6 +62,23 @@ describe('saveAttachments', () => {
     come(new Response('x'))
     expect(await saved).toBe(true)
     expect(at.dismissToast).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['in the app it stays until the share menu opens', true, 1],
+    ['in a browser it is not there behind the share menu', false, 0],
+  ])('%s', async (_name, phoneApp, times) => {
+    vi.useFakeTimers()
+    at.phoneApp = phoneApp
+    let done: (ok: boolean) => void = () => undefined
+    at.saveFiles.mockImplementationOnce(() => new Promise((ok) => (done = ok)))
+    const saved = saveAttachments([{ url: '/v1/media/a', name: 'a.jpg' }])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(at.showToast).toHaveBeenCalledTimes(times)
+    expect(at.dismissToast).not.toHaveBeenCalled()
+    done(true)
+    expect(await saved).toBe(true)
+    expect(at.dismissToast).toHaveBeenCalledTimes(times)
   })
 
   it('says nothing when it is quick', async () => {

@@ -4,6 +4,7 @@ import type { Attachment } from '@/api/types'
 import { fileOf, saveFiles, savesTogether, shareFiles } from '@/lib/saveBlob'
 import { useStore } from '@/store'
 import type { Toast } from '@/store/types'
+import { isPhoneApp } from '@/web/phone'
 
 /**
  * Saves media through the desktop bridge, or as browser downloads when there is none. Answers false
@@ -30,12 +31,15 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
     }
   }
   if (savesTogether()) {
-    const got = await getFiles(files)
-    return got !== null && saveFiles(got)
+    const get = (): Promise<File[] | null> => getFiles(files)
+    const save = async (got: File[] | null): Promise<boolean> => got !== null && saveFiles(got)
+    // The share menu of a browser stays open until somebody chose. In the app it opens after this.
+    if (isPhoneApp()) return whileSlow(async () => save(await get()))
+    return save(await whileSlow(get))
   }
   // One by one, so that not all of them are in memory together.
   for (const file of files) {
-    const got = await getFiles([file])
+    const got = await whileSlow(() => getFiles([file]))
     if (!got) return false
     await saveFiles(got)
   }
@@ -45,14 +49,23 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
 /** A large video takes minutes on a slow connection, and nothing else shows that it is on its way. */
 const SAY_SO_MS = 1500
 
-/** The files themselves: a browser does not send a download through the service worker. */
-async function getFiles(list: { url: string; name: string }[]): Promise<File[] | null> {
-  const { showToast } = useStore.getState()
+async function whileSlow<T>(work: () => Promise<T>): Promise<T> {
   let said: Toast | null = null
   const slow = setTimeout(() => {
-    showToast('Getting the files…', { stays: true })
+    useStore.getState().showToast('Getting the files…', { stays: true })
     said = useStore.getState().toast
   }, SAY_SO_MS)
+  try {
+    return await work()
+  } finally {
+    clearTimeout(slow)
+    const { toast, dismissToast } = useStore.getState()
+    if (said && toast === said) dismissToast()
+  }
+}
+
+/** The files themselves: a browser does not send a download through the service worker. */
+async function getFiles(list: { url: string; name: string }[]): Promise<File[] | null> {
   try {
     const files: File[] = []
     for (const { url, name } of list) {
@@ -62,18 +75,16 @@ async function getFiles(list: { url: string; name: string }[]): Promise<File[] |
     }
     return files
   } catch {
-    showToast('Could not save the file', { tone: 'error' })
+    useStore.getState().showToast('Could not save the file', { tone: 'error' })
     return null
-  } finally {
-    clearTimeout(slow)
-    const { toast, dismissToast } = useStore.getState()
-    if (said && toast === said) dismissToast()
   }
 }
 
 /** Hands media to another app, with the share menu of the phone. */
 export async function shareAttachments(list: Pick<Attachment, 'url' | 'name'>[]): Promise<void> {
-  const files = await getFiles(list.map((a) => ({ url: srcOf(a), name: a.name || 'file' })))
+  const files = await whileSlow(() =>
+    getFiles(list.map((a) => ({ url: srcOf(a), name: a.name || 'file' }))),
+  )
   if (files) await shareFiles(files)
 }
 
