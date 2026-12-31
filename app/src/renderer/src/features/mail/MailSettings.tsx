@@ -10,7 +10,7 @@ import { askForMailLinks, canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
-import { AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
+import { AccountDetails, AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import { joinRows, type ListRow } from '../sync/accountList'
 import { AskForMail } from './AskForMail'
@@ -437,29 +437,31 @@ function MailActions({ box }: { box: Mailbox }) {
   const web = useStore((s) => s.mail.web[box.id])
   const cloudMail = useHome((s) => s.cloudMail)
   return (
-    <div className="acct-actions">
-      <p className="fine">
-        {boxStatus(box, web)}
-        {box.in_cloud && ' · In the Cloud'}
-      </p>
-      {box.secret_in === 'file' && !box.in_cloud && (
-        <p className="fine">
-          No keychain on this computer: the password is in a file only you can read.
-        </p>
-      )}
-      <button
-        type="button"
-        className="btn"
-        aria-label={`Edit ${box.name}`}
-        onClick={() => useStore.getState().openDialog({ type: 'mail-edit', id: box.id })}
-      >
-        Name, colour and logo
-      </button>
-      {(!isWebVersion || (box.in_cloud && cloudMail)) && (
-        <button type="button" className="btn quiet" onClick={() => confirmRemoveMailbox(box)}>
-          Remove
+    <AccountDetails
+      status={!boxProblem(box, web) && boxStatus(box, web)}
+      level={box.state === 'connecting' || web?.status === 'loading' ? 'syncing' : 'ok'}
+      facts={[box.in_cloud && 'In the Cloud']}
+      note={
+        box.secret_in === 'file' &&
+        !box.in_cloud &&
+        'No keychain on this computer: the password is in a file only you can read.'
+      }
+    >
+      <div className="acct-actions">
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Edit ${box.name}`}
+          onClick={() => useStore.getState().openDialog({ type: 'mail-edit', id: box.id })}
+        >
+          Name, colour and logo
         </button>
-      )}
-    </div>
+        {(!isWebVersion || (box.in_cloud && cloudMail)) && (
+          <button type="button" className="btn quiet" onClick={() => confirmRemoveMailbox(box)}>
+            Remove
+          </button>
+        )}
+      </div>
+    </AccountDetails>
   )
 }
