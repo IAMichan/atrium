@@ -620,6 +620,17 @@ Put Atrium on your home screen to open it like an app, without the bars of the b
 to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked
 there, because without it closing the app would sign you out.
 
+On an iPhone or iPad a link then opens in a small browser over Atrium. To open links in Safari itself, turn on
+**Open links in Safari** in Settings, General. The setting is only there in Atrium on the home screen:
+
+- It needs iOS 17 or later, and always takes Safari, also when you chose another browser as your default.
+- Links that start with `http://`, places on the map and pages to sign in to an account still open as before.
+- Links in a mail or a document need the newest version of the sync server too.
+- It uses an address that Apple does not document (`x-safari-https:`), so a later iOS can stop it. Turn it off when
+  links no longer open.
+- Android has no way for this: there the menu of that small browser has **Open in Chrome**. The desktop app and Atrium
+  in a tab always open links in your browser.
+
 The start screen, which the phone shows before Atrium itself is there, has the colour of your theme:
 
 - **Android** and computers take it over by themselves when you change the theme. On Android that can

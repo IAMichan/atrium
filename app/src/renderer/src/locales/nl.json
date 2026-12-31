@@ -6279,5 +6279,7 @@
   "Language and time": "Taal en tijd",
   "Deleted, disappearing and unsent": "Verwijderd, verdwijnend en niet verstuurd",
   "Turns speech into text when the speech model is not on this computer.": "Zet spraak om in tekst als het spraakmodel niet op deze computer staat.",
-  "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Alleen voor als het spraakmodel niet op deze computer staat. Een spraakbericht gaat dan naar deze dienst."
+  "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Alleen voor als het spraakmodel niet op deze computer staat. Een spraakbericht gaat dan naar deze dienst.",
+  "Open links in Safari": "Links openen in Safari",
+  "A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later.": "Een link opent dan in Safari zelf, en niet in een kleine browser over Atrium heen. Werkt vanaf iOS 17."
 }

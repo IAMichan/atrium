@@ -224,6 +224,8 @@ export interface Prefs {
   smileys: boolean
   /** A link you paste in the message field loses the parts that only follow who clicks it. */
   cleanLinks: boolean
+  /** Links go to Safari, from Atrium on the home screen of an iPhone or iPad (lib/openLink.ts). */
+  openInSafari: boolean
   bigEmoji: boolean
   linkPreviews: boolean
   /** The technical details show beside a photo, video or file that is open. */
@@ -357,6 +359,7 @@ export const defaultPrefs: Prefs = {
   spellcheck: true,
   smileys: false,
   cleanLinks: true,
+  openInSafari: false,
   bigEmoji: true,
   linkPreviews: true,
   viewerDetails: false,
