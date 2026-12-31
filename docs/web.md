@@ -141,6 +141,9 @@ clicking its name on the map, where a check mark means that it shows.
 - What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
   the counts or the notifications. Your computer or the Cloud keeps to it, not the page.
 - What you connect later shows by itself, until you leave it out.
+- With your chats in the Cloud, [hands-free](hands-free.md#with-your-chats-in-the-cloud) in that browser does not know
+  about it either: it reads, sends, names and announces nothing of it. A conversation by voice starts again when you
+  change what is left out.
 - While this computer keeps a network account off all browsers, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
 - It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked and the

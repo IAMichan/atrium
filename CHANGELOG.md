@@ -10,6 +10,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
 - Signing in to a network in a window of its own only follows links over https.
+- Hands-free in the Cloud and on an always-on Atrium only works with what the browser or phone that you talk to may see. What you keep away from it is no longer read, named or used there ([docs/web.md](docs/web.md)).
+- When an AI agent has to ask you first, the question always shows what will really be sent, and says so when deleting a chat also deletes it for the other person ([docs/ai-agents.md](docs/ai-agents.md)).
+- Style sheets and drawings in a mail can no longer load anything by themselves, and the pictures in a mail have a key for that mail only ([docs/mail.md](docs/mail.md)).
+- Only the checks of your own mail server count for who sent a mail. Mail whose checks are not certain now shows as not verified.
+- Files that an AI agent saves are marked as coming from the internet on Windows and macOS.
+- Signing in with 1Password outside Microsoft and Google only offers a login on the exact address that it was saved for. Add the address to the login in 1Password when it is missing.
+- A WhatsApp call that comes in only connects after you answer it.
+- The app only sends the key of your Cloud to the address that it knows, and asks you first when that changes. A new key of your account needs the agreement of the old one, or waits 3 days ([docs/cloud.md](docs/cloud.md)).
+- Copies that a backup leaves behind after a crash are removed at the next start.
+- On the sync server, slow and new accounts can no longer take the room of the others, and a device that was signed out can no longer finish a write ([docs/sync.md](docs/sync.md)).
+- A calendar with rules that never happen, or a long message with bars, no longer keeps Atrium busy.
 - A browser that leaves out an account, or gets nothing of it, can no longer open a photo or file of its chats with an address from before. A file that is also in a chat that does show still opens ([docs/web.md](docs/web.md)).
 - You can turn on two-step verification for your Atrium account: signing in with your password or recovery key then also asks for a code of an authenticator app. You get backup codes for when you do not have your phone. Turn it on in Settings, Your Atrium account, in the app on your computer. The sync server has to be updated for it ([docs/sync.md](docs/sync.md#how-it-is-protected)).
 - The Cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
