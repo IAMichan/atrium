@@ -318,5 +318,6 @@ func save(from io.Reader, folder, name string) (any, error) {
 		return nil, errors.New("the file could not be saved completely")
 	}
 	full, _ := filepath.Abs(f.Name())
+	markFromInternet(full)
 	return map[string]any{"path": full, "size": size}, nil
 }

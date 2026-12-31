@@ -162,7 +162,10 @@ func demoTimes(raw []byte, remote string, from, to time.Time, like *Event) []Eve
 	if cal == nil {
 		return nil
 	}
-	list := expand(cal, from, to, time.Local)
+	list, err := expand(context.Background(), cal, from, to, time.Local)
+	if err != nil {
+		return nil
+	}
 	for i := range list {
 		e := &list[i]
 		e.remote, e.CanEdit = remote, true

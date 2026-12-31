@@ -136,16 +136,16 @@ If anything fails, the run stops and the last release stays the latest one.
 | Wait longer or shorter than 24 hours | Repository variable `STABLE_AFTER_HOURS`                                     |
 | Hold back the next stable release    | An open issue with the label `release-blocker`                               |
 | Make the newest beta stable now      | **Actions, Stable, Run workflow**                                            |
-| Choose the number of the next beta   | **Actions, Beta, Run workflow**, or push a tag such as `v0.2.0-beta.101`     |
+| Choose the number of the next beta   | **Actions, Beta, Run workflow**                                              |
 
 ### Atrium in the cloud
 
-The Cloud workflow brings the newest beta to [atrium-cloud.infaris.app](docs/cloud.md) once a day, at 09:07 UTC, when the core changed. Not after every beta: after an update the accounts need one of their devices to open Atrium, and until then no messages come in and nothing planned goes out. So the cloud can be a day behind the app and the page in the browser, and both have to work with the core of the day before. Start the workflow by hand for what cannot wait, such as a security fix. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
+The Cloud workflow brings the newest beta to [atrium-cloud.infaris.app](docs/cloud.md) once a day, at 09:07 UTC, when the core changed. Not after every beta: after an update the accounts need one of their devices to open Atrium, and until then no messages come in and nothing planned goes out. So the cloud can be a day behind the app and the page in the browser, and both have to work with the core of the day before. Start the workflow by hand for what cannot wait, such as a security fix. It only takes a beta whose commit is on `main`. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
 
-It needs one thing, once: a deploy token of only that site. This makes one and puts it in the secret `INFARIS_HOSTING_TOKEN`, with the site in the variable `INFARIS_HOSTING_SITE`:
+It needs one thing, once: a deploy token of only that site. Make the environment `cloud` (Settings, Environments) and allow only the branch `main`. This makes a token; put it in the secret `INFARIS_HOSTING_TOKEN` of that environment, and the site in the repository variable `INFARIS_HOSTING_SITE`. Do not use `--github`: that makes it a secret of the repository, which a workflow on any branch can read.
 
 ```sh
-npx -y @infaris/guard-cli hosting deploy-tokens create --name github --site atrium-cloud --github IAMichan/atrium
+npx -y @infaris/guard-cli hosting deploy-tokens create --name github --site atrium-cloud
 ```
 
 | To do this                                      | Use                                                                                            |
@@ -166,7 +166,7 @@ The Page workflow brings a new page to atrium-sync [without a restart](docs/web.
 | `PAGE_SIGNING_KEY`                               | Secret of the environment `page`: from `node scripts/page.mjs key <file>`   |
 | `ATRIUM_SYNC_PAGE_KEYS`                          | Variable of atrium-sync: the public key that the same command prints        |
 
-Only `main` can use the environment `page`. The deploy token expires on 29 March 2027. Make a new one before that, for the site `atrium-page`, and put it in the secret by hand: with `--github` the command would replace the token of Atrium in the cloud.
+Only `main` can use the environment `page`. The deploy token expires on 29 March 2027. Make a new one before that, for the site `atrium-page`, and put it in the secret by hand, without `--github`, as for the cloud.
 
 Hosting builds atrium-sync itself only when its own code changes. The watch paths there are the `Dockerfile`, `.dockerignore`, `scripts/server-id.mjs` and the list in [scripts/server-id.mjs](scripts/server-id.mjs). When that list changes, change the watch paths too, before you merge. Changing them replaces the whole list:
 

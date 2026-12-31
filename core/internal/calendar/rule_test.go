@@ -22,7 +22,7 @@ func amsterdam(t *testing.T) *time.Location {
 func daysOf(t *testing.T, raw []byte, loc *time.Location) string {
 	t.Helper()
 	var out []string
-	for _, e := range expand(read(t, string(raw)), day("2027-01-01"), day("2028-12-31"), loc) {
+	for _, e := range expandAll(t, read(t, string(raw)), day("2027-01-01"), day("2028-12-31"), loc) {
 		if e.Day != "" {
 			out = append(out, strings.ReplaceAll(e.Day[2:], "-", "")+"-"+strings.ReplaceAll(e.LastDay[8:], "-", ""))
 			continue
@@ -62,7 +62,7 @@ func TestNewRules(t *testing.T) {
 			t.Errorf("%s: %s\n%s", c.text, daysOf(t, raw, loc), raw)
 		}
 		// What was written is read as the same rule.
-		got := expand(read(t, string(raw)), day("2027-01-01"), day("2028-12-31"), loc)[0].Rule
+		got := expandAll(t, read(t, string(raw)), day("2027-01-01"), day("2028-12-31"), loc)[0].Rule
 		if want := full(d.Rule, dayOf(at)); !samePattern(full(got, dayOf(at)), want) || got.Until != want.Until || got.Count != want.Count {
 			t.Errorf("%s was read as %+v", c.text, got)
 		}
@@ -145,7 +145,7 @@ func TestChangingASeries(t *testing.T) {
 		"months on another day": {ics("BEGIN:VEVENT", "UID:s", "SUMMARY:M", "DTSTART;VALUE=DATE:20270114", "RRULE:FREQ=MONTHLY;COUNT=3", "END:VEVENT"), 1,
 			func(d *Draft) { d.Day, d.LastDay = "2027-02-12", "2027-02-13" }, "270112-13 270212-13 270312-13", nil, nil},
 	} {
-		list := expand(read(t, c.file), day("2027-01-01"), day("2027-12-31"), loc)
+		list := expandAll(t, read(t, c.file), day("2027-01-01"), day("2027-12-31"), loc)
 		e := list[c.nth]
 		d := Draft{Title: e.Title, Place: e.Place, Notes: e.Notes, Link: e.Link, Start: e.Start, End: e.End, Day: e.Day, LastDay: e.LastDay, Zone: "Europe/Amsterdam", unnamed: true}
 		c.change(&d)
@@ -173,7 +173,7 @@ func TestChangingASeries(t *testing.T) {
 	}
 	// A rule that Atrium cannot show does not go to another day.
 	raw := ics("BEGIN:VEVENT", "UID:s", "SUMMARY:S", "DTSTART;TZID=Europe/Amsterdam:20270115T080000", "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "END:VEVENT")
-	e := expand(read(t, raw), day("2027-01-01"), day("2027-12-31"), loc)[1]
+	e := expandAll(t, read(t, raw), day("2027-01-01"), day("2027-12-31"), loc)[1]
 	d := Draft{Title: e.Title, Start: e.Start + 24*hour, End: e.End + 24*hour, Zone: "Europe/Amsterdam"}
 	if _, err := rewritten([]byte(raw), &e, &d, now); err == nil {
 		t.Error("a special series went to another day")

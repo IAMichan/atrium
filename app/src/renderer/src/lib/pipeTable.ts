@@ -6,16 +6,20 @@ export interface PipeTable<T> {
   rows: Piece<T>[][][]
 }
 
-/** The line under the names of the columns. */
-const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+/** A cell of the line under the names of the columns. */
+const RULE = /^:?-+:?$/
 
 /** The text of a line, with something that has no bars in the place of a link. */
 const written = <T>(line: Piece<T>[]): string =>
   line.map((p) => ('text' in p ? p.text : '\uFFFC')).join('')
 
 const isRule = <T>(line: Piece<T>[]): boolean => {
-  const text = written(line)
-  return text.includes('|') && RULE.test(text)
+  // Cell by cell: one expression for the whole line takes seconds for a long one with many spaces.
+  const cells = written(line).trim().split('|')
+  if (cells.length < 2) return false
+  if (!cells[0]) cells.shift()
+  if (!cells.at(-1)) cells.pop()
+  return cells.length > 0 && cells.every((cell) => RULE.test(cell.trim()))
 }
 
 const isRow = <T>(line: Piece<T>[]): boolean => /^\s*\|.*\|\s*$/s.test(written(line))

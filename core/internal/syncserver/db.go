@@ -104,6 +104,8 @@ var addedColumns = []string{
 	// The sealed secret of two-step verification, and the last step whose code was used (twostep.go).
 	`ALTER TABLE users ADD COLUMN totp BLOB`,
 	`ALTER TABLE users ADD COLUMN totp_used INTEGER NOT NULL DEFAULT 0`,
+	// 1 for an account that signed up since room is kept for older ones (checkRoom). Those from before never count as new.
+	`ALTER TABLE users ADD COLUMN newcomer INTEGER NOT NULL DEFAULT 0`,
 }
 
 func migrateDB(db *sql.DB) error {

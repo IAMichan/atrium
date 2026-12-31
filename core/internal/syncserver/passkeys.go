@@ -131,7 +131,7 @@ func (s *Server) addPasskey(u *user, w http.ResponseWriter, r *http.Request) (an
 	if in.ID == "" || len(in.ID) > 1364 || len(in.PublicKey) != 32 || len(in.Sealed) == 0 || len(in.Sealed) > 1024 {
 		return nil, bad("Invalid passkey")
 	}
-	if err := s.checkRoom(); err != nil {
+	if err := s.checkRoom(u); err != nil {
 		return nil, err
 	}
 	var n int

@@ -144,6 +144,9 @@ clicking its name on the map, where a check mark means that it shows.
 - What you leave out is not sent to that browser at all: no chats, mails or events, and nothing of it in the search,
   the counts or the notifications. Your computer or the Cloud keeps to it, not the page.
 - What you connect later shows by itself, until you leave it out.
+- With your chats in the Cloud, [hands-free](hands-free.md#with-your-chats-in-the-cloud) in that browser does not know
+  about it either: it reads, sends, names and announces nothing of it. A conversation by voice starts again when you
+  change what is left out.
 - While this computer keeps a network account off all browsers, the browser does not show the statistics of a year and
   Wrapped of that computer, because they count all chats together. What you left out in the browser itself does count in them.
 - It needs the newest Atrium on that computer or in the Cloud. With an older one the names cannot be clicked and the
@@ -589,6 +592,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   GIFs you sent last and your favourites stay on that phone, until you sign out. So do the groups of
   GIFs, such as Trending, as they were the last time; what you search for is not kept.
 - A tap on the messages closes the keyboard. Your text stays in the message field.
+- In a dialog, such as the one for an event, the button with the keyboard next to **Cancel** closes the
+  keyboard, so that you see the rest. It is only there while a keyboard is on the screen. In the desktop
+  app that is the keyboard of Atrium.
 - When you go to another app while you write, Atrium on the home screen of an iPhone closes the keyboard.
   iOS would otherwise sometimes leave its bar with the arrows over the message field. Your text stays;
   tap the field to write on. The desktop app has no on-screen keyboard, so nothing changes there.

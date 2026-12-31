@@ -48,14 +48,20 @@ type learned struct {
 	Chat  string `json:"chat"`
 }
 
+// peopleOf is what people gave, and when.
+type peopleOf struct {
+	chats []*model.Chat
+	at    time.Time
+}
+
 // people gives every conversation to look a name up in, latest first. What is in them can be a minute
 // old: see fresh.
 func (s *Service) people(ctx context.Context) ([]*model.Chat, error) {
 	s.mu.Lock()
-	list, at := s.known, s.knownAt
+	was := s.known[s.scope(ctx)]
 	s.mu.Unlock()
-	if list != nil && time.Since(at) < peopleFor {
-		return list, nil
+	if was.chats != nil && time.Since(was.at) < peopleFor {
+		return was.chats, nil
 	}
 	return s.peopleNow(ctx)
 }
@@ -66,7 +72,10 @@ func (s *Service) peopleNow(ctx context.Context) ([]*model.Chat, error) {
 		return nil, err
 	}
 	s.mu.Lock()
-	s.known, s.knownAt = list, time.Now()
+	if s.known == nil || len(s.known) >= maxSessions {
+		s.known = map[string]peopleOf{}
+	}
+	s.known[s.scope(ctx)] = peopleOf{list, time.Now()}
 	s.mu.Unlock()
 	return list, nil
 }

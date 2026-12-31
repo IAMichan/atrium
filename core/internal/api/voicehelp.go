@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/handsfree"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 // Hands-free in the cloud needs an AI for what its rules do not know. With a key the cloud asks the
@@ -14,6 +15,9 @@ import (
 
 // helpWait is the longest that anybody waits for the browser. What asks has shorter limits of its own.
 const helpWait = 30 * time.Second
+
+// voiceAsk is the event for the browser that talks. What was said goes to no other one (EventFor).
+const voiceAsk = "handsfree.ask"
 
 // voiceTurn is a sentence, and whether the client that sends it can ask a computer.
 type voiceTurn struct {
@@ -43,7 +47,7 @@ func (s *Server) askVoiceHelper(ctx context.Context, call string, data map[strin
 		return "", true, err
 	}
 	defer done()
-	s.Hub.Publish("handsfree.ask", map[string]any{"id": id, "client": client, "call": call, "data": data})
+	s.Hub.Publish(voiceAsk, map[string]any{"id": id, "client": client, "call": call, "data": data, "session": webaccess.Visitor(ctx)})
 	ctx, cancel := context.WithTimeout(ctx, helpWait)
 	defer cancel()
 	select {

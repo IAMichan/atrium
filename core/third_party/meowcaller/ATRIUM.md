@@ -30,6 +30,9 @@ Changed here:
   group call that is known here already does not take its place, and `Forget` drops a call that was
   answered elsewhere without telling anybody. The hooks for it are in `engine.go`, `engine_group_api.go`
   and `livecall.go`.
+- `atrium_media.go` is ours, with its test. A call that comes in connects to nothing before the user
+  answers, and until then a relay from the other side does not replace the one of the offer. A panic in
+  the media of a call (`guardMedia` in `engine_media.go`) ends only that call.
 - The rotation in the pictures is counted counterclockwise (`DisplayOrientation` in `rtp/rtp.go`). Upstream
   reads it as clockwise, which shows a phone that is held upright upside down.
 - The examples, the tools for researchers, the tests and their recordings are left out.

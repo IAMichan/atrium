@@ -385,6 +385,7 @@ Environment:
 | `INFARIS_AUTH_KEY` | | The publishable key of that project (`ifr_pk_...`). Every app gets it, so a secret key is refused. Both names also work with `NEXT_PUBLIC_` in front, as Infaris Hosting sets them |
 | `ATRIUM_SYNC_QUOTA_MB` | `50` | Per account. A record counts for at least 256 bytes |
 | `ATRIUM_SYNC_MAX_DATA_MB` | `2048` | Writes are refused at 95 % of this size of the data folder. `-1` removes the limit |
+| `ATRIUM_SYNC_RESERVE_PERCENT` | `20` | Part of `ATRIUM_SYNC_MAX_DATA_MB` that new accounts leave free, so that they cannot take the room of older ones. Signing up, and writes of an account in its first 7 days, are refused at 95 % minus this. For them the data counts three times when backup copies are on, because the next copy needs that room. Accounts from before this setting existed are never new. `0` turns it off, `90` is the most |
 | `ATRIUM_SYNC_MAX_ACCOUNTS` | `1000` | Most accounts when sign-up is `open` (invite mode is limited by the code). `-1` removes the limit |
 | `ATRIUM_SYNC_SESSION_DAYS` | `180` | A device not seen for this long is signed out |
 | `ATRIUM_SYNC_TRUSTED_PROXY` | none | Addresses or ranges (CIDR) of your proxy, comma separated; only from these is `X-Forwarded-For` believed. See "Behind a reverse proxy" |

@@ -5,6 +5,13 @@ package proto
 // CloudAction is what the proof for a session of the cloud is made for.
 const CloudAction = "cloud-session"
 
+// CloudMoveAction is what the old data key signs for when a new one takes its place in the cloud. The
+// "challenge" is the id of the account: the bind names both keys, so it is of no use another time.
+const CloudMoveAction = "cloud-move"
+
+// CloudMoveBind names the new key: its crypt.CloudKey and crypt.ProofKey.
+func CloudMoveBind(cloudKey, proofKey []byte) []byte { return bind(cloudKey, proofKey) }
+
 // States of CloudStatus.
 const (
 	CloudOff      = "off"
@@ -32,6 +39,10 @@ type CloudOnRequest struct {
 	User     string `json:"user"` // how the person knows the account: a name or an address
 	// OldKey is crypt.CloudKey of the data key from before, when that was replaced meanwhile.
 	OldKey []byte `json:"old_key,omitempty"`
+	// Signs says that this app signs with the old key when the key is replaced (CloudMoveAction), and
+	// OldSig is that signature, next to OldKey.
+	Signs  bool   `json:"signs,omitempty"`
+	OldSig []byte `json:"old_sig,omitempty"`
 }
 
 // CloudOffRequest shows with a proof for CloudAction that it comes from a computer or browser of the
@@ -48,6 +59,8 @@ type CloudUnlockRequest struct {
 	Key []byte `json:"key"`
 	// Asked says that the person asked for it, which also ends Paused.
 	Asked bool `json:"asked,omitempty"`
+	// ProofKey is crypt.ProofKey of the data key, from an app that signs (CloudOnRequest.Signs).
+	ProofKey []byte `json:"proof_key,omitempty"`
 }
 
 // CloudLockRequest makes the service forget the key and stop, with a proof for CloudAction.
@@ -59,4 +72,7 @@ type CloudLockRequest struct {
 type CloudKeyRequest struct {
 	Old []byte `json:"old"`
 	New []byte `json:"new"`
+	// ProofKey is crypt.ProofKey of the new data key, and OldSig the signature of the old one.
+	ProofKey []byte `json:"proof_key,omitempty"`
+	OldSig   []byte `json:"old_sig,omitempty"`
 }

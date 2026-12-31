@@ -10,6 +10,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
 - Signing in to a network in a window of its own only follows links over https.
+- Hands-free in the Cloud and on an always-on Atrium only works with what the browser or phone that you talk to may see. What you keep away from it is no longer read, named or used there ([docs/web.md](docs/web.md)).
+- When an AI agent has to ask you first, the question always shows what will really be sent, and says so when deleting a chat also deletes it for the other person ([docs/ai-agents.md](docs/ai-agents.md)).
+- Style sheets and drawings in a mail can no longer load anything by themselves, and the pictures in a mail have a key for that mail only ([docs/mail.md](docs/mail.md)).
+- Only the checks of your own mail server count for who sent a mail. Mail whose checks are not certain now shows as not verified.
+- Files that an AI agent saves are marked as coming from the internet on Windows and macOS.
+- Signing in with 1Password outside Microsoft and Google only offers a login on the exact address that it was saved for. Add the address to the login in 1Password when it is missing.
+- A WhatsApp call that comes in only connects after you answer it.
+- The app only sends the key of your Cloud to the address that it knows, and asks you first when that changes. A new key of your account needs the agreement of the old one, or waits 3 days ([docs/cloud.md](docs/cloud.md)).
+- Copies that a backup leaves behind after a crash are removed at the next start.
+- On the sync server, slow and new accounts can no longer take the room of the others, and a device that was signed out can no longer finish a write ([docs/sync.md](docs/sync.md)).
+- A calendar with rules that never happen, or a long message with bars, no longer keeps Atrium busy.
 - A browser that leaves out an account, or gets nothing of it, can no longer open a photo or file of its chats with an address from before. A file that is also in a chat that does show still opens ([docs/web.md](docs/web.md)).
 - You can turn on two-step verification for your Atrium account: signing in with your password or recovery key then also asks for a code of an authenticator app. You get backup codes for when you do not have your phone. Turn it on in Settings, Your Atrium account, in the app on your computer. The sync server has to be updated for it ([docs/sync.md](docs/sync.md#how-it-is-protected)).
 - The Cloud keeps accounts further apart: the process of an account can only open its own folder, its memory is closed to the others, and it only connects to addresses on the internet. The owner of a server can limit how much room the files of one account take ([docs/cloud.md](docs/cloud.md#how-it-is-protected)).
@@ -47,13 +58,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).
 - You can give your phones and browsers a name, so that you know which is which in the list of devices: in the browser itself, or in the app on your computer, both in Settings, Devices and Cloud ([docs/web.md](docs/web.md)).
-- The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
 - An app for iPhone and iPad, not in the App Store yet. It has the same screens as Atrium in the browser. Notifications show who wrote with their photo and go away when you read the chat elsewhere, calls keep their sound in the background, and Atrium is in the share menu, in a widget, in Siri and Shortcuts and in the search of the device. It does not connect networks: do that on your computer ([docs/ios.md](docs/ios.md)). It shows a letter instead of the logo of a network. Its notifications need the newest version of both your Atrium and the sync server.
 - **Letters** as a choice for the logos of the networks in Settings, Appearance: a letter in grey instead of the logo, and no logo in notifications.
 - `atriumd serve -demo` shows made-up chats from a server, for who has to try Atrium without a computer ([docs/always-on.md](docs/always-on.md#a-demo)).
 - **Privacy policy** in Settings, About opens what Atrium keeps and what leaves your device.
 - The camera button in a chat also films on an iPhone and iPad, in the browser too. Not yet tried on a real one.
+- The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
 - Choose which browser opens your links from Atrium on the home screen of an iPhone or iPad: Safari, Chrome, Firefox, Edge or Brave, in the place of the small browser over Atrium. It is **Open links in** in Settings, General ([docs/web.md](docs/web.md)).
 - Choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and a location in a chat: **Show places on** in Settings, General.
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).

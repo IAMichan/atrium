@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 
 	"github.com/IAMichan/atrium/core/internal/atrest"
@@ -48,6 +49,63 @@ func (e *Engine) cloudService(ctx context.Context, address, token string) (*serv
 	return newServer(base, token), nil
 }
 
+// standardCloud is the cloud of StandardServer.
+const standardCloud = "https://atrium-cloud.infaris.app"
+
+// keyService is cloudService for a request with a key in it. The address comes from the sync server,
+// which must not be able to send a key of the account somewhere else. So only one address gets them: the
+// known one of the standard server, and elsewhere the first that this computer sees. For another one
+// the person has to do the same thing twice, and is told in between. asked is false when the person did
+// not do it themselves. e.mu is held.
+func (e *Engine) keyService(ctx context.Context, asked bool) (*server, error) {
+	c := e.creds
+	cloud, err := e.cloudService(ctx, c.Server, c.Token)
+	if err != nil {
+		return nil, err
+	}
+	known := c.cloudKnown()
+	if known != "" && known != cloud.base && !(asked && e.cloudSeen == cloud.base) {
+		if asked {
+			e.cloudSeen = cloud.base
+		}
+		return nil, &APIError{Status: 409, Code: "cloud_moved", Message: fmt.Sprintf("The sync server says that the Cloud has moved from %s to %s. Nothing was sent there. Only if you know that this is right, do the same again.", known, cloud.base)}
+	}
+	e.cloudSeen = ""
+	if c.CloudAt != cloud.base {
+		next := *c
+		next.CloudAt = cloud.base
+		if err = e.keep.save(&next); err != nil {
+			return nil, err
+		}
+		e.creds = &next
+		e.shareAccount()
+	}
+	return cloud, nil
+}
+
+// cloudKnown is the address that may get a key, or empty when this computer never saw one.
+func (c *Credentials) cloudKnown() string {
+	if c.CloudAt == "" && SameServer(c.Server, StandardServer) {
+		return standardCloud
+	}
+	return c.CloudAt
+}
+
+// rememberCloudKey keeps what the cloud needs to go on after was is replaced as the data key.
+func (c *Credentials) rememberCloudKey(was []byte) {
+	if c.OldCloudKey == nil && !crypt.Equal(was, c.DataKey) {
+		c.OldCloudKey, c.OldCloudProof = crypt.CloudKey(was), crypt.ProofSeed(was)
+	}
+}
+
+// moveProof shows the cloud that the key from before gives its place to the one of now.
+func (c *Credentials) moveProof() []byte {
+	if c.OldCloudKey == nil || len(c.OldCloudProof) != 32 {
+		return nil
+	}
+	return crypt.ProofSignSeed(c.OldCloudProof, []byte(c.UserID), proto.CloudMoveAction, proto.CloudMoveBind(crypt.CloudKey(c.DataKey), crypt.ProofKey(c.DataKey)))
+}
+
 // CloudStatus asks how it is.
 func (e *Engine) CloudStatus(ctx context.Context) (Cloud, error) {
 	l := e.WebLogin()
@@ -69,14 +127,14 @@ func (e *Engine) CloudStatus(ctx context.Context) (Cloud, error) {
 func (e *Engine) CloudOn(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	c, err := e.signedInOnly()
+	if _, err := e.signedInOnly(); err != nil {
+		return err
+	}
+	cloud, err := e.keyService(ctx, true)
 	if err != nil {
 		return err
 	}
-	cloud, err := e.cloudService(ctx, c.Server, "")
-	if err != nil {
-		return err
-	}
+	c := e.creds
 	p, err := e.proof(ctx, proto.CloudAction, nil)
 	if err != nil {
 		return err
@@ -91,7 +149,7 @@ func (e *Engine) CloudOn(ctx context.Context) error {
 	}
 	// Only here, where the person asked for it, does the data key go to that service.
 	cloud.token = sess.Token
-	if err = cloud.do(ctx, "PUT", "/v1/cloud", proto.CloudOnRequest{DataKey: c.DataKey, DeviceID: sess.DeviceID, User: user, OldKey: old}, nil); err != nil {
+	if err = cloud.do(ctx, "PUT", "/v1/cloud", proto.CloudOnRequest{DataKey: c.DataKey, DeviceID: sess.DeviceID, User: user, OldKey: old, Signs: true, OldSig: c.moveProof()}, nil); err != nil {
 		_ = newServer(c.Server, sess.Token).do(context.WithoutCancel(ctx), "POST", "/v1/logout", nil, nil) // nobody uses it
 		return cloudErr(err)
 	}
@@ -120,20 +178,23 @@ func (e *Engine) CloudLock(ctx context.Context) error {
 
 // CloudUnlock gives the key back. asked is false when the person did not do it themselves.
 func (e *Engine) CloudUnlock(ctx context.Context, asked bool) error {
-	l := e.WebLogin()
-	if l == nil {
+	e.mu.Lock()
+	if e.creds == nil {
+		e.mu.Unlock()
 		return errBusy
 	}
-	cloud, err := e.cloudService(ctx, l.Server, l.Token)
+	cloud, err := e.keyService(ctx, asked)
+	key := e.creds.DataKey
+	e.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	return cloudErr(cloud.do(ctx, "POST", "/v1/cloud/unlock", proto.CloudUnlockRequest{Key: crypt.CloudKey(l.DataKey), Asked: asked}, nil))
+	return cloudErr(cloud.do(ctx, "POST", "/v1/cloud/unlock", proto.CloudUnlockRequest{Key: crypt.CloudKey(key), Asked: asked, ProofKey: crypt.ProofKey(key)}, nil))
 }
 
 // KeepCloud looks how the cloud is, and does what needs no person: it unlocks one that started
-// again, and tells it of a new key. The address of the service comes from the sync server, so
-// nothing is sent here that opens the account.
+// again, and tells it of a new key. Both open what the cloud stores, so they only go to the address
+// that this computer knows (keyService). Nothing is sent here that opens the account.
 func (e *Engine) KeepCloud(ctx context.Context) (Cloud, error) {
 	e.mu.Lock()
 	err := e.cloudNewKey(ctx)
@@ -155,9 +216,10 @@ func (e *Engine) cloudNewKey(ctx context.Context) error {
 	if e.creds == nil || e.creds.OldCloudKey == nil {
 		return nil
 	}
-	cloud, err := e.cloudService(ctx, e.creds.Server, e.creds.Token)
+	cloud, err := e.keyService(ctx, false)
 	if err == nil {
-		err = cloud.do(ctx, "POST", "/v1/cloud/key", proto.CloudKeyRequest{Old: e.creds.OldCloudKey, New: crypt.CloudKey(e.creds.DataKey)}, nil)
+		c := e.creds
+		err = cloud.do(ctx, "POST", "/v1/cloud/key", proto.CloudKeyRequest{Old: c.OldCloudKey, New: crypt.CloudKey(c.DataKey), ProofKey: crypt.ProofKey(c.DataKey), OldSig: c.moveProof()}, nil)
 	}
 	switch {
 	case errors.Is(err, errNoCloud):
@@ -173,7 +235,7 @@ func (e *Engine) forgetOldCloudKey() error {
 		return nil
 	}
 	next := *e.creds
-	next.OldCloudKey = nil
+	next.OldCloudKey, next.OldCloudProof = nil, nil
 	if err := e.keep.save(&next); err != nil {
 		return err
 	}
@@ -193,10 +255,15 @@ func (e *Engine) CloudOff(ctx context.Context) error {
 }
 
 // cloudOff shows with a proof that this device has the data key. The key itself must not go along:
-// the address of the service comes from the sync server, and deleting an account comes here too
-// when the cloud was never on.
+// deleting an account comes here too when the cloud was never on. At an address that this computer does
+// not know the other key stays away as well: then a locked cloud goes without signing out of its networks.
 func (e *Engine) cloudOff(ctx context.Context) error {
-	cloud, err := e.cloudService(ctx, e.creds.Server, e.creds.Token)
+	key := crypt.CloudKey(e.creds.DataKey)
+	cloud, err := e.keyService(ctx, false)
+	if isCode(err, "cloud_moved") {
+		key = nil
+		cloud, err = e.cloudService(ctx, e.creds.Server, e.creds.Token)
+	}
 	if err != nil {
 		return err
 	}
@@ -204,7 +271,7 @@ func (e *Engine) cloudOff(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return cloudErr(cloud.do(ctx, "DELETE", "/v1/cloud", proto.CloudOffRequest{Proof: p, Key: crypt.CloudKey(e.creds.DataKey)}, nil))
+	return cloudErr(cloud.do(ctx, "DELETE", "/v1/cloud", proto.CloudOffRequest{Proof: p, Key: key}, nil))
 }
 
 // ErrNotOwner says that a request to the cloud does not come from a device of the account.

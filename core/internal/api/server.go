@@ -2,10 +2,12 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"slices"
@@ -498,7 +500,7 @@ func (s *Server) authorized(r *http.Request) bool {
 		return s.tickets.take(r.URL.Query().Get("ticket"), time.Now())
 	case strings.HasPrefix(r.URL.Path, "/v1/media/"), mailMediaPath.MatchString(r.URL.EscapedPath()):
 		// Only the media token: the API token in a media URL is refused.
-		return tokensEqual(r.URL.Query().Get("token"), MediaToken(s.Token))
+		return tokensEqual(r.URL.Query().Get("token"), MediaToken(s.Token)) || opensMailPicture(r, s.Token)
 	}
 	return false
 }
@@ -573,8 +575,21 @@ func decode(w http.ResponseWriter, r *http.Request, v any) error {
 }
 
 func decodeUpTo(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, limit), v); err != nil {
 		return badRequest("Invalid JSON body")
+	}
+	return nil
+}
+
+// decodeAll reads one value from JSON, and refuses more after it: what checks a body would see something
+// else than what uses it.
+func decodeAll(r io.Reader, v any) error {
+	d := json.NewDecoder(r)
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return cmp.Or(err, errors.New("there is more after the JSON"))
 	}
 	return nil
 }

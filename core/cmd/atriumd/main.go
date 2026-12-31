@@ -219,6 +219,11 @@ func run(o options) error {
 	} else if applied {
 		log.Info().Msg("A backup was restored")
 	}
+	if n, err := backup.CleanUp(ctx, o.dataDir); err != nil {
+		log.Warn().Err(err).Msg("Copies of a backup that stopped halfway could not be removed")
+	} else if n > 0 {
+		log.Info().Int("folders", n).Msg("Removed copies of a backup that stopped halfway")
+	}
 	hub := events.NewHub()
 	st, err := store.OpenSealed(ctx, filepath.Join(o.dataDir, "atrium.db"), hub, o.vault)
 	if err != nil {

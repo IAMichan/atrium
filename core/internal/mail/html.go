@@ -16,7 +16,7 @@ import (
 var dropped = map[atom.Atom]bool{
 	atom.Script: true, atom.Iframe: true, atom.Frame: true, atom.Frameset: true, atom.Object: true, atom.Embed: true,
 	atom.Applet: true, atom.Link: true, atom.Meta: true, atom.Base: true, atom.Noscript: true, atom.Template: true,
-	atom.Title: true, atom.Audio: true, atom.Video: true,
+	atom.Title: true, atom.Audio: true, atom.Video: true, atom.Noembed: true, atom.Noframes: true,
 }
 
 var (
@@ -27,6 +27,10 @@ var (
 	// A width in pixels, as an attribute or in a style.
 	pixelWidth = regexp.MustCompile(`(?i)^([0-9]{1,4})(?:\.[0-9]+)?(?:px)?$`)
 	remoteURL  = regexp.MustCompile(`(?i)^\s*(https?:)?//`)
+	// What in a drawing (SVG) changes an attribute after the cleaning.
+	animated = regexp.MustCompile(`(?i)^(set|animate.*)$`)
+	// A color or a shape in the same drawing.
+	ownShape = regexp.MustCompile(`(?i)^\s*url\(\s*["']?#[\w.:-]+["']?\s*\)\s*$`)
 )
 
 // cleaner rewrites the HTML of one message.
@@ -65,21 +69,44 @@ func cleanDark(source string, inline func(cid string) string, dark *darkPage) (o
 func (c *cleaner) walk(n *html.Node, depth int) {
 	for child := n.FirstChild; child != nil; {
 		next := child.NextSibling
-		if child.Type == html.CommentNode || child.Type == html.ElementNode && (dropped[child.DataAtom] || depth > 400) {
+		if child.Type == html.CommentNode || child.Type == html.ElementNode && (dropped[child.DataAtom] || depth > 400 || child.Namespace != "" && animated.MatchString(child.Data)) {
 			n.RemoveChild(child)
 		} else {
 			if child.Type == html.ElementNode {
 				c.attributes(child)
-				if child.DataAtom == atom.Style {
-					for t := child.FirstChild; t != nil; t = t.NextSibling {
-						t.Data = c.css(t.Data)
-					}
+				switch child.DataAtom {
+				case atom.Style:
+					c.sheet(child)
+				case atom.Xmp, atom.Plaintext: // their text would be written as it is, tags and all
+					child.Data, child.DataAtom = "pre", atom.Pre
 				}
 			}
 			c.walk(child, depth+1)
 		}
 		child = next
 	}
+}
+
+// sheet cleans a style sheet. Its text is written as it is, so nothing in it may look like a tag: that
+// would end the sheet, and what comes after it would be part of the page without having been cleaned.
+func (c *cleaner) sheet(n *html.Node) {
+	var b strings.Builder
+	for n.FirstChild != nil {
+		// A browser reads the pieces around another element as one text.
+		if n.FirstChild.Type == html.TextNode {
+			b.WriteString(n.FirstChild.Data)
+		}
+		n.RemoveChild(n.FirstChild)
+	}
+	if text := noTags(c.css(b.String())); text != "" {
+		n.AppendChild(&html.Node{Type: html.TextNode, Data: text})
+	}
+}
+
+// noTags takes the start of a comment out, which means nothing in a style sheet, and puts a space after
+// every other <. A width in a media query stays the same with that.
+func noTags(css string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(css, "<!--", ""), "<", "< "), "< =", "<=")
 }
 
 func (c *cleaner) attributes(n *html.Node) {
@@ -98,8 +125,9 @@ func (c *cleaner) attributes(n *html.Node) {
 			continue
 		case strings.HasPrefix(key, "on"), key == "srcdoc", key == "action", key == "formaction", key == "ping", key == "target", key == "srcset", key == "autofocus":
 			continue
-		case key == "href":
-			if !allowedLink(a.Val) {
+		case key == "href", strings.HasSuffix(key, ":href"):
+			// Elsewhere, as on a picture in a drawing, it is an address that loads by itself.
+			if key != "href" || n.Namespace != "" || n.DataAtom != atom.A && n.DataAtom != atom.Area || !allowedLink(a.Val) {
 				continue
 			}
 		case key == "src", key == "background", key == "poster":
@@ -108,6 +136,8 @@ func (c *cleaner) attributes(n *html.Node) {
 			}
 		case key == "style":
 			a.Val = c.css(a.Val)
+		case n.Namespace != "" && loadsFrom(a.Val):
+			continue
 		case c.dark != nil:
 			a.Val = c.dark.attribute(key, a.Val)
 		}
@@ -171,6 +201,11 @@ func keepWidth(n *html.Node) {
 	n.Attr[style].Val = keep + ";" + n.Attr[style].Val
 }
 
+// loadsFrom says whether an attribute of a drawing, such as fill or mask, can get something from an address.
+func loadsFrom(value string) bool {
+	return !ownShape.MatchString(value) && (cssLoads.MatchString(value) || strings.Contains(value, `\`) && strings.Contains(value, "("))
+}
+
 func allowedLink(raw string) bool {
 	v := strings.ToLower(strings.TrimSpace(raw))
 	return strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://") || strings.HasPrefix(v, "mailto:") || strings.HasPrefix(v, "#")
@@ -209,7 +244,7 @@ func (c *cleaner) css(source string) string {
 			}
 		}
 		if u := c.picture(address); u != "" {
-			b.WriteString(`url("` + strings.NewReplacer(`"`, "%22", "\n", "").Replace(u) + `")`)
+			b.WriteString(`url("` + strings.NewReplacer(`"`, "%22", "<", "%3C", "\n", "").Replace(u) + `")`)
 		} else {
 			b.WriteString("none")
 		}

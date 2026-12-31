@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -177,5 +178,42 @@ func TestPrivateAddressesAreNeverAsked(t *testing.T) {
 	}
 	if m, err := leaveMail("mailto:a@example.com,b@example.com?cc=c@example.com&body=stop%0D%0Anow&bcc=d@example.com"); err != nil || len(m.To) != 1 || len(m.Cc)+len(m.Bcc) != 0 || m.Text != "stop\nnow" {
 		t.Errorf("%+v %v", m, err)
+	}
+}
+
+func TestOnlyTheHeadersOfTheOwnServerCount(t *testing.T) {
+	top := authResult{By: "mx.home.example", SPF: "pass"}
+	second := authResult{By: "mx.home.example", DKIM: "pass", DMARC: "pass", Pass: []string{"bank.example"}}
+	failed := authResult{By: "mx.home.example", DMARC: "fail"}
+	for name, x := range map[string]struct {
+		each        int // how many headers the server writes
+		found       []authResult
+		dmarc, dkim string
+	}{
+		"one header, and a second that came with the mail": {1, []authResult{top, second}, "", ""},
+		"two headers of the server":                        {2, []authResult{top, second}, "pass", "pass"},
+		"two headers, and a third that came with the mail": {2, []authResult{top, top, second}, "", ""},
+		"a second one that failed":                         {1, []authResult{top, failed}, "fail", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startProvider(t)
+			for i := range 10 {
+				header := strings.Repeat("Authentication-Results: mx.home.example; spf=pass\n", x.each)
+				if i == 0 {
+					header += strings.Repeat("Authentication-Results: mx.home.example; dkim=pass\n", 3) // of the mail itself
+				}
+				p.deliver(t, "INBOX", header+plainMail("ann@example.com", fmt.Sprintf("Mail %d", i), "x"))
+			}
+			s := open(t, t.TempDir())
+			m := p.add(t, s)
+			eventually(t, "the headers of all mail", func() bool {
+				l := s.mustList(t, Query{})
+				return len(l) == 10 && !slices.ContainsFunc(l, func(m Message) bool { return !m.headed })
+			})
+			got := s.trusted(t.Context(), m.ID, x.found)
+			if got == nil || got.SPF != "pass" || got.DMARC != x.dmarc || got.DKIM != x.dkim || len(got.Pass) > 0 != (x.dkim == "pass") {
+				t.Errorf("%+v", got)
+			}
+		})
 	}
 }

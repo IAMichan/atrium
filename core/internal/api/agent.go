@@ -46,7 +46,7 @@ func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden", "An AI agent may not use this part of Atrium")
 	})
-	return mux
+	return clearBodies(mux)
 }
 
 // agentRoutes are for the app: the switch, and answering what an agent asked.

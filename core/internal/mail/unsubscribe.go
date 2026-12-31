@@ -497,21 +497,28 @@ func viaProxy() bool { return proxy.FromEnvironment() != proxy.Direct }
 
 // trusted gives what the own mail server found out about a sender. A stranger can put the same
 // header in a mail, so only the name that nearly all mail of this mailbox starts with counts. That
-// is the own server: it puts its header on top.
+// is the own server: it puts its header on top. Some servers write a header for each check. As many
+// count as nearly all mail here has: one below those can have come with the mail itself.
 func (s *Service) trusted(ctx context.Context, mailboxID string, found []authResult) *authResult {
 	if len(found) == 0 {
 		return nil
 	}
-	own := s.ownServer(ctx, mailboxID)
+	own, headers := s.ownServer(ctx, mailboxID)
 	if own == "" {
 		return nil
 	}
 	var out authResult
-	// Some servers write a header for each check. The first word on each of them counts.
-	for _, a := range found {
+	for i, a := range found {
 		if site(a.By) != own {
 			break
 		}
+		if i >= headers {
+			if a.DMARC == "fail" && out.DMARC == "" {
+				out.DMARC = a.DMARC // nobody says this about their own mail
+			}
+			continue
+		}
+		// The first word on each check counts.
 		out.By = a.By
 		if out.DMARC == "" {
 			out.DMARC = a.DMARC
@@ -529,30 +536,37 @@ func (s *Service) trusted(ctx context.Context, mailboxID string, found []authRes
 	return &out
 }
 
-func (s *Service) ownServer(ctx context.Context, mailboxID string) string {
+// ownServer finds the own mail server, and how many headers it puts on nearly every mail.
+func (s *Service) ownServer(ctx context.Context, mailboxID string) (name string, headers int) {
 	rows, err := s.db.r.QueryContext(ctx, `SELECT x.auth FROM messages x WHERE x.folder_id IN (SELECT id FROM folders WHERE mailbox_id = ? AND role = 'inbox') AND x.headed = 1 ORDER BY x.sort DESC, x.id DESC LIMIT 100`, mailboxID)
 	if err != nil {
-		return ""
+		return "", 0
 	}
 	defer rows.Close()
 	total, with := 0, 0
-	names := map[string]int{}
+	names := map[string][]int{} // for each server on top, how many headers in a row are of it
 	for rows.Next() {
 		var raw string
 		if rows.Scan(&raw) != nil {
-			return ""
+			return "", 0
 		}
 		total++
 		var list []authResult
 		if json.Unmarshal([]byte(raw), &list) == nil && len(list) > 0 && list[0].By != "" {
 			with++
-			names[site(list[0].By)]++
+			top := site(list[0].By)
+			row := slices.IndexFunc(list, func(a authResult) bool { return site(a.By) != top })
+			if row < 0 {
+				row = len(list)
+			}
+			names[top] = append(names[top], row)
 		}
 	}
-	for name, n := range names {
-		if n >= 5 && n*10 >= with*9 && n*10 >= total*3 {
-			return name
+	for name, rows := range names {
+		if n := len(rows); n >= 5 && n*10 >= with*9 && n*10 >= total*3 {
+			slices.Sort(rows)
+			return name, rows[n/10] // nine of ten have this many or more
 		}
 	}
-	return ""
+	return "", 0
 }

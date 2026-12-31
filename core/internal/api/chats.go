@@ -338,6 +338,9 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) (any, error
 		return nil, err
 	}
 	if in.MediaID != "" {
+		if s.hidesFile(r.Context(), in.MediaID) {
+			return nil, store.ErrNotFound
+		}
 		return s.sendStored(r, chat, model.Upload{MediaID: in.MediaID, Sticker: in.Sticker, ViewOnce: in.ViewOnce}, out)
 	}
 	if strings.TrimSpace(in.Text) == "" {

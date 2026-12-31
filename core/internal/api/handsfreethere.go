@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -470,7 +471,8 @@ func (s *Server) newsFromThere(e webaccess.Event) {
 
 // cloudReach is what hands-free in the cloud works with: there is no window, but the key is there. Without
 // a key the browser that talks can ask a computer (voicehelp.go).
-func (s *Server) cloudReach(h *handsfree.Service, mux http.Handler) handsfree.Reach {
+func (s *Server) cloudReach(h *handsfree.Service, routes *http.ServeMux) handsfree.Reach {
+	mux := s.sameLimit(routes)
 	return handsfree.Reach{
 		Do: func(ctx context.Context, method, path string, body, out any) error {
 			return doIn(ctx, mux, method, path, body, out)
@@ -493,6 +495,89 @@ func (s *Server) cloudReach(h *handsfree.Service, mux http.Handler) handsfree.Re
 			err := doIn(ctx, mux, http.MethodPost, "/v1/ai/transcribe", map[string]string{"model": h.AIModels().TranscribeModel, "media_id": mediaID}, &out)
 			return out.Text, err
 		},
-		Mail: s.sendLetter,
+		Mail: func(ctx context.Context, letter handsfree.Letter) error {
+			if l := limitOf(ctx); l != nil {
+				ctx = s.within(ctx, "/v1/mail", l.all)
+			}
+			return s.sendLetter(ctx, letter)
+		},
+		Chats: allowedChats{s},
+		Scope: func(ctx context.Context) string {
+			if l := limitOf(ctx); l != nil {
+				return strings.Join(slices.Sorted(maps.Keys(l.all)), "\n")
+			}
+			return ""
+		},
 	}
+}
+
+// sameLimit is for calls from inside about something that a browser asked: they get no more than it does.
+func (s *Server) sameLimit(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		l := limitOf(r.Context())
+		if l == nil {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		_, pattern := mux.Handler(r)
+		s.limitTo(l, mux, pattern, w, r)
+	})
+}
+
+// allowedChats is the store with only what the browser that asks may have (limits.go).
+type allowedChats struct{ s *Server }
+
+// hides says whether something about a chat is not for who asks.
+func (c allowedChats) hides(ctx context.Context) func(chatID string) bool {
+	l := limitOf(ctx)
+	if l == nil {
+		return func(string) bool { return false }
+	}
+	return c.s.pruner(ctx, l.all).chat
+}
+
+func (c allowedChats) ListChats(ctx context.Context, f store.ChatFilter) ([]*model.Chat, string, error) {
+	list, next, err := c.s.Store.ListChats(ctx, f)
+	if l := limitOf(ctx); l != nil {
+		list = slices.DeleteFunc(list, func(chat *model.Chat) bool { return l.all[chat.AccountID] })
+	}
+	return list, next, err
+}
+
+func (c allowedChats) GetChat(ctx context.Context, id string) (*model.Chat, error) {
+	if c.hides(ctx)(id) {
+		return nil, store.ErrNotFound
+	}
+	return c.s.Store.GetChat(ctx, id)
+}
+
+func (c allowedChats) ListMessages(ctx context.Context, chatIDs []string, before int64, limit int) ([]*model.Message, bool, error) {
+	if slices.ContainsFunc(chatIDs, c.hides(ctx)) {
+		return nil, false, store.ErrNotFound
+	}
+	return c.s.Store.ListMessages(ctx, chatIDs, before, limit)
+}
+
+func (c allowedChats) GetMessage(ctx context.Context, id string) (*model.Message, error) {
+	m, err := c.s.Store.GetMessage(ctx, id)
+	if err == nil && c.hides(ctx)(m.ChatID) {
+		return nil, store.ErrNotFound
+	}
+	return m, err
+}
+
+func (c allowedChats) ListLabels(ctx context.Context) ([]*model.Label, error) {
+	return c.s.Store.ListLabels(ctx)
+}
+
+func (c allowedChats) ListReminders(ctx context.Context) ([]*model.Reminder, error) {
+	list, err := c.s.Store.ListReminders(ctx)
+	hides := c.hides(ctx)
+	return slices.DeleteFunc(list, func(r *model.Reminder) bool { return hides(r.ChatID) }), err
+}
+
+func (c allowedChats) ListScheduled(ctx context.Context) ([]*model.Scheduled, error) {
+	list, err := c.s.Store.ListScheduled(ctx)
+	hides := c.hides(ctx)
+	return slices.DeleteFunc(list, func(m *model.Scheduled) bool { return hides(m.ChatID) }), err
 }

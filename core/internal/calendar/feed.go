@@ -135,7 +135,10 @@ func (f *feed) sync(ctx context.Context, a *Account, from, to time.Time) (bool, 
 	if err != nil {
 		return false, err
 	}
-	events := expand(cal, from, to, from.Location())
+	events, err := expand(ctx, cal, from, to, from.Location())
+	if err != nil {
+		return changed, err
+	}
 	for i := range events { // those of whoever shares the calendar: nothing goes off for others
 		events[i].Alerts = nil
 	}

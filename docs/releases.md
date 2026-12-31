@@ -33,5 +33,6 @@ later. A key that leaked has to go at once: then people who have only that key u
 
 It protects against somebody who can change a release or its files. Somebody who can change the
 workflows on `main`, or read the environment, can still have something signed. Protect that branch and
-the accounts that can write to it. The first download from the website is checked by hand with
-`gh attestation verify`.
+the accounts that can write to it: ask for a review of the owners in `.github/CODEOWNERS` before a
+merge, or name a required reviewer on the environment `release`, so that one account is not enough.
+The first download from the website is checked by hand with `gh attestation verify`.

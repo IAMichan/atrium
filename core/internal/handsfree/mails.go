@@ -197,7 +197,7 @@ func (b brain) readMail(ctx context.Context, id string) string {
 			_ = b.s.r.Do(ctx, "POST", "/v1/mail/mark", map[string]any{"ids": []string{id}, "unread": false}, nil)
 		}
 		if m.Web {
-			go read(b.s.ctx) // the page of the provider takes its time
+			go read(context.WithoutCancel(ctx)) // the page of the provider takes its time
 		} else {
 			read(ctx)
 		}
