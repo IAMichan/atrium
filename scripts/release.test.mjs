@@ -29,10 +29,8 @@ test('versions are compared as numbers', () => {
   assert.equal(nextBeta('patch', ['v0.9.0', 'v0.10.0']), '0.10.1-beta.101')
   assert.equal(nextBeta('major', ['v0.9.0', 'v0.10.0']), '1.0.0-beta.101')
 })
-test('a pushed beta tag sets the version', () => {
-  assert.equal(nextBeta('v2.0.0-beta.1', ['v1.0.0', 'v2.0.0-beta.1']), '2.0.0-beta.1')
-  assert.throws(() => nextBeta('v1.0.0-beta.2', ['v1.0.0']), /already released/)
-  assert.throws(() => nextBeta('v1.0.0; rm -rf /', []), /Not a version/)
+test('only a step gives a version', () => {
+  assert.throws(() => nextBeta('v2.0.0-beta.1', ['v1.0.0']), /Not a step/)
 })
 test('only the last beta of a version that is not released yet can become stable', () => {
   const tags = ['v0.1.0', 'v0.2.0-beta.9', 'v0.2.0-beta.10', 'v0.1.0-beta.12', 'v0.3.0-beta.1']

@@ -142,7 +142,7 @@ func (s *Service) Hear(ctx context.Context, t Turn) Answer {
 		s.useZone(t.Zone)
 		s.useModels(t.Models)
 	}
-	ss := s.session(t.Client)
+	ss := s.session(s.scope(ctx), t.Client)
 	if strings.TrimSpace(t.Text) == StartText {
 		return s.startByItself(ctx, ss)
 	}
@@ -160,7 +160,7 @@ func (s *Service) Hear(ctx context.Context, t Turn) Answer {
 	if t.Heard > ss.heardID {
 		// Something else was said since the question: a yes is not for that question any more.
 		ss.heardID, ss.pending = t.Heard, nil
-		s.heard(ss, t.Heard)
+		s.heard(ctx, ss, t.Heard)
 		ss.shown = t.Chat + t.Mail
 	}
 	s.look(ctx, ss, t)
@@ -206,15 +206,22 @@ func (b brain) out(ctx context.Context, say string) Answer {
 	return out
 }
 
-func (s *Service) session(client string) *session {
+const maxSessions = 50
+
+// session is the conversation of a client. One that may have other chats now starts again: a question,
+// "this" and what was said last can be about a chat that it does not get any more.
+func (s *Service) session(scope, client string) *session {
 	if r := []rune(client); len(r) > 40 {
 		client = string(r[:40])
+	}
+	if scope != "" {
+		client = scope + "\n" + client
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ss := s.sessions[client]
 	if ss == nil {
-		if len(s.sessions) >= 50 {
+		if len(s.sessions) >= maxSessions {
 			clear(s.sessions)
 		}
 		ss = &session{}
@@ -245,18 +252,23 @@ func (s *Service) look(ctx context.Context, ss *session, t Turn) {
 }
 
 // heard makes "this" what the client just said out loud.
-func (s *Service) heard(ss *session, id int64) {
+func (s *Service) heard(ctx context.Context, ss *session, id int64) {
 	s.mu.Lock()
 	i := slices.IndexFunc(s.news, func(a *Announcement) bool { return a.ID == id })
+	var one *Announcement
 	var a Announcement
 	if i >= 0 {
-		s.news[i].told = true
-		a = *s.news[i]
+		one = s.news[i]
+		a = *one
 	}
 	s.mu.Unlock()
-	if i >= 0 {
-		ss.about(s, a)
+	if one == nil || !s.visible(ctx, a.ChatID) {
+		return
 	}
+	s.mu.Lock()
+	one.told = true
+	s.mu.Unlock()
+	ss.about(s, a)
 }
 
 // about makes an announcement what "this" means.

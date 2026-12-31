@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -67,6 +73,7 @@ before(() => {
   git("tag", "v0.2.0-beta.101");
   commit("later", "core/a.go", 4);
   git("tag", "v0.1.0"); // a stable version is not looked at
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
 });
 after(() => rmSync(repo, { recursive: true, force: true }));
 
@@ -89,4 +96,45 @@ test("never goes back, also not by hand", () => {
 test("replaces a version that was uploaded by hand only when asked", () => {
   assert.equal(pick("unknown").status, 1);
   assert.match(pick("unknown", "true").stdout, /^go=true/);
+});
+
+test("takes nothing that is not on main, also not by hand", () => {
+  git("checkout", "-q", "-b", "side");
+  commit("aside", "core/a.go", 5);
+  git("tag", "v0.2.0-beta.102");
+  try {
+    for (const [live, byHand] of [
+      [at.first, "false"],
+      [at.first, "true"],
+      ["unknown", "true"],
+    ]) {
+      const { stdout, stderr, status } = pick(live, byHand);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.match(stderr, /v0\.2\.0-beta\.102 is not on main/);
+    }
+    git("update-ref", "refs/remotes/origin/main", "HEAD"); // it was merged
+    assert.match(pick(at.first).stdout, /version=0\.2\.0-beta\.102/);
+  } finally {
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("tag", "-d", "v0.2.0-beta.102");
+    git("checkout", "-q", "main");
+  }
+});
+
+test("the token of the cloud is never where the program is built", () => {
+  const jobs = readFileSync(script("../.github/workflows/cloud.yml"), "utf8")
+    .split("\njobs:\n")[1]
+    .split(/^ {2}(?=[a-z]+:$)/m)
+    .slice(1);
+  assert.deepEqual(
+    jobs.map((job) => job.split(":")[0]),
+    ["pick", "build", "deploy"],
+  );
+  for (const job of jobs) {
+    const secret = job.includes("secrets.");
+    assert.equal(secret, !job.startsWith("build:"));
+    assert.equal(/^ {4}environment: cloud$/m.test(job), secret);
+    assert.equal(/uses: \.\/|docker |checkout --quiet/.test(job), !secret);
+  }
 });

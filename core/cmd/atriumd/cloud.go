@@ -42,6 +42,7 @@ import (
 //
 //	accounts/<id>/         the data folder of one account, sealed
 //	accounts/<id>.key      its key, sealed with one that only the devices of the person have
+//	accounts/<id>.proof    what a new key of the account is checked with (cloudproof.go)
 //	accounts/<id>.locked   the person locked it, so no device unlocks it by itself
 //	accounts/<id>.stopped  it was signed out; removed after keepStopped
 //	accounts/<id>.erase    it was turned off; being removed
@@ -501,10 +502,11 @@ func (c *cloudServer) erase(id string, a *cloudAccount) {
 }
 
 func (c *cloudServer) removeKey(id string) error {
-	if err := os.Remove(c.keyFile(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	err := c.setProof(id, nil, nil)
+	if kerr := os.Remove(c.keyFile(id)); kerr != nil && !errors.Is(kerr, os.ErrNotExist) {
+		err = errors.Join(err, kerr)
 	}
-	return nil
+	return err
 }
 
 // signOut tells the networks and the sync server that the cloud is gone.
@@ -718,7 +720,10 @@ func (c *cloudServer) turnOn(r *http.Request, token string) (proto.CloudStatus, 
 	case now.Full:
 		return none, &cloudError{http.StatusServiceUnavailable, "full", "The Cloud is full right now. Try again later."}
 	}
-	cloudKey := crypt.CloudKey(in.DataKey)
+	cloudKey, proofKey := crypt.CloudKey(in.DataKey), []byte(nil)
+	if in.Signs {
+		proofKey = crypt.ProofKey(in.DataKey)
+	}
 	f, err := readFolderKey(c.keyFile(id))
 	if err != nil {
 		return none, err
@@ -734,16 +739,34 @@ func (c *cloudServer) turnOn(r *http.Request, token string) (proto.CloudStatus, 
 		if err = c.newKey(id, a, in.DeviceID, cloudKey); err != nil {
 			return none, err
 		}
+		if f, err = readFolderKey(c.keyFile(id)); err != nil {
+			return none, err
+		}
 	} else {
-		key := f.open(id, cloudKey, in.OldKey)
-		if key == nil {
-			return none, errOldKey
+		key := f.open(id, cloudKey)
+		if key != nil { // the same key, which an older app or a page does not say more about
+			if p, err := c.moveProof(id, f); err != nil {
+				return none, err
+			} else if p != nil {
+				proofKey = crypt.ProofKey(in.DataKey)
+			}
+		} else {
+			if key = f.open(id, in.OldKey); key == nil {
+				return none, errOldKey
+			}
+			if err = c.mayMove(id, user, f, cloudKey, crypt.ProofKey(in.DataKey), in.OldSig, time.Now()); err != nil {
+				return none, err
+			}
 		}
 		a.halt()
-		if err = (&folderKey{Device: in.DeviceID, Sealed: sealKey(id, cloudKey, key)}).write(c.keyFile(id)); err != nil {
+		f = &folderKey{Device: in.DeviceID, Sealed: sealKey(id, cloudKey, key)}
+		if err = f.write(c.keyFile(id)); err != nil {
 			return none, err
 		}
 		a.keep(key)
+	}
+	if err = c.setProof(id, f, proofKey); err != nil {
+		return none, err
 	}
 	v, err := atrest.New(*a.key.Load())
 	if err != nil {
@@ -809,6 +832,9 @@ func (c *cloudServer) unlock(r *http.Request, token string) (proto.CloudStatus, 
 	if key == nil {
 		return none, errOldKey
 	}
+	if err = c.firstProof(id, f, in.ProofKey); err != nil {
+		return none, err
+	}
 	a.halt()
 	a.keep(key)
 	c.unmark(id, "locked")
@@ -872,8 +898,11 @@ func (c *cloudServer) replaceKey(r *http.Request, token string) (proto.CloudStat
 		if key == nil {
 			return none, errOldKey
 		}
+		if err = c.mayMove(id, user, f, in.New, in.ProofKey, in.OldSig, time.Now()); err != nil {
+			return none, err
+		}
 		f.Sealed = sealKey(id, in.New, key)
-		if err = f.write(c.keyFile(id)); err != nil {
+		if err = errors.Join(f.write(c.keyFile(id)), c.setProof(id, f, in.ProofKey)); err != nil {
 			return none, err
 		}
 	}

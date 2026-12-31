@@ -55,4 +55,25 @@ describe('pipeTables', () => {
     ])
       expect(pipeTables(pieces)).toBe(pieces)
   })
+
+  it('knows the line under the names in the same way as before, and soon for a long line', () => {
+    const old = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+    const signs = ['|', '-', ':', ' ', 'x']
+    for (let n = 0; n < signs.length ** 6; n++) {
+      let rule = ''
+      for (let left = n; left > 0; left = Math.floor(left / signs.length))
+        rule += signs[left % signs.length]
+      const found = pipeTables([text(`| A |\n${rule}`)]).some((p) => 'table' in p)
+      if (found !== (rule.includes('|') && old.test(rule))) expect(rule).toBe('the same')
+    }
+    const began = performance.now()
+    for (const long of [
+      ' '.repeat(65_000),
+      '-'.repeat(65_000),
+      '|'.repeat(65_000),
+      '|- '.repeat(20_000),
+    ])
+      expect(pipeTables([text(`| A |\n|-${long}x`)]).some((p) => 'table' in p)).toBe(false)
+    expect(performance.now() - began).toBeLessThan(1000)
+  })
 })

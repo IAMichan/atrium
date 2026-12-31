@@ -55,7 +55,12 @@ func CheckPassword(password string) error {
 // messages that arrive in the meantime cannot make the copy inconsistent. The sync account is
 // left out: its sign-in is sealed for this computer.
 func Write(ctx context.Context, w io.Writer, dataDir, password string, info Info, sources ...Source) error {
-	tmp, err := os.MkdirTemp(dataDir, "backup-tmp-")
+	unlock, err := lock(ctx, dataDir, false) // CleanUp of another program then leaves the copies alone
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	tmp, err := os.MkdirTemp(dataDir, tmpPrefix)
 	if err != nil {
 		return err
 	}
@@ -167,13 +172,26 @@ func Stage(ctx context.Context, r io.Reader, dataDir, password string, check fun
 		err = check(filepath.Join(dir, dbName))
 	}
 	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, readyName), nil, 0o600)
+		err = markReady(dataDir)
 	}
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
 	return info, nil
+}
+
+// markReady says that the staged backup is whole. The mark may only be on the disk when the rest is, or
+// a power cut could put half a database in place.
+func markReady(dataDir string) error {
+	dir := filepath.Join(dataDir, pendingDir)
+	if err := syncFolders(dir); err != nil {
+		return err
+	}
+	if err := writeSynced(filepath.Join(dir, readyName), nil); err != nil {
+		return err
+	}
+	return errors.Join(syncFolder(dir), syncFolder(dataDir))
 }
 
 func unpack(ctx context.Context, r io.Reader, dir, password string) (*Info, error) {
@@ -243,7 +261,9 @@ func writeFile(name string, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(f, r)
+	if _, err = io.Copy(f, r); err == nil {
+		err = syncDisk(f)
+	}
 	return errors.Join(err, f.Close())
 }
 
@@ -305,7 +325,7 @@ func beforeDir(dataDir string, now time.Time) (string, error) {
 	if err := os.MkdirAll(filepath.Join(dataDir, name), 0o700); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(mark, []byte(name), 0o600); err != nil {
+	if err := writeSynced(mark, []byte(name)); err != nil {
 		return "", err
 	}
 	return filepath.Join(dataDir, name), nil

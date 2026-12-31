@@ -199,6 +199,8 @@ be there. They then work in the browser and on all your computers, also when tho
   it is updated.
 - One time of a series with guests in Calendar by Infaris can only be changed there, so that the guests hear
   about it.
+- Atrium stops with a calendar from a link when it takes more than 20 seconds to work out, and says so. In an
+  account it leaves out only that event. Normal calendars, also of many years, take far less.
 - AI agents see the events as they are in the calendars, not merged.
 - Requests come from mailboxes that you connected to Atrium (Microsoft, Gmail or IMAP). An invitation that is
   only in a calendar is not among them, and Atrium does not know what you answered in another program.

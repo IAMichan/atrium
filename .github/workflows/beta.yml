@@ -7,14 +7,13 @@ name: Beta
 #   3. publish it as a pre-release (publish.yml)
 #   4. download the published beta and check its files (check.yml)
 # stable.yml later turns a beta that has been out for a day into a stable release. A beta can also
-# be started by hand (Actions, Beta, Run workflow) or by pushing a tag such as v0.2.0-beta.101.
+# be started by hand (Actions, Beta, Run workflow). Not by pushing a tag: only main can use the
+# environment that publishes.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  push:
-    tags: ["v*-beta.*"]
   workflow_dispatch:
     inputs:
       step:
@@ -29,7 +28,7 @@ permissions:
 # A beta that is being made is always finished first, whatever is merged meanwhile. Of the runs that
 # come in behind it only the newest waits: GitHub cancels the older ones, because the newest makes
 # one beta of everything that was merged. A run without work (a red CI) and a beta started by hand
-# or by a tag stay out of that line, so they never push the waiting run away.
+# stay out of that line, so they never push the waiting run away.
 concurrency:
   group: >-
     ${{ (github.event_name == 'workflow_run' &&

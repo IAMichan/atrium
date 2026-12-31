@@ -32,6 +32,23 @@ func (s *Service) chatsFrom() Reader {
 	return s.o.Store
 }
 
+// scope is who may have the same as the caller, see Reach.
+func (s *Service) scope(ctx context.Context) string {
+	if s.r.Scope == nil {
+		return ""
+	}
+	return s.r.Scope(ctx)
+}
+
+// visible says whether the caller may have news about a chat.
+func (s *Service) visible(ctx context.Context, chatID string) bool {
+	if chatID == "" || s.scope(ctx) == "" {
+		return true
+	}
+	_, err := s.chatsFrom().GetChat(ctx, chatID)
+	return err == nil
+}
+
 // News takes an event of the Atrium that the app shows the chats of, when that is another one. The same
 // event may come more than once.
 func (s *Service) News(e events.Event) { s.event(s.ctx, e) }

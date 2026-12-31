@@ -183,7 +183,8 @@ function leaveNote(version: string, installer: string): string | null {
 function installerRuns(installer: string): boolean {
   try {
     const output = execFileSync(
-      'tasklist',
+      // With its full path, so that no other folder is searched.
+      join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe'),
       ['/FI', `IMAGENAME eq ${installer}`, '/FO', 'CSV', '/NH'],
       {
         encoding: 'utf8',

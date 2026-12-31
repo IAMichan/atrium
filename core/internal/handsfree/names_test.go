@@ -44,7 +44,7 @@ func TestNear(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	s := &Service{now: time.Now, known: dms("Geert", "Tjeerd", "Sanne"), knownAt: time.Now()}
+	s := &Service{now: time.Now, known: map[string]peopleOf{"": {dms("Geert", "Tjeerd", "Sanne"), time.Now()}}}
 	b := brain{s: s, ss: &session{named: "keert", refused: "Geert"}}
 	for said, want := range map[string]string{
 		"nee, ik bedoel Keert": "Keert", "nee, naar Sanne": "Sanne", "ik bedoel morgen om acht uur": "", "nee, keert": "keert",
@@ -54,7 +54,7 @@ func TestRefused(t *testing.T) {
 			t.Errorf("%q gives %q, want %q", said, who, want)
 		}
 	}
-	if found := near(b.without(s.known, "Geert"), "Keert"); len(found) == 0 || found[0].chat.ID != "Tjeerd" {
+	if found := near(b.without(s.known[""].chats, "Geert"), "Keert"); len(found) == 0 || found[0].chat.ID != "Tjeerd" {
 		t.Errorf("Keert finds %v", found)
 	}
 }

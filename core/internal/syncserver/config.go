@@ -31,6 +31,7 @@ type Config struct {
 	InviteCode       string
 	QuotaBytes       int64
 	MaxDataBytes     int64 // writes stop at 95% of it (0: default 2 GiB; -1: no limit)
+	ReservePercent   int   // of MaxDataBytes, kept for accounts older than newcomerFor (default 20; -1: none)
 	TrustedProxies   []netip.Prefix
 	ResetDelay       time.Duration // "start over" without a password or recovery key (default 30 days)
 	ResetDelayProven time.Duration // the same with one of them (default 1 hour)
@@ -73,6 +74,7 @@ func isOrigin(v string) bool {
 //	ATRIUM_SYNC_INVITE_CODE           the code that opens sign-up in invite mode
 //	ATRIUM_SYNC_QUOTA_MB              per account (default 50)
 //	ATRIUM_SYNC_MAX_DATA_MB           stop writing near this size of the data directory (default 2048, -1 no limit)
+//	ATRIUM_SYNC_RESERVE_PERCENT       part of that size that new accounts leave free for the others (default 20, 0 is off)
 //	ATRIUM_SYNC_MAX_ACCOUNTS          most accounts when sign-up is open (default 1000, -1 no limit)
 //	ATRIUM_SYNC_TRUSTED_PROXY         comma separated IPs or CIDRs whose X-Forwarded-For is believed
 //	ATRIUM_SYNC_RESET_DAYS            waiting time before "start over" works without a password or recovery key (default 30)
@@ -168,6 +170,15 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 		c.MaxDataBytes = -1
 	} else if err := num("ATRIUM_SYNC_MAX_DATA_MB", &c.MaxDataBytes, 1<<20); err != nil {
 		return c, err
+	}
+	if v := get("ATRIUM_SYNC_RESERVE_PERCENT"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 90 {
+			return c, errors.New("ATRIUM_SYNC_RESERVE_PERCENT must be a number from 0 to 90")
+		}
+		if c.ReservePercent = n; n == 0 {
+			c.ReservePercent = -1
+		}
 	}
 	var days, hours, sessDays, maxAcc int64 = 30, 6, 180, 1000
 	if err := num("ATRIUM_SYNC_SESSION_DAYS", &sessDays, 1); err != nil {

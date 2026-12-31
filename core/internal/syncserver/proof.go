@@ -120,7 +120,7 @@ func (s *Server) rekeyStage(u *user, w http.ResponseWriter, r *http.Request) (an
 			return nil, &apiErr{413, "too_large", "A record is empty or too large"}
 		}
 	}
-	if err := s.checkRoom(); err != nil {
+	if err := s.checkRoom(u); err != nil {
 		return nil, err
 	}
 	s.dropOldStaging(r.Context())
@@ -196,6 +196,9 @@ func (s *Server) rekeyCommit(u *user, w http.ResponseWriter, r *http.Request) (a
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err = u.still(tx); err != nil {
+		return nil, err
+	}
 	var rev, epoch int64
 	if err = tx.QueryRow(`SELECT rev, epoch FROM users WHERE id = ?`, u.ID).Scan(&rev, &epoch); err != nil {
 		return nil, err

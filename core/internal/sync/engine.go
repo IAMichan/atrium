@@ -75,12 +75,14 @@ type Engine struct {
 	st    *db
 	clock *merge.Clock
 
-	mu      gosync.Mutex // one cycle or account change at a time
-	creds   *Credentials
-	keep    *keeper
-	srv     *server
-	recs    map[string]*rec
-	domains []domain
+	mu    gosync.Mutex // one cycle or account change at a time
+	creds *Credentials
+	// cloudSeen is an unknown address of the cloud that the person was told about (keyService).
+	cloudSeen string
+	keep      *keeper
+	srv       *server
+	recs      map[string]*rec
+	domains   []domain
 
 	cmu       gosync.Mutex
 	cursorRev int64

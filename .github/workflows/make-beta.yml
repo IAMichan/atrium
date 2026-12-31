@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          ref: main
           fetch-depth: 0
           persist-credentials: false
       - name: Pick the commit, on main and with a green CI
@@ -79,11 +79,11 @@ jobs:
       - name: Pick the version
         id: version
         env:
-          WANT: ${{ github.event_name == 'push' && github.ref_name || inputs.step }}
+          WANT: ${{ inputs.step }}
           # Only with automatic stable releases does a version stop getting betas after a day.
           CLOSE: ${{ vars.AUTO_RELEASE != 'false' && '--close' || '' }}
         run: |
-          # Without it tee hides that there is no version, such as for a tag of one that is out.
+          # Without it tee hides that there is no version.
           set -o pipefail
           git for-each-ref --format='%(refname:short) %(creatordate:unix)' refs/tags > tags.txt
           auto=()

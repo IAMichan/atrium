@@ -141,7 +141,7 @@ func TestExpand(t *testing.T) {
 		{"every second is nothing", "DTSTART:20260601T100000Z\nRRULE:FREQ=SECONDLY", "2026-05-01", "2026-07-01", ""},
 	} {
 		text := ics(append([]string{"BEGIN:VEVENT", "UID:a", "SUMMARY:A"}, append(strings.Split(c.event, "\n"), "END:VEVENT")...)...)
-		if got := starts(expand(read(t, text), day(c.from), day(c.to), time.Local)); got != c.want {
+		if got := starts(expandAll(t, read(t, text), day(c.from), day(c.to), time.Local)); got != c.want {
 			t.Errorf("%s: %q, not %q", c.name, got, c.want)
 		}
 	}
@@ -152,7 +152,7 @@ const series = "BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=Europe
 
 func TestWhatElseAnEventSays(t *testing.T) {
 	t.Parallel()
-	list := expand(read(t, ics("BEGIN:VEVENT", "UID:a", "SUMMARY:Review", "DTSTART:20260601T100000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO", "STATUS:TENTATIVE", "TRANSP:TRANSPARENT",
+	list := expandAll(t, read(t, ics("BEGIN:VEVENT", "UID:a", "SUMMARY:Review", "DTSTART:20260601T100000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO", "STATUS:TENTATIVE", "TRANSP:TRANSPARENT",
 		"CLASS:PRIVATE", "CATEGORIES:Work,Two\\, three", "CREATED:20260501T080000Z", "LAST-MODIFIED:19000101T080000Z", "URL:https://example.com/e",
 		"ORGANIZER;CN=Noor:mailto:noor@example.com", "ATTENDEE;CN=Noor;PARTSTAT=ACCEPTED:mailto:Noor@example.com",
 		"ATTENDEE;CN=sam@example.com;ROLE=OPT-PARTICIPANT;PARTSTAT=DECLINED;EMAIL=sam@example.com:mailto:2_abc@imip.me.com",
@@ -225,7 +225,7 @@ func TestChangingAFile(t *testing.T) {
 	now := day("2026-05-01")
 	from, to := day("2026-05-01"), day("2026-07-01")
 	raw := []byte(ics(series))
-	list := expand(read(t, string(raw)), from, to, time.Local)
+	list := expandAll(t, read(t, string(raw)), from, to, time.Local)
 	if len(list) != 4 || list[1].one == "" || list[1].Guests != 1 {
 		t.Fatalf("%+v", list)
 	}
@@ -238,7 +238,7 @@ func TestChangingAFile(t *testing.T) {
 	if text := string(out); strings.Count(text, "X-KEEP:this") != 2 || strings.Count(text, "RRULE") != 1 || strings.Count(text, "DESCRIPTION:Alarm") != 2 {
 		t.Errorf("something is lost:\n%s", text)
 	}
-	list = expand(read(t, string(out)), from, to, time.Local)
+	list = expandAll(t, read(t, string(out)), from, to, time.Local)
 	if got := starts(list); got != "0601T0700 0602T0800 0603T0700 0604T0700" || list[1].Title != d.Title || list[1].Notes != "Two\nlines" || list[1].one != second.one {
 		t.Errorf("%s %+v", got, list[1])
 	}
@@ -247,14 +247,14 @@ func TestChangingAFile(t *testing.T) {
 	if out, ok = edited(out, &list[1], &d, now); !ok || strings.Count(string(out), "BEGIN:VEVENT") != 2 {
 		t.Fatalf("%s", out)
 	}
-	list = expand(read(t, string(out)), from, to, time.Local)
+	list = expandAll(t, read(t, string(out)), from, to, time.Local)
 	if list[1].Title != "Again" {
 		t.Error(list[1].Title)
 	}
 	if out, ok = without(out, &list[1], now); !ok {
 		t.Fatal("it could not be taken out")
 	}
-	if got := starts(expand(read(t, string(out)), from, to, time.Local)); got != "0601T0700 0603T0700 0604T0700" || strings.Count(string(out), "BEGIN:VEVENT") != 1 {
+	if got := starts(expandAll(t, read(t, string(out)), from, to, time.Local)); got != "0601T0700 0603T0700 0604T0700" || strings.Count(string(out), "BEGIN:VEVENT") != 1 {
 		t.Errorf("%s\n%s", got, out)
 	}
 }
@@ -271,7 +271,7 @@ func TestANewFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(newFile(&d, "x@atrium", at))
-	list := expand(read(t, text), day("2026-03-01"), day("2026-04-04"), time.Local)
+	list := expandAll(t, read(t, text), day("2026-03-01"), day("2026-04-04"), time.Local)
 	if got := starts(list); got != "0323T0800 0330T0700" || list[0].Place != d.Place {
 		t.Errorf("%s %+v", got, list)
 	}
@@ -281,7 +281,7 @@ func TestANewFile(t *testing.T) {
 		}
 	}
 	d = Draft{Title: "Away", Day: "2026-12-30", LastDay: "2027-01-01"}
-	list = expand(read(t, string(newFile(&d, "y", at))), day("2026-12-01"), day("2027-02-01"), time.Local)
+	list = expandAll(t, read(t, string(newFile(&d, "y", at))), day("2026-12-01"), day("2027-02-01"), time.Local)
 	if len(list) != 1 || list[0].Day != d.Day || list[0].LastDay != d.LastDay {
 		t.Errorf("%+v", list)
 	}

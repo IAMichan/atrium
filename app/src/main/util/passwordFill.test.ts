@@ -7,7 +7,6 @@ import {
   parseManySecrets,
   parseSecrets,
   sameSite,
-  siteOf,
 } from './passwordFill'
 
 const ACCOUNT = 'UYV7DSFKZRE7ZNLT2QH4CQLTCA'
@@ -35,7 +34,22 @@ describe('sameSite', () => {
       false,
     )
     expect(sameSite('https://evil.co.uk/', 'https://good.co.uk')).toBe(false)
-    expect(sameSite('https://a.example.co.uk/', 'https://example.co.uk')).toBe(true)
+  })
+  it('wants the same host for everybody else', () => {
+    const own = 'https://mail.example.com/owa'
+    expect(sameSite('https://mail.example.com/owa/auth/logon.aspx', own)).toBe(true)
+    expect(sameSite('https://mail.example.com/', 'mail.example.com')).toBe(true)
+    for (const host of ['example.com', 'other.example.com', 'a.mail.example.com'])
+      expect(sameSite(`https://${host}/`, own)).toBe(false)
+    // Many organisations share these endings.
+    expect(sameSite('https://b.edu.au/', 'https://a.edu.au')).toBe(false)
+    expect(sameSite('https://b.github.io/', 'https://a.github.io')).toBe(false)
+  })
+  it('follows Microsoft and Google through their own sites, and never from one to the other', () => {
+    for (const host of ['login.microsoft.com', 'login.live.com', 'outlook.cloud.microsoft'])
+      expect(sameSite(`https://${host}/`, 'https://login.microsoftonline.com')).toBe(true)
+    expect(sameSite('https://accounts.google.com/', 'gmail.com')).toBe(true)
+    expect(sameSite('https://accounts.google.com/', 'https://login.live.com')).toBe(false)
   })
   it('knows a sign-in page from what customers of Microsoft put online', () => {
     expect(sameSite('https://login.windows.net/x', 'https://login.live.com')).toBe(true)
@@ -47,7 +61,6 @@ describe('sameSite', () => {
     expect(sameSite('https://user:pw@login.live.com/', 'https://login.live.com')).toBe(false)
     expect(sameSite('https://10.0.0.1/', 'https://192.0.0.1')).toBe(false)
     expect(sameSite('https://10.0.0.1/', 'https://10.0.0.1')).toBe(true)
-    expect(siteOf('login.microsoftonline.com')).toBe('microsoftonline.com')
   })
 })
 

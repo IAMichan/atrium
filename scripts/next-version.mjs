@@ -1,6 +1,5 @@
 // Picks the version of the next release from the tags that exist.
 //   node scripts/next-version.mjs <patch|minor|major> [--auto] < tags.txt
-//   node scripts/next-version.mjs v0.2.0-beta.3 < tags.txt
 // Prints beta=0.2.0-beta.101 for $GITHUB_OUTPUT. With --auto it never goes below a beta that is
 // already out, because whoever runs that beta would not get the new one. With --auto --close it
 // also starts the next version when the betas of the current one are closed (see isClosed).
@@ -99,15 +98,8 @@ export function versionBefore(tags, closed = false) {
 }
 
 export function nextBeta(want, tags, auto = false, closed = false) {
-  const pushed = BETA.exec(want);
-  if (pushed) {
-    const stable = pushed.slice(1, 4).join(".");
-    if (tags.includes(`v${stable}`))
-      throw new Error(`v${stable} is already released`);
-    return want.slice(1);
-  }
   if (!["patch", "minor", "major"].includes(want))
-    throw new Error(`Not a version or a step: ${want}`);
+    throw new Error(`Not a step: ${want}`);
   const before = versionBefore(tags, closed)
     ?.match(/\d+/g)
     .slice(0, 3)

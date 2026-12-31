@@ -1,3 +1,7 @@
+/**
+ * Any port: the page is loaded before the core has one and stays when the core restarts on another,
+ * and the policy of a loaded page cannot change.
+ */
 const LOCAL = 'http://127.0.0.1:*'
 /** Documents that the viewer shows in a frame, see main/inlineReader.ts. */
 export const READER_ORIGIN = 'atrium://reader'

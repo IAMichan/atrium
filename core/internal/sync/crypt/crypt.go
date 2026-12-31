@@ -155,7 +155,15 @@ func VerifyKeyCheck(dataKey, check []byte) bool {
 // public half (ProofKey) and checks signatures over one-time challenges, so
 // nothing it sees can be replayed to act on the account.
 func proofPriv(dataKey []byte) ed25519.PrivateKey {
-	return ed25519.NewKeyFromSeed(derive(dataKey, "proof-ed25519"))
+	return ed25519.NewKeyFromSeed(ProofSeed(dataKey))
+}
+
+// ProofSeed makes the same proofs as the data key, and opens nothing.
+func ProofSeed(dataKey []byte) []byte { return derive(dataKey, "proof-ed25519") }
+
+// ProofSignSeed is ProofSign for a device that only has the seed.
+func ProofSignSeed(seed, challenge []byte, action string, bind []byte) []byte {
+	return ed25519.Sign(ed25519.NewKeyFromSeed(seed), proofMessage(challenge, action, bind))
 }
 
 // ProofKey is the public half, 32 bytes.

@@ -18,3 +18,16 @@ func TestSameServer(t *testing.T) {
 		}
 	}
 }
+
+func TestKnownCloud(t *testing.T) {
+	for want, c := range map[string]Credentials{
+		standardCloud:           {Server: oldStandardServer},
+		"https://cloud.own":     {Server: "https://sync.own", CloudAt: "https://cloud.own"},
+		"https://moved.infaris": {Server: StandardServer, CloudAt: "https://moved.infaris"},
+		"":                      {Server: "https://sync.own"},
+	} {
+		if got := c.cloudKnown(); got != want {
+			t.Errorf("%s: %q", c.Server, got)
+		}
+	}
+}

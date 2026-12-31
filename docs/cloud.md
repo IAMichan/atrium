@@ -219,6 +219,16 @@ of the service. That is what makes the choice show up in the app and the browser
   a stolen session alone is not enough. Only turning it on sends that key. Turning it off sends a
   signed proof, which the service has checked by the sync server. A session for the Cloud takes such
   a proof as well.
+- The address of the Cloud comes from the sync server. A computer only sends a key to the address that it
+  knows: the one of Infaris for the sync server of Infaris, and elsewhere the first one that it saw. When the sync
+  server names another one, nothing is sent by itself, and the first time you turn the Cloud on or unlock it only tells you
+  the old and the new address. Do it again only if you know that it moved. Every computer remembers this
+  for itself, and forgets it when you sign out. A browser does not check it: its page comes from the same sync server.
+- When the key of the account was replaced, the old key has to sign that the new one takes its place in the Cloud.
+  The service keeps the public key for that in `<id>.proof`. It gets one when an app that signs turns the Cloud on,
+  unlocks it or replaces the key. Without that file, so for accounts with only older apps, whoever has a session and the derived key
+  can still do it. With it, a new key without a signature waits 3 days. That is for an older app of
+  the same account, so that its chats are not lost.
 - Update the service before the apps: an older service does not know the proof or the lock, so newer
   apps cannot turn it off there. The new service still takes what older apps send.
 - Turning it on from a browser is only possible within 15 minutes after signing in there. The session of the
@@ -235,7 +245,7 @@ of the service. That is what makes the choice show up in the app and the browser
   the exceptions.
 - Only the page of the sync server may call it from a browser.
 
-The code: `core/cmd/atriumd/cloud.go` and `sealed.go` (service), `core/internal/atrest` (what is stored),
+The code: `core/cmd/atriumd/cloud.go`, `cloudproof.go` and `sealed.go` (service), `core/internal/atrest` (what is stored),
 `core/internal/confine` (what a process may do), `core/internal/egress` and `core/internal/bridges/guarded.go` (where it may connect to),
 `core/internal/sync/cloud.go` (app),
 `core/internal/move` (moving accounts, both sides) and

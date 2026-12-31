@@ -3,6 +3,9 @@ package api
 import (
 	"cmp"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -439,7 +442,7 @@ func decodeMail(w http.ResponseWriter, r *http.Request) (out mail.Outgoing, all 
 		mail.Outgoing
 		ReplyAll bool `json:"reply_all"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(&in); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxMailBody), &in); err != nil {
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
 			return out, false, badRequest("The files are larger than 25 MB together, which most mail servers refuse")
@@ -459,7 +462,7 @@ func (s *Server) finishMailJob(w http.ResponseWriter, r *http.Request) (any, err
 		// MaybeSent: Send was pressed, and the page did not show what came of it.
 		MaybeSent bool `json:"maybe_sent"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJobBody)).Decode(&in); err != nil {
+	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxJobBody), &in); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
 	return nil, s.Mail.Jobs().Finish(r.PathValue("id"), in.Data, in.Error, in.MaybeSent)
@@ -472,7 +475,12 @@ func (s *Server) finishMailJob(w http.ResponseWriter, r *http.Request) (any, err
 func (s *Server) mailFrame(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	own := "http://" + r.Host
-	token := url.QueryEscape(r.URL.Query().Get("token"))
+	// A mail can try to pass on what is in its page, so its pictures get a token that opens only them. The
+	// browser version sends none, and puts the pictures in the page itself.
+	token := ""
+	if r.URL.Query().Has("token") {
+		token = mailPictureToken(s.Token, id)
+	}
 	dark := mail.DarkPage(r.URL.Query().Get("dark"))
 	body, _, err := s.Mail.HTML(r.Context(), id, dark, func(part string) string {
 		return fmt.Sprintf("%s/v1/mail/messages/%s/files/%s?token=%s", own, url.PathEscape(id), part, token)
@@ -486,6 +494,23 @@ func (s *Server) mailFrame(w http.ResponseWriter, r *http.Request) {
 		pictures += " https: http:"
 	}
 	s.writeFrame(w, body, pictures, dark, r.URL.Query().Get("fit") == "1")
+}
+
+// mailPictureToken opens the files of one mail, and nothing else.
+func mailPictureToken(apiToken, id string) string {
+	mac := hmac.New(sha256.New, []byte(apiToken))
+	mac.Write([]byte("atrium-mail-picture-v1\n" + id))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// opensMailPicture says whether the token of a request opens the file of a mail that it asks for.
+func opensMailPicture(r *http.Request, apiToken string) bool {
+	m := mailMediaPath.FindStringSubmatch(r.URL.EscapedPath())
+	if m == nil || !strings.HasPrefix(m[4], "files/") {
+		return false
+	}
+	id, err := url.PathUnescape(m[2]) // as the router reads it
+	return err == nil && tokensEqual(r.URL.Query().Get("token"), mailPictureToken(apiToken, id))
 }
 
 // frameLayout keeps long words and wide pictures inside the frame. Mail is laid out with tables, and a
