@@ -26,6 +26,7 @@ import type { Notice } from '@/lib/notices'
 import { notify as notifyComputer } from '@/lib/notify'
 import { wasShown } from '@/lib/shown'
 import { newTxnId } from '@/lib/id'
+import { openLink } from '@/lib/openLink'
 import {
   ALL_INBOXES,
   inAtrium,
@@ -1405,7 +1406,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (get().soloKey) return
       const box = mail().boxes.find((b) => b.id === mailbox)
       if (isWebVersion && inAtrium(box)) {
-        if (box?.url) window.open(box.url, '_blank', 'noopener')
+        if (box?.url) openLink(box.url)
         return
       }
       if (mail().composing) get().closeComposer()

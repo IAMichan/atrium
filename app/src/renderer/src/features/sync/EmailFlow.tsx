@@ -10,6 +10,7 @@ import { AuthCard, Field, PairWait, Problem } from './authKit'
 import { KeyInput } from './KeyInput'
 import { useSignIn } from './SecondStep'
 import { loadStartOver, saveStartOver, type StartOverNote } from './forms'
+import { currentServer } from './server'
 import { platformLabel } from './server'
 import { refreshSyncStatus } from './syncState'
 
@@ -392,7 +393,7 @@ function StartOver({
 }) {
   const [note, setNote] = useState<StartOverNote | null>(() => {
     const n = loadStartOver()
-    return n && n.user === email && n.server === server ? n : null
+    return n && n.user === email && currentServer(n.server) === currentServer(server) ? n : null
   })
   const request = (): void =>
     void run(async () => {

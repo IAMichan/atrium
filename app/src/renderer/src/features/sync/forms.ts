@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '@/api/client'
-import { DEFAULT_SYNC_SERVER } from './server'
+import { currentServer, DEFAULT_SYNC_SERVER } from './server'
 
 export const MIN_PASSWORD = 10
 
@@ -46,7 +46,9 @@ const SERVER_KEY = 'atrium.sync.server'
  * and only when it is not the default, so a later version can move the default.
  */
 export function useServerAddress(): [string, (value: string) => void] {
-  const [value, setValue] = useState(() => localStorage.getItem(SERVER_KEY) ?? DEFAULT_SYNC_SERVER)
+  const [value, setValue] = useState(() =>
+    currentServer(localStorage.getItem(SERVER_KEY) ?? DEFAULT_SYNC_SERVER),
+  )
   useEffect(() => {
     try {
       if (value === DEFAULT_SYNC_SERVER) localStorage.removeItem(SERVER_KEY)

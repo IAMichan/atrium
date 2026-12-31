@@ -16,7 +16,7 @@ and chats as well, while that computer is on. To have them when it is off, run a
 
 ## Which server
 
-Atrium uses `https://atrium-sync.infaris.app` unless you name another one. Infaris runs
+Atrium uses `https://atrium.infaris.app` unless you name another one. Infaris runs
 it, anyone can make an account on it, and you sign in with a code by email. To use your
 own (see [Running the server](#running-the-server)), press **Change** below the sign-in
 form in Settings, Your Atrium account. The encryption is the same either way: whoever runs

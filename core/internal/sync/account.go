@@ -66,7 +66,7 @@ func (e *Engine) acceptKDF(base, user string, k proto.KDF) error {
 	if !crypt.ValidKDF(k) {
 		return errors.New("The server asked for password settings that are too weak or too heavy. Nothing was sent.")
 	}
-	if c := e.creds; c != nil && c.Server == base && c.User == user && c.KDF.Time > 0 && !crypt.KDFNotWeaker(k, c.KDF) {
+	if c := e.creds; c != nil && SameServer(c.Server, base) && c.User == user && c.KDF.Time > 0 && !crypt.KDFNotWeaker(k, c.KDF) {
 		return errors.New("The server asked for weaker password settings than this account had before. Nothing was sent.")
 	}
 	return nil
@@ -161,7 +161,7 @@ func (e *Engine) Relogin(ctx context.Context, password string) error {
 }
 
 func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Session, dataKey []byte, kdf proto.KDF) error {
-	sameAccount := e.creds != nil && e.creds.UserID == sess.UserID && e.creds.Server == base
+	sameAccount := e.creds != nil && e.creds.UserID == sess.UserID && SameServer(e.creds.Server, base)
 	if deviceName == "" && sameAccount {
 		deviceName = e.creds.DeviceName // the person may have chosen it
 	}

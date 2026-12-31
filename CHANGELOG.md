@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Open links in Safari itself from Atrium on the home screen of an iPhone or iPad, in the place of the small browser over Atrium: turn on **Open links in Safari** in Settings, General ([docs/web.md](docs/web.md)).
 - The owner of a Cloud server can show Guard by Infaris that the server is theirs, by setting `ATRIUM_CLOUD_GUARD_VERIFY` ([docs/cloud.md](docs/cloud.md)).
 - Lock one chat with your passcode, from its menu under More. It then leaves your lists, search and files, notifications do not say who wrote, and you find it under **Locked chats** in the filter menu. It is a lock on the screen, not encryption ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Pin a message for everyone in a WhatsApp chat, for 24 hours, 7 days or 30 days. What is pinned stands under the name of the chat, also when somebody else pinned it.
@@ -369,6 +370,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Your Atrium account now shows and opens [atrium.infaris.app](https://atrium.infaris.app), and new sign-ins sync with it. If you are signed in already nothing changes: the old address keeps working and you do not have to sign in again ([docs/web.md](docs/web.md#more-than-one-address)).
 - Suggestions while you write come about twice as fast from a model on your own computer. Atrium asks sooner after a key, sends that model at most 12 messages of the chat, gets it ready when the cursor is in the field, and stops a question once you typed something else. Answers that are made ready wait for it. Settings, AI help, says how the last suggestion went.
 - The settings for your accounts and devices are simpler, in the app and in the browser. **Accounts** has every chat account, mailbox and calendar once, says when it works, such as “Always works” or “Works while Laptop is on”, and has a switch for each place where you can see it. **Map** above the list still shows the same with lines, and Atrium keeps your choice. **Devices** has the Cloud, your computers, and your phones and browsers, and **Your Atrium account** has signing in and what syncs. They take the place of Cloud and browser, and Account and sync ([docs/web.md](docs/web.md#what-shows-where)).
 - The names in the settings are the same everywhere: it is always the Cloud, also in messages and errors, and no longer “Atrium in the cloud” or “an always-on Atrium”. The page says at once whether the Cloud is on. **Which chats this app shows** is now **Main place for your chats** and says what that means, in the browser too, the settings have **This computer** and **Phone and browsers**, and the menu names the computer whose chats it adds ([docs/web.md](docs/web.md#what-shows-where)).

@@ -2,6 +2,7 @@ import { hapticsBy } from '@/lib/haptics'
 import { isTouch } from '@/lib/screen'
 import { HOTKEYS } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
+import { canOpenInSafari } from '@/lib/openLink'
 import { isWebVersion } from '@/lib/web'
 import { isPhoneApp } from '@/web/phone'
 import type { SettingEntry } from './kit'
@@ -790,6 +791,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'share menu sheet send to screenshot file iphone android shortcut extension',
   },
   {
+    id: 'open-in-safari',
+    section: 'system',
+    title: 'Open links in Safari',
+    words: 'link url website browser pwa home screen iphone ipad external openen',
+  },
+  {
     id: 'ui-language',
     section: 'system',
     title: 'Interface language',
@@ -847,6 +854,7 @@ export const SETTING_ENTRIES = ENTRIES.filter(
     (e.id !== 'haptics' || hapticsBy() !== null) &&
     (e.id !== 'own-keyboard' || isTouch()) &&
     (e.id !== 'logo-tone' || !isPhoneApp()) &&
+    (e.id !== 'open-in-safari' || canOpenInSafari()) &&
     // Linux has no way to ask for it.
     (e.id !== 'hide-from-capture' || globalThis.window?.atrium?.platform !== 'linux') &&
     (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),

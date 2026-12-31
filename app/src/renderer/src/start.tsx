@@ -10,6 +10,7 @@ import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
 import { followFront } from '@/lib/front'
 import { useHands } from '@/lib/handsfree'
+import { openInSafari, watchLinks } from '@/lib/openLink'
 import { isPane, leads } from '@/lib/page'
 import { isOver, isSplit, startSplit } from '@/lib/split'
 import { reloadPage } from '@/lib/webUpdate'
@@ -27,6 +28,9 @@ watchLongPress()
 allowHaptics(useStore.getState().prefs.haptics)
 useStore.subscribe((s) => allowHaptics(s.prefs.haptics))
 watchTicks()
+openInSafari(useStore.getState().prefs.openInSafari)
+useStore.subscribe((s) => openInSafari(s.prefs.openInSafari))
+watchLinks()
 watchArrowKeys()
 watchSpeech()
 followFront(leads(useStore.getState()), () => {

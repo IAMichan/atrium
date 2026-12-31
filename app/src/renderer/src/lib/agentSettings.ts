@@ -432,6 +432,9 @@ const APP: Record<AppName, Setting<any>> = {
   spellcheck: onOff('Check spelling in the message box.'),
   smileys: onOff('Turn :) into an emoji while typing.'),
   cleanLinks: onOff('Take the tracking parts out of a link that is pasted in the message box.'),
+  openInSafari: onOff(
+    'Open links in Safari itself, from Atrium on the home screen of an iPhone or iPad. Does nothing elsewhere.',
+  ),
   bigEmoji: onOff('Show a message of only emoji large.'),
   linkPreviews: onOff(
     'Show a preview of links in messages. For a link that is sent, its page is opened to make one.',

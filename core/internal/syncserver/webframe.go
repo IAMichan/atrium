@@ -10,9 +10,10 @@ import (
 // A mail or a document is somebody else's HTML. The app shows it in a frame with this empty page,
 // which has a policy of its own: nothing of that HTML runs, and it cannot reach the page around it, this
 // server or the keys. The page around it hands over the HTML, because this server never sees it, and
-// hears how high it is.
+// hears how high it is. With links it also hears which link was clicked, to open that in Safari itself.
 
-const frameScript = fitframe.Watch + `addEventListener('message',e=>{if(e.source===parent&&typeof e.data?.html==='string'){document.documentElement.innerHTML=e.data.html;fit()}})`
+const frameScript = fitframe.Watch + `addEventListener('message',e=>{if(e.source===parent&&typeof e.data?.html==='string'){document.documentElement.innerHTML=e.data.html;fit();` +
+	`if(e.data.links===true)addEventListener('click',c=>{const a=c.target.closest?.('a[target=_blank]');if(a?.protocol==='https:'){c.preventDefault();parent.postMessage({link:a.href},'*')}})}})`
 
 const framePage = `<!doctype html><html><head><meta charset="utf-8"><title>Atrium</title><script>` + frameScript + `</script></head><body></body></html>`
 

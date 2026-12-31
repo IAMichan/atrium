@@ -6285,5 +6285,7 @@
   "Language and time": "Sprache und Zeit",
   "Deleted, disappearing and unsent": "Gelöscht, verschwindend und nicht gesendet",
   "Turns speech into text when the speech model is not on this computer.": "Wandelt Sprache in Text um, wenn das Spracherkennungsmodell nicht auf diesem Computer ist.",
-  "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Nur wenn das Sprachmodell nicht auf diesem Computer ist. Eine Sprachnachricht geht dann an diesen Dienst."
+  "Only for when the speech model is not on this computer. A voice message then goes to this service.": "Nur wenn das Sprachmodell nicht auf diesem Computer ist. Eine Sprachnachricht geht dann an diesen Dienst.",
+  "Open links in Safari": "Links in Safari öffnen",
+  "A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later.": "Ein Link öffnet sich dann in Safari selbst und nicht in einem kleinen Browser über Atrium. Ab iOS 17."
 }
