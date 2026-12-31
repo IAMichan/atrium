@@ -2,7 +2,7 @@
 # Decides whether Atrium in the cloud gets a new version, for cloud.yml:
 #   scripts/cloud-pick.sh <commit that is live, or "unknown"> <"true" when started by hand>
 # Prints go, and with go=true also sha and version. Fails when it cannot be sure that the newest beta
-# has everything that is live.
+# has everything that is live, and only what was merged: tags can be made of any commit.
 set -eu
 live="$1"
 by_hand="$2"
@@ -16,6 +16,8 @@ fail() {
 tag="$(git for-each-ref --sort=-creatordate --count=1 --format='%(refname:short)' 'refs/tags/v*-beta.*')"
 [ -n "$tag" ] || fail "There is no beta."
 sha="$(git rev-parse "$tag^{commit}")"
+git merge-base --is-ancestor "$sha" origin/main ||
+  fail "$tag is not on main, so it does not go to the cloud. Find out where that tag comes from and remove it."
 
 if [ "$live" = unknown ]; then
   [ "$by_hand" = true ] || fail "The version that is live was uploaded by hand. Check that $tag has everything that is in it, and start this workflow by hand."
