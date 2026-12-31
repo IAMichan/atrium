@@ -1483,7 +1483,7 @@
   z-index: 1;
   inset-inline: var(--cal-times) 0;
   height: 1px;
-  background: color-mix(in srgb, var(--cal-now) 40%, transparent);
+  background: color-mix(in srgb, var(--cal-now) 25%, transparent);
   pointer-events: none;
 }
 
