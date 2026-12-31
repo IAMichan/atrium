@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Copy, Languages, ListChecks, X } from 'lucide-react'
 import { useState } from 'react'
 import type { MailBody, MailPart } from '@/api/mail'
@@ -53,7 +54,7 @@ export function AiNote({ help }: { help: AiHelp }) {
   if (help.busy)
     return (
       <p className="mail-quiet" role="status">
-        <span className="spinner" aria-hidden="true" />
+        <Spinner />
         <span>{help.busy === 'translation' ? 'Translating…' : 'Reading…'}</span>
       </p>
     )
@@ -69,9 +70,10 @@ export function AiNote({ help }: { help: AiHelp }) {
           aria-label="Copy"
           title="Copy"
           onClick={() =>
-            void navigator.clipboard
-              .writeText(text)
-              .then(() => useStore.getState().showToast('Copied', { tone: 'done' }))
+            void navigator.clipboard.writeText(text).then(
+              () => useStore.getState().showToast('Copied', { tone: 'done' }),
+              () => useStore.getState().showToast('Could not copy', { tone: 'error' }),
+            )
           }
         >
           <Copy size={14} />

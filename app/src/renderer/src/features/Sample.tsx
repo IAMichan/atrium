@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { canLookAround, endSample, startSample } from '@/lib/sample'
@@ -31,11 +32,7 @@ export function LookAround() {
         })
       }}
     >
-      {busy ? (
-        <span className="spinner" aria-hidden="true" />
-      ) : (
-        <Sparkles size={15} aria-hidden="true" />
-      )}
+      {busy ? <Spinner /> : <Sparkles size={15} aria-hidden="true" />}
       Look around first, with sample chats
     </button>
   )

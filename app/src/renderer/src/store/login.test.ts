@@ -19,6 +19,7 @@ let actions: ReturnType<typeof createLoginActions>
 const waitLogin = vi.fn<AtriumClient['waitLogin']>()
 const submitLogin = vi.fn<AtriumClient['submitLogin']>()
 const cancelLogin = vi.fn<AtriumClient['cancelLogin']>()
+const startLogin = vi.fn<AtriumClient['startLogin']>()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -28,7 +29,7 @@ beforeEach(() => {
   state = {
     login: { step: qr(), network: 'whatsapp', busy: false, error: null },
   } as unknown as AppState
-  setClient({ waitLogin, submitLogin, cancelLogin } as unknown as AtriumClient)
+  setClient({ startLogin, waitLogin, submitLogin, cancelLogin } as unknown as AtriumClient)
   const set: Set = (partial) => {
     state = { ...state, ...(typeof partial === 'function' ? partial(state) : partial) }
   }
@@ -39,6 +40,40 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('startLogin', () => {
+  const answers = new Map<string, { give: (step: LoginStep) => void; fail: () => void }>()
+  beforeEach(() => {
+    startLogin
+      .mockReset()
+      .mockImplementation(
+        (network) =>
+          new Promise((resolve, reject) =>
+            answers.set(network, { give: resolve, fail: () => reject(new Error('Too slow')) }),
+          ),
+      )
+  })
+
+  it('does not show the late answer of a network that the person left', async () => {
+    const slow = actions.startLogin('telegram', '')
+    const fast = actions.startLogin('whatsapp', '')
+    answers.get('whatsapp')?.give({ ...qr('fast'), login_id: 'fast' })
+    await fast
+    answers.get('telegram')?.give({ ...qr('slow'), login_id: 'slow' })
+    await slow
+    expect(state.login).toMatchObject({ network: 'whatsapp', step: { login_id: 'fast' } })
+    // Nobody can finish that one any more, so the core does not keep it either.
+    expect(cancelLogin.mock.calls).toEqual([['slow']])
+  })
+
+  it('stays closed when the answer or the error comes after the cancel', async () => {
+    const first = actions.startLogin('telegram', '')
+    await actions.cancelLogin()
+    answers.get('telegram')?.fail()
+    await first
+    expect(state.login).toMatchObject({ step: null, network: null, error: null })
+  })
 })
 
 describe('followLogin', () => {

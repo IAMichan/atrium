@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Account, PrivacySettings, SeenBy } from '@/api/types'
@@ -6,7 +7,7 @@ import { displayName } from '@/lib/files'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
-import { Group, Problem, Row, Switch } from './kit'
+import { Group, Row, Switch } from './kit'
 
 const NAMES: Record<SeenBy, string> = {
   all: 'Everyone',

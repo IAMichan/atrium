@@ -1,3 +1,4 @@
+import { Tab, Tabs } from '@/components/Tabs'
 import { LocateFixed, MapPin, Plus, Search, Settings, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -536,24 +537,14 @@ export function SummaryDialog({ chatKey }: { chatKey: string }) {
       ) : (
         <>
           {openedUnread > 0 && (
-            <div className="dlg-tabs" role="tablist" aria-label="Which messages">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'unread'}
-                onClick={() => setScope('unread')}
-              >
+            <Tabs label="Which messages" className="dlg-tabs">
+              <Tab on={scope === 'unread'} onPick={() => setScope('unread')}>
                 {openedUnread} new
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'last'}
-                onClick={() => setScope('last')}
-              >
+              </Tab>
+              <Tab on={scope === 'last'} onPick={() => setScope('last')}>
                 Last {LAST}
-              </button>
-            </div>
+              </Tab>
+            </Tabs>
           )}
           {messages.length === 0 ? (
             conversation.chatIds.some((id) => lists[id]) ? (

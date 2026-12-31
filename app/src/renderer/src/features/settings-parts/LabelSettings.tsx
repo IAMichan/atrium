@@ -1,9 +1,10 @@
+import { Problem } from '@/components/Problem'
 import { ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import { LabelIcon } from '@/components/LabelIcon'
 import { useStore } from '@/store'
-import { Group, Problem } from './kit'
+import { Group } from './kit'
 
 export function LabelSettings() {
   const labelMap = useStore((s) => s.labels)

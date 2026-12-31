@@ -1,6 +1,7 @@
+import { Problem } from '@/components/Problem'
 import { useState, type ReactNode } from 'react'
 import { ApiError } from '@/api/client'
-import { Field, Problem, useSubmit } from './authKit'
+import { Field, useSubmit } from './authKit'
 import { CodeInput } from './CodeInput'
 
 type SignIn = (code?: string) => Promise<void>

@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { ChevronDown, CloudUpload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { td } from '@/lib/i18n'
@@ -5,7 +6,6 @@ import { useStore } from '@/store'
 import type { ListRow, Notice, Toggle } from '../sync/accountList'
 import type { FlowKind } from '../sync/flow'
 import { syncError } from '../sync/forms'
-import { Problem } from './kit'
 
 /** Where the accounts work and show. */
 export interface Where {

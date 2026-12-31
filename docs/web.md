@@ -20,7 +20,9 @@ settings shows how many browsers are connected right now.
 To go to another computer or the Cloud later, use **Choose another** at **Main place for your chats** under
 Settings, Devices and Cloud in the browser. When that one cannot be reached, the back button brings you to the one you came from.
 
-A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**. It
+A browser stays signed in until you close the tab, or longer if you tick **Stay signed in**.
+You can have Atrium open in more than one tab: closing or signing out one leaves what the others keep
+in the browser alone, and the last one that closes takes it away. It
 is in Settings, Devices and Cloud in the app, where you can sign it out. That also ends its
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.

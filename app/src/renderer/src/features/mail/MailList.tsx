@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
 import {
   Archive,
@@ -203,7 +204,7 @@ export function MailList() {
             aria-busy={checking}
             onClick={() => void check()}
           >
-            {checking ? <span className="spinner" aria-hidden="true" /> : <RefreshCw size={15} />}
+            {checking ? <Spinner /> : <RefreshCw size={15} />}
           </button>
           {phone && (
             <button
@@ -338,7 +339,7 @@ function End() {
   return (
     <div className="mail-end">
       {state === 'busy' ? (
-        <span className="spinner" role="status" aria-label="Getting more mail" />
+        <Spinner label="Getting more mail" />
       ) : state === 'complete' ? (
         'That is everything'
       ) : (
@@ -558,7 +559,7 @@ function ServerSearch() {
     <div className="mail-server" role="status">
       {state === 'busy' ? (
         <>
-          <span className="spinner" aria-hidden="true" /> Searching on the server…
+          <Spinner /> Searching on the server…
         </>
       ) : state === 'done' ? (
         missed.length > 0 ? (

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   Check,
   ExternalLink,
@@ -17,7 +18,8 @@ import { useT3 } from '@/lib/t3'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 import { ACCESS, modelName } from './choices'
-import { act, loadChoices, useCoder, useCoders } from './useCoder'
+import { act, loadChoices, useCoders } from '@/lib/coders'
+import { useCoder } from './useCoder'
 
 const STATUS: Record<Coder['status'], string> = {
   idle: 'Nothing to do',
@@ -133,7 +135,7 @@ export function AgentBar({ chat, chatKey }: { chat: Chat; chatKey: string }) {
       <div className="agent-line">
         <span className="agent-status" role="status">
           {status === 'working' || status === 'queued' ? (
-            <span className="spinner" aria-hidden="true" />
+            <Spinner />
           ) : (
             <span className="agent-dot" data-status={status} aria-hidden="true" />
           )}

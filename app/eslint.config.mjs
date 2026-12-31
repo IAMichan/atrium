@@ -28,6 +28,32 @@ export default tseslint.config(
     },
   },
   {
+    // The screens use these, and not the other way around: that makes a circle of imports.
+    files: ['src/renderer/src/{api,calls,components,hooks,lib,store}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/*', '**/features/*'],
+              message: 'Move what is shared to lib or components.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A promise that nobody waits for hides its error. Write `void` where that is meant.
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
     files: ['src/renderer/web-public/*.js'],
     languageOptions: { globals: globals.serviceworker },
   },

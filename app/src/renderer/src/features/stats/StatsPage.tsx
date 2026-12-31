@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { ChevronRight, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -116,7 +117,7 @@ export function StatsPage() {
             }}
           />
         )}
-        {!stats && !failed && <span className="spinner" role="status" aria-label="Loading" />}
+        {!stats && !failed && <Spinner label="Loading" />}
         {stats && stats.all.total === 0 && <p>No messages in this year yet.</p>}
         {stats && stats.all.total > 0 && (
           <>
@@ -137,7 +138,7 @@ export function StatsPage() {
                   </span>
                 </span>
                 {show && !story ? (
-                  <span className="spinner" role="status" aria-label="Loading" />
+                  <Spinner label="Loading" />
                 ) : (
                   <Play size={22} fill="currentColor" aria-hidden="true" />
                 )}

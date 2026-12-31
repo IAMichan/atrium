@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import type { Account, SyncStatus } from '@/api/types'
@@ -33,7 +34,7 @@ import {
   NOWHERE,
   type Where,
 } from './AccountLine'
-import { Group, Problem, Row, Segmented } from './kit'
+import { Group, Row, Segmented } from './kit'
 
 const WebAccounts =
   import.meta.env.VITE_ATRIUM_WEB === true

@@ -1,37 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getClient } from '@/api/session'
 import type { Person } from '@/api/types'
 import { MOST_OTHERS, useCalls } from '@/calls'
 import { useStore } from '@/store'
+import { useMembers } from '../members'
 import { Buttons, clip, closeDialog, errorMessage, Modal, useAction } from './kit'
 import { PersonPicker, usePeople, type PeopleState } from './Pickers'
 
 /** The people of a group, without the user. */
-function useMembers(chatId: string | undefined): PeopleState & { reload: () => void } {
-  const [state, setState] = useState<PeopleState>({ status: 'loading', people: [], error: null })
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    if (!chatId) return
-    let live = true
-    setState({ status: 'loading', people: [], error: null })
-    getClient()
-      .members(chatId)
-      .then(
-        (list) =>
-          live && setState({ status: 'ready', people: list.filter((p) => !p.is_me), error: null }),
-        (e: unknown) =>
-          live &&
-          setState({
-            status: 'error',
-            people: [],
-            error: errorMessage(e, 'Could not load the list of people.'),
-          }),
-      )
-    return () => {
-      live = false
+function useOthers(chatId: string | undefined): PeopleState & { reload: () => void } {
+  const { people, error, reload } = useMembers(chatId ?? null)
+  return useMemo(() => {
+    const failed = error !== undefined
+    return {
+      status: people ? 'ready' : failed ? 'error' : 'loading',
+      people: people?.filter((p) => !p.is_me) ?? [],
+      error: failed && !people ? errorMessage(error, 'Could not load the list of people.') : null,
+      reload,
     }
-  }, [chatId, attempt])
-  return { ...state, reload: () => setAttempt((n) => n + 1) }
+  }, [people, error, reload])
 }
 
 function useChosen(): [Person[], Set<string>, (p: Person) => void, (list: Person[]) => void] {
@@ -49,7 +35,7 @@ const tooMany = (): string => `No more than ${MOST_OTHERS + 1} people fit in a c
 /** Whose phones ring when a group is called. Everybody, unless that are too many. */
 export function CallGroupDialog({ chatId, video }: { chatId: string; video: boolean }) {
   const chat = useStore((s) => s.chats[chatId])
-  const members = useMembers(chatId)
+  const members = useOthers(chatId)
   const [chosen, ids, toggle, setChosen] = useChosen()
   const { people } = members
   useEffect(() => {
@@ -100,7 +86,7 @@ export function CallGroupDialog({ chatId, video }: { chatId: string; video: bool
 export function AddToCallDialog() {
   const call = useCalls((s) => (s.mine ? s.calls[s.mine.id] : undefined))
   const inGroup = useStore((s) => !!call?.chat_id && s.chats[call.chat_id]?.kind === 'group')
-  const members = useMembers(inGroup ? call?.chat_id : undefined)
+  const members = useOthers(inGroup ? call?.chat_id : undefined)
   const known = usePeople(call && !call.add_members_only ? call.account_id : null)
   const [chosen, ids, toggle] = useChosen()
   const { busy, error, run } = useAction()

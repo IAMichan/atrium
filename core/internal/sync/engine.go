@@ -101,6 +101,7 @@ type Engine struct {
 	idMu      gosync.Mutex
 	id        *identity // a person who is signing in with a code by email
 
+	account  atomic.Pointer[account]  // for what does not hold mu
 	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
 	webState atomic.Pointer[webState]
 	webAsk   atomic.Pointer[webAsk]
@@ -112,13 +113,28 @@ type Engine struct {
 	locked   atomic.Bool // there is a sign-in here that cannot be read, see ErrLocked
 
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
-	unreadable int
-	restoredAt int64
+	unreadable atomic.Int64
+	restoredAt atomic.Int64
 	stale      int // records of the server older than what this device saw, this pull
 	warnMu     gosync.Mutex
 	backoff    time.Duration
 	polling    bool // long poll did not work: poll normally
 	news       atomic.Pointer[news]
+}
+
+// account is the sign-in as a copy that does not change. creds and srv belong to who holds mu; the
+// status, the long poll and the approvals run next to a round and read this.
+type account struct {
+	creds Credentials
+	srv   *server
+}
+
+func (e *Engine) shareAccount() {
+	if e.creds == nil || e.srv == nil {
+		e.account.Store(nil)
+		return
+	}
+	e.account.Store(&account{creds: *e.creds, srv: e.srv})
 }
 
 // news is what a long poll brought, for the next round, so that it does not have to ask again.
@@ -216,10 +232,11 @@ func (e *Engine) setForeign(id string, on bool) {
 }
 
 func (e *Engine) device() string {
-	if e.creds == nil {
+	a := e.account.Load()
+	if a == nil {
 		return ""
 	}
-	return e.creds.DeviceID
+	return a.creds.DeviceID
 }
 
 func (e *Engine) stamp() merge.Stamp {
@@ -288,7 +305,16 @@ func (e *Engine) round(ctx context.Context) error {
 	if err := e.scan(ctx); err != nil {
 		return err
 	}
-	if err := e.pull(ctx); err != nil {
+	err := e.pull(ctx)
+	if errors.Is(err, errNeedsKey) && e.creds.NextKey != nil {
+		var ours bool
+		if ours, err = e.settleKey(ctx); err == nil && !ours {
+			err = errNeedsKey
+		} else if err == nil {
+			err = e.pull(ctx)
+		}
+	}
+	if err != nil {
 		return err
 	}
 	if err := e.apply(ctx); err != nil {
@@ -471,7 +497,7 @@ func (e *Engine) pull(ctx context.Context) error {
 	resets := 0
 	explained := false
 	e.stale = 0
-	readable, unreadable := 0, 0
+	readable, unreadable := 0, int64(0)
 	told := e.news.Swap(nil)
 	for {
 		var resp proto.ChangesResponse
@@ -490,7 +516,7 @@ func (e *Engine) pull(ctx context.Context) error {
 			if resets++; resets > 1 {
 				return errors.New("the server did not accept a fresh start")
 			}
-			e.restoredAt = e.Now().UnixMilli()
+			e.restoredAt.Store(e.Now().UnixMilli())
 			explained = true
 			_ = e.st.setMeta("high_rev", "0")
 			rev, tag, after = 0, "", 0
@@ -523,10 +549,10 @@ func (e *Engine) pull(ctx context.Context) error {
 		// After the key was replaced the server has everybody read from the start. News on top of what
 		// this device could read says nothing about its key: that is a record that is broken.
 		if rev == 0 && unreadable > 0 && readable == 0 {
-			e.unreadable += unreadable
+			e.unreadable.Add(unreadable)
 			return errNeedsKey
 		}
-		e.unreadable += unreadable
+		e.unreadable.Add(unreadable)
 		e.setCursor(resp.Rev, resp.Tag)
 		e.setHighRev(resp.Rev)
 		if e.stale > 0 {
@@ -705,7 +731,8 @@ func (e *Engine) push(ctx context.Context) error {
 				}
 				dirty = dirty[1:]
 				if len(blob) > maxBlob {
-					r.Synced = hashOf(w) // too large to send; keep it local and move on
+					r.Synced = hashOf(w) // keep it local and move on
+					e.raise(WarnTooLarge, tooLarge(r.Type))
 					continue
 				}
 				if r.Type == typeBackground && r.Fields["img"].V != nil {
@@ -887,12 +914,13 @@ func (e *Engine) Status(ctx context.Context) Status {
 	if s.Networks == nil {
 		s.Networks = []NetworkEntry{}
 	}
-	c := e.creds
-	if c == nil {
+	a := e.account.Load()
+	if a == nil {
 		s.State = StateSignedOut
 		s.Locked = e.locked.Load()
 		return s
 	}
+	c := &a.creds
 	s.SignedIn, s.Server, s.User, s.DeviceID, s.DeviceName = true, c.Server, c.User, c.DeviceID, c.DeviceName
 	s.Method = proto.MethodPassword
 	if c.infaris() {
@@ -901,7 +929,7 @@ func (e *Engine) Status(ctx context.Context) Status {
 			s.User = c.Email
 		}
 	}
-	s.Unreadable, s.RestoredAt = e.unreadable, e.restoredAt
+	s.Unreadable, s.RestoredAt = int(e.unreadable.Load()), e.restoredAt.Load()
 	s.DeviceSettings = e.st.meta("device_settings") == "1"
 	s.ConnectSkipped = e.st.meta("connect_skipped") == "1"
 	s.Warning = e.warning()
@@ -996,7 +1024,7 @@ func (e *Engine) worker(ctx context.Context) {
 		case <-e.kick:
 		case <-periodic.C:
 		}
-		if e.creds == nil {
+		if e.account.Load() == nil {
 			continue
 		}
 		err := e.SyncNow(ctx)
@@ -1026,11 +1054,12 @@ func (e *Engine) poller(ctx context.Context) {
 	fails := 0
 	for ctx.Err() == nil {
 		s := e.snapshot()
-		srv := e.srv // signing out takes it away at any moment
-		if srv == nil || s.State == StateNeedsLogin || s.State == StateNeedsKey {
+		a := e.account.Load()
+		if a == nil || s.State == StateNeedsLogin || s.State == StateNeedsKey {
 			sleep(ctx, 2*time.Second)
 			continue
 		}
+		srv := a.srv
 		rev, tag := e.cursor()
 		wait := e.PollWait
 		if e.polling {

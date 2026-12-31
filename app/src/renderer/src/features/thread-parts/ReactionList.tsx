@@ -1,3 +1,4 @@
+import { Tab, Tabs } from '@/components/Tabs'
 import { ReactionEmoji } from '@/components/ReactionEmoji'
 import { reactionName } from '@/lib/customEmoji'
 import { useState } from 'react'
@@ -43,27 +44,21 @@ export function ReactionList({ message, anchor, start, canReact, onClose }: Prop
       align="end"
       onClose={onClose}
     >
-      <div className="who-tabs" role="tablist" aria-label="Reactions">
+      <Tabs label="Reactions" className="who-tabs">
         {reactions.length > 1 && (
-          <button type="button" role="tab" aria-selected={!shown} onClick={() => setTab('')}>
+          <Tab on={!shown} onPick={() => setTab('')}>
             All {total}
-          </button>
+          </Tab>
         )}
         {reactions.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            role="tab"
-            aria-selected={shown === r.key}
-            onClick={() => setTab(r.key)}
-          >
+          <Tab key={r.key} on={shown === r.key} onPick={() => setTab(r.key)}>
             <span>
               <ReactionEmoji value={r.key} />
             </span>{' '}
             {r.count}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </Tabs>
       <PeopleList
         key={shown}
         rows={rows.map((p, i) => ({

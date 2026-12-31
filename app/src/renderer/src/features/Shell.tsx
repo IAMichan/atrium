@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect } from 'react'
 import { PageBoundary } from '@/components/ErrorBoundary'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -95,8 +96,7 @@ export function Shell() {
       {/* Beside the chats the side bar says it (Rail.tsx). */}
       {phone && status !== 'ready' && (
         <div className="banner" role="status">
-          <span className="spinner" /> The core stopped and is starting again. Your messages are
-          safe.
+          <Spinner /> The core stopped and is starting again. Your messages are safe.
         </div>
       )}
       <ProxyBanner />

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { viaName } from '@/lib/accounts'
 import { td } from '@/lib/i18n'
 import { ArrowDown, CalendarDays } from 'lucide-react'
@@ -560,7 +561,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
           // Nothing is stored here yet, but the network may have the conversation.
           <HistoryStart conversation={conversation} />
         ) : (
-          <span className="spinner" role="status" aria-label="Loading messages" />
+          <Spinner label="Loading messages" />
         )}
       </div>
     )
@@ -570,7 +571,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     <div className="timeline-wrap">
       {meta?.loadingMore && (
         <span className="timeline-loading">
-          <span className="spinner" role="status" aria-label="Loading older messages" />
+          <Spinner label="Loading older messages" />
         </span>
       )}
       <div

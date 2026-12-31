@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { HtmlFrame } from '@/components/HtmlFrame'
@@ -98,7 +99,7 @@ function WebMailBody({ id, title, images, dark, height, onHeight }: Colored) {
           </button>
         </>
       ) : (
-        <span className="spinner" role="status" aria-label="Opening" />
+        <Spinner label="Opening" />
       )}
     </div>
   )

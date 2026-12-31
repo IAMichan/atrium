@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Message } from '@/api/types'
@@ -170,7 +171,7 @@ function Result({ state, asked }: { state: State; asked: string }) {
       <h2>{asked}</h2>
       {state.step === 'search' || state.step === 'answer' ? (
         <p className="ask-busy" role="status">
-          <span className="spinner" aria-hidden="true" />
+          <Spinner />
           {state.step === 'search' ? 'Looking through your messages…' : 'Reading what was found…'}
         </p>
       ) : state.step === 'none' ? (

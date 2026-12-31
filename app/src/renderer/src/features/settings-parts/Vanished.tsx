@@ -1,10 +1,11 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Keeping, TypedSettings } from '@/api/types'
 import { readProblem } from '@/lib/readProblem'
 import { useStore } from '@/store'
 import { useOtherComputer } from '../sync/elsewhere'
-import { Group, Problem, Switch } from './kit'
+import { Group, Switch } from './kit'
 
 interface Kept<T> {
   read: () => Promise<T>

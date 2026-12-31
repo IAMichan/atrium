@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { MailBody, OutgoingMail, PlannedMail } from '@/api/mail'
@@ -427,6 +428,37 @@ export async function planMail(id: string, at: number): Promise<void> {
         ),
   })
   void forgetOld(d, 'Scheduled. The old draft may still be in Drafts.')
+}
+
+/** Drafts that are on their way to the core. They cannot change until it answers. */
+export const useMailWork = create<Record<string, true>>(() => ({}))
+
+/**
+ * Gives a draft to the core with `work`. The composer can be closed or show another mail by the time
+ * that fails, so the draft itself keeps why.
+ */
+export async function handOver(
+  id: string,
+  work: () => Promise<void>,
+  fallback: string,
+): Promise<void> {
+  if (useMailWork.getState()[id]) return
+  const s = useStore.getState()
+  useMailWork.setState({ [id]: true })
+  // Without a start it counts as written, so closing the composer keeps it.
+  s.patchDraft(id, { problem: undefined, start: '' })
+  try {
+    await work()
+  } catch (error) {
+    s.patchDraft(id, { problem: errorMessage(error, fallback) })
+    if (useStore.getState().mail.composing !== id)
+      s.showToast('Your mail was not saved or sent', {
+        tone: 'error',
+        action: { label: 'Open', run: () => useStore.getState().resumeMail(id) },
+      })
+  } finally {
+    useMailWork.setState(({ [id]: _, ...rest }) => rest, true)
+  }
 }
 
 /** Drafts of prepared mail that are being saved now. */

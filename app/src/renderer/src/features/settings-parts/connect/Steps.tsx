@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   AppWindow,
   CircleAlert,
@@ -101,7 +102,7 @@ function QrWithCountdown({
         <QrImage data={data} />
         {stale && !single && (
           <div className="qr-over">
-            <span className="spinner" />
+            <Spinner />
             <span>Getting a new code…</span>
           </div>
         )}
@@ -137,7 +138,7 @@ export function Display({
   if (!display || display.type === 'nothing') {
     return (
       <span className="waiting">
-        <span className="spinner" role="status" aria-label="Waiting" /> Waiting for {name}…
+        <Spinner label="Waiting" /> Waiting for {name}…
       </span>
     )
   }
@@ -359,11 +360,7 @@ export function CookieLogin({
         disabled={open || busy}
         onClick={() => void useStore.getState().signInOnSite()}
       >
-        {open || busy ? (
-          <span className="spinner" aria-hidden="true" />
-        ) : (
-          <ExternalLink size={16} aria-hidden="true" />
-        )}
+        {open || busy ? <Spinner /> : <ExternalLink size={16} aria-hidden="true" />}
         {open
           ? 'Finish in the other window…'
           : busy

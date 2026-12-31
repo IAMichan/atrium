@@ -142,7 +142,7 @@ func TestAMessageBeingSentWhenTheProgramEndsIsNeverLostOrSentTwice(t *testing.T)
 	}
 	short, cancelShort := context.WithTimeout(ctx, 5*time.Second) // without the mark this would wait for ever
 	defer cancelShort()
-	if _, err = s.SendNow(short, &model.Scheduled{ID: "m1", ChatID: chat.ID, Text: "important"}); !errors.Is(err, store.ErrBusy) {
+	if _, err = s.SendNow(short, "m1"); !errors.Is(err, store.ErrBusy) {
 		t.Errorf("a second send of the same message: %v", err)
 	}
 	// The program ends here: a new run opens the same database.
@@ -165,10 +165,59 @@ func TestAMessageBeingSentWhenTheProgramEndsIsNeverLostOrSentTwice(t *testing.T)
 	// The person decides: send again.
 	s2 := New(zerolog.Nop(), st2, bs)
 	close(bs.release)
-	if _, err = s2.SendNow(ctx, m); err != nil {
+	if _, err = s2.SendNow(ctx, m.ID); err != nil {
 		t.Fatalf("send again: %v", err)
 	}
 	if _, err = st2.GetScheduled(ctx, "m1"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("a message that was sent is still on the list: %v", err)
+	}
+}
+
+// The person changes a message after the tick read the list and before it gets to that message.
+func TestSendsAMessageAsItIsNow(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "test.db"), events.NewHub())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	chat, err := st.ResolveChat(ctx, "!r:x", store.ChatMeta{AccountID: "a", Network: "signal", Kind: "group", Title: "Team"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := &fakeSender{sent: make(chan string, 4)}
+	s := New(zerolog.Nop(), st, sender)
+	past := time.Now().Add(-time.Second).UnixMilli()
+	for _, id := range []string{"text", "later", "gone"} {
+		if _, err = st.AddScheduled(ctx, model.Scheduled{ID: id, ChatID: chat.ID, Text: "old", SendAt: past}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due, err := st.DueScheduled(ctx)
+	if err != nil || len(due) != 3 {
+		t.Fatalf("%d due: %v", len(due), err)
+	}
+	text, later := "new", time.Now().Add(time.Hour).UnixMilli()
+	if _, err = st.PatchScheduled(ctx, "text", store.ScheduledPatch{Text: &text}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.PatchScheduled(ctx, "later", store.ScheduledPatch{SendAt: &later}); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.CancelScheduled(ctx, "gone"); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range due {
+		_, err = s.sendOne(ctx, m.ID, true)
+		switch want := map[string]error{"later": store.ErrBusy, "gone": store.ErrNotFound}[m.ID]; {
+		case !errors.Is(err, want):
+			t.Errorf("%s: %v, want %v", m.ID, err, want)
+		}
+	}
+	if len(sender.sent) != 1 || <-sender.sent != "new" {
+		t.Error("the message must go out once, with its new text")
+	}
+	if m, _ := st.GetScheduled(ctx, "later"); m == nil || m.Error != "" {
+		t.Errorf("the one for later: %+v", m)
 	}
 }

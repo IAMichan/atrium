@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { File as FileIcon } from 'lucide-react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { later } from '@/lib/later'
@@ -80,7 +81,7 @@ function OfficeStage({ url, name, load: get, onSave }: Omit<DocumentProps, 'onWi
   return (
     <div className="lightbox-stage document">
       {!shown ? (
-        <span className="spinner" role="status" aria-label="Loading" />
+        <Spinner label="Loading" />
       ) : 'text' in shown ? (
         <pre className="viewer-doc viewer-text" tabIndex={0}>
           {shown.text}

@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/atrest"
 )
 
 const (
@@ -481,10 +483,5 @@ func copyFile(from, to string) error {
 
 // writeFile replaces a file in one step, readable by this user only.
 func writeFile(path string, raw []byte) error {
-	tmp := path + ".new"
-	_ = os.Remove(tmp) // so the mode below is the mode of a new file
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atrest.Replace(path, raw)
 }

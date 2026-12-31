@@ -1,3 +1,5 @@
+import { Tab, Tabs } from '@/components/Tabs'
+import { Spinner } from '@/components/Spinner'
 import { CloudDownload, Download, Link2, Search } from 'lucide-react'
 import { displayName } from '@/lib/files'
 import { savesByShare } from '@/lib/saveBlob'
@@ -155,7 +157,7 @@ function More({ next }: { next: () => void }) {
   useEffect(() => next(), [next])
   return (
     <div className="side-note" role="status">
-      <span className="spinner" aria-hidden="true" /> Loading older messages
+      <Spinner /> Loading older messages
     </div>
   )
 }
@@ -226,7 +228,7 @@ function Earlier({
         </button>
       ) : (
         <>
-          <span className="spinner" aria-hidden="true" /> {`Getting older messages from ${from}…`}
+          <Spinner /> {`Getting older messages from ${from}…`}
         </>
       )}
     </div>
@@ -352,14 +354,14 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
         ) : undefined
       }
     >
-      <div className="side-tabs" role="tablist" aria-label="Kind of content">
+      <Tabs label="Kind of content">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+          <Tab key={t.id} on={tab === t.id} onPick={() => setTab(t.id)}>
             {t.label}
             {shared[t.id].label && <span>{shared[t.id].label}</span>}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </Tabs>
       <div className="side-search">
         <label className="side-field">
           <Search size={15} aria-hidden="true" />
@@ -385,7 +387,7 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
               </button>
             </>
           ) : !found ? (
-            <span className="spinner" role="status" aria-label="Loading" />
+            <Spinner label="Loading" />
           ) : older ? (
             <>
               {history.waits && <h2>{asked ? 'Nothing found' : `No ${noun} yet`}</h2>}

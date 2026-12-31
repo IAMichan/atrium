@@ -1,3 +1,4 @@
+import { SwitchButton } from '@/components/SwitchButton'
 import {
   Archive,
   ArrowDownToLine,
@@ -183,16 +184,7 @@ function Switch(props: { icon: LucideIcon; label: string; on: boolean; onClick: 
     <div className="switch-row">
       <Icon size={15} aria-hidden="true" />
       <span>{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        className="switch"
-        onClick={onClick}
-      >
-        <Tick />
-      </button>
+      <SwitchButton label={label} on={on} onClick={onClick} />
     </div>
   )
 }

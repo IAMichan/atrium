@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Ban, Eye, EyeOff, FoldVertical, Info, RotateCw, UnfoldVertical } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -92,7 +93,7 @@ function Kept({ message }: { message: Message }) {
 
   const was = read.get(message)
   if (was) return <KeptContent message={was} />
-  if (!failed) return <span className="spinner" role="status" aria-label="Loading" />
+  if (!failed) return <Spinner label="Loading" />
   return (
     <span className="deleted-line" role="alert">
       Could not load this message.

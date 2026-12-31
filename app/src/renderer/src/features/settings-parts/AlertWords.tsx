@@ -1,10 +1,11 @@
+import { Problem } from '@/components/Problem'
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { wordsOf } from '@/lib/mailRules'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
-import { Problem, Row } from './kit'
+import { Row } from './kit'
 
 /** Words that notify in every chat, also a muted one. The core has them, so a phone hears them too. */
 export function AlertWords() {

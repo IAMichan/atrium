@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { BadgeCheck, MessageCircle, PenLine, UserCheck, X } from 'lucide-react'
 import { useState } from 'react'
 import type { MailAddress, MailFile } from '@/api/mail'
@@ -127,7 +128,7 @@ function Panel({
           ))}
         </section>
       )}
-      {!person && !failed && <span className="spinner" role="status" aria-label="Loading" />}
+      {!person && !failed && <Spinner label="Loading" />}
     </aside>
   )
 }

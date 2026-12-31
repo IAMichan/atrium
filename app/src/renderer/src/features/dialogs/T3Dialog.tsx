@@ -25,7 +25,7 @@ export function T3Dialog({ chatKey, message }: { chatKey: string; message?: Mess
   useEffect(() => {
     let alive = true
     const found = window.atrium?.t3Threads?.() ?? Promise.resolve([])
-    found
+    void found
       .catch(() => [])
       .then((list) => {
         if (!alive) return

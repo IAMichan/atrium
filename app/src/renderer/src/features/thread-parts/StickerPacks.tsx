@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Plus, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { getClient } from '@/api/session'
@@ -169,9 +170,7 @@ function Packs({
           {error}
         </p>
       )}
-      {busy && (
-        <span className="spinner emoji-loading" role="status" aria-label="Loading stickers" />
-      )}
+      {busy && <Spinner label="Loading stickers" className="emoji-loading" />}
       {open && !busy && (
         <>
           <div className="sticker-grid">

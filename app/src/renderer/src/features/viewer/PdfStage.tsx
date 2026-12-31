@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { isWebVersion } from '@/lib/web'
 import { asPdf, framesPdf } from './pdf'
@@ -65,7 +66,7 @@ export function PdfStage({
       {blob ? (
         <PdfPages blob={blob} name={name} onError={setError} onReader={onWindow ?? inFrame} />
       ) : (
-        <span className="spinner" role="status" aria-label="Loading" />
+        <Spinner label="Loading" />
       )}
     </div>
   )

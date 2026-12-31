@@ -578,6 +578,11 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 	if err != nil {
 		return nil, err
 	}
+	var gone answered
+	var undone error // no reason to lose the message
+	if n.CountUnread && !n.IsMe && n.Kind != "system" {
+		gone, undone = cancelOnReply(ctx, tx, n.ChatID)
+	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
@@ -587,10 +592,7 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 	if n.bringsKey() {
 		s.tellSecretNews()
 	}
-	var undone error
-	if n.CountUnread && !n.IsMe && n.Kind != "system" {
-		undone = errors.Join(s.cancelOnReply(ctx, n.ChatID), s.cancelRemindersOnReply(ctx, n.ChatID))
-	}
+	s.emitAnswered(gone)
 	alert := s.judgeMessage(ctx, n)
 	if n.Quiet {
 		alert = &model.Alert{Notify: model.NotifyNever}
@@ -623,20 +625,28 @@ func (s *Store) EditMessage(ctx context.Context, id, text, html string, ts int64
 	if ts == 0 {
 		ts = now()
 	}
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	// Keep the old text, unless this is the echo of an edit made here.
-	if _, err := s.w.ExecContext(ctx, `
+	if _, err = tx.ExecContext(ctx, `
 		INSERT INTO message_edits (message_id, text, replaced_at)
 		SELECT id, text, ? FROM messages WHERE id = ? AND text <> ? AND text <> '' AND deleted = 0`, ts, id, text); err != nil {
 		return nil, err
 	}
 	// A secret that somebody changed on their phone is an ordinary text from then on.
-	res, err := s.w.ExecContext(ctx, `UPDATE messages SET text = ?, html = ?, edited_at = ?,
+	res, err := tx.ExecContext(ctx, `UPDATE messages SET text = ?, html = ?, edited_at = ?,
 		kind = CASE kind WHEN 'secret' THEN 'text' ELSE kind END WHERE id = ?`, text, html, ts, id)
 	if err != nil {
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
 	}
 	m, err := s.emitMessage(ctx, id)
 	if err == nil {

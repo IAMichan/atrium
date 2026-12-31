@@ -1,39 +1,15 @@
+import { errorMessage } from '@/lib/errorMessage'
+import { useAction } from '@/hooks/useAction'
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
-import { td } from '@/lib/i18n'
 import { CircleAlert } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useAllConversations } from '@/hooks/useConversations'
 import type { Conversation } from '@/lib/merge'
 import { Dialog } from '@/components/Dialog'
 import { useStore } from '@/store'
 
-export function errorMessage(error: unknown, fallback = 'That did not work. Try again.'): string {
-  if (!(error instanceof Error) || !error.message) return fallback
-  // The client's own text for an answer without a message ("PUT /v1/x failed (500)") means nothing to a person.
-  return / failed \(\d{3}\)$/.test(error.message) ? fallback : td(error.message)
-}
-
-/** Runs one async action at a time and keeps its busy and error state for the dialog. */
-export function useAction() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const running = useRef(false)
-  const run = useCallback(async (action: () => Promise<void>, fallback?: string) => {
-    if (running.current) return
-    running.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (e) {
-      setError(errorMessage(e, fallback))
-    } finally {
-      running.current = false
-      setBusy(false)
-    }
-  }, [])
-  return { busy, error, setError, run }
-}
+export { errorMessage, useAction }
 
 interface ModalProps {
   label: string
@@ -187,7 +163,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Loading({ text = 'Loading…' }: { text?: string }) {
   return (
     <p className="dlg-empty" role="status">
-      <span className="spinner" /> {text}
+      <Spinner /> {text}
     </p>
   )
 }

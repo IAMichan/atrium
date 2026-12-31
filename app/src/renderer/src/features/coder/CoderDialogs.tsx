@@ -16,7 +16,8 @@ import {
 } from '../dialogs/kit'
 import { Segmented } from '../settings-parts/kit'
 import { ACCESS, firstModel, settingsOf, withModel } from './choices'
-import { act, loadChoices, T3CODE, useCoder } from './useCoder'
+import { act, loadChoices, T3CODE } from '@/lib/coders'
+import { useCoder } from './useCoder'
 
 function useChoices(accountId: string | undefined): {
   choices: CoderChoices | null

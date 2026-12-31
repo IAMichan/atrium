@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { CircleCheck, CircleMinus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -246,8 +247,8 @@ function FromBeeper({
     return (
       <>
         <span className="waiting">
-          <span className="spinner" role="status" aria-label="Waiting for Beeper" /> Approve Atrium
-          in the page that opened. It only reads your list of accounts.
+          <Spinner label="Waiting for Beeper" /> Approve Atrium in the page that opened. It only
+          reads your list of accounts.
         </span>
         <button type="button" className="link-btn fine" onClick={cancel}>
           Cancel

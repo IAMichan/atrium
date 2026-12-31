@@ -1,9 +1,9 @@
+import { SwitchButton } from '@/components/SwitchButton'
 import { ChevronRight, Eye, LockKeyhole, Tag, Timer, Volume2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat } from '@/api/types'
 import { useNetwork } from '@/components/NetworkBadge'
-import { Tick } from '@/components/Tick'
 import { labelsOf } from '@/lib/labels'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
@@ -80,16 +80,11 @@ export function ChatPreferences({
                 : 'Others do not see that you read or type.'}
             </span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={incognito}
-            aria-label="Read privately"
-            className="switch"
+          <SwitchButton
+            label="Read privately"
+            on={incognito}
             onClick={() => toggleIncognito(c.key)}
-          >
-            <Tick />
-          </button>
+          />
         </div>
         <div className="switch-row">
           <LockKeyhole size={15} aria-hidden="true" />
@@ -97,16 +92,11 @@ export function ChatPreferences({
             <span>Locked chat</span>
             <span>Opens with your passcode, and notifications do not say who wrote.</span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={c.locked}
-            aria-label="Locked chat"
-            className="switch"
+          <SwitchButton
+            label="Locked chat"
+            on={c.locked}
             onClick={() => setChatLock(c, !c.locked)}
-          >
-            <Tick />
-          </button>
+          />
         </div>
         <label className="field-row">
           <Volume2 size={15} aria-hidden="true" />

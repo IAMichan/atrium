@@ -1,8 +1,10 @@
+import { Problem } from '@/components/Problem'
+import { Spinner } from '@/components/Spinner'
 import { Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { SyncMethod } from '@/api/types'
-import { AuthCard, Field, Problem } from './authKit'
+import { AuthCard, Field } from './authKit'
 import { EmailFlow } from './EmailFlow'
 import { syncError, useServerAddress } from './forms'
 import { PasswordFlow } from './PasswordFlow'
@@ -60,7 +62,7 @@ export function SignedOut({ onRecoveryKey, initial = 'create' }: Props) {
         <ServerForm key={server} address={server} error={error} onUse={use} />
       ) : !method ? (
         <AuthCard title="One moment">
-          <span className="spinner" role="status" aria-label="Loading" />
+          <Spinner label="Loading" />
         </AuthCard>
       ) : method.method === 'infaris' && !password ? (
         <EmailFlow

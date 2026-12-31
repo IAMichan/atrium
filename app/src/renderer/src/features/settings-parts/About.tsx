@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { RefreshCw, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AppLogo } from '@/components/AppLogo'
@@ -148,7 +149,7 @@ function Updates() {
             </div>
           ) : state.status === 'installing' ? (
             <div className="update-progress">
-              <span className="spinner" aria-hidden="true" />
+              <Spinner />
             </div>
           ) : primary ? (
             <button
@@ -167,11 +168,7 @@ function Updates() {
               disabled={checking}
               onClick={() => void window.atrium!.checkForUpdate()}
             >
-              {checking ? (
-                <span className="spinner" aria-hidden="true" />
-              ) : (
-                <RefreshCw size={16} aria-hidden="true" />
-              )}
+              {checking ? <Spinner /> : <RefreshCw size={16} aria-hidden="true" />}
               Check for updates
             </button>
           )}
@@ -263,11 +260,7 @@ function WebUpdates() {
             disabled={checking}
             onClick={() => void checkWebUpdate()}
           >
-            {checking ? (
-              <span className="spinner" aria-hidden="true" />
-            ) : (
-              <RefreshCw size={16} aria-hidden="true" />
-            )}
+            {checking ? <Spinner /> : <RefreshCw size={16} aria-hidden="true" />}
             Check for updates
           </button>
         )}

@@ -48,7 +48,7 @@ import { useHands } from '@/lib/handsfree'
 import { autoText } from '@/lib/voiceText'
 import { isWebVersion } from '@/lib/web'
 import { useCalls } from '@/calls'
-import { coderChanged } from '@/features/coder/useCoder'
+import { coderChanged } from '@/lib/coders'
 import type { Get, Set } from './slice'
 import type { Actions, AppState } from './types'
 
@@ -106,6 +106,27 @@ export function isBeyond(state: AppState, event: StreamEvent): boolean {
   if ([line, own].some((t) => t?.status === 'ready' && !t.hasMore)) return false
   const from = list?.[0]?.timestamp ?? state.chats[message.chat_id]?.last_message?.timestamp
   return from !== undefined && message.timestamp < from
+}
+
+/** Per loaded timeline that is on screen, when its newest message was sent. */
+function newestLoaded(state: AppState): Record<string, number> {
+  const key = state.activeKey ?? state.soloKey
+  if (!key) return {}
+  const chatIds = conversationByKey(state, key, Date.now())?.chatIds ?? []
+  const newest = (ids: string[]): number =>
+    Math.max(
+      0,
+      ...ids.flatMap((id) =>
+        (state.messages[id] ?? [])
+          .filter((m) => !m.id.startsWith('pending:'))
+          .map((m) => m.timestamp),
+      ),
+    )
+  const lines = [
+    [key, newest(chatIds)] as const,
+    ...chatIds.map((id) => [chatKey(id), newest([id])] as const),
+  ]
+  return Object.fromEntries(lines.filter(([k]) => state.timelines[k]?.status === 'ready'))
 }
 
 /** Each list has its own cursor. Neither has to wait for the other or for the networks. */
@@ -423,6 +444,8 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
 
     async loadAll() {
       const client = getClient()
+      // Read before anything newer comes in: up to here, what is loaded has no holes.
+      const upTo = newestLoaded(get())
       loadsInFlight += 1
       void useCalls.getState().load()
       if (!get().soloKey) {
@@ -492,7 +515,19 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           timelines: Object.fromEntries(Object.entries(s.timelines).filter(([k]) => open.has(k))),
         }))
         // The open one, and each of its accounts that was shown on its own.
-        for (const k of open) if (k) void get().loadTimeline(k)
+        for (const k of open) {
+          if (!k) continue
+          const seen = upTo[k]
+          if (seen !== undefined)
+            set((s) => {
+              const line = s.timelines[k]
+              // One that could not be loaded after an earlier time stays at that time.
+              return line
+                ? { timelines: { ...s.timelines, [k]: { ...line, missed: line.missed ?? seen } } }
+                : s
+            })
+          void get().loadTimeline(k)
+        }
       } catch (error) {
         set({ loadError: error instanceof Error ? error.message : 'Could not load your data' })
       } finally {

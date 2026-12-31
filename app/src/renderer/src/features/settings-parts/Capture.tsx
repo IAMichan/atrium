@@ -1,5 +1,6 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
-import { Problem, Switch } from './kit'
+import { Switch } from './kit'
 
 /** Only the desktop app can do this, and Linux has no way to ask for it. */
 export function CaptureSetting() {

@@ -96,7 +96,7 @@ func (s *Server) patchScheduled(w http.ResponseWriter, r *http.Request) (any, er
 }
 
 func (s *Server) deleteScheduled(_ http.ResponseWriter, r *http.Request) (any, error) {
-	return nil, s.Store.RemoveScheduled(r.Context(), r.PathValue("id"))
+	return nil, s.Store.CancelScheduled(r.Context(), r.PathValue("id"))
 }
 
 func (s *Server) sendScheduled(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -116,5 +116,5 @@ func (s *Server) sendScheduled(_ http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	// Without the cancel of the request: a window that closes now does not stop it halfway.
-	return s.Scheduler.SendNow(context.WithoutCancel(r.Context()), m)
+	return s.Scheduler.SendNow(context.WithoutCancel(r.Context()), m.ID)
 }

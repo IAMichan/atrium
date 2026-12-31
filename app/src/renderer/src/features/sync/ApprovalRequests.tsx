@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
@@ -165,7 +166,7 @@ function Request({ request }: { request: SyncApproval }) {
           />
         ) : (
           <p className="auth-asking" role="status">
-            <span className="spinner" aria-hidden="true" /> Waiting for the code to show there…
+            <Spinner /> Waiting for the code to show there…
           </p>
         ))}
     </Modal>

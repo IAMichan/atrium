@@ -217,7 +217,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   listen(IPC.openPageWindow, (_event, place: unknown) => windows.openPage(place))
   listen(IPC.copyText, (_event, text: unknown) => {
-    if (isString(text, 1000) && text) clipboard.writeText(text)
+    if (isString(text, 1000) && text) void clipboard.writeText(text)
   })
   const secretCopy = createSecretCopy({
     clipboard,

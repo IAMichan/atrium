@@ -101,7 +101,7 @@ export async function signIn(
       const value = { name: secrets.username, password: secrets.password, code }[kind]
       if (!value) return 'partly'
       if (!hidden) contents.focus()
-      contents.insertText(value)
+      await contents.insertText(value)
       await wait(150)
     }
     if (kind !== 'account' && kind !== 'app' && kind !== 'methods') await submit(contents)

@@ -161,7 +161,8 @@ func (s *Scheduler) tick(ctx context.Context) {
 		if s.Skip != nil && s.Skip(m.ID) || m.CancelOnReply && s.hold(ctx, m.ChatID, m.SendAt) {
 			continue
 		}
-		if _, err = s.SendNow(ctx, m); errors.Is(err, store.ErrBusy) {
+		// Between the list and now the person can have cancelled it or chosen another time.
+		if _, err = s.sendOne(ctx, m.ID, true); errors.Is(err, store.ErrBusy) || errors.Is(err, store.ErrNotFound) {
 			continue
 		} else if err != nil && ctx.Err() == nil {
 			s.log.Warn().Err(err).Msg("Scheduled message was not sent")
@@ -175,12 +176,19 @@ func (s *Scheduler) tick(ctx context.Context) {
 // program ends in between it is not lost: it stays on the list as interrupted, and
 // the person chooses to send it again or discard it. A message that went out leaves the list also
 // when ctx ended by then.
-func (s *Scheduler) SendNow(ctx context.Context, m *model.Scheduled) (*model.Message, error) {
-	chat, err := s.store.GetChat(ctx, m.ChatID)
+func (s *Scheduler) SendNow(ctx context.Context, id string) (*model.Message, error) {
+	return s.sendOne(ctx, id, false)
+}
+
+// sendOne sends the message as it is once it is claimed, not as some list had it before.
+func (s *Scheduler) sendOne(ctx context.Context, id string, onlyDue bool) (*model.Message, error) {
+	m, err := s.store.BeginSending(ctx, id, onlyDue)
 	if err != nil {
 		return nil, err
 	}
-	if err = s.store.BeginSending(ctx, m.ID); err != nil {
+	chat, err := s.store.GetChat(ctx, m.ChatID)
+	if err != nil {
+		_ = s.store.FailScheduled(ctx, m.ID, err.Error())
 		return nil, err
 	}
 	msg, err := s.send.SendText(ctx, chat, model.Outgoing{

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   CalendarClock,
   CalendarDays,
@@ -617,7 +618,7 @@ function NoCalendar(props: { missing: boolean; error: string | null; loading: bo
         <p>Turn it on with the newest Atrium open, and they show up here.</p>
       </div>
     )
-  if (loading || looking) return <span className="spinner" role="status" aria-label="Loading" />
+  if (loading || looking) return <Spinner label="Loading" />
   return (
     <div className="empty cal-welcome">
       <div className="cal-sketch" aria-hidden="true">

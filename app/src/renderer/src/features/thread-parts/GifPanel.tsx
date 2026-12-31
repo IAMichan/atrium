@@ -1,3 +1,5 @@
+import { Tab, Tabs } from '@/components/Tabs'
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
 import {
   ArrowLeft,
@@ -156,30 +158,18 @@ export function GifPanel(props: {
           >
             <Search size={22} />
           </button>
-          <div className="gif-switch" role="tablist" aria-label="Picker">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={gifs}
-              aria-label="GIFs"
-              onClick={() => pickTab('gif')}
-            >
+          <Tabs label="Picker" className="gif-switch">
+            <Tab on={gifs} title="GIFs" onPick={() => pickTab('gif')}>
               <span className="gif-mark" aria-hidden="true">
                 GIF
               </span>
               <Tick />
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!gifs}
-              aria-label="Stickers"
-              onClick={() => pickTab('sticker')}
-            >
+            </Tab>
+            <Tab on={!gifs} title="Stickers" onPick={() => pickTab('sticker')}>
               <Sticker size={22} />
               <Tick />
-            </button>
-          </div>
+            </Tab>
+          </Tabs>
         </div>
       )}
       {gifs ? (
@@ -260,7 +250,7 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
   if (!gifs || (found?.error && hasKey === null))
     return (
       <div className="gif-wall-note">
-        <span className="spinner" role="status" aria-label="Loading GIFs" />
+        <Spinner label="Loading GIFs" />
       </div>
     )
   if (gifs.length === 0)
@@ -305,7 +295,7 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
               }}
             >
               <GifPicture gif={g} />
-              {busy === g.id && <span className="spinner" />}
+              {busy === g.id && <Spinner />}
               <Tick />
             </button>
           ))}

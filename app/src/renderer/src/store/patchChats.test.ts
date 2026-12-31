@@ -50,6 +50,18 @@ describe('markDone', () => {
   })
 })
 
+describe('markUnread', () => {
+  it('takes the mark away and says so when the core did not get it', async () => {
+    const markUnread = vi.fn(async () => Promise.reject(new Error('offline')))
+    setClient({ ...client, markUnread } as unknown as AtriumClient)
+    state = { ...state, ...actions, chats: { c0: chat('c0', { unread_count: 0 }) } }
+    actions.markUnread('chat:c0')
+    expect(state.chats.c0?.unread_count).toBe(1)
+    await vi.waitFor(() => expect(state.showToast).toHaveBeenCalled())
+    expect(state.chats.c0?.unread_count).toBe(0)
+  })
+})
+
 describe('patchChats', () => {
   it('sends many chats in one request and rolls back only the ones that failed', async () => {
     const ids = ['c0', 'c1', 'c2', 'c3', 'c4']

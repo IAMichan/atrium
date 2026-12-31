@@ -174,7 +174,11 @@ an account with a password" on the first step leads to that form.
   changed on another computer in between, and the staging was touched in the last
   15 minutes (an abandoned one is dropped). Another session cannot replace a
   staging that is running without the password or a proof. A stop half way changes
-  nothing. The old data key, the old recovery key and any old copy of the
+  nothing. The device keeps the new key next to the old one before it asks for the swap.
+  When the answer gets lost, it asks the server which of the two counts and goes on with
+  that one, so it is never left with a key that opens nothing. If the new one counts, a
+  warning says so: nobody saw the new recovery key then, so make another one.
+  The old data key, the old recovery key and any old copy of the
   database open nothing that is written after that. They still open what a
   server or backup holder copied earlier: a re-key cannot reach back. After the
   swap every other session of the account is read-only: the server refuses its

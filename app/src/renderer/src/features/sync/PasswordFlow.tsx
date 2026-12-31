@@ -1,8 +1,9 @@
+import { Problem } from '@/components/Problem'
 import { useState } from 'react'
 import { getClient } from '@/api/session'
 import { dateLocale } from '@/lib/i18n'
 import { useStore } from '@/store'
-import { AuthCard, Field, PairWait, Problem, useSubmit } from './authKit'
+import { AuthCard, Field, PairWait, useSubmit } from './authKit'
 import {
   loadStartOver,
   passwordProblem,

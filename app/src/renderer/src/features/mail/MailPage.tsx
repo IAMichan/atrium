@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   ArrowUpDown,
   Keyboard,
@@ -180,7 +181,7 @@ function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
     return (
       <main className="mail">
         <div className="empty mail-welcome">
-          <span className="spinner" role="status" aria-label="Looking for your computer" />
+          <Spinner label="Looking for your computer" />
         </div>
       </main>
     )

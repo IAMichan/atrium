@@ -1,6 +1,7 @@
+import { Problem } from '@/components/Problem'
 import { useState } from 'react'
 import { formatFileSize } from '@/lib/time'
-import { Group, Problem, Row, Switch, hasBridge } from './kit'
+import { Group, Row, Switch, hasBridge } from './kit'
 
 const MIN = 10
 

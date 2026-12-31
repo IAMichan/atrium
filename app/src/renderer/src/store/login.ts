@@ -25,6 +25,8 @@ function message(error: unknown): string {
 }
 
 export function createLoginActions(set: Set, get: Get): LoginActions {
+  /** Goes up with every sign-in that starts or stops, so a late answer can tell it is too late. */
+  let attempt = 0
   const setStep = (step: LoginStep): void =>
     set((s) => ({ login: { ...s.login, step, busy: false, error: null } }))
   /** Not when it was cancelled or another one started meanwhile. */
@@ -70,6 +72,7 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
 
   return {
     async startLogin(network, flowId, accountId, aside) {
+      const mine = ++attempt
       set({
         login: {
           step: null,
@@ -80,8 +83,14 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
         },
       })
       try {
-        setStep(await getClient().startLogin(network, flowId, accountId, aside))
+        const step = await getClient().startLogin(network, flowId, accountId, aside)
+        if (mine === attempt) return setStep(step)
+        // The person went on to something else before there was anything to cancel.
+        await getClient()
+          .cancelLogin(step.login_id)
+          .catch(() => undefined)
       } catch (error) {
+        if (mine !== attempt) return
         set((s) => ({ login: { ...s.login, busy: false, error: message(error) } }))
       }
     },
@@ -176,6 +185,7 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
 
     async cancelLogin() {
       const step = get().login.step
+      attempt += 1
       set({ login: idle })
       if (step)
         await getClient()
@@ -194,6 +204,7 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
     },
 
     async finishLogin() {
+      attempt += 1
       set({ login: idle, view: 'inbox' })
       await get().loadAll()
     },

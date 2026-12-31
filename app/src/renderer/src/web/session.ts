@@ -5,6 +5,7 @@ import { clearOwnSounds } from '@/lib/ownSounds'
 import { isExtra, isPane } from '@/lib/page'
 import { fromBase64, toBase64, type Bytes } from './crypto'
 import { STASH } from './session-keys'
+import { hasOtherSignIn, holdTab, isShared, lookBeside, tellGone, watchTabs } from './tabs'
 
 /** A browser that is signed in to an Atrium account. */
 export interface WebSession {
@@ -54,6 +55,7 @@ export function saveSession(session: WebSession, stay: boolean, at = Date.now())
   const raw = JSON.stringify({ ...session, dataKey: toBase64(session.dataKey) } satisfies Stored)
   ;(stay ? localStorage : sessionStorage).setItem(KEY, raw)
   sessionStorage.setItem(SIGNED_IN, String(at))
+  if (!stay) holdTab(session.deviceId)
 }
 
 /** When the person signed in, as far as this tab knows. */
@@ -83,11 +85,17 @@ export function clearLocal(): void {
   if (moved) localStorage.setItem(MOVED, moved)
 }
 
-/** Leaves nothing of the account behind in this browser: drafts and settings go as well. */
+/**
+ * Leaves nothing of the account behind in this browser: drafts and settings go as well. Not while
+ * another tab is signed in by itself, which uses them too: that one cleans up when it goes.
+ */
 export async function forgetEverything(notice?: string): Promise<void> {
-  clearLocal()
+  const inUse = hasOtherSignIn()
+  if (inUse) for (const key of [KEY, HOST, STAY, COPY, PICTURE]) localStorage.removeItem(key)
+  else clearLocal()
   sessionStorage.clear()
   if (notice) sessionStorage.setItem(NOTICE, notice)
+  if (inUse) return
   await Promise.all([clearChatPictures(), clearOwnSounds(), clearMailStore(), clearGifPreviews()])
 }
 
@@ -197,7 +205,8 @@ const besideItsTab = (): boolean => !!tab && !tab.closed
 /**
  * The app keeps its settings and drafts in localStorage. For somebody who did not ask to stay
  * signed in, these move to the storage of the tab whenever the page goes away, so nothing is
- * left when the tab is closed. Runs before the app reads its settings.
+ * left when the tab is closed. Other tabs share localStorage, so it is only emptied by the last one
+ * that is signed in. Runs before the app reads its settings.
  */
 export function keepStorageWithTheTab(): void {
   // The page around a pane does this for both.
@@ -207,23 +216,49 @@ export function keepStorageWithTheTab(): void {
     if (!stash) return
     sessionStorage.removeItem(STASH)
     for (const [k, v] of Object.entries(JSON.parse(stash) as Record<string, string>))
-      localStorage.setItem(k, v)
+      // What another tab changed meanwhile is newer.
+      if (localStorage.getItem(k) === null) localStorage.setItem(k, v)
+  }
+  const clearFiles = (): void => {
+    void clearChatPictures()
+    void clearOwnSounds()
+    void clearMailStore()
+    void clearGifPreviews()
+  }
+  /** Settings of somebody else that this page started with. */
+  let left = false
+  /** What is left behind by a tab that could not clean up, such as after a crash. */
+  const tidy = (): void => {
+    if (isShared() || loadSession()) return
+    clearFiles()
+    if (!left) return
+    left = false
+    clearLocal()
+    // The page has them in memory by now.
+    location.reload()
   }
   try {
-    // Left behind by a tab that could not clean up, such as after a crash.
-    if (!sessionStorage.getItem(STASH) && !loadSession()) {
-      clearLocal()
-      void clearChatPictures()
-      void clearOwnSounds()
-      void clearMailStore()
-      void clearGifPreviews()
-    }
     restore()
+    const own = sessionStorage.getItem(KEY) ? loadSession() : null
+    if (own) holdTab(own.deviceId)
+    else if (!loadSession()) {
+      left = Object.keys(localStorage).some((k) => k !== MOVED)
+      if (!isShared()) {
+        // A browser that cannot tell whether there is another tab.
+        clearLocal()
+        clearFiles()
+        left = false
+      }
+    }
+    watchTabs(tidy)
+    document.addEventListener('visibilitychange', () => void lookBeside())
     window.addEventListener('pagehide', () => {
       // The settings are still in use by the tab beside it, which cleans up when it goes.
       if (localStorage.getItem(KEY) || besideItsTab()) return
       if (sessionStorage.getItem(KEY))
         sessionStorage.setItem(STASH, JSON.stringify({ ...localStorage }))
+      tellGone()
+      if (isShared()) return
       clearLocal()
       void clearChatPictures()
       void clearOwnSounds()

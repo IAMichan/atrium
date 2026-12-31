@@ -12,6 +12,7 @@ const { useStore } = await import('@/store')
 const {
   answerMail,
   changePlanned,
+  handOver,
   keepPrepared,
   planMail,
   savePlanned,
@@ -19,6 +20,7 @@ const {
   sendMail,
   sendWebDraft,
   takeBack,
+  useMailWork,
 } = await import('./compose')
 
 const { useWebDrafts } = await import('@/lib/webDrafts')
@@ -70,6 +72,26 @@ beforeEach(() => {
   setClient({ mail: api } as unknown as AtriumClient)
   useStore.setState(initial, true)
   useStore.setState((s) => ({ mail: { ...s.mail, loaded: true, boxes: [box], drafts: [] } }))
+})
+
+it('says that saving failed when another mail is open by then', async () => {
+  let fail = (): void => undefined
+  api.saveDraft.mockImplementationOnce(
+    () => new Promise((_, reject) => (fail = () => reject(new Error('The mailbox is full')))),
+  )
+  get().startMail({ mailboxId: 'b1', subject: 'Offer', text: 'Hi' })
+  const id = get().mail.composing ?? ''
+  const save = (): Promise<void> => handOver(id, () => saveToServer(id), 'Not saved')
+  const first = save()
+  expect(useMailWork.getState()[id]).toBe(true)
+  await save() // a second click does nothing
+  await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledTimes(1))
+  get().closeComposer()
+  fail()
+  await first
+  expect(useMailWork.getState()).toEqual({})
+  expect(get().mail.drafts[0]).toMatchObject({ id, text: 'Hi', problem: 'The mailbox is full' })
+  expect(get().toast?.action?.label).toBe('Open')
 })
 
 it('plans a mail, and Undo gives the draft back', async () => {

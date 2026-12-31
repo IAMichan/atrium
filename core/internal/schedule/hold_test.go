@@ -98,11 +98,7 @@ func TestASentMessageLeavesTheListWhenTheRequestEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	st, s, _, _ := holdSetup(t, model.StateConnected)
 	s.send = endingSender{cancel}
-	m, err := st.GetScheduled(ctx, "plain")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.SendNow(ctx, m); err != nil {
+	if _, err := s.SendNow(ctx, "plain"); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := st.GetScheduled(context.Background(), "plain"); left != nil {

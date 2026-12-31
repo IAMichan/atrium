@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Message } from '@/api/types'
-import { T3CODE } from '@/features/coder/useCoder'
+import { T3CODE } from './coders'
 import { useStore } from '@/store'
 import { mergeTimeline, visibleConversations } from '@/store/selectors'
 import { suggestReplies, toAnswer } from './chatAi'

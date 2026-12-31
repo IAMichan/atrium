@@ -43,6 +43,9 @@ type Credentials struct {
 	// OldCloudKey is crypt.CloudKey of the data key from before, for as long as the Atrium in the
 	// cloud was not told of the new one.
 	OldCloudKey []byte `json:"old_cloud_key,omitempty"`
+	// NextKey is the data key of a swap that the server was asked for. It stays until the server is
+	// known to have refused it: without it, a lost answer would lock everybody out (see settleKey).
+	NextKey []byte `json:"next_key,omitempty"`
 }
 
 const credName = "credentials.json"
