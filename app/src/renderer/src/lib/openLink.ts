@@ -1,58 +1,75 @@
 import { isAppleTouch, isInstalled } from '@/web/installed'
 import { isWebVersion } from './web'
 
-/**
- * On the home screen of an iPhone or iPad a link opens in a small browser over Atrium. This address
- * hands it to Safari itself. Apple does not document it, so it is only used when somebody chose it.
- */
-const SAFARI = 'x-safari-'
+/** Who opens a link from Atrium on the home screen: a small browser over Atrium, or a real one. */
+export const LINK_BROWSERS = ['atrium', 'safari', 'chrome', 'firefox', 'edge', 'brave'] as const
+export type LinkBrowser = (typeof LINK_BROWSERS)[number]
 
-/** The map has an app of its own, which Safari would only stand in front of. */
+const ask = (scheme: string) => (url: URL) =>
+  `${scheme}://open-url?url=${encodeURIComponent(url.href)}`
+const isSafe = (url: URL): boolean => url.protocol === 'https:'
+
+/** The address that each browser on an iPhone or iPad listens to; null for what it does not take. */
+const ADDRESS: Record<Exclude<LinkBrowser, 'atrium'>, (url: URL) => string | null> = {
+  // Apple does not document this one, and it only works for https.
+  safari: (url) => (isSafe(url) ? `x-safari-${url.href}` : null),
+  chrome: (url) => url.href.replace(/^http(s?):/, 'googlechrome$1:'),
+  firefox: ask('firefox'),
+  edge: (url) => `microsoft-edge-${url.href}`,
+  brave: ask('brave'),
+}
+
+/** The map has an app of its own, which a browser would only stand in front of. */
 const OWN_APP = 'maps.apple.com'
 
 /** Whether there is something to choose: everywhere else links already open in the browser. */
-export const canOpenInSafari = (): boolean => isWebVersion && isAppleTouch() && isInstalled()
+export const canChooseBrowser = (): boolean => isWebVersion && isAppleTouch() && isInstalled()
 
-let chosen = false
+let chosen: LinkBrowser = 'atrium'
 
 /** The setting; start.tsx passes it on. */
-export function openInSafari(on: boolean): void {
-  chosen = on
+export function chooseBrowser(browser: LinkBrowser): void {
+  chosen = browser
 }
 
-/** Whether links go to Safari right now. */
-export const linksToSafari = (): boolean => chosen && canOpenInSafari()
+/** Whether links leave Atrium for a real browser right now. */
+export const linksLeave = (): boolean => chosen !== 'atrium' && canChooseBrowser()
 
-/** The address that opens a link in Safari, or null for one that has to open as it always does. */
-export function safariUrl(href: string, own: string): string | null {
+/** The address that opens a link in that browser, or null for one that has to open as it always does. */
+export function browserUrl(href: string, browser: LinkBrowser, own: string): string | null {
   let url: URL
   try {
     url = new URL(href)
   } catch {
     return null
   }
-  // Safari only listens to this for https. The sign-in of Atrium is not in Safari.
-  if (url.protocol !== 'https:' || url.origin === own || url.hostname === OWN_APP) return null
-  return SAFARI + url.href
+  if (!/^https?:$/.test(url.protocol)) return null
+  // The sign-in of Atrium is not in the other browser.
+  if (url.origin === own || url.hostname === OWN_APP) return null
+  // The choice may come from a newer Atrium, with a browser that is not known here.
+  return browser === 'atrium' ? null : (ADDRESS[browser]?.(url) ?? null)
 }
+
+const elsewhere = (href: string): string | null =>
+  linksLeave() ? browserUrl(href, chosen, location.origin) : null
 
 /** Opens a page outside Atrium, after a click. */
 export function openLink(href: string): void {
-  const safari = linksToSafari() ? safariUrl(href, location.origin) : null
-  if (safari) location.href = safari
+  const address = elsewhere(href)
+  if (address) location.href = address
   else window.open(href, '_blank', 'noopener')
 }
 
-/** Sends the links that somebody clicks to Safari, when they chose that. */
+/** Sends the links that somebody clicks to the browser they chose. */
 export function watchLinks(): void {
-  if (!canOpenInSafari()) return
+  if (!canChooseBrowser()) return
   // On the window, so that whatever does something else with the click has done so.
   window.addEventListener('click', (event) => {
-    if (!linksToSafari() || event.defaultPrevented || !(event.target instanceof Element)) return
+    if (!linksLeave() || event.defaultPrevented || !(event.target instanceof Element)) return
     const link = event.target.closest<HTMLAnchorElement>('a[target="_blank"]')
-    const safari = link && safariUrl(link.href, location.origin)
-    if (!safari) return
+    const address = link && elsewhere(link.href)
+    if (!address) return
     event.preventDefault()
-    location.href = safari
+    location.href = address
   })
 }

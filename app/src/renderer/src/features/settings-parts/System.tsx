@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { DesktopSettings } from '@shared/ipc'
 import { LANGUAGES, languages } from '@shared/languages'
 import type { UiLanguage } from '@/lib/i18n'
-import { canOpenInSafari } from '@/lib/openLink'
+import { MAPS, type Maps } from '@/lib/location'
+import { canChooseBrowser, LINK_BROWSERS, type LinkBrowser } from '@/lib/openLink'
 import { startAgain } from '@/lib/page'
 import { useStore } from '@/store'
 import { updatePrefs } from '../customize/actions'
@@ -29,7 +30,7 @@ export function SystemSettings() {
         <LanguageRow />
         <ClockRow />
       </Group>
-      {canOpenInSafari() && <LinksGroup />}
+      <LinksGroup />
       <Desktop />
       <ShareSettings />
     </>
@@ -54,17 +55,66 @@ function ClockRow() {
   )
 }
 
+const BROWSERS: Record<LinkBrowser, string> = {
+  atrium: 'Atrium',
+  safari: 'Safari',
+  chrome: 'Chrome',
+  firefox: 'Firefox',
+  edge: 'Edge',
+  brave: 'Brave',
+}
+
+const MAP_NAMES: Record<Maps, string> = {
+  auto: 'The map of this device',
+  apple: 'Apple Maps',
+  google: 'Google Maps',
+  osm: 'OpenStreetMap',
+}
+
 function LinksGroup() {
-  const on = useStore((s) => s.prefs.openInSafari)
+  const browser = useStore((s) => s.prefs.linkBrowser)
+  const maps = useStore((s) => s.prefs.maps)
+  const { setPref } = useStore.getState()
   return (
-    <Group title="Links">
-      <Switch
-        id="open-in-safari"
-        title="Open links in Safari"
-        hint="A link then opens in Safari itself, and not in a small browser over Atrium. Needs iOS 17 or later."
-        checked={on}
-        onChange={(v) => useStore.getState().setPref('openInSafari', v)}
-      />
+    <Group title="Links and places">
+      {canChooseBrowser() && (
+        <Row
+          id="link-browser"
+          title="Open links in"
+          hint="Atrium shows a page in a small browser over your chats. Another browser has to be on this device. Safari needs iOS 17 or later."
+        >
+          <select
+            className="input field"
+            aria-label="Open links in"
+            value={browser}
+            onChange={(e) => setPref('linkBrowser', e.target.value as LinkBrowser)}
+          >
+            {LINK_BROWSERS.map((b) => (
+              <option key={b} value={b} translate="no">
+                {BROWSERS[b]}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
+      <Row
+        id="maps"
+        title="Show places on"
+        hint="For the place of an event and a location in a chat."
+      >
+        <select
+          className="input field"
+          aria-label="Show places on"
+          value={maps}
+          onChange={(e) => setPref('maps', e.target.value as Maps)}
+        >
+          {MAPS.map((m) => (
+            <option key={m} value={m}>
+              {MAP_NAMES[m]}
+            </option>
+          ))}
+        </select>
+      </Row>
     </Group>
   )
 }

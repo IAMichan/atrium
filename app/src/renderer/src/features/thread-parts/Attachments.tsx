@@ -473,8 +473,9 @@ export function LinkCard({ preview }: { preview: LinkPreview }) {
 
 export function LocationCard({ location }: { location: GeoLocation }) {
   const coords = `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
+  const maps = useStore((s) => s.prefs.maps)
   return (
-    <a className="place" href={mapUrl(location)} target="_blank" rel="noreferrer">
+    <a className="place" href={mapUrl(location, maps)} target="_blank" rel="noreferrer">
       <span className="place-pin" aria-hidden="true">
         <MapPin size={20} />
       </span>

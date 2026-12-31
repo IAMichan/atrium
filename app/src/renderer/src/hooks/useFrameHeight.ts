@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { linksToSafari, openLink } from '@/lib/openLink'
+import { linksLeave, openLink } from '@/lib/openLink'
 
 /** More than any mail that somebody reads; what is longer scrolls in its frame. */
 const HIGHEST = 100_000
@@ -27,7 +27,7 @@ export function useFrameHeight(
       const { height, escape, link } = readFrame(e.data)
       if (height) onHeight?.(height)
       // Only right after a click of the person, whatever the frame says.
-      if (link && linksToSafari() && navigator.userActivation?.isActive) openLink(link)
+      if (link && linksLeave() && navigator.userActivation?.isActive) openLink(link)
       // Not when the focus went elsewhere in the meantime.
       if (escape && document.activeElement === frame.current)
         frame.current.dispatchEvent(
