@@ -435,7 +435,8 @@ function trimSeparators(items: ReactNode[]): ReactNode[] {
     out.push(item)
   }
   const last = out.at(-1)
-  if (typeof last === 'object' && last !== null && 'type' in last && last.type === 'hr') void out.pop()
+  if (typeof last === 'object' && last !== null && 'type' in last && last.type === 'hr')
+    void out.pop()
   return out
 }
 
