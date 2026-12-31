@@ -6307,5 +6307,18 @@
   "For others, a forwarded message of yours only shows your name, without a link to your account.": "Para los demás, un mensaje tuyo reenviado solo muestra tu nombre, sin enlace a tu cuenta.",
   "Atrium cannot change settings like these on {0}. Look for them in the app of the network.": "Atrium no puede cambiar ajustes como estos en {0}. Búscalos en la aplicación de la red.",
   "Telegram does not have this choice": "Telegram no tiene esta opción",
-  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "hiciste excepciones que Atrium no puede conservar, así que cambia esto en el propio Telegram"
+  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "hiciste excepciones que Atrium no puede conservar, así que cambia esto en el propio Telegram",
+  "Could not mark the chat as unread": "No se pudo marcar el chat como no leído",
+  "Your mail was not saved or sent": "Tu correo no se guardó ni se envió",
+  "Some items were left out of the new key": "Algunos elementos quedaron fuera de la nueva clave",
+  "Something does not sync": "Algo no se sincroniza",
+  "Your key was replaced": "Tu clave se ha sustituido",
+  "The sync server has a message for you": "El servidor de sincronización tiene un mensaje para ti",
+  "A chat background is too large to sync, so it stays on this computer.": "Un fondo de chat es demasiado grande para sincronizarse y se queda en este ordenador.",
+  "A photo that you chose for a chat is too large to sync, so it stays on this computer.": "Una foto que elegiste para un chat es demasiado grande para sincronizarse y se queda en este ordenador.",
+  "A scheduled message is too large to sync, so your other computers do not show it.": "Un mensaje programado es demasiado grande para sincronizarse, así que tus otros ordenadores no lo muestran.",
+  "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this.": "Un ajuste es demasiado grande para sincronizarse y se queda en este ordenador. Puede deberse a listas largas, como muchos fragmentos de texto.",
+  "Something is too large to sync, so it stays on this computer.": "Algo es demasiado grande para sincronizarse y se queda en este ordenador.",
+  "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.": "Tu clave se sustituyó, pero la respuesta del servidor de sincronización se perdió, así que no viste la nueva clave de recuperación. La antigua ya no funciona: crea una nueva ahora. Si tu contraseña antigua no funciona, usa la nueva.",
+  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "El servidor de sincronización no respondió a tiempo, así que aún no se sabe si tu clave se sustituyó. Atrium lo averiguará por sí solo. Si tu contraseña antigua ya no funciona, usa la nueva."
 }

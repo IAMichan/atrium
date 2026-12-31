@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { CloudDownload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -45,7 +46,7 @@ export function WaitingStage({
       <div className="viewer-card" role="status">
         {coming || (byItself && !error) ? (
           <>
-            <span className="spinner" aria-hidden="true" />
+            <Spinner />
             <p>Downloading…</p>
           </>
         ) : (

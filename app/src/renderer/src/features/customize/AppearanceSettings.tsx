@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Check, Copy, ImagePlus, Link2, RotateCcw, Trash2 } from 'lucide-react'
 import {
   useEffect,
@@ -47,7 +48,7 @@ import { defaultPrefs, type ChatBackground, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
+import { Group, Row, Segmented, Switch } from '../settings-parts/kit'
 import {
   chooseAccent,
   chooseColor,

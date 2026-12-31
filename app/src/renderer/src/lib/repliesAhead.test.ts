@@ -26,7 +26,7 @@ vi.mock('@/store/selectors', () => ({
   visibleConversations: () => list,
   mergeTimeline: (lists: Message[][]) => lists.flat(),
 }))
-vi.mock('@/features/coder/useCoder', () => ({ T3CODE: 't3code' }))
+vi.mock('./coders', () => ({ T3CODE: 't3code' }))
 const hasAi = vi.fn(async () => true)
 vi.mock('./helper', () => ({ hasAi }))
 const askAi = vi.fn(async (_i: string, _t: string, _soon?: boolean) => 'Yes\nNo\nWhen?')

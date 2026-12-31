@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
@@ -63,7 +64,7 @@ export function HistoryStart({ conversation }: { conversation: Conversation }) {
         </button>
       ) : (
         <>
-          <span className="spinner" aria-hidden="true" /> {`Getting older messages from ${names}…`}
+          <Spinner /> {`Getting older messages from ${names}…`}
         </>
       )}
     </div>

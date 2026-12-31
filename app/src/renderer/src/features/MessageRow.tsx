@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { ReactionEmoji } from '@/components/ReactionEmoji'
 import { reactionName } from '@/lib/customEmoji'
 import { glide, setGlide, shiftOf } from '@/lib/glide'
@@ -689,7 +690,7 @@ function TranslationView({ value, onHide }: { value: Translation; onHide: () => 
         </button>
       </span>
       {value.state === 'busy' ? (
-        <span className="spinner" role="status" aria-label="Translating" />
+        <Spinner label="Translating" />
       ) : (
         <span>{plainText(value.text)}</span>
       )}

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Check, CircleAlert, Info, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { glide, setGlide } from '@/lib/glide'
@@ -242,7 +243,7 @@ function CardBody(props: Card & { onClose: () => void }) {
           Later
         </button>
         <button type="button" className="btn primary" disabled={busy} onClick={action.run}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+          {busy && <Spinner />}
           {action.label}
         </button>
       </div>

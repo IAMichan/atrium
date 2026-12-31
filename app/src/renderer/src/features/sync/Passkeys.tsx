@@ -1,10 +1,10 @@
+import { Problem } from '@/components/Problem'
 import { KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { SyncPasskey } from '@/api/types'
 import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
 import { Group, Row } from '../settings-parts/kit'
-import { Problem } from './authKit'
 import { ago } from './ago'
 import { syncError } from './forms'
 

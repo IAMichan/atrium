@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat, Storage } from '@/api/types'
@@ -8,7 +9,7 @@ import { matches } from '../commands'
 import { errorMessage } from '../dialogs/kit'
 import { useOtherComputer } from '../sync/elsewhere'
 import { BackupGroup } from './Backup'
-import { Group, Problem, Row } from './kit'
+import { Group, Row } from './kit'
 
 /** Settings page "Storage and backup". */
 export function DataSettings() {

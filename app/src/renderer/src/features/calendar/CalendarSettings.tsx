@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Calendar, CalendarAccount, CalendarPlace } from '@/api/calendar'
@@ -11,7 +12,7 @@ import { useStore } from '@/store'
 import { canSignInHere, useCalendar, useCanConnect } from '@/store/calendar'
 import { errorMessage } from '../dialogs/kit'
 import { AccountDetails, AccountKind, AccountLine, type Where } from '../settings-parts/AccountLine'
-import { Problem, Row } from '../settings-parts/kit'
+import { Row } from '../settings-parts/kit'
 import { joinRows, type ListRow } from '../sync/accountList'
 import { CalendarMark } from './CalendarMark'
 

@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { SecretName } from '@shared/ipc'
@@ -11,7 +12,7 @@ import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
 import { useAnswers } from '../mail/ready'
 import { ClaudeCode, CompleteModel, LocalModel, checkUrl } from './AiProviders'
-import { Group, Problem, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
+import { Group, Row, Segmented, Switch, TextSetting, hasBridge } from './kit'
 
 /** Keys are saved on the computer, or in the cloud with the chats. A browser only has the last. */
 export function useCanSaveKeys(): boolean {

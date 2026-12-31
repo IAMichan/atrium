@@ -1,3 +1,5 @@
+import { Tab, Tabs } from '@/components/Tabs'
+import { Spinner } from '@/components/Spinner'
 import { Link2, MessageSquare, Search } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -110,19 +112,14 @@ export function AllFiles() {
             </select>
           )}
         </div>
-        <div className="side-tabs" role="tablist" aria-label="Kind of content">
+        <Tabs label="Kind of content">
           {KINDS.map((k) => (
-            <button
-              key={k.id}
-              role="tab"
-              aria-selected={kind === k.id}
-              onClick={() => setKind(k.id)}
-            >
+            <Tab key={k.id} on={kind === k.id} onPick={() => setKind(k.id)}>
               {k.label}
               {counts && <span>{whole.format(counts[k.id])}</span>}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </Tabs>
         {found && messages.length === 0 && (
           <div className="empty">
             <h2>Nothing found</h2>
@@ -149,7 +146,7 @@ export function AllFiles() {
           </div>
         ) : !found || found.cursor ? (
           <div className="all-files-end" ref={end}>
-            <span className="spinner" role="status" aria-label="Loading" />
+            <Spinner label="Loading" />
           </div>
         ) : (
           // Asking every chat for more from here would be too much at once; the import does it calmly.

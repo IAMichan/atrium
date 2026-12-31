@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Check, Copy, ExternalLink } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
@@ -13,7 +14,7 @@ import { useVoiceText } from '@/lib/voiceText'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { QrImage } from './connect/Steps'
-import { Group, Problem, Row, Segmented, Switch, TextSetting } from './kit'
+import { Group, Row, Segmented, Switch, TextSetting } from './kit'
 
 const RATES = [
   { value: 0.85, label: 'Slow' },

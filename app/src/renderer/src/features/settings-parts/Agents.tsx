@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -11,7 +12,7 @@ import type {
 import { agentSetup, type AgentApp } from '@/lib/agents'
 import { errorMessage } from '../dialogs/kit'
 import { AgentReach } from './AgentReach'
-import { Group, Problem, Row, Segmented, Switch } from './kit'
+import { Group, Row, Segmented, Switch } from './kit'
 
 const APPS: { value: AgentApp; label: string }[] = [
   { value: 'claude', label: 'Claude Code' },

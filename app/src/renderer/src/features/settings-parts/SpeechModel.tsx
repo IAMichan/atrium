@@ -1,7 +1,8 @@
+import { Problem } from '@/components/Problem'
 import type { ReactNode } from 'react'
 import { td } from '@/lib/i18n'
 import { useVoiceText } from '@/lib/voiceText'
-import { Problem, Row } from './kit'
+import { Row } from './kit'
 
 /** Gets or removes the speech model of this computer. The same model serves all of Atrium. */
 export function SpeechModelRow({

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import {
   Clock,
   Flag,
@@ -321,7 +322,7 @@ function AllEmoji({ onPick, quick = false }: Props) {
         {failed ? (
           <p className="emoji-note">Could not load the emoji list. Close this and try again.</p>
         ) : !data ? (
-          <span className="spinner emoji-loading" role="status" aria-label="Loading emoji" />
+          <Spinner label="Loading emoji" className="emoji-loading" />
         ) : results ? (
           results.length === 0 ? (
             <p className="emoji-note">No emoji for “{query.trim()}”.</p>

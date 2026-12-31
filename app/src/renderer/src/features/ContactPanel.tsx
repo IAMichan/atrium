@@ -336,7 +336,8 @@ function Suggestion({ suggestion, contact }: { suggestion: MergeSuggestion; cont
 }
 
 function Members({ chat, conversation }: { chat: Chat; conversation: Conversation }) {
-  const { people, failed, reload } = useMembers(chat.id)
+  const { people, error, reload } = useMembers(chat.id)
+  const failed = error !== undefined
   const dialog = useStore((s) => s.dialog)
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)

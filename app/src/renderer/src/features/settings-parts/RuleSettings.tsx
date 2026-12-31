@@ -1,3 +1,5 @@
+import { Problem } from '@/components/Problem'
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -8,7 +10,7 @@ import { emptyChatRule, thenLines, whenLines } from '@/lib/chatRules'
 import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
-import { Group, Problem } from './kit'
+import { Group } from './kit'
 import { LabelSettings } from './LabelSettings'
 
 const LOG_SHOWN = 15
@@ -51,12 +53,7 @@ function Rules() {
     })
   }
 
-  if (!rules)
-    return error ? (
-      <Problem text={error} />
-    ) : (
-      <span className="spinner" role="status" aria-label="Loading" />
-    )
+  if (!rules) return error ? <Problem text={error} /> : <Spinner label="Loading" />
 
   const move = (at: number, by: 1 | -1): void => {
     const next = [...rules]

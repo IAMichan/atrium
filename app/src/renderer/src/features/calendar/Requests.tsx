@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { EyeOff, Inbox, Mail, TriangleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 import { Tick } from '@/components/Tick'
@@ -115,7 +116,7 @@ function Nothing(props: {
         )}
       </p>
     )
-  if (waiting) return <span className="spinner" role="status" aria-label="Loading" />
+  if (waiting) return <Spinner label="Loading" />
   return <p>Nothing waits for your answer. New invitations in your mail show up here.</p>
 }
 

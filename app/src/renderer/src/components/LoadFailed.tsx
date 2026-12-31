@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { useEffect } from 'react'
 import { checkWebUpdate, reloadPage, useWebUpdate } from '@/lib/webUpdate'
 
@@ -8,7 +9,7 @@ export function LoadFailed() {
   if (status === 'idle' || status === 'checking')
     return (
       <main className="stage">
-        <span className="spinner" role="status" aria-label="Loading" />
+        <Spinner label="Loading" />
       </main>
     )
   const newer = status === 'ready'

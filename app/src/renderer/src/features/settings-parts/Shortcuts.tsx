@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { DesktopSettings } from '@shared/ipc'
@@ -13,7 +14,7 @@ import {
 } from '@/lib/hotkeys'
 import { isMac } from '@/lib/keys'
 import { useStore } from '@/store'
-import { Group, Problem, hasBridge } from './kit'
+import { Group, hasBridge } from './kit'
 
 const GROUPS = ['On a message', 'Write', 'Move around', 'Tidy up', 'App'] as const
 const GROUP_HINTS: Partial<Record<(typeof GROUPS)[number], string>> = {

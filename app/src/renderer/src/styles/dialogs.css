@@ -1094,7 +1094,8 @@ li.chip button {
 .photo-choices .btn[aria-pressed='true'],
 .work-choices .btn[aria-pressed='true'] {
   border-color: var(--accent);
-  color: var(--accent);
+  /* The accent alone is hard to read on the grey of a panel. */
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
 }
 
 .work-times > label {

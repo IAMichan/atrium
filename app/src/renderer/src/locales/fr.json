@@ -6307,5 +6307,18 @@
   "For others, a forwarded message of yours only shows your name, without a link to your account.": "Pour les autres, un message transféré de vous n’affiche que votre nom, sans lien vers votre compte.",
   "Atrium cannot change settings like these on {0}. Look for them in the app of the network.": "Atrium ne peut pas modifier ce genre de réglages sur {0}. Vous les trouverez dans l’application du réseau.",
   "Telegram does not have this choice": "Telegram n’a pas ce choix",
-  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "vous avez fait des exceptions qu’Atrium ne peut pas garder, modifiez donc ce réglage dans Telegram même"
+  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "vous avez fait des exceptions qu’Atrium ne peut pas garder, modifiez donc ce réglage dans Telegram même",
+  "Could not mark the chat as unread": "Impossible de marquer la discussion comme non lue",
+  "Your mail was not saved or sent": "Votre e-mail n’a pas été enregistré ni envoyé",
+  "Some items were left out of the new key": "Certains éléments ne sont pas couverts par la nouvelle clé",
+  "Something does not sync": "Un élément n’est pas synchronisé",
+  "Your key was replaced": "Votre clé a été remplacée",
+  "The sync server has a message for you": "Le serveur de synchronisation a un message pour vous",
+  "A chat background is too large to sync, so it stays on this computer.": "Un arrière-plan de discussion est trop volumineux pour être synchronisé et reste donc sur cet ordinateur.",
+  "A photo that you chose for a chat is too large to sync, so it stays on this computer.": "Une photo que vous avez choisie pour une discussion est trop volumineuse pour être synchronisée et reste donc sur cet ordinateur.",
+  "A scheduled message is too large to sync, so your other computers do not show it.": "Un message programmé est trop volumineux pour être synchronisé ; vos autres ordinateurs ne l’affichent donc pas.",
+  "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this.": "Un réglage est trop volumineux pour être synchronisé et reste donc sur cet ordinateur. De longues listes, comme de nombreux extraits de texte, peuvent en être la cause.",
+  "Something is too large to sync, so it stays on this computer.": "Un élément est trop volumineux pour être synchronisé et reste donc sur cet ordinateur.",
+  "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.": "Votre clé a été remplacée, mais la réponse du serveur de synchronisation s’est perdue ; vous n’avez donc pas vu la nouvelle clé de récupération. L’ancienne ne fonctionne plus : créez-en une nouvelle maintenant. Si votre ancien mot de passe ne fonctionne pas, utilisez le nouveau.",
+  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "Le serveur de synchronisation n’a pas répondu à temps ; on ne sait donc pas encore si votre clé a été remplacée. Atrium le découvrira tout seul. Si votre ancien mot de passe ne fonctionne plus, utilisez le nouveau."
 }

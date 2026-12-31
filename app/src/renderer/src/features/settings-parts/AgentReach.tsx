@@ -1,6 +1,7 @@
+import { Problem } from '@/components/Problem'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
-import { Problem, Row, Segmented } from './kit'
+import { Row, Segmented } from './kit'
 
 interface Place {
   id: string

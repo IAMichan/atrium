@@ -6307,5 +6307,18 @@
   "For others, a forwarded message of yours only shows your name, without a link to your account.": "Bij anderen toont een doorgestuurd bericht van jou alleen je naam, zonder link naar je account.",
   "Atrium cannot change settings like these on {0}. Look for them in the app of the network.": "Atrium kan zulke instellingen niet wijzigen op {0}. Zoek ze in de app van het netwerk zelf.",
   "Telegram does not have this choice": "Telegram heeft deze keuze niet",
-  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "je maakte uitzonderingen die Atrium niet kan bewaren, dus wijzig dit in Telegram zelf"
+  "you made exceptions that Atrium cannot keep, so change this in Telegram itself": "je maakte uitzonderingen die Atrium niet kan bewaren, dus wijzig dit in Telegram zelf",
+  "Could not mark the chat as unread": "Kon de chat niet als ongelezen markeren",
+  "Your mail was not saved or sent": "Je mail is niet opgeslagen of verstuurd",
+  "Some items were left out of the new key": "Sommige onderdelen vallen buiten de nieuwe sleutel",
+  "Something does not sync": "Iets wordt niet gesynchroniseerd",
+  "Your key was replaced": "Je sleutel is vervangen",
+  "The sync server has a message for you": "De syncserver heeft een melding voor je",
+  "A chat background is too large to sync, so it stays on this computer.": "Een chatachtergrond is te groot om te synchroniseren en blijft daarom op deze computer.",
+  "A photo that you chose for a chat is too large to sync, so it stays on this computer.": "Een foto die je voor een chat koos, is te groot om te synchroniseren en blijft daarom op deze computer.",
+  "A scheduled message is too large to sync, so your other computers do not show it.": "Een ingepland bericht is te groot om te synchroniseren, dus je andere computers tonen het niet.",
+  "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this.": "Een instelling is te groot om te synchroniseren en blijft daarom op deze computer. Dat kan komen door lange lijsten, zoals veel tekstfragmenten.",
+  "Something is too large to sync, so it stays on this computer.": "Iets is te groot om te synchroniseren en blijft daarom op deze computer.",
+  "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.": "Je sleutel is vervangen, maar het antwoord van de syncserver ging verloren, dus je hebt de nieuwe herstelsleutel niet gezien. De oude werkt niet meer: maak nu een nieuwe herstelsleutel. Werkt je oude wachtwoord niet, gebruik dan het nieuwe.",
+  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "De syncserver antwoordde niet op tijd, dus het is nog niet bekend of je sleutel is vervangen. Atrium zoekt dat zelf uit. Werkt je oude wachtwoord niet meer, gebruik dan het nieuwe."
 }

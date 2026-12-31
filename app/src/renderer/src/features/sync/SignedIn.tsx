@@ -292,14 +292,21 @@ function ReloginRow({ onDone }: { onDone: () => void }) {
 }
 
 /** The server showed older data than this computer saw: syncing waits for the person. */
+const WARNINGS: Record<string, string> = {
+  rollback: 'The server shows older data than before',
+  stale_records: 'The server sent older versions of some items',
+  unreadable_left: 'Some items were left out of the new key',
+  too_large: 'Something does not sync',
+  key_replaced: 'Your key was replaced',
+}
+
 function WarningRow({ warning }: { warning: SyncWarning }) {
   const [busy, setBusy] = useState(false)
-  const title =
-    warning.kind === 'rollback'
-      ? 'The server shows older data than before'
-      : 'The server sent older versions of some items'
   return (
-    <Row title={title} hint={<span className="warn">{warning.message}</span>}>
+    <Row
+      title={WARNINGS[warning.kind] ?? 'The sync server has a message for you'}
+      hint={<span className="warn">{warning.message}</span>}
+    >
       <button
         className="btn"
         type="button"
@@ -309,7 +316,7 @@ function WarningRow({ warning }: { warning: SyncWarning }) {
           void attempt(getClient().syncAcceptWarning()).finally(() => setBusy(false))
         }}
       >
-        Keep syncing anyway
+        {warning.kind === 'rollback' ? 'Keep syncing anyway' : 'OK'}
       </button>
     </Row>
   )

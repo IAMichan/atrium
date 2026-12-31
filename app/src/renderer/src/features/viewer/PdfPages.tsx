@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/Spinner'
 import { Minus, Plus, Printer } from 'lucide-react'
 import {
   useCallback,
@@ -215,7 +216,7 @@ export function PdfPages({
             }}
           />
         ) : (
-          <span className="spinner lightbox-spin" role="status" aria-label="Loading" />
+          <Spinner label="Loading" className="lightbox-spin" />
         ))}
       {pdf && (
         <div className="lightbox-zoom viewer-pages-zoom">

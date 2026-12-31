@@ -1,3 +1,4 @@
+import { Problem } from '@/components/Problem'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { newTxnId } from '@/lib/id'
@@ -7,7 +8,7 @@ import { showCombo } from '@/lib/hotkeys'
 import { isTouch } from '@/lib/screen'
 import { KeyboardSettings } from './Keyboard'
 import { SecretRow, useCanSaveKeys } from './Extras'
-import { Group, Problem, Row, Segmented, Switch } from './kit'
+import { Group, Row, Segmented, Switch } from './kit'
 
 const UNDO = UNDO_SECONDS.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
 

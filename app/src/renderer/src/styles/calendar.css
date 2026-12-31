@@ -7,8 +7,10 @@
   --cal-bar: 22px;
   --cal-times: 62px;
   --cal-line: color-mix(in srgb, var(--border) 85%, transparent);
-  /* The colour of today and of now, as on an iPhone and a Mac. */
-  --cal-now: #ff3b30;
+  /* The colour of today and of now, as on an iPhone and a Mac, and dark enough to read. */
+  --cal-now: #d70015;
+  /* Below white text. */
+  --cal-today: #d70015;
 
   overflow: hidden;
   background: var(--bg);
@@ -164,7 +166,7 @@
 
 .cal-mini-days .today::before,
 .cal-mini-days .today:hover::before {
-  background: var(--cal-now);
+  background: var(--cal-today);
 }
 
 .cal-mini-days .today::after {
@@ -1021,7 +1023,7 @@
 
 .cal-days-head .today b,
 .cal-days-head .today:hover b {
-  background: var(--cal-now);
+  background: var(--cal-today);
   color: #fff;
   font-size: var(--fs-lg);
   font-weight: var(--fw-semibold);
@@ -1078,7 +1080,7 @@
   z-index: 1;
   padding: 2px 6px;
   border-radius: var(--r-pill);
-  background: var(--cal-now);
+  background: var(--cal-today);
   box-shadow: 0 0 0 3px var(--bg);
   color: #fff;
   font-weight: var(--fw-semibold);
@@ -1606,7 +1608,7 @@
 }
 
 .cal-cell.today .cal-date b {
-  background: var(--cal-now);
+  background: var(--cal-today);
   color: #fff;
 }
 
@@ -1758,7 +1760,7 @@
 }
 
 .cal-agenda h2.today b {
-  background: var(--cal-now);
+  background: var(--cal-today);
   color: #fff;
 }
 
@@ -2629,7 +2631,7 @@ textarea.cal-field {
     width: 19px;
     height: 19px;
     border-radius: 50%;
-    background: var(--cal-now);
+    background: var(--cal-today);
     content: '';
     translate: -50% -50%;
   }
@@ -2711,7 +2713,7 @@ textarea.cal-field {
     inset-inline: calc(50% - 18px);
     z-index: -1;
     border-radius: 50%;
-    background: var(--cal-now);
+    background: var(--cal-today);
   }
 
   :is(.cal-days-head, .cal-bars, .cal-scroll) {
@@ -2841,7 +2843,7 @@ textarea.cal-field {
   .cal-dock-bar .icon-btn > .count {
     top: 0;
     right: 4px;
-    background: var(--cal-now);
+    background: var(--cal-today);
     color: #fff;
   }
 

@@ -1,3 +1,5 @@
+import { Tab, Tabs } from '@/components/Tabs'
+import { Spinner } from '@/components/Spinner'
 import { Tick } from '@/components/Tick'
 import { useEffect, useMemo, useState } from 'react'
 import { bridgeError } from '@/lib/ai'
@@ -35,19 +37,13 @@ export function PickerPanel({ chat, onEmoji, onGif, onSticker, onPackSticker }: 
   return (
     <div className="picker">
       {tabs.length > 1 && (
-        <div className="picker-tabs" role="tablist" aria-label="Picker">
+        <Tabs label="Picker" className="picker-tabs">
           {tabs.map((t) => (
-            <button
-              type="button"
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-            >
+            <Tab key={t.id} on={tab === t.id} onPick={() => setTab(t.id)}>
               {t.label}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </Tabs>
       )}
       {tab === 'emoji' && <EmojiGrid onPick={onEmoji} />}
       {tab === 'gif' && <GifTab video={!!chat.capabilities.gif_video} onPick={onGif} />}
@@ -202,7 +198,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
       />
       <div className="gif-grid scroll">
         {gifs === null || (error && hasKey === null) ? (
-          <span className="spinner emoji-loading" role="status" aria-label="Loading GIFs" />
+          <Spinner label="Loading GIFs" className="emoji-loading" />
         ) : gifs.length === 0 ? (
           <p className="emoji-note">{error || (query ? 'No GIFs found.' : 'No GIFs to show.')}</p>
         ) : (
@@ -218,7 +214,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
                   onClick={() => void choose(g)}
                 >
                   <GifPicture gif={g} />
-                  {busy === g.id && <span className="spinner" />}
+                  {busy === g.id && <Spinner />}
                 </button>
               ))}
             </div>
