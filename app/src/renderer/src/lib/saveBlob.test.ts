@@ -13,7 +13,7 @@ vi.mock('@/web/installed', () => ({ isAppleTouch: () => at.apple }))
 vi.mock('@/web/phone', () => ({ isPhoneApp: () => at.app }))
 vi.mock('@/store', () => ({ useStore: { getState: () => ({ showToast: at.showToast }) } }))
 
-import { canShareFiles, fileOf, saveBlob, savesTogether, shareFiles } from './saveBlob'
+import { canShareFiles, fileOf, saveBlob, saveFiles, savesTogether, shareFiles } from './saveBlob'
 
 const photo = new Blob(['x'], { type: 'image/jpeg' })
 const refuse = (name: string) => () => Promise.reject(new DOMException('no', name))
@@ -93,5 +93,20 @@ describe('in the app for iPhone and iPad', () => {
     expect(await saveBlob(photo, 'a.jpg')).toBe(true)
     expect(at.downloadBlob).toHaveBeenCalledOnce()
     expect(share).not.toHaveBeenCalled()
+  })
+  it('starts the downloads one after the other, or the app only gets the last', async () => {
+    vi.useFakeTimers()
+    try {
+      at.app = true
+      const saved = saveFiles(['a.jpg', 'b.jpg', 'c.jpg'].map((name) => fileOf(photo, name)))
+      expect(at.downloadBlob).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(at.downloadBlob).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(await saved).toBe(true)
+      expect(at.downloadBlob.mock.calls.map((call) => call[1])).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

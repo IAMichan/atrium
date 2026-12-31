@@ -25,16 +25,21 @@ final class Downloads: NSObject, WKDownloadDelegate {
     func downloadDidFinish(_ download: WKDownload) {
         guard let place = places.removeValue(forKey: ObjectIdentifier(download)) else { return }
         ready.append(place)
-        // Photos of one message come one after another, and go together.
+        shareSoon()
+    }
+
+    /// Photos of one message come one after another, and go together. A large one can take longer.
+    private func shareSoon() {
         soon?.cancel()
         soon = Task {
             try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { share() }
+            if !Task.isCancelled, places.isEmpty { share() }
         }
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         places.removeValue(forKey: ObjectIdentifier(download))
+        shareSoon()
     }
 
     private func share() {

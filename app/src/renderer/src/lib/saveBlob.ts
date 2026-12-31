@@ -62,13 +62,20 @@ async function share(files: File[], again: string): Promise<'done' | 'stopped' |
   }
 }
 
+/** Shorter than the app waits for the next one (ios/Atrium/Files.swift). */
+const BETWEEN_MS = 200
+
 /** Saves files that are here. False when the person gave up, or has to tap once more. */
 export async function saveFiles(files: File[]): Promise<boolean> {
   if (savesByShare()) {
     const how = await share(files, 'Save')
     if (how !== 'no') return how === 'done'
   }
-  for (const file of files) downloadBlob(file, file.name)
+  for (const [i, file] of files.entries()) {
+    // Of downloads that start at the same moment, the app for iPhone and iPad only gets the last.
+    if (i > 0) await new Promise((done) => setTimeout(done, BETWEEN_MS))
+    downloadBlob(file, file.name)
+  }
   return true
 }
 
