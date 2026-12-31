@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/IAMichan/atrium/core/internal/atrest"
 )
 
 const (
@@ -131,10 +133,7 @@ func writeJSON(file string, v any) error {
 	if err = os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
-	if err = os.WriteFile(file+".new", raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(file+".new", file)
+	return atrest.Replace(file, raw)
 }
 
 var topicShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
