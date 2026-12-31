@@ -186,6 +186,15 @@
   padding-block: 7px;
 }
 
+/* The names stand out; the icons stay quiet. */
+.add-menu .menu-item > svg {
+  color: var(--muted);
+}
+
+.add-menu .menu-item:is(:hover, :focus-visible):not(:disabled) > svg {
+  color: inherit;
+}
+
 .menu-item:hover,
 .menu-item:focus-visible {
   --ring: var(--hover);
