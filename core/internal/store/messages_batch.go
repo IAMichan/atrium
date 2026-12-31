@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"slices"
 	"sort"
@@ -128,6 +127,17 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 			return 0, err
 		}
 	}
+	var gone []answered
+	for chatID, b := range bumps {
+		if !b.counted || b.me {
+			continue
+		}
+		one, err := cancelOnReply(ctx, tx, chatID)
+		if err != nil {
+			return 0, err
+		}
+		gone = append(gone, one)
+	}
 	if err = tx.Commit(); err != nil {
 		return 0, err
 	}
@@ -138,11 +148,8 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		s.dropped(away)
 	}
 	ctx = context.WithoutCancel(ctx) // it is stored: from here on the app has to hear of it
-	var errs []error
-	for chatID, b := range bumps {
-		if b.counted && !b.me {
-			errs = append(errs, s.cancelOnReply(ctx, chatID), s.cancelRemindersOnReply(ctx, chatID))
-		}
+	for _, one := range gone {
+		s.emitAnswered(one)
 	}
 	// The newest messages go out as events; everything is in the database.
 	sort.SliceStable(stored, func(i, j int) bool { return stored[i].Timestamp < stored[j].Timestamp })
@@ -157,9 +164,9 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		}
 	}
 	ids = append(ids, slices.Collect(maps.Keys(roots))...) // their reply counts changed
-	errs = append(errs, s.emitMessages(ctx, ids))
+	err = s.emitMessages(ctx, ids)
 	for chatID := range bumps {
 		_, _ = s.emitChat(ctx, chatID)
 	}
-	return total, errors.Join(errs...)
+	return total, err
 }

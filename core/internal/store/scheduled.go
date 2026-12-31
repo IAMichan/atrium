@@ -92,21 +92,28 @@ const (
 	ScheduledInterrupted = "interrupted"
 )
 
-// BeginSending marks a message as being sent, before anything leaves the computer. Only
-// one caller gets it: a second one (or a second tick) finds it taken. If the program ends
-// now, the message is not lost and not sent again: it comes back as interrupted.
-func (s *Store) BeginSending(ctx context.Context, id string) error {
-	res, err := s.w.ExecContext(ctx, `UPDATE scheduled SET error = ? WHERE id = ? AND error <> ?`, ScheduledSending, id, ScheduledSending)
+// BeginSending marks a message as being sent, before anything leaves the computer, and gives it as
+// it is now: from here on it cannot be changed. Only one caller gets it: a second one (or a second
+// tick) finds it taken. If the program ends now, the message is not lost and not sent again: it
+// comes back as interrupted. With onlyDue it has to be due still: the person can have moved it to
+// another time since the list was read.
+func (s *Store) BeginSending(ctx context.Context, id string, onlyDue bool) (*model.Scheduled, error) {
+	q, args := `UPDATE scheduled SET error = ? WHERE id = ? AND error <> ?`, []any{ScheduledSending, id, ScheduledSending}
+	if onlyDue {
+		q, args = q+` AND error = '' AND send_at <= ?`, append(args, now())
+	}
+	res, err := s.w.ExecContext(ctx, q, args...)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	m, err := s.GetScheduled(ctx, id)
+	if err != nil {
+		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		if _, gerr := s.GetScheduled(ctx, id); gerr != nil {
-			return gerr
-		}
-		return ErrBusy
+		return nil, ErrBusy
 	}
-	return nil
+	return m, nil
 }
 
 // ErrBusy is returned for something that is already being done.
@@ -152,7 +159,24 @@ func (s *Store) FailScheduled(ctx context.Context, id, reason string) error {
 	return err
 }
 
-// RemoveScheduled deletes a scheduled message. It returns ErrNotFound when it
+// CancelScheduled takes a message off the list for the person. While it is being sent it refuses with
+// ErrBusy: saying that it is cancelled would not be true.
+func (s *Store) CancelScheduled(ctx context.Context, id string) error {
+	res, err := s.w.ExecContext(ctx, `DELETE FROM scheduled WHERE id = ? AND error <> ?`, id, ScheduledSending)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		if _, err = s.GetScheduled(ctx, id); err != nil {
+			return err
+		}
+		return ErrBusy
+	}
+	s.emit("scheduled.removed", map[string]string{"id": id})
+	return nil
+}
+
+// RemoveScheduled deletes a scheduled message, whatever it is doing. It returns ErrNotFound when it
 // is already gone, so an undo that comes too late can be told apart.
 func (s *Store) RemoveScheduled(ctx context.Context, id string) error {
 	res, err := s.w.ExecContext(ctx, `DELETE FROM scheduled WHERE id = ?`, id)
@@ -166,16 +190,25 @@ func (s *Store) RemoveScheduled(ctx context.Context, id string) error {
 	return nil
 }
 
-// cancelOnReply drops messages that were only wanted without an answer.
-func (s *Store) cancelOnReply(ctx context.Context, chatID string) error {
-	list, err := s.queryScheduled(ctx, ` WHERE chat_id = ? AND cancel_on_reply = 1`, chatID)
-	if err != nil {
-		return err
+// answered is what an answer in a chat took away: the ids of messages and reminders that were only
+// wanted without one.
+type answered struct{ scheduled, reminders []string }
+
+// cancelOnReply belongs to the transaction that stores the answer, so a crash cannot leave the
+// answer here and the message still going out. emitAnswered tells the app after the commit.
+func cancelOnReply(ctx context.Context, tx *sql.Tx, chatID string) (gone answered, err error) {
+	gone.scheduled, err = idsOf(tx.QueryContext(ctx, `DELETE FROM scheduled WHERE chat_id = ? AND cancel_on_reply = 1 AND error <> ? RETURNING id`, chatID, ScheduledSending))
+	if err == nil {
+		gone.reminders, err = idsOf(tx.QueryContext(ctx, `DELETE FROM reminders WHERE chat_id = ? AND if_no_reply = 1 RETURNING id`, chatID))
 	}
-	for _, m := range list {
-		if err = s.RemoveScheduled(ctx, m.ID); err != nil && !errors.Is(err, ErrNotFound) {
-			return err
-		}
+	return gone, err
+}
+
+func (s *Store) emitAnswered(gone answered) {
+	for _, id := range gone.scheduled {
+		s.emit("scheduled.removed", map[string]string{"id": id})
 	}
-	return nil
+	for _, id := range gone.reminders {
+		s.emit("reminder.removed", map[string]string{"id": id})
+	}
 }

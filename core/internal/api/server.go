@@ -160,7 +160,7 @@ type Backend interface {
 // Scheduler sends messages later.
 type Scheduler interface {
 	Wake()
-	SendNow(ctx context.Context, m *model.Scheduled) (*model.Message, error)
+	SendNow(ctx context.Context, id string) (*model.Message, error)
 }
 
 // Options configures a Server.

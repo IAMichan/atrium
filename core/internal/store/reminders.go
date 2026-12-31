@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"slices"
 
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -78,19 +77,6 @@ func (s *Store) RemoveReminder(ctx context.Context, id string) error {
 		return ErrNotFound
 	}
 	s.emit("reminder.removed", map[string]string{"id": id})
-	return nil
-}
-
-func (s *Store) cancelRemindersOnReply(ctx context.Context, chatID string) error {
-	list, err := s.queryReminders(ctx, ` WHERE r.chat_id = ? AND r.if_no_reply = 1`, chatID)
-	if err != nil {
-		return err
-	}
-	for _, r := range list {
-		if err = s.RemoveReminder(ctx, r.ID); err != nil && !errors.Is(err, ErrNotFound) {
-			return err
-		}
-	}
 	return nil
 }
 

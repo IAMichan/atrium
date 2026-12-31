@@ -398,15 +398,23 @@ func (s *Store) runChatRules(ctx context.Context, rules []model.ChatRule, n NewM
 }
 
 // applyChatRule does what was not done yet, and keeps chat up to date for the next rule. quiet says
-// that the message went out of sight, so nobody expects a notification of it.
+// that the message went out of sight, so nobody expects a notification of it. When that failed, all of
+// it stays undone and the message is an ordinary one.
 func (s *Store) applyChatRule(ctx context.Context, r model.ChatRule, chat *model.Chat) (quiet bool) {
 	t := r.Then
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = tx.Rollback() }()
 	var kept bool
-	if s.w.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM chat_rule_kept WHERE rule_id = ? AND chat_id = ?)`, r.ID, chat.ID).Scan(&kept) != nil {
+	if tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM chat_rule_kept WHERE rule_id = ? AND chat_id = ?)`, r.ID, chat.ID).Scan(&kept) != nil {
 		return false
 	}
 	if t.Read {
-		_, _ = s.w.ExecContext(ctx, `UPDATE chats SET unread_count = 0, mentions = 0 WHERE id = ?`, chat.ID)
+		if _, err = tx.ExecContext(ctx, `UPDATE chats SET unread_count = 0, mentions = 0 WHERE id = ?`, chat.ID); err != nil {
+			return false
+		}
 	}
 	did := model.ChatRuleThen{
 		Archive:     t.Archive && !chat.Archived,
@@ -417,11 +425,25 @@ func (s *Store) applyChatRule(ctx context.Context, r model.ChatRule, chat *model
 		did.Label = t.Label
 	}
 	if kept {
-		return t.Read // a person took the rest back in this chat
+		return tx.Commit() == nil && t.Read // a person took the rest back in this chat
 	}
 	quiet = t.Read || t.Archive || t.Mute || t.LowPriority
-	if did == (model.ChatRuleThen{}) || s.changeByRule(ctx, chat.ID, did, true) != nil {
-		return quiet
+	if did == (model.ChatRuleThen{}) {
+		return tx.Commit() == nil && quiet
+	}
+	// The change and its line in the log go together: without the line nobody can take it back.
+	raw, _ := json.Marshal(did)
+	if changeByRule(ctx, tx, chat.ID, did, true) != nil {
+		return false
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO chat_rule_log (at, rule_id, rule_name, chat_id, did) VALUES (?, ?, ?, ?, ?)`, now(), r.ID, r.Name, chat.ID, string(raw)); err != nil {
+		return false
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM chat_rule_log WHERE n <= (SELECT MAX(n) FROM chat_rule_log) - ?`, maxChatRuleLog); err != nil {
+		return false
+	}
+	if tx.Commit() != nil {
+		return false
 	}
 	chat.Archived = chat.Archived || did.Archive
 	chat.LowPriority = chat.LowPriority || did.LowPriority
@@ -431,14 +453,11 @@ func (s *Store) applyChatRule(ctx context.Context, r model.ChatRule, chat *model
 	if did.Label != "" {
 		chat.Labels = append(chat.Labels, did.Label)
 	}
-	raw, _ := json.Marshal(did)
-	_, _ = s.w.ExecContext(ctx, `INSERT INTO chat_rule_log (at, rule_id, rule_name, chat_id, did) VALUES (?, ?, ?, ?, ?)`, now(), r.ID, r.Name, chat.ID, string(raw))
-	_, _ = s.w.ExecContext(ctx, `DELETE FROM chat_rule_log WHERE n <= (SELECT MAX(n) FROM chat_rule_log) - ?`, maxChatRuleLog)
 	s.emit("rules.updated", map[string]string{})
 	return quiet
 }
 
-func (s *Store) changeByRule(ctx context.Context, chatID string, did model.ChatRuleThen, on bool) error {
+func changeByRule(ctx context.Context, tx *sql.Tx, chatID string, did model.ChatRuleThen, on bool) error {
 	var p ChatPatch
 	if did.Archive {
 		p.Archived = &on
@@ -454,7 +473,7 @@ func (s *Store) changeByRule(ctx context.Context, chatID string, did model.ChatR
 		p.MutedUntil = &until
 	}
 	if sets, args := p.sql(); len(sets) > 0 {
-		if _, err := s.w.ExecContext(ctx, `UPDATE chats SET `+strings.Join(sets, ", ")+` WHERE id = ?`, append(args, chatID)...); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE chats SET `+strings.Join(sets, ", ")+` WHERE id = ?`, append(args, chatID)...); err != nil {
 			return err
 		}
 	}
@@ -465,7 +484,7 @@ func (s *Store) changeByRule(ctx context.Context, chatID string, did model.ChatR
 	if on {
 		q = `INSERT OR IGNORE INTO chat_labels (chat_id, label_id) SELECT ?, id FROM labels WHERE id = ?`
 	}
-	_, err := s.w.ExecContext(ctx, q, chatID, did.Label)
+	_, err := tx.ExecContext(ctx, q, chatID, did.Label)
 	return err
 }
 
@@ -509,13 +528,21 @@ func (s *Store) UndoChatRule(ctx context.Context, n int64) (*model.Chat, error) 
 	if err = json.Unmarshal([]byte(raw), &did); err != nil {
 		return nil, err
 	}
-	if err = s.changeByRule(ctx, chatID, did, false); err != nil {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
 		return nil, err
 	}
-	if _, err = s.w.ExecContext(ctx, `UPDATE chat_rule_log SET undone = 1 WHERE n = ?`, n); err != nil {
+	defer func() { _ = tx.Rollback() }()
+	if err = changeByRule(ctx, tx, chatID, did, false); err != nil {
 		return nil, err
 	}
-	if _, err = s.w.ExecContext(ctx, `INSERT OR IGNORE INTO chat_rule_kept (rule_id, chat_id) VALUES (?, ?)`, rule, chatID); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE chat_rule_log SET undone = 1 WHERE n = ?`, n); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO chat_rule_kept (rule_id, chat_id) VALUES (?, ?)`, rule, chatID); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	s.emit("rules.updated", map[string]string{})
