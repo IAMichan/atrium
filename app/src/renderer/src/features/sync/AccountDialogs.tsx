@@ -388,6 +388,67 @@ export function RenameComputerDialog({
   )
 }
 
+/** For a phone or browser: from the list on a computer, or by that browser itself. */
+export function RenameBrowserDialog({
+  name,
+  save,
+  onClose,
+  onDone,
+}: {
+  name: string
+  save: (name: string) => Promise<void>
+  onClose: () => void
+  onDone: (name: string) => void
+}) {
+  const [text, setText] = useState(name)
+  const { busy, error, run } = useAction()
+  const submit = (): void =>
+    void run(async () => {
+      const next = text.trim().replace(/\s+/g, ' ')
+      await save(next)
+      useStore.getState().showToast('Name changed', { tone: 'done' })
+      onDone(next)
+      onClose()
+    })
+  return (
+    <Modal
+      label="Rename this phone or browser"
+      title="Rename this phone or browser"
+      sub="You see this name in the list of devices of your Atrium account, so that you know which one it is."
+      onClose={onClose}
+      onSubmit={submit}
+      busy={busy}
+      error={error}
+      foot={
+        <>
+          <button className="btn" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" type="submit" disabled={busy}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <label className="dlg-label">
+        Name
+        <input
+          className="input"
+          value={text}
+          maxLength={60}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => setText(e.target.value)}
+          data-autofocus
+        />
+        <span className="dlg-hint">
+          For example Chrome on my laptop. Leave it empty to take the name away.
+        </span>
+      </label>
+    </Modal>
+  )
+}
+
 export function RevokeDialog({
   device,
   passwordless,

@@ -1460,6 +1460,7 @@ export interface SyncWarning {
 export interface SyncDevice {
   id: string
   name: string
+  /** `browser` for a phone or browser that got a name. */
   os?: string
   created: number
   last_seen: number

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -635,15 +636,23 @@ func (e *Engine) Devices(ctx context.Context) ([]DeviceInfo, error) {
 // maxDeviceName is in characters. The sync server takes a sealed name of at most 2048 bytes.
 const maxDeviceName = 60
 
+func cleanDeviceName(name string) (string, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if utf8.RuneCountInString(name) > maxDeviceName {
+		return "", errors.New("That name is too long")
+	}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", errors.New("That name has characters that cannot be used")
+	}
+	return name, nil
+}
+
 // RenameDevice gives this computer another name in the account. An empty one brings back the name
 // that the system gives it.
 func (e *Engine) RenameDevice(name string) error {
-	name = strings.Join(strings.Fields(name), " ")
-	if utf8.RuneCountInString(name) > maxDeviceName {
-		return errors.New("That name is too long")
-	}
-	if strings.ContainsFunc(name, unicode.IsControl) {
-		return errors.New("That name has characters that cannot be used")
+	name, err := cleanDeviceName(name)
+	if err != nil {
+		return err
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -667,6 +676,64 @@ func (e *Engine) RenameDevice(name string) error {
 	e.publishStatus()
 	e.Kick()
 	return nil
+}
+
+// osBrowser is the system of a phone or browser in the account. It cannot write its own record,
+// because the sync server keeps what syncs away from browsers, so a computer or the Cloud does.
+const osBrowser = "browser"
+
+// RenameBrowser names a phone or browser that is signed in to the account. An empty name takes it
+// away again. A computer says itself what it is called, see RenameDevice.
+func (e *Engine) RenameBrowser(ctx context.Context, id, name string) error {
+	name, err := cleanDeviceName(name)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, err := e.signedInOnly(); err != nil {
+		return err
+	}
+	r := e.recs["dev|"+id]
+	if r == nil {
+		r = &rec{Type: "dev", Key: id, Fields: map[string]field{}}
+	}
+	live, _ := r.live()
+	if os, known := live["os"]; id == e.device() || known && str(os) != osBrowser {
+		return errors.New("You can only rename a computer in Atrium on that computer")
+	}
+	var list []proto.Device
+	if err := e.srv.do(ctx, "GET", "/v1/devices", nil, &list); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(d proto.Device) bool { return d.ID == id }) {
+		return errors.New("That phone or browser is not signed in any more")
+	}
+	next := map[string]json.RawMessage{"os": jb(osBrowser)}
+	if name != "" {
+		next["name"] = jb(name)
+	}
+	if !e.diff(r, next, false) {
+		return nil
+	}
+	e.recs[r.id()] = r
+	if err := e.st.saveRecs([]*rec{r}); err != nil {
+		return err
+	}
+	e.Kick()
+	return nil
+}
+
+// BrowserName is what a phone or browser is called, empty when it has no name.
+func (e *Engine) BrowserName(id string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r := e.recs["dev|"+id]
+	if r == nil {
+		return ""
+	}
+	live, _ := r.live()
+	return str(live["name"])
 }
 
 // Passkeys are those that open the account in a browser.

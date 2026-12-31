@@ -39,6 +39,7 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/sync/recovery-key/confirm", s.syncConfirmRecoveryKey)
 	route("DELETE /v1/sync/account", s.syncDeleteAccount)
 	route("GET /v1/sync/devices", s.syncDevices)
+	route("PUT /v1/sync/devices/{id}/name", s.syncRenameBrowser)
 	route("DELETE /v1/sync/devices/{id}", s.syncRevokeDevice)
 	route("POST /v1/sync/devices/{id}/revoke", s.syncRevokeDeviceKey)
 	route("GET /v1/sync/passkeys", s.syncPasskeys)
@@ -334,6 +335,19 @@ func (s *Server) syncPasskeys(_ http.ResponseWriter, r *http.Request) (any, erro
 
 func (s *Server) syncRemovePasskey(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return nil, syncErr(s.Sync.RemovePasskey(r.Context(), r.PathValue("id")))
+}
+
+type deviceName struct {
+	Name string `json:"name"`
+}
+
+// syncRenameBrowser names a phone or browser. This computer has its name in PUT /v1/sync/options.
+func (s *Server) syncRenameBrowser(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in deviceName
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, syncErr(s.Sync.RenameBrowser(r.Context(), r.PathValue("id"), in.Name))
 }
 
 func (s *Server) syncRevokeDevice(_ http.ResponseWriter, r *http.Request) (any, error) {
