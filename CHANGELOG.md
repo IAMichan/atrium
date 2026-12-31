@@ -525,6 +525,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- AI agents know that a message they plan goes out from the Cloud or an always-on Atrium when your chats are there, also with your computer off. They told you to leave Atrium open for it.
 - The card of a PDF or another file in a chat has its full width again. In a wide window it was squeezed, with its name cut off, and it did not stand at the side of your own messages.
 - A suggestion for an answer is always from you. A small model of your own sometimes went on as somebody else in the chat, with their name in front, or said again what they had just said. Atrium leaves those out.
 - Suggestions while you write no longer stop for a minute, with a message about a problem, when a model in Ollama got stuck on one word. There is just no suggestion for that text.
