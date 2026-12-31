@@ -10,9 +10,12 @@ import {
 } from 'react'
 import type { Attachment, Message } from '@/api/types'
 import { td } from '@/lib/i18n'
+import { displayName } from '@/lib/files'
+import { hidePlaying, showPlaying, tellPlace } from '@/lib/nowPlaying'
 import { plainText } from '@/lib/richtext'
 import { autoText, jobKey, makeText, useVoiceText } from '@/lib/voiceText'
 import { useStore } from '@/store'
+import { isLockedChat } from '@/lib/chatList'
 import { Foldable } from './Foldable'
 import { clamp, formatDuration } from './format'
 import { createPending } from './pending'
@@ -35,6 +38,16 @@ function voiceAfter(el: HTMLAudioElement): HTMLAudioElement | null {
     rows[rows.indexOf(row) + 1]?.querySelector<HTMLAudioElement>('audio[data-voice]') ??
     null
   )
+}
+
+/** What the lock screen may say. Of a locked chat only that something plays, as in a notification. */
+function about(message: Message | undefined): { title: string; artist: string } {
+  const { chats } = useStore.getState()
+  const chat = message && chats[message.chat_id]
+  if (!message || !chat || isLockedChat(chats, chat.id))
+    return { title: 'Voice message', artist: 'Atrium' }
+  const title = message.sender.is_me ? 'You' : displayName(message.sender.name || chat.title)
+  return { title, artist: title === chat.title ? 'Voice message' : displayName(chat.title) }
 }
 
 /** Squeezes the loudness samples of the core (0 to 1024) into the bars that fit. */
@@ -107,7 +120,13 @@ export function VoicePlayer({
   const bars = useMemo(() => barsOf(waveform), [waveform])
   const progress = length > 0 ? clamp(time / length, 0, 1) : 0
 
-  useEffect(() => () => stopped(audio.current), [])
+  useEffect(() => {
+    const el = audio.current
+    return () => {
+      stopped(el)
+      hidePlaying(el)
+    }
+  }, [away])
 
   const start = (el: HTMLAudioElement, failure: () => void): void => {
     playAlone(el)
@@ -174,10 +193,20 @@ export function VoicePlayer({
           preload="metadata"
           data-voice={voice || undefined}
           onPlay={(e) => {
-            playAlone(e.currentTarget)
+            const el = e.currentTarget
+            playAlone(el)
             setOn(true)
+            const next = voice ? voiceAfter(el) : null
+            showPlaying(el, {
+              ...about(message),
+              next: next ? () => void next.play().catch(() => undefined) : undefined,
+            })
           }}
-          onRateChange={(e) => setSpeed(Math.max(0, SPEEDS.indexOf(e.currentTarget.playbackRate)))}
+          onRateChange={(e) => {
+            setSpeed(Math.max(0, SPEEDS.indexOf(e.currentTarget.playbackRate)))
+            tellPlace(e.currentTarget)
+          }}
+          onSeeked={(e) => tellPlace(e.currentTarget)}
           onPause={() => setOn(false)}
           onEnded={() => {
             setOn(false)
@@ -185,6 +214,7 @@ export function VoicePlayer({
             const el = audio.current
             if (!el) return
             el.currentTime = 0
+            hidePlaying(el)
             const next = voice && useStore.getState().prefs.playNextVoice ? voiceAfter(el) : null
             if (!next) return
             next.playbackRate = el.playbackRate

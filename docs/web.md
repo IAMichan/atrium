@@ -396,6 +396,13 @@ chats, pins, group permissions and the privacy settings of WhatsApp itself work 
 Calls work the same in the browser, also with a group and when you add people. You can share a screen, a window or a tab in a call. The browser itself asks which one, every time, and shows
 that you are sharing. The browsers of phones have no way to share a screen, so the button is not there.
 
+The screen of a phone stays on during a call and while hands-free is on, because a phone that locks puts the page to sleep.
+On the home screen of an iPhone this needs iOS 18.4 or later. On a computer, in the app too, the screen stays on in a call
+with a picture.
+
+While a voice message plays, the lock screen of a phone shows who it is from, with buttons to pause, jump and go to the next one.
+A computer shows the same with its volume or media keys. Of a [locked chat](privacy.md#on-your-screen) it does not say who.
+
 The browser also decides how long it remembers that Atrium may use your microphone and camera. The
 desktop app does not ask; only macOS does, the first time and possibly again after an update, because Atrium
 has no certificate of Apple yet. With your chats in the [cloud](cloud.md) it is the same page, so what you allow there

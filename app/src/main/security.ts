@@ -4,7 +4,7 @@ import { isTrustedPage } from './util/urls'
 
 /** Writing to the clipboard; reading it is another permission. */
 const COPY = 'clipboard-sanitized-write'
-const ALLOWED = new Set([COPY, 'media', 'display-capture'])
+const ALLOWED = new Set([COPY, 'media', 'display-capture', 'screen-wake-lock'])
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
@@ -37,7 +37,7 @@ export function lockDownNavigation(contents: WebContents, ownOrigins: string[]):
 /**
  * Default session: everything is denied except, for the app's own pages, the microphone (voice
  * messages, calls), the camera (video calls), a screen that the person picks to share in a call
- * (shareScreen.ts) and putting text or an image on the clipboard. Where the computer is only counts
+ * (shareScreen.ts), keeping the screen on (renderer/src/lib/awake.ts) and putting text or an image on the clipboard. Where the computer is only counts
  * right after the person allowed that (whereAmI.ts). Reading the clipboard stays denied.
  * In dev, Vite serves the page, so add the CSP here.
  */

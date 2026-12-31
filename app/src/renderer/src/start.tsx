@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
 import { startLock } from '@/features/lock/follow'
 import { watchArrowKeys } from '@/lib/arrowKeys'
+import { stayAwake } from '@/lib/awake'
+import { useCalls } from '@/calls'
+import { isTouch } from '@/lib/screen'
 import { allowHaptics, watchTicks } from '@/lib/haptics'
 import { watchLongPress } from '@/lib/longPress'
 import { startPrivacyScreen } from '@/lib/privacyScreen'
@@ -32,6 +35,13 @@ chooseBrowser(useStore.getState().prefs.linkBrowser)
 useStore.subscribe((s) => chooseBrowser(s.prefs.linkBrowser))
 watchLinks()
 watchArrowKeys()
+// A computer only sleeps later than a phone, so there it is for who looks at a picture.
+useCalls.subscribe(({ mine, starting, calls }) => {
+  const call = mine && calls[mine.id]
+  const pictures = !!mine?.camera || !!mine?.screen || !!call?.video || !!call?.peer_video
+  stayAwake('call', isTouch() ? !!mine || !!starting : pictures)
+})
+useHands.subscribe(({ on }) => stayAwake('hands', on && isTouch()))
 watchSpeech()
 followFront(leads(useStore.getState()), () => {
   const s = useStore.getState()
