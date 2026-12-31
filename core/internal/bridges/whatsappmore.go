@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/purpshell/meowcaller"
+	telegram "go.mau.fi/mautrix-telegram/pkg/connector"
 	whatsapp "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/mautrix-whatsapp/pkg/msgconv"
 	"go.mau.fi/mautrix-whatsapp/pkg/waid"
@@ -407,18 +408,67 @@ var errNoPrivacy = errors.New("this network has no privacy settings that Atrium 
 
 // Privacy tells who may see what of an account, as the network keeps it for all its devices.
 func (m *Manager) Privacy(ctx context.Context, accountID string) (*model.PrivacySettings, error) {
-	cli, err := m.privacyOf(ctx, accountID)
+	p, err := m.privacyOf(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
+	return p.read(ctx)
+}
+
+// SetPrivacy changes who may see what of an account, also on its other devices.
+func (m *Manager) SetPrivacy(ctx context.Context, accountID string, change model.PrivacyPatch) error {
+	p, err := m.privacyOf(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	return p.change(ctx, change)
+}
+
+// privacyKeeper reads and changes the privacy settings that a network keeps for an account.
+type privacyKeeper interface {
+	read(ctx context.Context) (*model.PrivacySettings, error)
+	change(ctx context.Context, p model.PrivacyPatch) error
+}
+
+func (m *Manager) privacyOf(ctx context.Context, accountID string) (privacyKeeper, error) {
+	_, ul, err := m.connectedLogin(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	switch c := ul.Client.(type) {
+	case *whatsapp.WhatsAppClient:
+		if c.Client != nil {
+			return waPrivacy{m, c.Client, accountID}, nil
+		}
+	case *telegram.TelegramClient:
+		cli, _, _, err := insideTelegram(c)
+		if err != nil {
+			return nil, err
+		}
+		if cli != nil {
+			return tgPrivacy{cli.API()}, nil
+		}
+	default:
+		return nil, errNoPrivacy
+	}
+	return nil, errNotConnected
+}
+
+type waPrivacy struct {
+	m         *Manager
+	cli       *whatsmeow.Client
+	accountID string
+}
+
+func (w waPrivacy) read(ctx context.Context) (*model.PrivacySettings, error) {
 	// Ask again: they can have changed on the phone.
-	found, err := cli.TryFetchPrivacySettings(ctx, true)
+	found, err := w.cli.TryFetchPrivacySettings(ctx, true)
 	if err != nil {
 		return nil, err
 	}
 	out := privacyFrom(*found)
 	// WhatsApp does not tell the timer, so this is the last one that was chosen here.
-	last, err := m.store.CoreState(ctx, timerKey(accountID))
+	last, err := w.m.store.CoreState(ctx, timerKey(w.accountID))
 	if err != nil {
 		return nil, err
 	}
@@ -430,22 +480,11 @@ func (m *Manager) Privacy(ctx context.Context, accountID string) (*model.Privacy
 
 func timerKey(accountID string) string { return "default_timer:" + accountID }
 
-func (m *Manager) privacyOf(ctx context.Context, accountID string) (*whatsmeow.Client, error) {
-	_, ul, err := m.connectedLogin(ctx, accountID)
-	if err != nil {
-		return nil, err
-	}
-	wa, ok := ul.Client.(*whatsapp.WhatsAppClient)
-	if !ok || wa.Client == nil {
-		return nil, errNoPrivacy
-	}
-	return wa.Client, nil
-}
-
 func privacyFrom(s types.PrivacySettings) model.PrivacySettings {
+	receipts := s.ReadReceipts != types.PrivacySettingNone
 	return model.PrivacySettings{
 		LastSeen: seenBy(s.LastSeen), Online: seenBy(s.Online), Photo: seenBy(s.Profile), About: seenBy(s.Status),
-		Groups: seenBy(s.GroupAdd), Calls: seenBy(s.CallAdd), ReadReceipts: s.ReadReceipts != types.PrivacySettingNone,
+		Groups: seenBy(s.GroupAdd), Calls: seenBy(s.CallAdd), ReadReceipts: &receipts,
 	}
 }
 
@@ -464,11 +503,9 @@ func seenBy(v types.PrivacySetting) string {
 	return model.SeenByAll
 }
 
-// SetPrivacy changes who may see what of an account, also on its other devices.
-func (m *Manager) SetPrivacy(ctx context.Context, accountID string, p model.PrivacyPatch) error {
-	cli, err := m.privacyOf(ctx, accountID)
-	if err != nil {
-		return err
+func (w waPrivacy) change(ctx context.Context, p model.PrivacyPatch) error {
+	if p.Phone != nil || p.Forwards != nil {
+		return errors.New("WhatsApp does not have this setting") //nolint:staticcheck // a name starts it
 	}
 	people := map[string]types.PrivacySetting{
 		model.SeenByAll: types.PrivacySettingAll, model.SeenByContacts: types.PrivacySettingContacts, model.SeenByNobody: types.PrivacySettingNone,
@@ -496,7 +533,7 @@ func (m *Manager) SetPrivacy(ctx context.Context, accountID string, p model.Priv
 		if !ok {
 			return errors.New("WhatsApp does not have this choice") //nolint:staticcheck // a name starts it
 		}
-		if _, err = cli.SetPrivacySetting(ctx, change.name, value); err != nil {
+		if _, err := w.cli.SetPrivacySetting(ctx, change.name, value); err != nil {
 			return err
 		}
 	}
@@ -505,15 +542,15 @@ func (m *Manager) SetPrivacy(ctx context.Context, accountID string, p model.Priv
 		if *p.ReadReceipts {
 			value = types.PrivacySettingAll
 		}
-		if _, err = cli.SetPrivacySetting(ctx, types.PrivacySettingTypeReadReceipts, value); err != nil {
+		if _, err := w.cli.SetPrivacySetting(ctx, types.PrivacySettingTypeReadReceipts, value); err != nil {
 			return err
 		}
 	}
 	if p.Timer != nil {
-		if err = cli.SetDefaultDisappearingTimer(ctx, time.Duration(*p.Timer)*time.Second); err != nil {
+		if err := w.cli.SetDefaultDisappearingTimer(ctx, time.Duration(*p.Timer)*time.Second); err != nil {
 			return err
 		}
-		return m.store.SetCoreState(ctx, timerKey(accountID), strconv.FormatInt(*p.Timer, 10))
+		return w.m.store.SetCoreState(ctx, timerKey(w.accountID), strconv.FormatInt(*p.Timer, 10))
 	}
 	return nil
 }

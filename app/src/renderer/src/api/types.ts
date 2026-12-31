@@ -188,17 +188,22 @@ export interface GroupPermissions {
 /** `contacts_except` leaves some contacts out; that list can only be changed on the phone. */
 export type SeenBy = 'all' | 'contacts' | 'contacts_except' | 'nobody' | 'last_seen'
 
-/** What others see of an account, as the network itself keeps it. */
+/** What others see of an account, as the network itself keeps it. What a network does not have is
+ * left out. */
 export interface PrivacySettings {
   last_seen: SeenBy
-  online: SeenBy
+  online?: SeenBy
   photo: SeenBy
   about: SeenBy
+  /** Who sees the phone number. */
+  phone?: SeenBy
+  /** Who gets a link to the user with a message of theirs that somebody forwards. */
+  forwards?: SeenBy
   /** Who can add you to groups. */
   groups: SeenBy
   /** Who can call you. */
   calls: SeenBy
-  read_receipts: boolean
+  read_receipts?: boolean
   /** How long messages in new chats stay, in seconds. Left out while Atrium does not know it. */
   timer?: number
 }
