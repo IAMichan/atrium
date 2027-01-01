@@ -100,6 +100,39 @@ describe('typing on the own keyboard', () => {
     expect(field.text).toBe('Hoi vandag vandag ')
   })
 
+  it('puts the word before right once the next one tells what it was', () => {
+    type('ik hel ')
+    expect(field.text).toBe('Ik hel ')
+    type('je ')
+    expect(field.text).toBe('Ik heb je ')
+    expect(field.start).toBe(field.text.length)
+    type('gezien ')
+    expect(field.text).toBe('Ik heb je gezien ')
+  })
+
+  it('gives back the word before as well, and leaves it after erasing', () => {
+    type('ik hel je ')
+    const undo = writer.suggestions()[0]!
+    expect(undo).toMatchObject({ kind: 'undo', text: 'hel je' })
+    writer.choose(undo)
+    expect(field.text).toBe('Ik hel je ')
+    for (let i = 0; i < 10; i++) tap('delete')
+    words.useLearned({ words: {}, pairs: {} })
+    type('ik hel je ')
+    for (let i = 0; i < 7; i++) tap('delete')
+    type('hel je ')
+    expect(field.text).toBe('Ik hel je ')
+  })
+
+  it('leaves a real word, and a word with more than a space after it', () => {
+    type('wil je koffie of thee bij het ontbijt ')
+    expect(field.text).toBe('Wil je koffie of thee bij het ontbijt ')
+    tap('return')
+    options.correct = false
+    type('ik hel je ')
+    expect(field.text).toContain('hel je')
+  })
+
   it('leaves names, addresses and links alone', () => {
     type('zie ')
     tap('layer')
@@ -309,9 +342,38 @@ describe('fingers on the own keyboard', () => {
   it('goes to the key beside it when the finger slides there', () => {
     const [x, y] = middle('d')
     touches.down(1, x, y, size)
+    vi.advanceTimersByTime(200)
     touches.move(1, [[x + 30, y]])
     touches.up(1)
     expect(field.text).toBe('F')
+  })
+
+  it('keeps the key of a quick tap that slips on', () => {
+    const [x, y] = middle('d')
+    touches.down(1, x, y, size)
+    vi.advanceTimersByTime(60)
+    touches.move(1, [[x + 30, y]])
+    touches.up(1)
+    expect(field.text).toBe('D')
+  })
+
+  it('takes the letter for a tap on the edge of Delete or Shift, when a word goes on with it', () => {
+    const row = size.height / ROWS
+    const edge = (id: string, across = 0): void => {
+      touches.down(1, middle(id)[0] + across, 2.08 * row, size)
+      touches.up(1)
+    }
+    type('vee')
+    edge('l', 4)
+    expect(field.text).toBe('Veel')
+    type(' v')
+    edge('a', -12)
+    type('n ')
+    expect(field.text).toBe('Veel van ')
+    // In the middle it is always Delete, and so is every next one.
+    tap('delete')
+    edge('l', 4)
+    expect(field.text).toBe('Veel va')
   })
 
   it('takes the letter that the word goes on with, for a tap between two keys', () => {

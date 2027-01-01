@@ -653,8 +653,11 @@ mainly use with your fingers, and it goes along to your other devices.
   when there is something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
-  middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
-  correction that you erase does not come back when you type the same again.
+  middle of a key you always get that key. A tap on the edge of Delete or Shift counts as the letter beside it when the
+  word goes on with that. A finger that rolls a little while it goes up stays on its key, in a quick tap also when it slips
+  further, and a correction that you erase does not come back when you type the same again.
+- The next word can still put the one before it right: **ik hel** becomes **ik heb** once **je** comes after it. The button
+  with ↩ gives back both.
 - The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
   Cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
   the recording. An iPhone asks whether that is fine, elsewhere Atrium does, and you can turn it off in Settings, Writing. An iPhone does
