@@ -31,6 +31,7 @@ type ConversationActions = Pick<
   | 'adoptChats'
   | 'loadTimeline'
   | 'preloadTimeline'
+  | 'showKept'
   | 'loadOlder'
   | 'fetchHistory'
   | 'loadHistory'
@@ -328,6 +329,31 @@ export function createConversationActions(
           timelines: {
             ...s.timelines,
             [key]: { status: 'error', hasMore: false, loadingMore: false, chats },
+          },
+        }))
+      }
+    },
+
+    showKept(list) {
+      // The chats themselves are there by now: those are newer.
+      if (!get().copied) return
+      for (const { key, messages } of list) {
+        const chatIds = timelineChats(key)
+        const own = messages.filter((m) => chatIds.includes(m.chat_id))
+        const [first, last] = [own[0], own.at(-1)]
+        if (!first || !last || get().timelines[key]?.status === 'ready') continue
+        set((s) => ({
+          messages: upsertMessages(s.messages, own),
+          timelines: {
+            ...s.timelines,
+            [key]: {
+              status: 'ready',
+              hasMore: true,
+              loadingMore: false,
+              from: first.timestamp,
+              chats: chatsMark(chatIds),
+              missed: last.timestamp,
+            },
           },
         }))
       }

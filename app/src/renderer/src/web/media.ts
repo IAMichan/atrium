@@ -1,4 +1,6 @@
 import { isTouch } from '@/lib/screen'
+import { concat, type Bytes } from './crypto'
+import type { PhotoKeeper } from './faces'
 import type { Tunnel } from './tunnel'
 
 /** Where the page finds photos, videos and files. sw.js answers this address. */
@@ -15,12 +17,15 @@ interface MediaRequest {
 
 /**
  * An <img> or <video> cannot use the tunnel by itself. A service worker takes those requests
- * and asks this page, which has the keys, for the bytes. The worker keeps nothing.
+ * and asks this page, which has the keys, for the bytes. The worker keeps nothing; the page does so
+ * with profile photos (faces.ts).
  */
 export async function serveMedia(
   tunnelFor: (path: string) => Tunnel,
   /** Where a file can be as well. */
   besides: () => Tunnel[] = () => [],
+  /** The profile photos that this browser has already. */
+  faces?: PhotoKeeper,
 ): Promise<void> {
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
   if (!workers) return // photos stay empty, everything else works
@@ -29,7 +34,7 @@ export async function serveMedia(
     if (e.data?.type !== 'media' || !port || !FILE.test(e.data.path)) return
     const stop = new AbortController()
     port.onmessage = () => stop.abort()
-    void answer(tunnelFor(e.data.path), besides(), e.data, port, stop.signal)
+    void answer(tunnelFor(e.data.path), besides(), e.data, port, stop.signal, faces)
   })
   workers.startMessages()
   await startWorker()
@@ -95,8 +100,21 @@ async function answer(
   { path, range }: MediaRequest,
   port: MessagePort,
   signal: AbortSignal,
+  faces?: PhotoKeeper,
 ): Promise<void> {
   try {
+    const keeper = !range && faces?.wants(path) ? faces : undefined
+    const here = await keeper?.get(path)
+    if (here) {
+      const { type, data } = here
+      const headers = [
+        ['Content-Type', type],
+        ['Content-Length', String(data.length)],
+      ]
+      port.postMessage({ status: 200, headers })
+      port.postMessage({ data }, [data.buffer])
+      return port.postMessage({ end: true })
+    }
     const headers: Record<string, string> = range ? { Range: range } : {}
     const init = { method: 'GET', headers, signal }
     let res = await tunnel.fetch(path, init)
@@ -107,12 +125,16 @@ async function answer(
     }
     port.postMessage({ status: res.status, headers: [...res.headers] })
     const reader = res.body?.getReader()
+    const parts: Bytes[] = []
     for (;;) {
       const next = await reader?.read()
       if (!next || next.done) break
+      if (keeper) parts.push(next.value.slice()) // what goes to the worker is gone here
       port.postMessage({ data: next.value }, [next.value.buffer])
     }
     port.postMessage({ end: true })
+    if (keeper && res.status === 200)
+      keeper.put(path, { type: res.headers.get('Content-Type') ?? '', data: concat(...parts) })
   } catch {
     port.postMessage({ failed: true })
   }

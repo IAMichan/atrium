@@ -19,7 +19,7 @@ vi.mock('@/store/selectors', () => ({
   isShutKey: () => false,
   conversationByKey: (_: unknown, key: string) => known.get(key) ?? null,
 }))
-vi.mock('./session', () => ({ LAST_PAGE: 'last' }))
+vi.mock('./session', () => ({ LAST_PAGE: 'last', readsOffline: () => false }))
 const { followLastPage, openLastPage } = await import('./lastPage')
 
 const stored = new Map<string, string>()

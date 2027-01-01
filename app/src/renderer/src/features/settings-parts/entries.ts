@@ -698,7 +698,13 @@ const ENTRIES: SettingEntry[] = [
           id: 'copy',
           section: 'devices' as const,
           title: 'Show the chat list right away',
-          words: 'copy cache start fast offline browser',
+          words: 'copy cache start fast photos browser',
+        },
+        {
+          id: 'read-offline',
+          section: 'devices' as const,
+          title: 'Read your newest chats without a connection',
+          words: 'offline internet network plane train cache messages keep',
         },
       ]
     : []),

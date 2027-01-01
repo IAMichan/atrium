@@ -5,7 +5,7 @@ import { isPhone } from '@/lib/screen'
 import { placeOf, returnTo, type Place } from '@/lib/trail'
 import { useStore } from '@/store'
 import { isInstalled } from './installed'
-import { LAST_PAGE } from './session'
+import { LAST_PAGE, readsOffline } from './session'
 
 /**
  * A phone stops Atrium on the home screen when another app needs the memory. Whoever comes back soon
@@ -66,8 +66,9 @@ function takeLastPage(): Place | null {
 /** Opens it again. What an address asks for goes first, such as the chat of a notification. */
 export function openLastPage(): void {
   const place = takeLastPage()
-  // Without a network the list has more to show than a chat.
-  if (!place || !wanted() || location.hash || !navigator.onLine) return
+  if (!place || !wanted() || location.hash) return
+  // Without a network the list has more to show than a chat, unless its messages are here.
+  if (!navigator.onLine && !readsOffline()) return
   const { key } = place
   if (!key) return void returnTo(place)
   const stop = whenThere(

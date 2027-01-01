@@ -231,6 +231,19 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       const key = activeKey ?? soloKey ?? startChat()
       if (key && !timelines[key]) get().openConversation(key)
     }
+    if (get().copied) {
+      // What the browser kept of the chats makes room too, and so does what could not load. The open
+      // one stays while it loads.
+      const { activeKey } = get()
+      set((s) => ({
+        timelines: Object.fromEntries(
+          Object.entries(s.timelines).filter(
+            ([k, t]) => k === activeKey || (t.missed === undefined && t.status !== 'error'),
+          ),
+        ),
+      }))
+      if (activeKey && get().timelines[activeKey]) void get().loadTimeline(activeKey)
+    }
     openWanted()
 
     const [older, later] = await Promise.all([
