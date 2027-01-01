@@ -18,20 +18,21 @@ export async function mailHtml(client: AtriumClient, id: string, dark = ''): Pro
     'g',
   )
   const parts = [...new Set([...html.matchAll(address)].map((m) => m[1]!))]
-  const fetched = await Promise.all(
-    parts.map(async (part) => {
-      const blob = await client.mail.file(id, decodeURIComponent(part)).catch(() => null)
-      if (!blob || !PICTURE.test(blob.type)) return null
-      const buf = new Uint8Array(await blob.arrayBuffer())
-      return { part, type: blob.type, size: blob.size, buf }
-    }),
-  )
   const pictures = new Map<string, string>()
   let left = MAX_PICTURES
-  for (const item of fetched) {
-    if (!item || item.size > left) continue
-    left -= item.size
-    pictures.set(item.part, `data:${item.type};base64,${base64(item.buf)}`)
+  // Bound concurrent downloads and allocate buffers only for pictures that fit, in mail order.
+  const batchSize = 4
+  for (let at = 0; at < parts.length && left > 0; at += batchSize) {
+    const batch = parts.slice(at, at + batchSize)
+    const files = await Promise.all(
+      batch.map((part) => client.mail.file(id, decodeURIComponent(part)).catch(() => null)),
+    )
+    for (const [i, blob] of files.entries()) {
+      if (!blob || !PICTURE.test(blob.type) || blob.size > left) continue
+      left -= blob.size
+      const data = base64(new Uint8Array(await blob.arrayBuffer()))
+      pictures.set(batch[i]!, `data:${blob.type};base64,${data}`)
+    }
   }
   return html.replace(address, (_, part: string) => pictures.get(part) ?? 'data:,')
 }
