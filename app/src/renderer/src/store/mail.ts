@@ -433,6 +433,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         old.snoozed_until === m.snoozed_until &&
         old.snippet === m.snippet &&
         old.subject === m.subject &&
+        old.suspicious === m.suspicious &&
         old.date === m.date
       )
         continue

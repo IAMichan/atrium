@@ -1,5 +1,5 @@
 import { Problem } from '@/components/Problem'
-import { Check, CheckCheck, Copy, ImagePlus, Link2, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Copy, ImagePlus, Link2, RotateCcw, Trash2 } from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -50,6 +50,7 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { isPhoneApp } from '@/web/phone'
 import { Group, Row, Segmented, Switch } from '../settings-parts/kit'
+import { Ticks } from '../thread-parts/sent'
 import {
   chooseAccent,
   chooseColor,
@@ -548,7 +549,7 @@ function Preview() {
                         <time>{time}</time>
                         {ticks && (
                           <span className="tick-mark read">
-                            <CheckCheck size={14} aria-hidden="true" />
+                            <Ticks size={14} aria-hidden="true" />
                           </span>
                         )}
                       </span>

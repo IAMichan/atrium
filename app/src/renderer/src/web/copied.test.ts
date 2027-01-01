@@ -10,28 +10,20 @@ class FakeClipboard {
     return written(what)
   }
 }
-const page = Object.assign(new EventTarget(), {
-  hidden: false,
-  getSelection: () => ({ isCollapsed: false }),
-})
+const page = new EventTarget()
 const clipboard = new FakeClipboard()
 vi.stubGlobal('window', new EventTarget())
 vi.stubGlobal('document', page)
 vi.stubGlobal('Clipboard', FakeClipboard)
 vi.stubGlobal('navigator', { clipboard })
 const { followCopies, forgetCopied, hasCopied, watchCopied } = await import('./copied')
+const atStart = hasCopied()
 followCopies()
 
-/** A copy that the person makes, with what is selected in a field or on the page. */
-function copy(type: 'copy' | 'cut', inField: boolean): void {
-  const event = new Event(type)
-  Object.defineProperty(event, 'target', { value: { closest: () => (inField ? {} : null) } })
-  window.dispatchEvent(event)
-}
+beforeEach(() => forgetCopied())
 
-beforeEach(() => {
-  page.hidden = false
-  forgetCopied()
+it('expects that something was copied before Atrium opened', () => {
+  expect(atStart).toBe(true)
 })
 
 it('knows of a copy that a button in Atrium made', async () => {
@@ -51,18 +43,13 @@ it('does not count a copy that failed', async () => {
   expect(hasCopied()).toBe(false)
 })
 
-it('forgets it once another app can have copied something', async () => {
-  await clipboard.writeText('hello')
-  page.hidden = true
-  page.dispatchEvent(new Event('visibilitychange'))
-  page.hidden = false
-  page.dispatchEvent(new Event('visibilitychange'))
+it.each(['copy', 'cut', 'blur'])('knows that there can be something after a %s', (type) => {
   expect(hasCopied()).toBe(false)
+  window.dispatchEvent(new Event(type))
+  expect(hasCopied()).toBe(true)
 })
 
-it('counts selected text of the page, not of a field', () => {
-  copy('copy', false)
+it('expects something again after the person was in another app', () => {
+  page.dispatchEvent(new Event('visibilitychange'))
   expect(hasCopied()).toBe(true)
-  copy('cut', true)
-  expect(hasCopied()).toBe(false)
 })

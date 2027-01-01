@@ -55,8 +55,15 @@ export function browserUrl(href: string, browser: LinkBrowser, own: string): str
   return browser === 'atrium' ? null : (ADDRESS[browser]?.(url) ?? null)
 }
 
-const elsewhere = (href: string): string | null =>
-  linksLeave() ? browserUrl(href, chosen, location.origin) : null
+/** What another app takes. In a window of its own it leaves that window behind, empty. */
+const FOR_AN_APP = /^(mailto|tel|sms):/i
+
+/** The address to go to from the page itself, or null for a link that opens a window. */
+function elsewhere(href: string): string | null {
+  if (!canChooseBrowser()) return null
+  if (FOR_AN_APP.test(href)) return href
+  return browserUrl(href, chosen, location.origin)
+}
 
 /** Opens a page outside Atrium, after a click. */
 export function openLink(href: string): void {
@@ -65,12 +72,12 @@ export function openLink(href: string): void {
   else window.open(href, '_blank', 'noopener')
 }
 
-/** Sends the links that somebody clicks to the browser they chose. */
+/** Sends the links that somebody clicks to the browser they chose, and a mail address to the mail app. */
 export function watchLinks(): void {
   if (!canChooseBrowser()) return
   // On the window, so that whatever does something else with the click has done so.
   window.addEventListener('click', (event) => {
-    if (!linksLeave() || event.defaultPrevented || !(event.target instanceof Element)) return
+    if (event.defaultPrevented || !(event.target instanceof Element)) return
     const link = event.target.closest<HTMLAnchorElement>('a[target="_blank"]')
     const address = link && elsewhere(link.href)
     if (!address) return

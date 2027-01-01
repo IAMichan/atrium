@@ -12,7 +12,6 @@ import {
   Eye,
   EyeOff,
   Inbox,
-  Laptop,
   Lock,
   Mail,
   Moon,
@@ -54,7 +53,6 @@ import {
 } from './chatActions'
 import { AccountBadge, AccountIcon } from './AccountIcon'
 import { LabelIcon } from './labelIcon'
-import { toggleBoth, useBoth } from './sync/both'
 import { placedName } from './sync/elsewhere'
 import { MenuGroups, menuGroup, PageTiles } from './MoreMenu'
 import { PhoneBar } from './PhoneBar'
@@ -274,7 +272,6 @@ function MoreButton(props: {
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
   const { setView, toggleTheme } = useStore.getState()
   const ai = useAiReady()
-  const both = useBoth()
   const handsFree = useCanTalk() && (isPane || !isExtra)
   const asking = view === 'ask'
   const adding = view === 'add-account' || view === 'move-accounts'
@@ -409,7 +406,6 @@ function MoreButton(props: {
               ),
               menuGroup(
                 item('Add account', Plus, () => setView('add-account'), adding),
-                both.can && item(both.label, Laptop, () => toggleBoth(both), both.on),
                 item(
                   dark ? 'Switch to light mode' : 'Switch to dark mode',
                   dark ? Sun : Moon,

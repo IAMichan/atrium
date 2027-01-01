@@ -88,6 +88,8 @@ type Backend interface {
 	React(ctx context.Context, chat *model.Chat, msg *model.Message, key string) error
 	Unreact(ctx context.Context, chat *model.Chat, msg *model.Message, key string) error
 	MarkRead(ctx context.Context, chat *model.Chat) error
+	// MarkReadQuietly tells only the user's own devices, on networks that can.
+	MarkReadQuietly(ctx context.Context, chat *model.Chat) error
 	Typing(ctx context.Context, chat *model.Chat, typing bool) error
 	// Viewing tells which chat is open, for networks that only then say who is typing.
 	Viewing(ctx context.Context, chat *model.Chat, viewing bool) error
@@ -369,6 +371,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("POST /v1/messages/{id}/retry-media", s.retryMedia)
 	route("PUT /v1/messages/{id}/transcripts/{media}", s.setTranscript)
 	route("POST /v1/messages/{id}/forward", s.forward)
+	route("PUT /v1/messages/{id}/fine", s.fine)
+	route("DELETE /v1/messages/{id}/fine", s.fine)
 	route("PUT /v1/messages/{id}/bookmark", s.bookmark)
 	route("DELETE /v1/messages/{id}/bookmark", s.bookmark)
 	route("PUT /v1/messages/{id}/pin", s.pin)

@@ -422,6 +422,11 @@ func (s *Server) mailExtraRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/mail/messages/{id}/unsubscribe", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Mail.Leave(r.Context(), r.PathValue("id"), "")
 	})
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
+		route(method+" /v1/mail/messages/{id}/fine", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+			return ok(s.Mail.SetFine(r.Context(), r.PathValue("id"), r.Method == http.MethodPut))
+		})
+	}
 	route("POST /v1/mail/messages/{id}/invite", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in inviteAnswer
 		if err := decode(w, r, &in); err != nil {

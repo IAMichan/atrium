@@ -5,13 +5,8 @@ const without = (...ids: PhoneTab[]): ReadonlySet<PhoneTab> => new Set(ids)
 
 describe('phoneTabs', () => {
   it('fills the bar with what there is something in', () => {
-    expect(phoneTabs([], without())).toEqual(['chats', 'mail', 'communities', 'status'])
-    expect(phoneTabs([], without('mail', 'status'))).toEqual([
-      'chats',
-      'communities',
-      'today',
-      'calls',
-    ])
+    expect(phoneTabs([], without())).toEqual(['chats', 'mail', 'status', 'today'])
+    expect(phoneTabs([], without('mail', 'status'))).toEqual(['chats', 'today', 'calls'])
   })
 
   it('keeps your own choice in its order, also when a page is empty', () => {

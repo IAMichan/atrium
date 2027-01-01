@@ -205,7 +205,7 @@ func parseChatPatch(raw map[string]json.RawMessage) (store.ChatPatch, error) {
 }
 
 // markRead marks a chat as read. With "receipt": false the other side is not
-// told ("read quietly").
+// told ("read quietly"), only the user's own devices where the network can.
 func (s *Server) markRead(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
 		Receipt *bool `json:"receipt"`
@@ -222,10 +222,12 @@ func (s *Server) markRead(w http.ResponseWriter, r *http.Request) (any, error) {
 	if chat.UnreadCount == 0 {
 		return chat, nil
 	}
-	if in.Receipt == nil || *in.Receipt {
-		if err = s.Backend.MarkRead(r.Context(), chat); err != nil {
-			s.Log.Warn().Err(err).Msg("Could not send read receipt")
-		}
+	tell := s.Backend.MarkRead
+	if in.Receipt != nil && !*in.Receipt {
+		tell = s.Backend.MarkReadQuietly
+	}
+	if err = tell(r.Context(), chat); err != nil {
+		s.Log.Warn().Err(err).Msg("Could not send read receipt")
 	}
 	return s.Store.MarkChatRead(r.Context(), chat.ID)
 }

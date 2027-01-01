@@ -874,3 +874,8 @@
 .bar-editor li > .truncate {
   flex: 1;
 }
+
+/* On a photo the note needs a ground of its own below its color. */
+:root[data-chat-bg='photo'] .timeline .scam-note {
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+}

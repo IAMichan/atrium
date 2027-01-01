@@ -111,7 +111,7 @@ var accounts = []struct{ network, name, handle, state, msg string }{
 const workAccount = "a-demo-whatsapp-work"
 
 var people = map[string][]person{
-	"whatsapp":  {{"wa-sanne", "Sanne Verhoef", "+31 6 5550 0142"}, {"wa-mum", "Mum", "+31 6 5550 0111"}, {"wa-tom", "Tom Bakker", "+31 6 5550 0123"}, {"wa-lisa", "Lisa de Wit", "+31 6 5550 0177"}},
+	"whatsapp":  {{"wa-sanne", "Sanne Verhoef", "+31 6 5550 0142"}, {"wa-mum", "Mum", "+31 6 5550 0111"}, {"wa-tom", "Tom Bakker", "+31 6 5550 0123"}, {"wa-lisa", "Lisa de Wit", "+31 6 5550 0177"}, {"wa-new", "+31 6 5550 0199", "+31 6 5550 0199"}},
 	"instagram": {{"ig-sanne", "Sanne Verhoef", "@sanne.v"}, {"ig-noor", "Noor Films", "@noorfilms"}, {"ig-halden", "Studio Halden", "@studio.halden"}},
 	"telegram":  {{"tg-sanne", "Sanne Verhoef", "@sannev"}, {"tg-jonas", "Jonas Lind", "@jlind"}},
 	"signal":    {{"sg-emma", "Emma Clarke", "+44 7700 900142"}, {"sg-ravi", "Ravi Patel", "+44 7700 900177"}},
@@ -196,6 +196,10 @@ var chats = []chat{
 	}},
 	{network: "instagram", kind: "dm", other: "ig-halden", unread: 1, request: true, lines: []line{
 		{ago: 20 * hr, from: "ig-halden", text: "Hi Alex! We loved your lake photos. Would you be open to an exhibition in spring?"},
+	}},
+	// A well-known trick, which Atrium warns about.
+	{network: "whatsapp", kind: "dm", other: "wa-new", request: true, lines: []line{
+		{ago: 26 * hr, from: "wa-new", text: "Hi mum, I dropped my phone and it is broken. This is my new number, can you message me here?"},
 	}},
 	{network: "instagram", kind: "dm", other: "ig-noor", lines: []line{
 		{ago: 3 * day, from: "ig-noor", text: "The premiere is on the 14th, I put you on the list +1"},
@@ -887,6 +891,7 @@ func (s *Sim) Members(ctx context.Context, ch *model.Chat) ([]model.Person, erro
 	return out, nil
 }
 
-func (s *Sim) MarkRead(context.Context, *model.Chat) error      { return nil }
-func (s *Sim) Typing(context.Context, *model.Chat, bool) error  { return nil }
-func (s *Sim) Viewing(context.Context, *model.Chat, bool) error { return nil }
+func (s *Sim) MarkRead(context.Context, *model.Chat) error        { return nil }
+func (s *Sim) MarkReadQuietly(context.Context, *model.Chat) error { return nil }
+func (s *Sim) Typing(context.Context, *model.Chat, bool) error    { return nil }
+func (s *Sim) Viewing(context.Context, *model.Chat, bool) error   { return nil }

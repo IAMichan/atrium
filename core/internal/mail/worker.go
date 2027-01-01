@@ -64,6 +64,7 @@ type worker struct {
 	fill      *fill     // see index.go
 	rest      time.Time // until when that waits, because it broke the connection
 	refuses   time.Time // until when a refusal counts at once, see insist
+	caughtUp  bool      // the mail from before is judged, see catchUp
 }
 
 type job struct {
@@ -1055,11 +1056,21 @@ func (w *worker) fetchSome(ctx context.Context, inbox Folder) (more bool, err er
 		left -= m.size
 		list = append(list, m)
 	}
-	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil || len(list) == 0 {
+	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
 		return false, err
+	}
+	if len(list) == 0 {
+		if !w.caughtUp {
+			w.caughtUp = true
+			return false, w.s.catchUp(ctx, w.box.ID, inbox.ID)
+		}
+		return false, nil
 	}
 	n, err := w.fetchBodies(ctx, inbox, list)
 	if err != nil {
+		return false, err
+	}
+	if err = w.s.lookAhead(ctx, list); err != nil {
 		return false, err
 	}
 	w.s.publishChanged(w.box.ID, inbox.ID)

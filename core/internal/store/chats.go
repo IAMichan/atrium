@@ -33,6 +33,8 @@ SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.ot
 	EXISTS (SELECT 1 FROM locked_chats k WHERE k.chat_id = c.id),
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
 	COALESCE(NULLIF(li.name, ''), lm.sender_name), lm.id, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status,
+	lm.sender_id, lm.edited_at, CASE WHEN lm.html LIKE '%<a %' THEN lm.html ELSE '' END,
+	CASE WHEN lm.extra LIKE '%"fine":%' THEN COALESCE(json_extract(lm.extra, '$.fine'), 0) ELSE 0 END,
 	COALESCE(NULLIF(ri.name, ''), lr.sender_name), lr.is_me, lr.key, lr.ts, rm.id, rm.kind, rm.text, rm.attachments`
 
 const chatJoins = `
@@ -57,7 +59,8 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 	var caps, labels, communityID, communityAvatar string
 	var lmSender, lmID, lmText, lmKind, lmAtt, lmStatus sql.NullString
 	var lmMe, lmDeleted sql.NullInt64
-	var lmTS sql.NullInt64
+	var lmTS, lmEdited, lmFine sql.NullInt64
+	var lmSenderID, lmHTML sql.NullString
 	var lrSender, lrKey, rmID, rmKind, rmText, rmAtt sql.NullString
 	var lrMe, lrTS sql.NullInt64
 	err := sc.Scan(&c.ID, &c.RoomID, &c.AccountID, &c.Network, &c.Kind, &c.Title, &avatar, &c.OtherRemoteID,
@@ -67,6 +70,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &c.Community,
 		&communityID, &communityAvatar, &c.Topic, &c.Locked, &labels,
 		&lmSender, &lmID, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
+		&lmSenderID, &lmEdited, &lmHTML, &lmFine,
 		&lrSender, &lrMe, &lrKey, &lrTS, &rmID, &rmKind, &rmText, &rmAtt)
 	if err != nil {
 		return nil, err
@@ -117,6 +121,12 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.LastMessage.PhotoURL, c.LastMessage.VideoURL = listPicture(lmKind.String, lmAtt.String)
 		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
 			c.LastMessage.Status = lmStatus.String
+		}
+		c.Last = &model.Message{
+			ID: lmID.String, ChatID: c.ID, Network: c.Network, Kind: lmKind.String, Text: lmText.String, HTML: lmHTML.String,
+			Sender:    model.Sender{ID: lmSenderID.String, IsMe: lmMe.Int64 == 1},
+			Timestamp: lmTS.Int64, EditedAt: lmEdited.Int64, Fine: lmFine.Int64, Deleted: lmDeleted.Int64 == 1,
+			Agent: agent, Attachments: readAttachments(lmAtt.String),
 		}
 	}
 	if lrTS.Valid {
@@ -175,21 +185,24 @@ func attachmentLabel(raw string) string {
 }
 
 func (s *Store) GetChat(ctx context.Context, id string) (*model.Chat, error) {
-	c, err := scanChat(s.r.QueryRowContext(ctx, chatSelect+` WHERE c.id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	return c, err
+	return s.getChat(ctx, s.r, id)
 }
 
 // getChatW reads through the write connection, so it sees our own writes
 // immediately (WAL readers may lag a commit behind in the same instant).
 func (s *Store) getChatW(ctx context.Context, id string) (*model.Chat, error) {
-	c, err := scanChat(s.w.QueryRowContext(ctx, chatSelect+` WHERE c.id = ?`, id))
+	return s.getChat(ctx, s.w, id)
+}
+
+func (s *Store) getChat(ctx context.Context, db *sql.DB, id string) (*model.Chat, error) {
+	c, err := scanChat(db.QueryRowContext(ctx, chatSelect+` WHERE c.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
-	return c, err
+	if err != nil {
+		return nil, err
+	}
+	return c, s.warnChats(ctx, db, []*model.Chat{c})
 }
 
 // ContactChats lists the chats with one person, on every network and account.
@@ -211,7 +224,11 @@ func (s *Store) queryChats(ctx context.Context, db *sql.DB, q string, args ...an
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	// Done with the rows first: writing has one connection only.
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	return out, s.warnChats(ctx, db, out)
 }
 
 type ChatFilter struct {
@@ -474,6 +491,9 @@ func (s *Store) sendChat(ctx context.Context, id string) (c *model.Chat, removed
 	c, err = scanChat(alsoScan{s.w.QueryRowContext(context.WithoutCancel(ctx), emitSelect+` WHERE c.id = ?`, id), []any{&removed}})
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
+	}
+	if err == nil {
+		err = s.warnChats(context.WithoutCancel(ctx), s.w, []*model.Chat{c})
 	}
 	if err != nil {
 		return nil, false, err
@@ -771,6 +791,12 @@ func (s *Store) LastMessageID(ctx context.Context, chatID string) (string, int64
 		return "", 0, ErrNotFound
 	}
 	return id, ts, err
+}
+
+// LastReceived returns the newest messages of others in a chat, at most n, newest first.
+func (s *Store) LastReceived(ctx context.Context, chatID string, n int) ([]string, error) {
+	return idsOf(s.r.QueryContext(ctx, `SELECT id FROM messages WHERE chat_id = ? AND is_me = 0 AND kind != 'system'
+		ORDER BY ts DESC, rowid DESC LIMIT ?`, chatID, n))
 }
 
 // MessageTS returns the timestamp and chat of a message.

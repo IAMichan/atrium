@@ -168,6 +168,8 @@ export interface MailMessage {
   has_files: boolean
   /** From a mailing list or a newsletter. */
   list?: boolean
+  /** It may be a trick; the insight says why. */
+  suspicious?: boolean
   /** Until when it is out of the inbox. */
   snoozed_until?: number
   /** In a web mailbox: there is only what the list in its page shows. */
@@ -449,6 +451,8 @@ export interface MailInsight {
   sent: number
   list?: MailLeaving
   verified?: boolean
+  /** There were warnings to look twice, and you said that the mail is fine. */
+  fine?: boolean
 }
 
 export type MailAnswer = 'yes' | 'maybe' | 'no'
@@ -730,6 +734,9 @@ export function mailClient(http: Http) {
     /** With peek the page of a web mailbox stays closed: then there is only the code in the first words. */
     insight: (id: string, peek = false) =>
       get<MailInsight>(message(id, peek ? '/insight?peek=1' : '/insight')),
+    /** Says that a mail with warnings is fine, or takes that back. */
+    setFine: (id: string, on: boolean): Promise<unknown> =>
+      on ? put<unknown>(message(id, '/fine')) : del(message(id, '/fine')),
     invite: (id: string) => get<MailInvite>(message(id, '/invite')),
     /** Sends an answer to the organiser. The same answer goes out once, unless `again`. */
     answerInvite: (id: string, answer: MailAnswer, lang: string, again: boolean) =>

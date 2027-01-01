@@ -1110,6 +1110,11 @@
   color: var(--muted);
 }
 
+/* With nothing before it that is already at the end of the row. */
+.menu-item > span:not(.hint) + .menu-next {
+  margin-left: auto;
+}
+
 .menu-item .truncate {
   flex: 0 1 auto;
 }

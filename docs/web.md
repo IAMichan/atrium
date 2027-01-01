@@ -268,7 +268,7 @@ The requests come from your mail, so the browser has them once you allow mail th
 ## The chats of your computer beside those of the Cloud
 
 With your chats in the [cloud](cloud.md#the-chats-of-this-computer-beside-it) or on an always-on Atrium,
-turn on **Also show the chats of your computer** to see its networks, such as Snapchat, in the same list.
+turn on **Also show the chats of your computer** in Settings, Devices and Cloud, to see its networks, such as Snapchat, in the same list.
 The browser uses the connection above for it, so that computer has to be on with **Open this computer
 elsewhere**. Each browser has its own choice. Networks on the computer are connected, signed in to and
 removed only at that computer, as always: a stolen browser cannot do that.
@@ -502,6 +502,10 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,
   how large it is and from which address. Without **Show message text** the text is not sent at all.
+- The number on the icon goes on while Atrium is closed, on an iPhone or iPad and on computers: up with a new message, down when
+  you read the chat elsewhere. Safari hears of that last one with the next notification. Without notifications on this
+  device the number stays as it was when you left. For this the browser keeps how many messages are unread in which chat and which
+  chats do not count, by their ids, without names. Android shows a dot of its own.
 - Turning off **Open this computer elsewhere** ends them for every browser, and without mail in the browser there
   are none for mail. Turn them on again in the browser when you want them back.
 - With a [passcode](privacy.md#on-your-screen) on this browser a notification does not say who wrote or
@@ -568,12 +572,14 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Swipe a chat a little to the right for **Read** and **Pin**, or to the left for **Archive** and
   **More**. Swipe it further and it is marked as read or archived at once, without a button.
   Settings, Mouse and touch has other choices. Mail works the same way.
-- **Mark all as read** is in the filter menu above the chats. That menu only has the lists with something in them.
-- **Archived** and **Later** are tabs above the chats while there is something in them. On a wide screen Archived is in the
-  filter menu and under **More**.
+- The button beside **New chat** has every list: All, Unread, Later, People, Groups, Archived and the rest. It only
+  has the lists with something in them, and is coloured while one of them is open. **Mark all as read** is there too.
+  On a wide screen All, Unread, Later and People are tabs above the chats, with the other lists in the menu beside them.
+- **Communities** is in that menu as well, unless you gave it a place in the bar along the bottom. On a wide screen it
+  is under **More** in the bar on the left, or in that bar when you put it there.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
-- Swipe a message to the right to answer it.
+- Swipe a message to the right to answer it. A link under your finger does not open then.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
 - The camera button takes a photo. On an iPhone and iPad it films too; on Android it takes photos only, because the browser would
@@ -613,6 +619,9 @@ mainly use with your fingers, and it goes along to your other devices.
 
 - It looks and works like the one of an iPhone: hold a letter for accents, hold the space bar to move the
   cursor, tap Shift twice for capitals, slide from **123** to a character, or slide over the letters of a word.
+- The emoji button shows all emoji from left to right, as on an iPhone. The 40 you used last come first, also those you chose
+  in the picker or above the keys. Before you used any, those are the emoji you react with. They stay on that phone. Tap **Search emoji** to
+  search, hold an emoji for its skin tones, and tap **ABC** to go back to the letters.
 - It knows Dutch and English at the same time. Hold the emoji button for one language, for typing with
   one hand, or to go back to the keyboard of your phone.
 - It corrects words by the words before it and by where your finger was. The button with ↩ gives back what you typed.
@@ -626,11 +635,12 @@ mainly use with your fingers, and it goes along to your other devices.
 - It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
 - **Paste** stands first above the keys while the field is empty, for text and for a photo or file you copied. It needs
-  **Suggestions above the keys**. The button only shows when there is something to paste, and one tap pastes it. A browser does not
-  tell a page whether you copied something in another app, and an iPhone asks you to tap its own **Paste** before a page may read
-  that. So in the browser the button only shows for what you copied in Atrium, until you leave Atrium, because you can copy
-  something else then. Text that you copied from a field does not count either. For all of that, hold the message field and
-  choose **Paste**. Some browsers ask once whether Atrium may read the clipboard. The desktop app also knows what you copied in other apps.
+  **Suggestions above the keys**. What you copied in Atrium is pasted with one tap. For what you copied in another app, such as a
+  screenshot, an iPhone asks you to tap its own **Paste** as well, and a web app cannot turn that off. Some other browsers ask once
+  whether Atrium may read the clipboard. A browser does not tell a page whether there is something to paste, and Atrium only reads
+  the clipboard when you tap the button. So there the button can show while there is nothing. Once a tap finds nothing it goes
+  away, until you copy something in Atrium or come back from another app. The desktop app does know, and shows the button only
+  when there is something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
   middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
@@ -665,12 +675,23 @@ not in the [app](ios.md), which opens links in your browser by itself:
 - Safari needs iOS 17 or later, and does not take links that start with `http://`: those open as before. It uses an
   address that Apple does not document (`x-safari-https:`), so a later iOS can stop it.
 - Places on Apple Maps and pages to sign in to an account always open as before.
+- A mail address goes straight to your mail app, whatever you choose here.
 - Links in a mail or a document need the newest version of the sync server too.
 - Android has no way for this: there the menu of that small browser has **Open in Chrome**. The desktop app and Atrium
   in a tab always open links in your browser.
 
 With **Show places on**, in the app too, you choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and
 a location in a chat. A location that you send yourself on a network without locations stays a link to OpenStreetMap.
+
+A phone stops an app on the home screen when it needs the memory. When you come back within half an hour, the chat or page that was open is
+there again, and Back goes to the list. Of mail that is the list, not the mail itself. A locked chat does not open by itself. Only which
+chat or page it was is kept on the phone, until you sign out. The desktop app is not stopped that way, so it needs none of this.
+
+When you come back after a minute or more, Atrium makes a new connection right away and does not first wait for
+the old one, which the phone has nearly always ended by then.
+
+Atrium asks the browser to keep what it has stored when the device gets full, because losing that signs you out. The browser
+decides; it does not do so for Atrium in a tab.
 
 The start screen, which the phone shows before Atrium itself is there, has the colour of your theme:
 
@@ -797,7 +818,8 @@ When you sign out while the server cannot be reached, the page says so: remove t
 list of devices on your computer then.
 
 Of your chats only [the list](#the-chat-list-right-away) is kept, and only with
-**Stay signed in**.
+**Stay signed in**. Next to it are ids and numbers: what was open [on a phone](#on-a-phone), and what is unread for the
+[number on the icon](#notifications).
 
 ## The page before you sign in
 

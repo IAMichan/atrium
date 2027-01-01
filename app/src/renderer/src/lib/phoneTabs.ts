@@ -20,8 +20,11 @@ export type PhoneTab = (typeof PHONE_TABS)[number]
 /** Beside More, which is always the last one. With more of them the names no longer fit. */
 export const MAX_PHONE_TABS = 4
 
-/** What the bar has when nobody chose: the first of these that there is something in. */
-const BY_ITSELF: readonly PhoneTab[] = ['chats', 'mail', 'communities', 'status', 'today', 'calls']
+/**
+ * What the bar has when nobody chose: the first of these that there is something in. Communities are
+ * chats, so they are in the filter menu above those.
+ */
+const BY_ITSELF: readonly PhoneTab[] = ['chats', 'mail', 'status', 'today', 'calls']
 
 /** The pages in the bar, in their order. The chats are always there: they are the way back. */
 export function phoneTabs(chosen: readonly unknown[], empty: ReadonlySet<PhoneTab>): PhoneTab[] {

@@ -10,6 +10,7 @@ import { ApiError } from '@/api/client'
 import { isSignedOut, keepCloud } from './account'
 import { fromBase64, openCopy, sealCopy, text, toBase64, utf8 } from './crypto'
 import { Home } from './home'
+import { openLastPage } from './lastPage'
 import { MEDIA_BASE, serveMedia } from './media'
 import { sessionEnded } from './runtime'
 import { drawPicture, rememberEmptyPane, takeTapped, writePicture, type Shows } from './picture'
@@ -205,6 +206,7 @@ function start(session: WebSession): boolean {
   followCopy(session, host)
   reopen()
   if (tapped) useStore.getState().openConversation(tapped)
+  else openLastPage()
   void reach(tunnel).then((reached) => {
     if (reached) return void home.look()
     sessionStorage.setItem(COPY_SKIP, '1')

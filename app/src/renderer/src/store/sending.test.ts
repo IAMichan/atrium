@@ -66,6 +66,7 @@ beforeEach(() => {
     forward: vi.fn(),
     vote: vi.fn(),
     bookmark: vi.fn(),
+    setFine: vi.fn(),
     editMessage: vi.fn(),
     deleteMessage: vi.fn(),
     message: vi.fn(),
@@ -795,6 +796,21 @@ describe('edit, delete, react, bookmark, typing', () => {
     client.react?.mockRejectedValueOnce(new Error('x'))
     await actions.toggleReaction(message('m1'), '❤️')
     expect(state.chats.c1?.last_reaction?.key).toBe('👍')
+  })
+
+  it('a message with warnings is fine when you say so, and that can be undone', async () => {
+    const risky = message('m1', { warnings: [{ kind: 'code', text: 'Look' }] })
+    state.messages = { c1: [risky] }
+    client.setFine?.mockResolvedValue(message('m1', { fine: 9 }))
+    await actions.setFine(risky, true)
+    expect(client.setFine).toHaveBeenCalledWith('m1', true)
+    expect(list()[0]?.warnings).toBeUndefined()
+    client.setFine?.mockRejectedValue(new Error('x'))
+    await actions.setFine(risky, false)
+    expect(toasts()).toEqual([
+      'Atrium no longer warns about this message',
+      'Could not change the warning',
+    ])
   })
 
   it('bookmark toggles by the current state', async () => {

@@ -1,4 +1,4 @@
-import { Copy, EyeOff, Newspaper, TriangleAlert, Undo2 } from 'lucide-react'
+import { Check, Copy, EyeOff, Newspaper, TriangleAlert, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { MailInsight, MailMessage } from '@/api/mail'
@@ -10,7 +10,10 @@ import { copyCode } from './CodeChip'
 import { askLeave } from './leave'
 
 /** What stands out in a mail. Without an answer there is simply nothing to say. */
-export function useInsight(id: string, ready: boolean): MailInsight | null {
+export function useInsight(
+  id: string,
+  ready: boolean,
+): [MailInsight | null, (now: MailInsight) => void] {
   const [found, setFound] = useState<MailInsight | null>(null)
   useEffect(() => {
     // After the text, so that this never makes a mail open slower.
@@ -26,8 +29,12 @@ export function useInsight(id: string, ready: boolean): MailInsight | null {
       live = false
     }
   }, [id, ready])
-  return found
+  return [found, setFound]
 }
+
+/** There is something to look twice at. */
+export const isCareful = (i: MailInsight): boolean =>
+  !!i.warnings?.some((w) => w.level === 'caution')
 
 const trackerText = (list: MailInsight['trackers']): string => {
   const n = list.reduce((sum, t) => sum + t.count, 0)
@@ -42,20 +49,38 @@ export function InsightLines({
   m,
   insight,
   images,
+  junk,
+  links,
+  onLinks,
+  onInsight,
 }: {
   m: MailMessage
   insight: MailInsight | null
   /** Pictures from the internet are on, and a tracker is one of those. */
   images: boolean
+  /** It is in junk already. */
+  junk?: boolean
+  /** Links in the mail open, or there is nothing to turn on. */
+  links: boolean
+  onLinks: () => void
+  onInsight: (now: MailInsight) => void
 }) {
   const now = useNow()
-  const { snoozeMail } = useStore.getState()
+  const { snoozeMail, moveMail, showToast } = useStore.getState()
   const warnings = insight?.warnings ?? []
   // With something to look twice at, the rest belongs to the same story.
   const careful = warnings.some((w) => w.level === 'caution')
     ? [...warnings].sort((a, b) => Number(b.level === 'caution') - Number(a.level === 'caution'))
     : []
   const good = careful.length > 0 ? [] : warnings
+  const setFine = async (on: boolean): Promise<void> => {
+    try {
+      await getClient().mail.setFine(m.id, on)
+      onInsight(await getClient().mail.insight(m.id))
+    } catch {
+      showToast('Could not change the warning', { tone: 'error' })
+    }
+  }
   return (
     <>
       {insight?.code && (
@@ -75,8 +100,36 @@ export function InsightLines({
             {careful.map((w) => (
               <p key={w.kind + w.text}>{td(w.text)}</p>
             ))}
+            {!links && <p>The links in this mail are off.</p>}
+            <div className="scam-actions">
+              {!junk && (
+                <button
+                  className="link-btn"
+                  onClick={() => void moveMail([m.id], { role: 'junk' })}
+                >
+                  Move to junk
+                </button>
+              )}
+              {!links && (
+                <button className="link-btn" onClick={onLinks}>
+                  Turn the links on
+                </button>
+              )}
+              <button className="link-btn" onClick={() => void setFine(true)}>
+                This is fine
+              </button>
+            </div>
           </div>
         </div>
+      )}
+      {insight?.fine && (
+        <p className="mail-quiet">
+          <Check size={13} aria-hidden="true" />
+          <span>You said that this mail is fine.</span>
+          <button className="link-btn" onClick={() => void setFine(false)}>
+            Show the warning again
+          </button>
+        </p>
       )}
       {!!m.snoozed_until && (
         <p className="mail-quiet">

@@ -23,6 +23,24 @@ type Part struct {
 // Conversation gives all messages that belong together, the oldest first, from the inbox, the sent
 // mail, the archive and other folders. With server it first gets what is not on this computer.
 func (s *Service) Conversation(ctx context.Context, id string, server bool) ([]Part, error) {
+	parts, err := s.conversation(ctx, id, server)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Message, len(parts))
+	for i, p := range parts {
+		list[i] = p.Message
+	}
+	if err = s.markRisk(ctx, list); err != nil {
+		return nil, err
+	}
+	for i := range parts {
+		parts[i].Suspicious = list[i].Suspicious && !parts[i].Mine
+	}
+	return parts, nil
+}
+
+func (s *Service) conversation(ctx context.Context, id string, server bool) ([]Part, error) {
 	if _, _, web := SplitWebID(id); web {
 		return s.webConversation(ctx, id)
 	}

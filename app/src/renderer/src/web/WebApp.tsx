@@ -35,6 +35,7 @@ import { followCopy, startFromCopy } from './copy'
 import { Home } from './home'
 import { addPasskey, canUsePasskeys, withPasskey } from './passkey'
 import { leaveDoor, useDoor } from './door'
+import { followLastPage, openLastPage } from './lastPage'
 import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
@@ -51,14 +52,16 @@ import {
   leavingComputer,
   loadSession,
   saveSession,
+  staysSignedIn,
   takeNotice,
   type WebSession,
 } from './session'
 import { Tunnel } from './tunnel'
-import { followTheme, isInstalled } from './installed'
+import { followTheme, isInstalled, protectStorage } from './installed'
 import { isPhoneApp } from './phone'
 import { followBar } from './phoneBar'
 import { followRecents, forgetRecents } from './phoneRecents'
+import { followUnread } from './unread'
 import { followKeyboard } from './viewport'
 
 /** Only for who is not signed in, so nobody else waits for it. Without it there is still a way in. */
@@ -100,6 +103,11 @@ export function WebApp() {
   useEffect(() => (main ? followBackButton() : undefined), [main])
   useEffect(() => (main ? followNotifications() : undefined), [main])
   useEffect(() => (main ? followShared() : undefined), [main])
+  useEffect(() => (main ? followLastPage() : undefined), [main])
+  useEffect(() => (main && staysSignedIn() ? followUnread() : undefined), [main])
+  useEffect(() => {
+    if (main && staysSignedIn()) void protectStorage()
+  }, [main])
   useEffect(() => (main ? followRecents() : undefined), [main])
   useEffect(() => (main ? followAhead() : undefined), [main])
   useEffect(() => (main ? followMoved(picked.current) : undefined), [main])
@@ -567,6 +575,7 @@ function Computers({
       followCopy(session, id)
       void home.look()
       reopen()
+      openLastPage()
       if (leavingComputer()) onPick(id)
       arrived()
       ready.current = true

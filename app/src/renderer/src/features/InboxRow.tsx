@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   Pin,
   Smile,
+  TriangleAlert,
   Video,
   type LucideIcon,
 } from 'lucide-react'
@@ -84,6 +85,7 @@ interface Preview {
   /** An AI agent wrote it as itself. */
   agent?: boolean
   sent?: keyof typeof SENT
+  suspicious?: boolean
 }
 
 function previewOf(c: Conversation, typing: string | undefined): Preview {
@@ -107,6 +109,7 @@ function previewOf(c: Conversation, typing: string | undefined): Preview {
     icon,
     agent: last.agent,
     sent: last.is_me && !call ? last.status : undefined,
+    suspicious: last.suspicious,
   }
 }
 
@@ -125,10 +128,13 @@ function PreviewLine({ preview, draft }: { preview: Preview; draft: string | und
         <b className="row-draft">Draft:</b> {draft}
       </>
     )
-  const { who, parts, icon: Icon, agent, sent } = preview
+  const { who, parts, icon: Icon, agent, sent, suspicious } = preview
   return (
     <>
       {sent && <SentMark state={sent} />}
+      {suspicious && (
+        <TriangleAlert size={12} className="row-kind suspicious" aria-label="May be a trick" />
+      )}
       {who}
       {agent && <Bot size={12} className="row-kind" aria-label="Agent" />}
       {Icon && !compact && <Icon size={12} className="row-kind" aria-hidden="true" />}

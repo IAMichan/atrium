@@ -73,6 +73,17 @@ Atrium does not hide what it is from a network or pretend that a program is a pe
 
 What you can do yourself: write to people who know you, do not connect an account that you just made, leave **All your messages** off for a network that is strict, and stop when a network gives a warning.
 
+## Does Atrium warn about scams?
+
+Yes, in all your chats and mail. Atrium warns when something looks like a trick:
+
+- **From anybody:** somebody asks for a code that you got, a link opens another site than it shows or imitates a well-known name, another account number to pay to, or a program that looks like a document. The account of a friend can be stolen too.
+- **From somebody you do not know yet:** "mum, this is my new number", money in a hurry, gift cards, a password or PIN, easy profit or work, a prize, or a problem with your account or parcel and a link.
+
+You see why under the message, and a triangle in the list. A link in it only opens after a question, and the links in such a mail are off until you turn them on. In a chat you can block or report the sender right there, and a mail goes to junk with one click. Press **This is fine** when Atrium is wrong.
+
+Your computer does this by itself: nothing goes to anybody. It knows the tricks in Dutch, English, German, French and Spanish. It only warns when it is fairly sure, so **a message without a warning can still be a trick**. When somebody asks for money, a code or a password, always call them first on a number you already had.
+
 ## Can I get all my old messages?
 
 By itself a network only gives Atrium the newest messages of a chat, up to a few hundred. Older ones come in while you scroll up. To get all of them, open Numbers and choose the network under **All your messages**.

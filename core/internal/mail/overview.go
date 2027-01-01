@@ -98,6 +98,9 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	first := Page{Messages: out.Unread.Messages}
 	withWeb(&first, web, 15)
 	out.Unread.Messages = first.Messages
+	if err = s.markRisk(ctx, out.Unread.Messages); err != nil {
+		return nil, err
+	}
 	if err = s.db.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages x`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key != ''`).Scan(&out.Unread.Lists); err != nil {
 		return nil, err
 	}

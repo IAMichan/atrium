@@ -18,6 +18,20 @@ export const isAppleTouch = (): boolean =>
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
 /**
+ * A browser may throw away what a page keeps when the device gets full, and that signs you out. Who
+ * installed Atrium wants it to stay. Not in a tab: Firefox would ask about it there.
+ */
+export async function protectStorage(): Promise<void> {
+  const { storage } = navigator as { storage?: StorageManager }
+  if (!isInstalled() || !storage?.persist) return
+  try {
+    if (!(await storage.persisted())) await storage.persist()
+  } catch {
+    // The browser decides.
+  }
+}
+
+/**
  * Gives the bar of the phone above Atrium and its start screen the colour of the page, and keeps the
  * look for the next visit.
  */

@@ -18,6 +18,7 @@ import { isPane, leads } from '@/lib/page'
 import { isOver, isSplit, startSplit } from '@/lib/split'
 import { isPhoneApp } from '@/web/phone'
 import { reloadPage } from '@/lib/webUpdate'
+import { watchSwipedLinks } from '@/lib/swipedLinks'
 import { watchSpeech } from '@/lib/voiceText'
 import { applyTheme } from '@/lib/theme'
 import { AppBoundary } from '@/components/ErrorBoundary'
@@ -36,6 +37,7 @@ useStore.subscribe((s) => allowHaptics(s.prefs.haptics))
 watchTicks()
 chooseBrowser(useStore.getState().prefs.linkBrowser)
 useStore.subscribe((s) => chooseBrowser(s.prefs.linkBrowser))
+watchSwipedLinks()
 watchLinks()
 watchArrowKeys()
 // A computer only sleeps later than a phone, and the app for iPhone and iPad goes on with the screen

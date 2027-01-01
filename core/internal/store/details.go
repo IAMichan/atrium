@@ -34,7 +34,7 @@ func (s *Store) loadDetails(ctx context.Context, db *sql.DB, msgs []*model.Messa
 			}
 		}
 	}
-	return nil
+	return s.warn(ctx, db, msgs)
 }
 
 func (s *Store) loadVotes(ctx context.Context, db *sql.DB, m *model.Message) error {

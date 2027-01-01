@@ -34,7 +34,6 @@ import { hasLocked } from '@/lib/chatList'
 import { isHidden, type Conversation, type InboxTab } from '@/lib/merge'
 import { mixRows } from '@/lib/mixed'
 import { networkInfo } from '@/lib/networks'
-import { phoneTabs } from '@/lib/phoneTabs'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import { closeLockedChats } from '@/store/lockedChats'
@@ -58,11 +57,8 @@ const TABS: { id: InboxTab; label: string }[] = [
   { id: 'people', label: 'People' },
 ]
 
-/** A phone has room for a few: people are in the menu there, and the archive is here. */
-const PHONE_TABS: typeof TABS = [
-  ...TABS.filter((t) => t.id !== 'people'),
-  { id: 'archived', label: 'Archived' },
-]
+/** A phone has no lists beside the menu. */
+const NO_TABS: readonly InboxTab[] = []
 
 const TITLES: Record<InboxTab, string> = {
   all: 'Inbox',
@@ -160,7 +156,6 @@ export function Inbox() {
     mixedView(s) ? s.mail.boxes.reduce((n, b) => n + b.unread, 0) : 0,
   )
   const unread = useVisibleConversations(all, 'unread').length + unreadMail
-  const anyLater = useVisibleConversations(all, 'later').length > 0
   const list = useRef<VirtualizerHandle>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // A community starts at its top, and going back brings you to where you were in the list.
@@ -180,7 +175,6 @@ export function Inbox() {
   const hints = useJumpHints()
   const phone = usePhone()
   const anyArchived = useHasArchived()
-  const archiveInBar = useStore((s) => phoneTabs(s.prefs.phoneTabs, NONE).includes('archived'))
   const shut = useStore((s) => s.tab === 'locked' && !s.lockedOpen && hasLocked(s.chats))
   const [menu, setMenu] = useState<MenuState | null>(null)
 
@@ -305,14 +299,8 @@ export function Inbox() {
     useStore.getState().moveCursor(event.key === 'ArrowDown' ? 1 : -1)
   }
 
-  // On a phone a tab with nothing in it only takes room.
-  const shownTabs = phone
-    ? PHONE_TABS.filter(({ id }) => {
-        if (id === 'archived') return !archiveInBar && (anyArchived || tab === id)
-        return id !== 'later' || anyLater || tab === id
-      })
-    : TABS
-  const extra = !shownTabs.some((t) => t.id === tab)
+  // On a phone the other lists are behind one button beside the title, which leaves the chats.
+  const extra = phone ? tab !== 'all' : !TABS.some((t) => t.id === tab)
   const network = networkFilter ? networkInfo(networks, networkFilter) : null
   const networkTitle =
     network && accountFilter ? viaName(accounts, accountFilter, network.name) : network?.name
@@ -360,10 +348,18 @@ export function Inbox() {
     </button>
   )
 
+  const filter = (
+    <FilterMenu
+      counts={{ ...counts, unread }}
+      tabs={phone ? NO_TABS : TABS.map((t) => t.id)}
+      archived={anyArchived}
+    />
+  )
+
   const tabs = (
     <div className="tabs" role="group" aria-label="Show">
       <div className="tabs-row">
-        {shownTabs.map((t) => (
+        {TABS.map((t) => (
           <button
             key={t.id}
             aria-pressed={tab === t.id}
@@ -380,11 +376,7 @@ export function Inbox() {
           </button>
         ))}
       </div>
-      <FilterMenu
-        counts={counts}
-        tabs={shownTabs.map((t) => t.id)}
-        archived={anyArchived && !phone}
-      />
+      {filter}
     </div>
   )
 
@@ -436,6 +428,7 @@ export function Inbox() {
                 <LockKeyhole size={16} />
               </button>
             )}
+            {phone && !communityFilter && !selecting && filter}
             {phone && !communityFilter && (
               <button
                 className="inbox-new"
@@ -468,11 +461,10 @@ export function Inbox() {
           if (!inCommunity) listTop.current = { top, row, past: top - start }
         }}
       >
-        {/* On a phone they scroll away with the chats, which leaves more room for those. */}
+        {/* On a phone it scrolls away with the chats, which leaves more room for those. */}
         {phone && (
           <div className="inbox-filters" ref={measureFilters}>
             {search}
-            {!selecting && !communityFilter && tabs}
           </div>
         )}
         {!loaded && !loadError && <Skeleton />}
@@ -549,8 +541,6 @@ export function Inbox() {
     </section>
   )
 }
-
-const NONE: ReadonlySet<never> = new Set()
 
 /** Fills a tall window. */
 const FIRST_ROWS = 20

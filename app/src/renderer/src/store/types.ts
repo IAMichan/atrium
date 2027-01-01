@@ -521,6 +521,8 @@ export interface Actions {
   undoSend(txn?: string): boolean
   flushHeld(): void
   toggleBookmark(message: Message): Promise<void>
+  /** Says that a message with warnings is fine, or takes that back. */
+  setFine(message: Message, on: boolean): Promise<void>
   editMessage(message: Message, text: string): Promise<void>
   deleteMessage(message: Message): Promise<void>
   toggleReaction(message: Message, key: string): Promise<void>
