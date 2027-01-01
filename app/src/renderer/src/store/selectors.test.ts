@@ -4,7 +4,7 @@ import { chatList } from '@/lib/chatList'
 import { buildConversations } from '@/lib/merge'
 import { statusChatIds } from '@/lib/status'
 import { applyEvent, applyEvents, emptyData, indexById } from './reducers'
-import { allConversations, conversationByKey, isShut, isShutKey } from './selectors'
+import { allConversations, conversationByKey, filledTabs, isShut, isShutKey } from './selectors'
 
 it('reuses the order until a mute or snooze ends, including in a merged chat', () => {
   const state = {
@@ -109,4 +109,25 @@ it('regroups on new chats, changes of person and status chats, keeping ties stab
   expect(statusChatIds(state.chats)).toEqual(['b'])
   expect(conversationByKey(state, 'chat:b', 1)).toBeNull()
   expect(conversationByKey(state, 'c:p', 1)).toBeNull()
+})
+
+it('tells which lists have a chat in them', () => {
+  const state = {
+    chats: {
+      a: chat('a', { low_priority: true, kind: 'channel' }),
+      b: chat('b', { archived: true, network: 'telegram' }),
+    },
+    contacts: {},
+    tab: 'all' as const,
+    networkFilter: null,
+    accountFilter: null,
+    labelFilter: null,
+    communityFilter: null,
+    labels: {},
+    drafts: {},
+    prefs: { hiddenAccounts: [], channelsInInbox: false, personPhotos: '' },
+  }
+  const tabs = ['channels', 'drafts', 'low', 'requests', 'archived'] as const
+  expect(filledTabs(state, tabs, 1)).toEqual(['channels', 'low', 'archived'])
+  expect(filledTabs({ ...state, networkFilter: 'telegram' }, tabs, 1)).toEqual(['archived'])
 })

@@ -8,6 +8,7 @@ import {
   filterConversations,
   type Conversation,
   type InboxFilter,
+  type InboxTab,
   type SentLast,
 } from '@/lib/merge'
 import { ALL_INBOXES, viewKey, webMailOf, type MailView } from '@/lib/mail'
@@ -127,6 +128,18 @@ export function inboxFilter(
     sent,
     now,
   }
+}
+
+/** Which of these lists have a chat in them, with the network and label that are picked now. */
+export function filledTabs(
+  state: Sources & Parameters<typeof inboxFilter>[0],
+  tabs: readonly InboxTab[],
+  now: number,
+): InboxTab[] {
+  const all = allConversations(state, now)
+  return tabs.filter(
+    (tab) => filterConversations(all, inboxFilter({ ...state, tab }, now)).length > 0,
+  )
 }
 
 export function visibleConversations(state: AppState, now: number): Conversation[] {

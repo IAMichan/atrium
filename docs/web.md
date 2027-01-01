@@ -162,7 +162,7 @@ With **Stay signed in** the page opens with the list of last time, while it conn
 it off in that browser with **Show the chat list right away** in Settings, Devices and Cloud.
 
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
-  accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
+  accounts and labels. Not the messages in the chats, no photos, no mail, and of archived chats only whether there are any. Of a chat
   with disappearing messages the last message is left out.
 - Next to it is a picture of the list as it was drawn last time, as text and not as an image, which is
   on the screen before the app is read. It has nothing that is not in the copy, is encrypted in the
@@ -565,7 +565,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Swipe a chat a little to the right for **Read** and **Pin**, or to the left for **Archive** and
   **More**. Swipe it further and it is marked as read or archived at once, without a button.
   Settings, Mouse and touch has other choices. Mail works the same way.
-- **Mark all as read** is in the filter menu above the chats.
+- **Mark all as read** is in the filter menu above the chats. That menu only has the lists with something in them.
+- **Archived** and **Later** are tabs above the chats while there is something in them. On a wide screen Archived is in the
+  filter menu and under **More**.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
 - Swipe a message to the right to answer it.

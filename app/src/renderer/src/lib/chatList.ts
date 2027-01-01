@@ -67,6 +67,16 @@ export function hasLocked(chats: Chats): boolean {
   return any
 }
 
+/** Whether the archive has something to show. Not for one where a part of the conversation is still in the inbox. */
+export function hasArchived(chats: Chats, hiddenAccounts: readonly string[] = []): boolean {
+  return chatList(chats).groups.some(
+    (group) =>
+      group.every((c) => c.archived) &&
+      !group.some((c) => c.locked) &&
+      !group.every((c) => hiddenAccounts.includes(c.account_id)),
+  )
+}
+
 /** The chat itself is locked, or it is part of the conversation with a person that is. */
 export function isLockedChat(chats: Chats, id: string): boolean {
   const chat = chats[id]
