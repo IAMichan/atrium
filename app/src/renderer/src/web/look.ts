@@ -36,10 +36,11 @@ const PASSING = [
 ]
 
 /** Without "Stay signed in" the settings wait in the storage of the tab (session.ts). */
-function read<T>(key: string): T | null {
+function read<T>(key: string, stash?: Record<string, string>): T | null {
   try {
-    const stash = JSON.parse(sessionStorage.getItem(STASH) ?? '{}') as Record<string, string>
-    return JSON.parse(stash[key] ?? localStorage.getItem(key) ?? 'null') as T | null
+    const map =
+      stash ?? (JSON.parse(sessionStorage.getItem(STASH) ?? '{}') as Record<string, string>)
+    return JSON.parse(map[key] ?? localStorage.getItem(key) ?? 'null') as T | null
   } catch {
     return null // damaged, or no storage
   }
@@ -47,11 +48,18 @@ function read<T>(key: string): T | null {
 
 /** Before anything is on the screen. Without a look from last time only light or dark is right. */
 export function showLook(): void {
-  const { theme, uiLanguage } = read<{ theme?: unknown; uiLanguage?: unknown }>(PREFS) ?? {}
+  let stash: Record<string, string> = {}
+  try {
+    const raw = sessionStorage.getItem(STASH)
+    if (raw) stash = JSON.parse(raw) as Record<string, string>
+  } catch {
+    // damaged, or no storage
+  }
+  const { theme, uiLanguage } = read<{ theme?: unknown; uiLanguage?: unknown }>(PREFS, stash) ?? {}
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
   const scheme: Scheme = theme === 'light' || theme === 'dark' ? theme : dark ? 'dark' : 'light'
   const root = document.documentElement
-  const look = read<Looks>(KEY)?.[scheme]
+  const look = read<Looks>(KEY, stash)?.[scheme]
   for (const [name, value] of Object.entries(look?.data ?? { 'data-variant': 'default' }))
     if (LOOK.test(name)) root.setAttribute(name, value)
   root.setAttribute('data-theme', scheme)

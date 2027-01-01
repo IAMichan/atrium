@@ -2,17 +2,29 @@ import { deflateRawSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { text, utf8, type Bytes } from './crypto'
 import type * as crypto from './crypto'
+import type * as earlyCrypto from './crypto-early'
 import type { WebSession } from './session'
 
 let page: EventTarget
 vi.stubGlobal('window', new EventTarget())
 vi.stubGlobal('location', { origin: 'https://atrium.test' })
 
+vi.mock('./crypto-early', async (original) => ({
+  ...(await original<typeof earlyCrypto>()),
+  offerChannelWebCrypto: async () => ({
+    hello: new Uint8Array(1),
+    accept: async () => ({ seal: (b: Bytes) => b, open: (b: Bytes) => b }),
+  }),
+}))
 vi.mock('./crypto', async (original) => ({
   ...(await original<typeof crypto>()),
   offerChannel: () => ({
     hello: new Uint8Array(1),
     accept: () => ({ seal: (b: Bytes) => b, open: (b: Bytes) => b }),
+  }),
+  offerChannelFast: async () => ({
+    hello: new Uint8Array(1),
+    accept: async () => ({ seal: (b: Bytes) => b, open: (b: Bytes) => b }),
   }),
 }))
 const { Tunnel, repeatable } = await import('./tunnel')
@@ -32,6 +44,7 @@ class Socket {
   bufferedAmount = 0
   asked: Asked[] = []
   hello: number[] = []
+  received = 0
   join = ''
   closed = false
   onopen: (() => void) | null = null
@@ -48,6 +61,7 @@ class Socket {
     if (typeof raw === 'string') return void (this.join = raw)
     if (raw.length === 1) return void setTimeout(() => this.onmessage?.({ data: raw.buffer }))
     const id = new DataView(raw.buffer).getUint32(1)
+    if (raw[0] === 10) this.received += new DataView(raw.buffer).getUint32(5)
     if (raw[0] === 8) this.hello = [...raw.slice(5)]
     if (raw[0] === 1) {
       const { path, single } = JSON.parse(text(raw.slice(5))) as Asked
@@ -179,6 +193,33 @@ describe('the connection to the computer', () => {
     expect(at(2).hello).toEqual([1, 1])
   })
 
+  it('takes over a large pipelined inbox and consumes it only once', async () => {
+    const path = '/v1/bootstrap?limit=50'
+    const line = openLine(session, 'desk', Promise.resolve(), [path])
+    await vi.advanceTimersByTimeAsync(5)
+    expect(paths(0)).toEqual([path])
+    const tunnel = new Tunnel(session, 'desk', line)
+    await tunnel.connect()
+    const first = tunnel.fetch(path, get)
+    const body = 'a'.repeat(256 * 1024)
+    at(0).answer(path, body)
+    expect(at(0).received).toBe(body.length)
+    expect(await (await first).text()).toBe(body)
+    const second = tunnel.fetch(path, get)
+    expect(paths(0)).toEqual([path, path])
+    at(0).asked.shift()
+    at(0).shortAnswer(path, 200, 'fresh')
+    expect(await (await second).text()).toBe('fresh')
+  })
+
+  it('uses the app fallback when the early browser connection lacks native support', async () => {
+    const early = Promise.reject({ reason: 'native_unavailable' })
+    const connected = new Tunnel(session, 'desk', early).connect()
+    await vi.advanceTimersByTimeAsync(5)
+    await connected
+    expect(at(0).hello).toEqual([1, 1])
+  })
+
   it('lets a message go while many photos are still loading', async () => {
     const tunnel = await connected()
     for (let i = 0; i < 60; i += 1) void tunnel.fetch(`/v1/media/${i}`, get).catch(() => undefined)
@@ -188,7 +229,9 @@ describe('the connection to the computer', () => {
     expect(paths(0).filter((p) => p.startsWith('/v1/media/'))).toHaveLength(8)
     at(0).answer('/v1/media/0')
     await vi.advanceTimersByTimeAsync(1)
-    expect(paths(0)).toContain('/v1/media/8')
+    const allMedia = [...paths(0), ...(Socket.all[1] ? paths(1) : [])]
+    expect(allMedia).toContain('/v1/media/8')
+    if (Socket.all[1]) expect(at(1).hello).toEqual([1, 1, 1])
   })
 
   it.each(['/v1/mail/send', '/v1/mail/outbox/o1/send?rev=4', '/v1/mail/messages/web%3Ab%3Ad/send'])(
@@ -279,7 +322,7 @@ describe('the connection to the computer', () => {
     await connected()
     await vi.advanceTimersByTimeAsync(10_000)
     page.dispatchEvent(new Event('visibilitychange'))
-    await vi.advanceTimersByTimeAsync(400)
+    await vi.advanceTimersByTimeAsync(150)
     at(0).answer('/v1/health')
     await vi.advanceTimersByTimeAsync(50)
     expect(at(0).closed).toBe(false)

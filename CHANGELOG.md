@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- The limits for a browser now also count for trying out a rule for chats and for the numbers of photos, files and links.
+- In the app, a picture in a mail no longer loads when its address leads into your own network in a roundabout way ([docs/mail.md](docs/mail.md)).
+- Atrium also warns about a link whose text has signs in it that you cannot see, or letters of another alphabet.
+- Files and text of a mail that you are writing in a browser are kept sealed when you do not stay signed in ([docs/web.md](docs/web.md)).
+- Documents, tables, contact cards and calendar rules that are made to take all memory, or to stop Atrium, no longer do so.
+- On Windows, AI agents can no longer name a file in a way that goes around the checks, and only programs with a full path are used for 1Password.
+- The sync server takes less memory for devices that write at the same time, and checks the rights of a device in one more place.
 - Atrium now warns about chats and mail that may be spam, phishing or another scam, such as somebody who asks for your sign-in code, "mum, this is my new number", a false bank or parcel service, easy profit, a link that opens another site than it shows, or a program that looks like a document. You see why under the message, and a triangle in the lists of chats and mail. Links in such a message ask first, and in such a mail they are off until you turn them on. Press **This is fine** when Atrium is wrong. Nothing leaves your computer for it ([FAQ](docs/faq.md#does-atrium-warn-about-scams)).
 - What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
 - Signing in to a network in a window of its own only follows links over https.
@@ -59,13 +66,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Swipe a message to the left to see its info: who read it, who got it and when, as far as the network tells. It works with a finger and with two fingers on a trackpad, where a swipe to the left answered before; to the right still answers. Turn it off in Settings, Mouse and touch, **Swipe for message info** ([docs/web.md](docs/web.md)).
 - Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
-- Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - An app for iPhone and iPad, not in the App Store yet. It has the same screens as Atrium in the browser. Notifications show who wrote with their photo and go away when you read the chat elsewhere, calls keep their sound in the background, and Atrium is in the share menu, in a widget, in Siri and Shortcuts and in the search of the device. It does not connect networks: do that on your computer ([docs/ios.md](docs/ios.md)). It shows a letter instead of the logo of a network. Its notifications need the newest version of both your Atrium and the sync server.
 - **Letters** as a choice for the logos of the networks in Settings, Appearance: a letter in grey instead of the logo, and no logo in notifications.
 - `atriumd serve -demo` shows made-up chats from a server, for who has to try Atrium without a computer ([docs/always-on.md](docs/always-on.md#a-demo)).
 - **Privacy policy** in Settings, About opens what Atrium keeps and what leaves your device.
 - The camera button in a chat also films on an iPhone and iPad, in the browser too. Not yet tried on a real one.
+- Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).
 - You can give your phones and browsers a name, so that you know which is which in the list of devices: in the browser itself, or in the app on your computer, both in Settings, Devices and Cloud ([docs/web.md](docs/web.md)).
 - The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).
@@ -394,7 +402,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Atrium on the web shows your chats sooner when you open it. Opening a chat or a folder in Outlook web mail also takes less time.
 - Atrium on the home screen of a phone opens where you were when the phone had stopped it in the background, for half an hour. Until now you were back at the list of chats ([docs/web.md](docs/web.md#on-a-phone)).
+- Typing a message takes the browser about a third of the time per letter that it took, in the app and in the browser, with every keyboard. You notice it most on an older phone.
 - Atrium in the browser has your new messages sooner when you come back to it after a minute or more.
 - Reactions under a message are smaller and quieter: they have the colour of a bubble and sit on its bottom edge, without covering the text or the time.
 - The emoji in the keyboard of Atrium look and work more like those of an iPhone: the ones you used last always come first, larger and with more of them, the groups have the order of an iPhone below them, and **ABC** is at the bottom left ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
@@ -563,10 +573,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- After you close, swipe away or select a mail, no mail in the list stays marked. The mark only shows where you are with the arrow keys.
 - The number on the icon of Atrium on your home screen stays right while Atrium is closed: it goes up with a new message and down when you read the chat elsewhere. While Atrium starts it no longer goes to 0 or an old number first.
-- Pressing a notification on an iPhone opens its chat, also when the phone wakes Atrium without saying which one it was.
 - A chat that you open from a notification no longer opens behind the search or the window for a new chat.
 - Atrium in the browser opens again without internet in Safari 27. It showed an error page there.
+- You make fewer mistakes when you type fast with the keyboard of Atrium on a phone. As on an iPhone, the next word can still put the one before it right, a tap on the edge of **Delete** or **Shift** gives the letter you were going for instead of erasing or capitals, and a quick tap that slips stays on its key. It no longer learns a typing error as something you write often ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
+- Pressing a notification on an iPhone opens its chat, also when the phone wakes Atrium without saying which one it was.
 - Atrium on your home screen asks the browser to keep its data when the device gets full, so that this does not sign you out.
 - Swiping over a message with a link on a phone no longer opens that link, which could leave an empty white screen over Atrium on the home screen of an iPhone. A mail address there now goes straight to your mail app, without such an empty screen.
 - A WhatsApp chat that you read privately in Atrium is now read on your phone too, without telling the others. It stayed unread there ([docs/privacy.md](docs/privacy.md#read-privately-and-typing)).

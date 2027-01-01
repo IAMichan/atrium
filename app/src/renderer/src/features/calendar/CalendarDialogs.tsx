@@ -1,3 +1,5 @@
+import '@/styles/calendar-css.css'
+import '@/styles/rest-css.css'
 import { useStore } from '@/store'
 import { Dialog } from '@/components/Dialog'
 import { closeDialog } from '../dialogs/kit'

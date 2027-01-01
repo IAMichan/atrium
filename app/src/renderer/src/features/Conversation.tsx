@@ -1,3 +1,4 @@
+import '@/styles/thread-css.css'
 import {
   Archive,
   ArchiveRestore,
@@ -21,6 +22,7 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -83,8 +85,16 @@ export function Conversation() {
 
   // In a narrow window a panel is a sheet that hides the chat, so it never opens on its own:
   // not at start and not when another chat opens. The saved choice for wide windows stays.
+  // Track the key already settled for narrow mode so the first render of a newly opened chat
+  // skips mounting and immediately unmounting <Sheet><ContactPanel /></Sheet>.
+  const settledNarrowKey = useRef<string | undefined>(undefined)
+  const closingSheet = narrow && settledNarrowKey.current !== key
   useEffect(() => {
-    if (!narrow) return
+    if (!narrow) {
+      settledNarrowKey.current = undefined
+      return
+    }
+    settledNarrowKey.current = key
     const s = useStore.getState()
     if (s.panelOpen) useStore.setState({ panelOpen: false })
     if (s.side && s.side.type !== 'find') s.setSide(null)
@@ -108,11 +118,12 @@ export function Conversation() {
       : null
   // On a phone find is part of the chat itself (FindBar in Thread).
   const panel = side ? (
-    phone && side.type === 'find' ? null : (
+    (phone && side.type === 'find') || (closingSheet && side.type !== 'find') ? null : (
       <SidePanelHost side={side} conversation={conversation} />
     )
   ) : (
-    panelOpen && (
+    panelOpen &&
+    !closingSheet && (
       <ContactPanel key={`panel:${conversation.key}`} conversation={conversation} lane={lane} />
     )
   )

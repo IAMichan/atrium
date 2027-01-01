@@ -1,3 +1,4 @@
+import '@/styles/mail-css.css'
 import { useStore } from '@/store'
 import { Composer } from './Composer'
 import { Reader } from './Reader'

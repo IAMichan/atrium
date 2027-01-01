@@ -57,6 +57,7 @@ import {
 } from '@/lib/quick'
 import { formatRelative, formatWake } from '@/lib/time'
 import { touchGesture, type Direction } from '@/lib/touchSwipe'
+import type { Reminder } from '@/api/types'
 import { useStore } from '@/store'
 import { writeNext } from './commands'
 import { openRowPhoto, RowPhoto } from './RowPhoto'
@@ -154,6 +155,24 @@ interface RowProps {
   onMenu: (c: Conversation, x: number, y: number) => void
 }
 
+const reminderMaxCache = new WeakMap<Record<string, Reminder>, Map<string, number>>()
+
+function reminderMaxByChat(reminders: Record<string, Reminder>): Map<string, number> {
+  let map = reminderMaxCache.get(reminders)
+  if (!map) {
+    map = new Map()
+    for (const id in reminders) {
+      const r = reminders[id]!
+      const prev = map.get(r.chat_id)
+      if (prev === undefined || r.at > prev) map.set(r.chat_id, r.at)
+    }
+    reminderMaxCache.set(reminders, map)
+  }
+  return map
+}
+
+const HOVER_PRELOAD_MS = 80
+
 export const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowProps) {
   const active = useStore((s) => s.activeKey === c.key && s.view === 'inbox')
   const cursor = useStore((s) => s.cursorKey === c.key)
@@ -169,9 +188,14 @@ export const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }
     return chatId ? s.typing[chatId]?.senderName : undefined
   })
   const now = useNow()
-  const reminded = useStore((s) =>
-    Object.values(s.reminders).some((r) => r.at > now && c.chatIds.includes(r.chat_id)),
-  )
+  const reminded = useStore((s) => {
+    const map = reminderMaxByChat(s.reminders)
+    for (const id of c.chatIds) {
+      const at = map.get(id)
+      if (at !== undefined && at > now) return true
+    }
+    return false
+  })
   const labels = useMemo(() => labelsOf(c.labels, labelsById), [c.labels, labelsById])
   const said = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
@@ -244,7 +268,14 @@ export const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }
     latestGesture.current = gesture
   })
   const swipeEnd = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(swipeEnd.current), [])
+  const hoverPreload = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(swipeEnd.current)
+      clearTimeout(hoverPreload.current)
+    },
+    [],
+  )
   const showSwipe = (offset: number, bound: (direction: 'left' | 'right') => ChatGesture): void => {
     clearTimeout(swipeEnd.current)
     const el = wrap.current
@@ -325,8 +356,17 @@ export const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }
         tabIndex={tabbable ? 0 : -1}
         aria-current={active || undefined}
         aria-pressed={selected || undefined}
-        // Half a click ahead: the messages are there when the button comes up.
+        // Hover intent + half a click ahead: messages are ready before the button comes up.
+        onPointerEnter={() => {
+          if (useStore.getState().timelines[c.key]) return
+          clearTimeout(hoverPreload.current)
+          hoverPreload.current = setTimeout(() => {
+            useStore.getState().preloadTimeline(c.key)
+          }, HOVER_PRELOAD_MS)
+        }}
+        onPointerLeave={() => clearTimeout(hoverPreload.current)}
         onPointerDown={(event) => {
+          clearTimeout(hoverPreload.current)
           if (event.button === 0 && !event.shiftKey && !hasMod(event))
             useStore.getState().preloadTimeline(c.key)
         }}

@@ -105,12 +105,10 @@ func PhoneDigits(s string) string {
 func unfold(text string) []string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
+	// At once, and not line by line: a file of only such lines would be copied again for each of them.
+	text = strings.NewReplacer("\n ", "", "\n\t", "").Replace(text)
 	var out []string
 	for _, line := range strings.Split(text, "\n") {
-		if (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) && len(out) > 0 {
-			out[len(out)-1] += line[1:]
-			continue
-		}
 		if strings.TrimSpace(line) != "" {
 			out = append(out, line)
 		}

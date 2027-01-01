@@ -59,8 +59,11 @@ interface Props {
   past: PastWindow | null
 }
 
+const receiptsLoaded = new Map<string, number>()
+
 /** Per message of yours: the people in a group who have read up to it. */
 function useSeenBy(conversation: Conversation, messages: Message[]): Map<string, Receipt[]> {
+  const epoch = useStore((s) => s.epoch)
   const groupIds = useMemo(
     () => conversation.chats.filter((c) => c.kind !== 'dm').map((c) => c.id),
     [conversation.chats],
@@ -69,8 +72,13 @@ function useSeenBy(conversation: Conversation, messages: Message[]): Map<string,
   const receipts = useStore(useShallow((s) => groupIds.map((id) => s.receipts[id])))
   const idsKey = conversation.chatIds.join(',')
   useEffect(() => {
-    if (idsKey) useStore.getState().loadReceipts(idsKey.split(','))
-  }, [idsKey])
+    if (!idsKey) return
+    // Live receipt events keep state.receipts fresh; only fetch once per chat per session epoch.
+    const missing = idsKey.split(',').filter((id) => receiptsLoaded.get(id) !== epoch)
+    if (missing.length === 0) return
+    for (const id of missing) receiptsLoaded.set(id, epoch)
+    useStore.getState().loadReceipts(missing)
+  }, [idsKey, epoch])
 
   return useMemo(() => {
     const seen = new Map<string, Receipt[]>()
@@ -113,14 +121,15 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   /** Folded messages of agents that were opened here. */
   const [openAgents, setOpenAgents] = useState<ReadonlySet<string>>(new Set())
   // A message that someone jumps to, from search or a reply, has to be on the screen.
-  if (
+  const autoOpenAgent =
     hideAgents &&
     highlightId &&
     !openAgents.has(highlightId) &&
     messages.some((m) => m.id === highlightId && m.agent)
-  ) {
-    setOpenAgents(new Set([...openAgents, highlightId]))
-  }
+  const shownAgents = useMemo(
+    () => (autoOpenAgent && highlightId ? new Set([...openAgents, highlightId]) : openAgents),
+    [openAgents, autoOpenAgent, highlightId],
+  )
   const typingName = useStore((s) => {
     const id = conversation.chatIds.find((c) => s.typing[c])
     return id ? s.typing[id]?.senderName : undefined
@@ -131,11 +140,13 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   const seenBy = useSeenBy(conversation, messages)
   const typed = useTyped(conversation.chatIds)
 
-  // The divider stays where it was when the conversation was opened.
-  const [divider, setDivider] = useState<{ id?: string; count: number } | null>(null)
-  if (!detached && ready && !divider && messages.length > 0) {
-    setDivider({ id: findFirstUnreadId(messages, openedUnread), count: openedUnread })
+  // The divider stays where it was when the conversation was opened, computed synchronously once ready.
+  const dividerRef = useRef<{ key: string; id?: string; count: number } | null>(null)
+  if (dividerRef.current?.key !== key) dividerRef.current = null
+  if (!detached && ready && !dividerRef.current && messages.length > 0) {
+    dividerRef.current = { key, id: findFirstUnreadId(messages, openedUnread), count: openedUnread }
   }
+  const divider = dividerRef.current
 
   const items = useMemo(
     () =>
@@ -147,7 +158,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
         unreadCount: divider?.count,
         hideDeleted,
         hideAgents,
-        openAgents,
+        openAgents: shownAgents,
         typed,
         past: detached,
       }),
@@ -160,7 +171,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
       divider,
       hideDeleted,
       hideAgents,
-      openAgents,
+      shownAgents,
       typed,
       detached,
       day,
@@ -218,8 +229,16 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     // The list has not measured its rows yet and calls onResize when it has. Moving before that
     // counts as scrolling, and on an iPhone it then draws the rows in the wrong place until the
     // scrolling is over.
-    if (list.current?.viewportSize === 0) return
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+    const handle = list.current
+    if (handle?.viewportSize === 0) return
+    // Prefer virtua's tracked scrollSize to avoid synchronous el.scrollHeight forced layouts.
+    const top = handle && handle.scrollSize > 0 ? handle.scrollSize : el.scrollHeight
+    if (!smooth) {
+      if (handle && handle.scrollOffset >= top - handle.viewportSize - 1) return
+      el.scrollTop = top
+      return
+    }
+    el.scrollTo({ top, behavior: 'smooth' })
   }, [])
 
   const lastId = last?.client_txn_id ?? last?.id
@@ -306,7 +325,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     if (!hasContent) return
     opening.current = true
     lastInput.current = 0
-    const timers = [0, 60, 160, 400, 900].map((ms) => setTimeout(place, ms))
+    const timers = [60, 200, 500].map((ms) => setTimeout(place, ms))
     const end = setTimeout(() => (opening.current = false), 1400)
     // Reading fonts.ready forces a layout of all newly mounted rows. Resize
     // already places them initially. Only listen for fonts that finish later.
@@ -321,19 +340,32 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   }, [hasContent, place])
 
   // Rows are measured after the first paint and the composer can grow; keep the end in view.
+  // Coalesce rapid ResizeObserver bursts into a single frame so initial mount does not force layout per row.
   const again = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const resizeRaf = useRef(0)
   const onResize = useCallback(() => {
-    if (opening.current) return place()
-    if (!atBottom.current) return
-    toBottom()
-    // Safari on a phone can put the list back where it was when it got smaller all at once, as it
-    // does for the keyboard of Atrium.
-    clearTimeout(again.current)
-    again.current = setTimeout(() => {
-      if (atBottom.current && !pointerHeld.current) toBottom()
-    }, 60)
+    if (!opening.current && !atBottom.current) return
+    if (resizeRaf.current) return
+    resizeRaf.current = requestAnimationFrame(() => {
+      resizeRaf.current = 0
+      if (opening.current) return place()
+      if (!atBottom.current) return
+      toBottom()
+      // Safari on a phone can put the list back where it was when it got smaller all at once, as it
+      // does for the keyboard of Atrium.
+      clearTimeout(again.current)
+      again.current = setTimeout(() => {
+        if (atBottom.current && !pointerHeld.current) toBottom()
+      }, 60)
+    })
   }, [toBottom, place])
-  useEffect(() => () => clearTimeout(again.current), [])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(resizeRaf.current)
+      clearTimeout(again.current)
+    },
+    [],
+  )
 
   const readerMoved = useCallback(() => {
     lastInput.current = Date.now()
@@ -392,23 +424,30 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   const maybeLoadNewer = useCallback(() => {
     const el = scroller.current
     if (!el || !detachedNow.current) return
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_OLDER_AT)
+    const handle = list.current
+    const scrollHeight = handle && handle.scrollSize > 0 ? handle.scrollSize : el.scrollHeight
+    const clientHeight = handle && handle.viewportSize > 0 ? handle.viewportSize : el.clientHeight
+    if (scrollHeight - el.scrollTop - clientHeight < LOAD_OLDER_AT)
       void useStore.getState().loadPast(true)
   }, [])
 
   const onScroll = (): void => {
     const el = scroller.current
     if (!el) return
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM
+    const handle = list.current
+    const top = el.scrollTop
+    const scrollHeight = handle && handle.scrollSize > 0 ? handle.scrollSize : el.scrollHeight
+    const clientHeight = handle && handle.viewportSize > 0 ? handle.viewportSize : el.clientHeight
+    const near = scrollHeight - top - clientHeight < NEAR_BOTTOM
     // Rows growing or being measured also move the scroll position; only the reader lets go.
-    const movedUp = el.scrollTop < lastTop.current - 1
-    lastTop.current = el.scrollTop
+    const movedUp = top < lastTop.current - 1
+    lastTop.current = top
     const byReader = pointerHeld.current || Date.now() - lastInput.current < 500
     if (near && !detached) atBottom.current = true
     else if (movedUp && byReader) atBottom.current = false
     setShowJump(!atBottom.current)
     if (near) setNewBelow(0)
-    const handle = list.current
+    if (opening.current && !byReader) return
     const label =
       byReader && !near && handle
         ? dayOnTop(items, handle.findItemIndex(handle.scrollOffset), now)

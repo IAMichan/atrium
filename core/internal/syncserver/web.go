@@ -2,6 +2,8 @@ package syncserver
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -56,6 +58,21 @@ func webPolicy(others ...string) string {
 const webPermissions = "camera=(self), microphone=(self), geolocation=(self), " +
 	"display-capture=(self), accelerometer=(), bluetooth=(), gyroscope=(), hid=(), magnetometer=(), " +
 	"midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()"
+
+func etagOf(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:8]) + `"`
+}
+
+func matchesETag(r *http.Request, etag string) bool {
+	for part := range strings.SplitSeq(r.Header.Get("If-None-Match"), ",") {
+		tag := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(part), "W/"))
+		if tag == etag || tag == "*" {
+			return true
+		}
+	}
+	return false
+}
 
 // servePacked answers with the smaller copy that the build made next to a file (name.br, name.gz),
 // when there is one that this browser takes. The app is a quarter of its size that way.
@@ -141,6 +158,16 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 		h.Set("Cache-Control", cache)
 		guard(h)
 		onlyHTTPS(h, r)
+		if !strings.HasPrefix(name, "assets/") {
+			if raw, err := fs.ReadFile(files, name); err == nil {
+				etag := etagOf(raw)
+				h.Set("ETag", etag)
+				if matchesETag(r, etag) {
+					w.WriteHeader(http.StatusNotModified)
+					return
+				}
+			}
+		}
 		if servePacked(w, r, files, name) {
 			return
 		}
@@ -164,17 +191,28 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 			return
 		}
 		h := w.Header()
+		isFront := false
 		if s.isPublic(r) {
 			// An older build has no front page. Then this address is not listed either.
 			if front, err := s.frontPage(files); err == nil {
 				page = front
+				isFront = true
 				h.Set("X-Robots-Tag", listed)
 			}
 		}
+		etag := etagOf(page)
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		h.Set("Cache-Control", "no-cache")
+		h.Set("ETag", etag)
 		guard(h)
 		onlyHTTPS(h, r)
+		if matchesETag(r, etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		if !isFront && servePacked(w, r, files, "index.html") {
+			return
+		}
 		_, _ = w.Write(page)
 	})
 	// Only on the public address. Elsewhere a robots.txt would do harm, see unlisted.

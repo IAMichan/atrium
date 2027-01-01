@@ -189,7 +189,10 @@ if (installerBusyNow()) {
       })
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     const whereabouts = new Whereabouts()
-    hardenDefaultSession(!!devOrigin, origins, whereabouts.allowed)
+    hardenDefaultSession(!!devOrigin, origins, whereabouts.allowed, () => {
+      const status = core.getStatus()
+      return status.state === 'ready' ? new URL(status.connection.baseUrl).origin : null
+    })
     const shareScreen = new ShareScreen(origins)
     shareScreen.start()
     serveApp(join(__dirname, '../renderer'), serveReader)

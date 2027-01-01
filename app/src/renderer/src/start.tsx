@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
 import { startLock } from '@/features/lock/follow'
+import { prefetchLater } from '@/lib/later'
 import { watchArrowKeys } from '@/lib/arrowKeys'
 import { stayAwake } from '@/lib/awake'
 import { useCalls } from '@/calls'
@@ -26,8 +27,18 @@ import { useStore } from '@/store'
 import { followCopies } from '@/web/copied'
 import { App } from './App'
 
-applyTheme(useStore.getState().prefs.theme)
-startAppearance()
+if (!window.atrium) {
+  // look-first.ts already applied theme/appearance before first paint; only subscribe to changes.
+  startAppearance()
+} else {
+  applyTheme(useStore.getState().prefs.theme)
+  startAppearance()
+}
+// Prefetch secondary feature CSS, Conversation chunk and optional fonts in idle once the inbox has painted.
+prefetchLater(() => import('./styles/rest-css.css'))
+prefetchLater(() => import('./features/Conversation'))
+prefetchLater(() => import('@fontsource-variable/instrument-sans'))
+prefetchLater(() => import('@fontsource-variable/jetbrains-mono'))
 startLock()
 startPrivacyScreen()
 watchLongPress()
@@ -72,15 +83,25 @@ if (!root) throw new Error('Missing #root')
 const page = createRoot(root)
 // Written out here, so the build sees that the app does not need this chunk.
 if (import.meta.env.VITE_ATRIUM_WEB === true) {
-  void import('@/web/WebApp').then(({ WebApp }) =>
-    page.render(
-      <StrictMode>
-        <AppBoundary>
-          <WebApp />
-        </AppBoundary>
-      </StrictMode>,
-    ),
-  )
+  const hasPicture = !!document.querySelector('#root > .app')
+  void Promise.all([
+    import('@/web/WebApp'),
+    import('@/web/session-lite'),
+    import('@/web/copy'),
+  ]).then(([{ WebApp }, { loadSession }, { startFromCopy }]) => {
+    const session = loadSession()
+    if (session) startFromCopy(session)
+    const mount = (): void =>
+      page.render(
+        <StrictMode>
+          <AppBoundary>
+            <WebApp />
+          </AppBoundary>
+        </StrictMode>,
+      )
+    if (hasPicture) setTimeout(mount, 0)
+    else mount()
+  })
 } else {
   page.render(
     <StrictMode>

@@ -1,7 +1,7 @@
 import { ApiError } from '@/api/client'
 import type { StreamSocket } from '@/api/stream'
 import { isSignedOut } from './account'
-import { concat, text, utf8, type Bytes, type Channel } from './crypto'
+import { concat, offerChannelFast, text, utf8, type Bytes, type Channel } from './crypto'
 import { openLine, type Line, type NoLine } from './line'
 import { FILE } from './media'
 import type { WebSession } from './session'
@@ -28,6 +28,8 @@ const FLOW = 1
  * computer keeps less on its way. What a person asks for then does not wait behind photos.
  */
 const LEAN = typeof DecompressionStream === 'undefined' ? 0 : 1
+/** Third byte in HELLO: a second dedicated connection for media/files so JSON API never waits behind photos. */
+const EXTRA = 1
 /** Say it in steps of this size; well below what the computer sends without hearing anything. */
 const MORE_STEP = 64 * 1024
 
@@ -41,7 +43,7 @@ const HIGH_WATER = 256 << 10
 /** A connection that was quiet for this long can have died while the page was away. */
 const QUIET = 5000
 /** Without an answer within this time a new connection is made next to the old one. */
-const ANSWER_WITHIN = 400
+const ANSWER_WITHIN = 150
 /**
  * While the page is awake it looks every 15 seconds. After this long without a word it slept, and a
  * phone then ends the connection nearly always: the new one does not wait for an answer over the old.
@@ -113,25 +115,46 @@ class Link {
   private last = 0
   heardAt = Date.now()
   closed = false
+  prefetched?: Map<string, Promise<Response>>
 
   private constructor(
     private ws: WebSocket,
     private channel: Channel,
     private onClose: (link: Link) => void,
+    line?: Line,
+    extra = false,
   ) {
-    ws.onmessage = (m: MessageEvent<ArrayBuffer>) => {
-      this.heardAt = Date.now()
-      try {
-        const msg = channel.open(new Uint8Array(m.data))
-        const id = new DataView(msg.buffer).getUint32(1)
-        this.open.get(id)?.message(msg[0] ?? 0, msg.slice(5))
-      } catch (error) {
-        console.error('A message from the computer could not be read', error)
-        this.close()
+    this.last = line?.nextId ?? 0
+    this.prefetched = line?.prefetched
+    if (line?.attach) {
+      line.attach(
+        (kind, id, content) => {
+          this.heardAt = Date.now()
+          this.open.get(id)?.message(kind, content)
+        },
+        () => this.close(),
+      )
+    } else {
+      ws.onmessage = (m: MessageEvent<ArrayBuffer>) => {
+        this.heardAt = Date.now()
+        try {
+          const msg = channel.open(new Uint8Array(m.data))
+          const id = new DataView(msg.buffer).getUint32(1)
+          this.open.get(id)?.message(msg[0] ?? 0, msg.slice(5))
+        } catch (error) {
+          console.error('A message from the computer could not be read', error)
+          this.close()
+        }
       }
+      ws.onclose = ws.onerror = () => this.close()
     }
-    ws.onclose = ws.onerror = () => this.close()
-    this.send(HELLO, 0, new Uint8Array([FLOW, LEAN]))
+    if (!line?.helloSent) {
+      this.send(
+        HELLO,
+        0,
+        extra ? new Uint8Array([FLOW, LEAN, EXTRA]) : new Uint8Array([FLOW, LEAN]),
+      )
+    }
   }
 
   static async dial(
@@ -139,12 +162,17 @@ class Link {
     host: string,
     onClose: (link: Link) => void,
     begun?: Promise<Line>,
+    extra = false,
   ): Promise<Link> {
     try {
-      let line = await (begun ?? openLine(session, host))
+      const dial = () => openLine(session, host, undefined, undefined, offerChannelFast)
+      let line = await (begun?.catch((error: NoLine) => {
+        if (error.reason === 'native_unavailable') return dial()
+        throw error
+      }) ?? dial())
       // The computer does not wait for ever, and the app can take long to load.
-      if (line.ws.readyState !== WebSocket.OPEN) line = await openLine(session, host)
-      return new Link(line.ws, line.channel, onClose)
+      if (line.ws.readyState !== WebSocket.OPEN) line = await dial()
+      return new Link(line.ws, line.channel, onClose, line, extra)
     } catch (error) {
       const { status, reason } = error as NoLine
       if (status) throw new ApiError(status, `sync_${reason}`, GONE)
@@ -273,6 +301,8 @@ export interface TunnelRequest {
 export class Tunnel {
   private link: Promise<Link> | null = null
   private live: Link | null = null
+  private mediaLink: Promise<Link> | null = null
+  private mediaLive: Link | null = null
   private checking = false
   private places = new Places(AT_ONCE)
   private mediaPlaces = new Places(MEDIA_AT_ONCE)
@@ -289,7 +319,14 @@ export class Tunnel {
     private begun?: Promise<Line>,
   ) {
     const { signal } = this.gone
-    window.addEventListener('offline', () => this.live?.close(), { signal })
+    window.addEventListener(
+      'offline',
+      () => {
+        this.live?.close()
+        this.mediaLive?.close()
+      },
+      { signal },
+    )
     document.addEventListener('visibilitychange', () => void this.check(), { signal })
     const look = setInterval(() => void this.check(LOOK_WITHIN), LOOK_EVERY)
     signal.addEventListener('abort', () => clearInterval(look))
@@ -299,6 +336,24 @@ export class Tunnel {
   close(): void {
     this.gone.abort()
     this.live?.close()
+    this.mediaLive?.close()
+  }
+
+  /** Dedicated second connection for media/files so API JSON is never head-of-line blocked. */
+  private connectMedia(): Promise<Link> {
+    if (this.mediaLink) return this.mediaLink
+    const onClose = (closed: Link): void => {
+      if (this.mediaLive === closed) this.mediaLink = this.mediaLive = null
+    }
+    const link = Link.dial(this.session, this.host, onClose, undefined, true).then(
+      (made) => (this.mediaLive = made),
+      (error: unknown) => {
+        if (this.mediaLink === link) this.mediaLink = null
+        throw error
+      },
+    )
+    this.mediaLink = link
+    return link
   }
 
   /** Connects, or gives the connection there is. */
@@ -363,14 +418,48 @@ export class Tunnel {
 
   /** Like fetch, for a path of the local API. */
   async fetch(path: string, req: TunnelRequest): Promise<Response> {
-    const places = FILE.test(path) ? this.mediaPlaces : this.places
+    const isMedia = FILE.test(path)
+    const places = isMedia ? this.mediaPlaces : this.places
     for (let again = repeatable(req, path); ; again = false) {
       req.signal?.throwIfAborted()
       const place = places.take()
       const release = typeof place === 'function' ? place : await place
       try {
+        if (isMedia) {
+          // Warm a dedicated media socket in the background so heavy photos/videos never HoL-block
+          // API JSON once open. While initial bootstrap GETs are still in flight on the main socket,
+          // let them finish first so avatars never compete with the first chat list.
+          if (!this.mediaLink) void this.connectMedia().catch(() => undefined)
+          const main = this.live ?? (await this.connect())
+          if (!this.mediaLive && main.prefetched && main.prefetched.size > 0) {
+            await Promise.race([
+              Promise.allSettled([...main.prefetched.values()]),
+              this.mediaLink?.catch(() => undefined) ?? Promise.resolve(),
+            ])
+          }
+          const link = this.mediaLive ?? this.live ?? (await this.connect())
+          req.signal?.throwIfAborted()
+          return await this.exchange(link, path, req, release)
+        }
         const link = this.live ?? (await this.connect())
         req.signal?.throwIfAborted()
+        // Consume any response already pipelined by start.ts before React mounted!
+        if (
+          req.method === 'GET' &&
+          !req.body &&
+          !req.headers?.Range &&
+          link.prefetched?.has(path)
+        ) {
+          const hit = link.prefetched.get(path)!
+          link.prefetched.delete(path)
+          try {
+            const res = await hit
+            release()
+            return res
+          } catch {
+            // Fall through to normal exchange on the live link.
+          }
+        }
         return await this.exchange(link, path, req, release)
       } catch (error) {
         release()
@@ -526,9 +615,10 @@ export class Tunnel {
         }
       },
     })
-    // After the caller had the time to set its handlers.
+    // Two microtasks: first microtask resumes the caller's `await listen()` so it attaches
+    // socket.onopen/onmessage; second microtask immediately sends LISTEN without a macrotask stall.
     queueMicrotask(() =>
-      setTimeout(() => {
+      queueMicrotask(() => {
         if (done) return
         if (link.closed) return closed()
         link.send(LISTEN, id, utf8(JSON.stringify({ since: since ?? 0 })))

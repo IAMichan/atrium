@@ -5,6 +5,21 @@ const end = { end: true } as const
 const text = (value: string): Piece<string> => ({ text: value })
 
 describe('pipeTables', () => {
+  it('is quick with a text that is made to be slow', () => {
+    const start = Date.now()
+    pipeTables([text(`| a |\n${' '.repeat(100_000)}|x`)])
+    pipeTables([text(`| a |\n|-${' '.repeat(100_000)}x|`)])
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+  it('makes no millions of empty cells out of a few letters', () => {
+    const rule = '\n|-|\n'
+    const wide = [text(`|${'a|'.repeat(10_000)}${rule}${'||\n'.repeat(10_000)}`)]
+    expect(pipeTables<string>(wide).some((p) => 'table' in p)).toBe(false)
+    const long = pipeTables<string>([text(`|${'a|'.repeat(50)}${rule}${'||\n'.repeat(10_000)}`)])
+    const tables = long.flatMap((p) => ('table' in p ? [p.table] : []))
+    expect(tables).toHaveLength(1)
+    expect(tables[0]!.rows).toHaveLength(120)
+  })
   it('makes a table of lines with bars', () => {
     expect(
       pipeTables([

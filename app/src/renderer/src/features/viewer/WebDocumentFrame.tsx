@@ -1,7 +1,7 @@
 import { Spinner } from '@/components/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { HtmlFrame } from '@/components/HtmlFrame'
-import { readDocument } from '@/lib/webDocument'
+import { readDocumentAway } from '@/lib/webDocumentAway'
 import { StageError } from './StageError'
 
 /** A Word, Excel, csv or text file in the browser version. */
@@ -23,7 +23,7 @@ export function WebDocumentFrame({
     let live = true
     get
       .current()
-      .then((blob) => readDocument(blob, name))
+      .then((blob) => readDocumentAway(blob, name))
       .then(
         (page) => live && setHtml(page),
         (e: unknown) =>

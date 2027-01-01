@@ -8,8 +8,12 @@ import { displayName } from '@/lib/files'
 import { gist } from '@/lib/moments'
 import { useStore } from '@/store'
 
+const EMPTY_PINS: Message[] = []
+const pinsCache = new Map<string, { epoch: number; here: string; list: Message[] }>()
+
 /** What is pinned in these chats, the last pinned first. Asks again when a pin comes or goes. */
 function usePins(chats: Chat[]): Message[] {
+  const epoch = useStore((s) => s.epoch)
   const ids = chats
     .filter((c) => c.capabilities.pin)
     .map((c) => c.id)
@@ -24,22 +28,37 @@ function usePins(chats: Chat[]): Message[] {
       ),
     ),
   ).join('|')
-  const [found, setFound] = useState<{ ids: string; list: Message[] }>({ ids: '', list: [] })
+  const cached = ids ? pinsCache.get(ids) : undefined
+  const hit = cached && cached.epoch === epoch && cached.here === here ? cached.list : undefined
+  const [found, setFound] = useState<{ ids: string; list: Message[] }>(() => ({
+    ids: hit ? ids : '',
+    list: hit ?? EMPTY_PINS,
+  }))
   useEffect(() => {
     if (!ids) return
+    const existing = pinsCache.get(ids)
+    if (existing && existing.epoch === epoch && existing.here === here) {
+      setFound({ ids, list: existing.list })
+      return
+    }
     let live = true
     Promise.all(ids.split(' ').map((id) => getClient().pins(id)))
       .then((lists) => {
         const list = lists.flat().sort((a, b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0))
-        if (live) setFound({ ids, list })
+        const stored = list.length > 0 ? list : EMPTY_PINS
+        pinsCache.set(ids, { epoch, here, list: stored })
+        if (live) setFound({ ids, list: stored })
       })
       // An older core has no pins; then there is no bar.
-      .catch(() => live && setFound({ ids, list: [] }))
+      .catch(() => {
+        pinsCache.set(ids, { epoch, here, list: EMPTY_PINS })
+        if (live) setFound({ ids, list: EMPTY_PINS })
+      })
     return () => {
       live = false
     }
-  }, [ids, here])
-  return found.ids === ids ? found.list : []
+  }, [ids, here, epoch])
+  return hit ?? (found.ids === ids ? found.list : EMPTY_PINS)
 }
 
 /** The messages that are pinned for everyone, under the name of the chat. */

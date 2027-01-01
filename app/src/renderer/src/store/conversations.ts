@@ -213,6 +213,7 @@ export function createConversationActions(
         past: null,
         unreadHeld: null,
         cursorKey: null,
+        mail: { ...s.mail, lastBeside: null },
         back: [...s.back, activeKey].slice(-50),
         ahead: [],
         highlightId: null,
@@ -289,6 +290,8 @@ export function createConversationActions(
       }
       const existing = known()
       if (existing?.status === 'loading') return
+      // Stream events keep ready timelines live; skip redundant refetch unless events were missed or offline.
+      if (existing?.status === 'ready' && existing.missed === undefined && get().streamOpen) return
       set((s) => ({
         timelines: {
           ...s.timelines,
@@ -385,12 +388,23 @@ export function createConversationActions(
       update({ loadingMore: true })
       try {
         const page = await getClient().messages({ chatIds, before, limit: PAGE })
-        set((s) => ({ messages: upsertMessages(s.messages, page.messages) }))
-        update({
-          status: 'ready',
-          hasMore: page.has_more,
-          loadingMore: false,
-          from: page.messages[0]?.timestamp ?? before,
+        set((s) => {
+          const messages = upsertMessages(s.messages, page.messages)
+          const now = s.timelines[key]
+          if (!now || now.chats !== meta.chats || now.from !== meta.from) return { messages }
+          return {
+            messages,
+            timelines: {
+              ...s.timelines,
+              [key]: {
+                ...now,
+                status: 'ready',
+                hasMore: page.has_more,
+                loadingMore: false,
+                from: page.messages[0]?.timestamp ?? before,
+              },
+            },
+          }
         })
       } catch {
         update({ loadingMore: false })

@@ -135,8 +135,8 @@ export async function mailSession(id: string): Promise<Session> {
         defaultPath: join(app.getPath('downloads'), sanitizeFileName(item.getFilename())),
       })
     })
+    await applyProxy(ses).catch(() => undefined)
   }
-  await applyProxy(ses).catch(() => undefined)
   return ses
 }
 

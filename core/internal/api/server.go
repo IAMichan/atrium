@@ -270,6 +270,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.webRoutes(route)
 	route("POST /v1/stream/ticket", s.streamTicket)
 	route("GET /v1/networks", s.listNetworks)
+	route("GET /v1/bootstrap", s.bootstrap)
 	route("GET /v1/accounts", s.listAccounts)
 	route("POST /v1/accounts/{id}/reconnect", s.reconnect)
 	route("PATCH /v1/accounts/{id}", s.patchAccount)

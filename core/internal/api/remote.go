@@ -20,6 +20,7 @@ import (
 // left open must not be able to take the account or the computer over.
 var remoteRoutes = map[string]bool{
 	"GET /v1/health":                             true,
+	"GET /v1/bootstrap":                          true,
 	"GET /v1/networks":                           true,
 	"GET /v1/accounts":                           true,
 	"POST /v1/accounts/{id}/reconnect":           true,

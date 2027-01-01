@@ -8,15 +8,14 @@ import { useActiveConversation } from '@/hooks/useConversations'
 import { useHere } from '@/hooks/useHere'
 import { usePhone } from '@/hooks/useNarrow'
 import { useReadNotifications } from '@/hooks/useReadNotifications'
-import { useShortcuts } from '@/features/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
 import { inUse } from '@/lib/appLock'
 import { busyHere, whenBusy } from '@/lib/front'
 import { tellBusy } from '@/lib/busy'
 import { unreadBadgeTotal } from '@/lib/chats'
+import { followAhead } from '@/lib/ahead'
 import { followReplies } from '@/lib/repliesAhead'
 import { flushDrafts, watchPrefs, type TextSize } from '@/lib/prefs'
-import { isEventLink, openEventLink } from '@/lib/openEventLink'
 import { openNotifiedChat } from '@/lib/openNotified'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { finishSending } from '@/lib/leave'
@@ -25,23 +24,40 @@ import { useCalls } from '@/calls'
 import { later } from '@/lib/later'
 import { isExtra, isPane, leads } from '@/lib/page'
 import { isOver, isSplit, useSplit } from '@/lib/split'
-import { AgentRequests, AgentWaiting } from './features/AgentRequests'
-import { EventAlerts } from './features/calendar/EventAlerts'
-import { Handsfree } from './features/Handsfree'
-import { MailBridge } from './features/mail/MailBridge'
-import { SharedIn } from './features/SharedIn'
-import { KeyboardHost } from './features/keyboard/Host'
 import { Overlays } from './features/Overlays'
-import { ApprovalRequests } from './features/sync/ApprovalRequests'
-import { WebMailRequest } from './features/sync/WebMailRequest'
-import { SyncBridge } from './features/sync/SyncBridge'
 import { ChatPane, Shell, TitleBar } from './features/Shell'
-import { ExtraPage } from './features/ExtraPage'
-import { Split } from './features/Split'
-import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
+import { isTouch } from '@/lib/screen'
 import { isPhoneApp, tellPhone } from '@/web/phone'
 
+const AgentRequests = later(() => import('./features/AgentRequests').then((m) => m.AgentRequests))
+const AgentWaiting = later(() => import('./features/AgentRequests').then((m) => m.AgentWaiting))
+const EventAlerts = later(() =>
+  import('./features/calendar/EventAlerts').then((m) => m.EventAlerts),
+)
+const Handsfree = later(() => import('./features/Handsfree').then((m) => m.Handsfree))
+const MailBridge = later(() => import('./features/mail/MailBridge').then((m) => m.MailBridge))
+const SharedIn = later(() => import('./features/SharedIn').then((m) => m.SharedIn))
+const KeyboardHost = later(() => import('./features/keyboard/Host').then((m) => m.KeyboardHost))
+const ApprovalRequests = later(() =>
+  import('./features/sync/ApprovalRequests').then((m) => m.ApprovalRequests),
+)
+const WebMailRequest = later(() =>
+  import('./features/sync/WebMailRequest').then((m) => m.WebMailRequest),
+)
+const SyncBridge = later(() => import('./features/sync/SyncBridge').then((m) => m.SyncBridge))
+const ExtraPage = later(() => import('./features/ExtraPage').then((m) => m.ExtraPage))
+const Split = later(() => import('./features/Split').then((m) => m.Split))
+const UpdateNotice = later(() => import('./features/UpdateNotice').then((m) => m.UpdateNotice))
+const Shortcuts = later(() =>
+  import('./features/useShortcuts').then(
+    (m) =>
+      function ShortcutsMount() {
+        m.useShortcuts()
+        return null
+      },
+  ),
+)
 const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
 
 const closeDialog = (): void => useStore.setState({ dialog: null })
@@ -58,11 +74,14 @@ const CalendarDialogs = later(
 const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
 export function App() {
-  useShortcuts()
   const status = useStore((s) => s.coreStatus)
   const loaded = useStore((s) => s.loaded)
+  const live = useStore((s) => s.loaded && !s.copied)
+  const needsMail = useStore((s) => (s.loaded && !s.copied) || s.view === 'mail' || s.mail.beside)
+  const ownKeyboard = useStore((s) => s.prefs.ownKeyboard && isTouch())
   const solo = useStore((s) => s.soloKey !== null)
   const main = useStore(leads)
+  useEffect(() => (main ? followAhead() : undefined), [main])
   useEffect(() => (main ? followReplies() : undefined), [main])
   const split = useSplit(isSplit)
   // Such as adding an account, which the page of the window does itself.
@@ -79,7 +98,7 @@ export function App() {
   return (
     <div className="app">
       <TitleBar />
-      {main && (
+      {main && !isWebVersion && live && (
         <ErrorBoundary>
           <AgentWaiting />
         </ErrorBoundary>
@@ -95,9 +114,9 @@ export function App() {
       ) : split && !over ? null : (
         <Shell />
       )}
-      {!solo && !isPane && <Split hidden={over} />}
+      {!solo && !isPane && split && <Split hidden={over} />}
       {isExtra && <ExtraPage />}
-      {main && (
+      {main && live && (
         <>
           <ErrorBoundary>
             <EventAlerts />
@@ -105,15 +124,21 @@ export function App() {
           <ErrorBoundary>
             <UpdateNotice inRail={inRail} />
           </ErrorBoundary>
-          <ErrorBoundary>
-            <AgentRequests />
-          </ErrorBoundary>
-          <ErrorBoundary>
-            <ApprovalRequests />
-          </ErrorBoundary>
-          <ErrorBoundary>
-            <WebMailRequest />
-          </ErrorBoundary>
+          {!isWebVersion && (
+            <ErrorBoundary>
+              <AgentRequests />
+            </ErrorBoundary>
+          )}
+          {!isWebVersion && (
+            <ErrorBoundary>
+              <ApprovalRequests />
+            </ErrorBoundary>
+          )}
+          {!isWebVersion && (
+            <ErrorBoundary>
+              <WebMailRequest />
+            </ErrorBoundary>
+          )}
           <ErrorBoundary>
             <Handsfree />
           </ErrorBoundary>
@@ -130,19 +155,24 @@ export function App() {
         </OverlayBoundary>
       )}
       <Overlays />
-      <KeyboardHost />
+      {ownKeyboard && <KeyboardHost />}
       {/* Not in a boundary of its own: a call that goes on without its window cannot be ended. */}
       {calls && <Calls />}
-      <ErrorBoundary>
-        <SyncBridge />
-      </ErrorBoundary>
+      {live && (
+        <ErrorBoundary>
+          <SyncBridge />
+        </ErrorBoundary>
+      )}
       <SystemHooks />
+      {live && <Shortcuts />}
       {!solo && (
         <>
-          <ErrorBoundary>
-            <MailBridge />
-          </ErrorBoundary>
-          {main && (
+          {needsMail && (
+            <ErrorBoundary>
+              <MailBridge />
+            </ErrorBoundary>
+          )}
+          {main && live && (
             <ErrorBoundary>
               <SharedIn />
             </ErrorBoundary>
@@ -228,16 +258,15 @@ function SystemHooks(): null {
   const chats = useStore((s) => s.chats)
   const labels = useStore((s) => s.labels)
   const channels = useStore((s) => s.prefs.channelsInInbox)
-  const unread = unreadBadgeTotal(chatList(chats).all, labels, Date.now(), channels)
   // Until the chats are there the icon keeps what it had, which is newer than the list of last time.
   const counted = useStore((s) => s.loaded && !s.copied)
   useEffect(() => {
-    if (!main) return
+    if (!main || (isWebVersion && !counted)) return
+    const unread = unreadBadgeTotal(chatList(chats).all, labels, Date.now(), channels)
     if (!isWebVersion) {
       window.atrium?.setBadgeCount(unread)
       return
     }
-    if (!counted) return
     // On the icon of a page that was put on the home screen or in the taskbar (web/unread.ts).
     void navigator.setAppBadge?.(unread).catch(() => undefined)
     tellPhone('badge', { count: unread })
@@ -248,14 +277,15 @@ function SystemHooks(): null {
     }
     document.addEventListener('visibilitychange', leave)
     return () => document.removeEventListener('visibilitychange', leave)
-  }, [unread, main, counted])
+  }, [chats, labels, channels, main, counted])
 
   useEffect(
     () =>
       window.atrium?.onNotificationClick((id) => {
         const s = useStore.getState()
         if (/^mail(box)?:/.test(id)) s.openMailLink(id)
-        else if (isEventLink(id)) void openEventLink(id)
+        else if (id.startsWith('event:'))
+          void import('@/lib/openEventLink').then((m) => m.openEventLink(id))
         // Work of an agent does not always belong to a chat.
         else if (id) openNotifiedChat(id)
       }),

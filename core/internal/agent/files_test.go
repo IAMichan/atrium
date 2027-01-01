@@ -1,8 +1,10 @@
 package agent
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -25,6 +27,29 @@ func TestKeysAndPasswordsAreNotSent(t *testing.T) {
 	if f, _, err := c.openFile(link); err == nil {
 		_ = f.Close()
 		t.Error("a link to a key was opened")
+	}
+}
+
+// Windows has more names for the same file, and looking at one on another computer signs the user in there.
+func TestOtherNamesForAFileOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows has these")
+	}
+	home := t.TempDir()
+	t.Setenv("USERPROFILE", home)
+	c := &client{dir: filepath.Join(home, "data", "agent")}
+	opens(t, c, home, map[string]bool{".ssh/id_ed25519": false, ".netrc": false, "plan.pdf": true})
+	key := filepath.Join(home, ".ssh", "id_ed25519")
+	for _, path := range []string{
+		`\\?\` + key, `\\.\` + key, `\??\` + key, `//?/` + filepath.ToSlash(key), `\\localhost\` + key[:1] + "$" + key[2:],
+		`\\other.example\share\a.jpg`, filepath.Join(home, ".netrc") + "::$DATA",
+	} {
+		if f, _, err := c.openFile(path); err == nil {
+			_ = f.Close()
+			t.Errorf("%s was opened", path)
+		} else if !errors.Is(err, errNotPlain) {
+			t.Errorf("%s: %v", path, err)
+		}
 	}
 }
 

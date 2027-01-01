@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { Spinner } from '@/components/Spinner'
 import { ChevronRight, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'

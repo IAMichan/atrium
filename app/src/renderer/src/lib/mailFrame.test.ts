@@ -16,6 +16,19 @@ describe('a mail in the browser version', () => {
     )
     expect(file.mock.calls).toEqual([['m1', '2.1']])
   })
+  it('skips an oversized picture before reading it and still shows the next one', async () => {
+    const fileUrl = 'http:///v1/mail/messages/m1/files/'
+    const { client: c, file } = client(
+      `<img src="${fileUrl}1?token="><img src="${fileUrl}2?token=">`,
+    )
+    const large = new Blob([], { type: 'image/png' })
+    Object.defineProperty(large, 'size', { value: 31 * 1024 * 1024 })
+    const read = vi.spyOn(large, 'arrayBuffer')
+    file.mockResolvedValueOnce(large)
+    expect(await mailHtml(c, 'm1')).toBe('<img src="data:,"><img src="data:image/png;base64,YWJj">')
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('leaves files of another mail alone, and what is not a picture out', async () => {
     const other = '<img src="http:///v1/mail/messages/m2/files/1?token=">'
     const one = client(other)

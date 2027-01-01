@@ -1,5 +1,5 @@
 import type { MailWebBox, MailWebFolder, MailWebFolderChange } from '../shared/ipc'
-import { wait, type MailPage } from './mailWebPage'
+import type { MailPage } from './mailWebPage'
 import {
   closedMailbox,
   COMMANDS,
@@ -66,21 +66,32 @@ export async function openAll(
   const opened: string[] = []
   const tried = new Set<string>()
   let folders: MailWebFolder[] = []
+  const waitMore = async (before: number, maxMs: number): Promise<void> => {
+    await page.poll(
+      async () => {
+        const now = await page.facts()
+        return now && foldersOf(box, now).length > before ? true : null
+      },
+      Math.min(until, Date.now() + maxMs),
+      100,
+    )
+  }
   while (page.alive && Date.now() < until) {
     const facts = await page.facts()
     if (facts && page.kind === 'outlook' && !tried.has('') && (await openTree(page, facts))) {
       tried.add('')
-      await wait(800)
+      await waitMore(foldersOf(box, facts).length, 600)
       continue
     }
     if (facts) folders = foldersOf(box, facts)
     const closed = folders.find((f) => f.open === false && !tried.has(f.key))
     if (!closed) break
     tried.add(closed.key)
+    const before = folders.length
     if (await toFolder(page, closed.key, 'expand', Math.min(until, Date.now() + EXPAND_MS))) {
       opened.push(closed.key)
-      // What is inside can come a moment after the folder says that it is open.
-      await wait(300)
+      // Wait only until children appear (or a short cap), instead of a fixed 300 ms sleep.
+      await waitMore(before, 250)
     }
   }
   return { folders, opened }

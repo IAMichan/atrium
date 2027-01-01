@@ -594,7 +594,8 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   is under **More** in the bar on the left, or in that bar when you put it there.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
-- Swipe a message to the right to answer it. A link under your finger does not open then.
+- Swipe a message to the right to answer it, or to the left for its info: who read it, who got it and when, as far
+  as the network tells. A link under your finger does not open then. Settings, Mouse and touch, turns each of them off.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
 - The camera button takes a photo. On an iPhone and iPad it films too; on Android it takes photos only, because the browser would
@@ -653,13 +654,17 @@ mainly use with your fingers, and it goes along to your other devices.
   **Suggestions above the keys**. What you copied in Atrium is pasted with one tap. For what you copied in another app, such as a
   screenshot, an iPhone asks you to tap its own **Paste** as well, and a web app cannot turn that off. Some other browsers ask once
   whether Atrium may read the clipboard. A browser does not tell a page whether there is something to paste, and Atrium only reads
-  the clipboard when you tap the button. So there the button can show while there is nothing. Once a tap finds nothing it goes
-  away, until you copy something in Atrium or come back from another app. The desktop app does know, and shows the button only
-  when there is something to paste.
+  the clipboard when you tap the button. So there the button shows when you can have copied something: after you copy in Atrium,
+  when Atrium opens, and when you come back from another app. It goes away once you pasted what another app copied, or when a tap
+  finds nothing. It can therefore show while there is nothing. The desktop app does know, and shows the button only when there is
+  something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
-  middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
-  correction that you erase does not come back when you type the same again.
+  middle of a key you always get that key. A tap on the edge of Delete or Shift counts as the letter beside it when the
+  word goes on with that. A finger that rolls a little while it goes up stays on its key, in a quick tap also when it slips
+  further, and a correction that you erase does not come back when you type the same again.
+- The next word can still put the one before it right: **ik hel** becomes **ik heb** once **je** comes after it. The button
+  with ↩ gives back both.
 - The microphone uses the speech of Atrium: your computer with the speech model, or your AI key in the
   Cloud. Without one of these it uses the speech recognition of your phone or browser, where Apple or Google can get
   the recording. An iPhone asks whether that is fine, elsewhere Atrium does, and you can turn it off in Settings, Writing. An iPhone does
@@ -832,6 +837,13 @@ Turning on [the Cloud](cloud.md) is only possible within 15 minutes after you si
 sign out and in again, or do it in the app. Turning it off and locking it always work.
 When you sign out while the server cannot be reached, the page says so: remove the browser from the
 list of devices on your computer then.
+
+Without **Stay signed in** the files and the text of a mail that you are writing wait in the browser sealed, with a
+key that goes when the last tab with Atrium closes.
+
+A browser does not let a page see where the name of a picture leads. When a mail has a picture with the name of a
+server that points to something in your own network, the app refuses it and the browser version asks for it. Browsers
+block or ask for a part of those themselves. Turn off **Load pictures in mail** to have them wait for a click.
 
 Of your chats only [the list](#the-chat-list-right-away) with its profile photos is kept, and only with
 **Stay signed in**. The newest messages are kept too when you turn on

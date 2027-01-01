@@ -205,8 +205,9 @@ export interface Prefs {
   middleClick: MessageGesture
   /** A click on a reaction shows who gave it, or gives it yourself. */
   reactionClick: 'who' | 'toggle'
-  /** Two fingers sideways over a message answers it. */
+  /** A swipe over a message to the right answers it, to the left shows who read it. */
   swipeReply: boolean
+  swipeInfo: boolean
   /** The buttons that show when you point at a chat in the inbox. */
   rowActions: ChatAction[]
   rowMiddleClick: ChatGesture
@@ -354,6 +355,7 @@ export const defaultPrefs: Prefs = {
   middleClick: 't3',
   reactionClick: 'who',
   swipeReply: true,
+  swipeInfo: true,
   rowActions: ['read', 'archive'],
   rowMiddleClick: 'none',
   rowDoubleClick: 'none',

@@ -102,6 +102,19 @@ export function completeSmiley(
   }
 }
 
+/**
+ * What a swipe over a message does: right answers, left shows who read it. Two fingers on a trackpad
+ * answer to both sides when the left has nothing of its own.
+ */
+export function messageSwipe(
+  direction: 'left' | 'right',
+  prefs: { swipeReply: boolean; swipeInfo: boolean },
+  trackpad: boolean,
+): 'reply' | 'info' | null {
+  if (direction === 'left' && prefs.swipeInfo) return 'info'
+  return prefs.swipeReply && (direction === 'right' || trackpad) ? 'reply' : null
+}
+
 export const SWIPE_AT = 60
 /** How much further two fingers on a trackpad can pull something. */
 const SWIPE_BEYOND = 36

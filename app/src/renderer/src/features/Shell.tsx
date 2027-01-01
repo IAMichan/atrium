@@ -1,9 +1,11 @@
+import { AppLogo } from '@/components/AppLogo'
 import { Spinner } from '@/components/Spinner'
 import { useEffect } from 'react'
 import { PageBoundary } from '@/components/ErrorBoundary'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useLock } from '@/lib/appLock'
+import { formatShortcut } from '@/lib/keys'
 import { later } from '@/lib/later'
 import { isExtra, isPane } from '@/lib/page'
 import { openPanes, useSplit } from '@/lib/split'
@@ -11,7 +13,6 @@ import { usePhone } from '@/hooks/useNarrow'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { mailBeside } from '@/store/selectors'
-import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
 import { isPhoneApp } from '@/web/phone'
 import { OnComputerOnly } from './OnComputerOnly'
@@ -20,6 +21,8 @@ import { Rail } from './Rail'
 import { usePlaceTitle } from './placeTitle'
 import { SampleBanner, SampleOnly } from './Sample'
 import { useOtherComputer } from './sync/elsewhere'
+
+const Conversation = later(() => import('./Conversation').then((m) => m.Conversation), LoadFailed)
 
 const Settings = later(() => import('./Settings').then((m) => m.Settings), LoadFailed)
 const AddAccount = later(() => import('./AddAccount').then((m) => m.AddAccount), LoadFailed)
@@ -62,9 +65,33 @@ export function TitleBar() {
   )
 }
 
+function EmptyThread() {
+  const phone = usePhone()
+  return (
+    <main className="thread">
+      <div className="empty">
+        <AppLogo size={44} />
+        <h2>Pick a conversation</h2>
+        {phone ? (
+          <button className="btn" onClick={() => useStore.getState().closeConversation()}>
+            Back to all chats
+          </button>
+        ) : (
+          <p>
+            Or press <span className="kbd">{formatShortcut(['mod', 'K'])}</span> to jump to anyone.
+          </p>
+        )}
+      </div>
+    </main>
+  )
+}
+
 /** The open chat. Another chat may work when this one does not. */
 export function ChatPane() {
   const key = useStore((s) => s.activeKey)
+  const solo = useStore((s) => s.soloKey)
+  const noAccounts = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
+  if (!key && !solo && !noAccounts) return <EmptyThread />
   return (
     <PageBoundary resetKey={key}>
       <Conversation />

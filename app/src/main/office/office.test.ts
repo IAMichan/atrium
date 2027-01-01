@@ -54,6 +54,39 @@ describe('A file that is made to cost work', () => {
     })
     expect(html.split('once')).toHaveLength(2)
   })
+  it('shows one long text in many cells only until there is enough', () => {
+    const cells = Array.from(
+      { length: 3000 },
+      (_, i) => `<row r="${i + 1}"><c t="s"><v>0</v></c></row>`,
+    )
+    const html = sheet({
+      'xl/workbook.xml': '<workbook><sheets><sheet name="s" r:id="r1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>',
+      'xl/sharedStrings.xml': `<sst><si><t>${'x'.repeat(1_000_000)}</t></si></sst>`,
+      'xl/worksheets/a.xml': `<worksheet><sheetData>${cells.join('')}</sheetData></worksheet>`,
+    })
+    expect(html.length).toBeLessThan(25_000_000)
+    expect(html).toContain('class="more"')
+  })
+  it('leaves out a link that is far too long, and stops at a page that grows without end', () => {
+    const link = (target: string, times: number): string =>
+      body(
+        documentPage(
+          'word',
+          zip({
+            'word/document.xml': `<w:document><w:body><w:p>${'<w:hyperlink r:id="r1"><w:r><w:t>klik</w:t></w:r></w:hyperlink>'.repeat(times)}</w:p></w:body></w:document>`,
+            'word/_rels/document.xml.rels': `<Relationships><Relationship Id="r1" Target="${target}"/></Relationships>`,
+          }),
+          'a',
+          'nl',
+          readZip,
+        ),
+      )
+    expect(link('https://example.com/', 1)).toContain('href')
+    expect(link(`https://example.com/${'a'.repeat(5000)}`, 1)).not.toContain('href')
+    expect(() => link(`https://example.com/${'a'.repeat(4000)}`, 20_000)).toThrow('too large')
+  })
   it('unpacks no more than so much, also when a part is read again', () => {
     const part = 'a'.repeat(20 * 1024 * 1024)
     const open = readZip(zip({ part }))

@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { withoutEmoji } from '../../../../fonts.mts'
 
 const { resolve } = createRequire(import.meta.url)
-const main = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')
-const packages = [...main.matchAll(/'(@fontsource-variable\/[^']+)'/g)].map(
+const sources =
+  readFileSync(new URL('../main.tsx', import.meta.url), 'utf8') +
+  readFileSync(new URL('../start.tsx', import.meta.url), 'utf8')
+const packages = [...sources.matchAll(/'(@fontsource-variable\/[^']+)'/g)].map(
   ([, name]) => name ?? '',
 )
 

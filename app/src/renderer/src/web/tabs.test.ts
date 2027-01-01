@@ -21,7 +21,11 @@ function storage(): Storage {
 const nothing = async (): Promise<void> => undefined
 vi.mock('@/lib/chatPictures', () => ({ clearChatPictures: nothing }))
 vi.mock('@/lib/gifPreviews', () => ({ clearGifPreviews: nothing }))
-vi.mock('@/lib/mailFiles', () => ({ clearMailStore: nothing }))
+let mailKey: () => string | null
+vi.mock('@/lib/mailFiles', () => ({
+  clearMailStore: nothing,
+  sealMailWith: (key: typeof mailKey) => void (mailKey = key),
+}))
 vi.mock('@/lib/ownSounds', () => ({ clearOwnSounds: nothing }))
 vi.mock('@/lib/page', () => ({ isPane: false, isExtra: false }))
 
@@ -97,6 +101,14 @@ beforeEach(() => {
   lines = new Set()
 })
 
+// First: the tabs of the tests below still look around for a moment after they are done.
+it('clears what a tab that crashed left, and starts without it', async () => {
+  shared.setItem('atrium.drafts', 'of somebody else')
+  const tab = await openTab()
+  expect(shared.getItem('atrium.drafts')).toBeNull()
+  expect(tab.reload).toHaveBeenCalledTimes(1)
+})
+
 describe('two tabs with a sign-in of their own', () => {
   it('a second tab leaves the passcode and the drafts of the first alone', async () => {
     const first = await openTab()
@@ -124,6 +136,24 @@ describe('two tabs with a sign-in of their own', () => {
     expect(first.loadSession()?.deviceId).toBe('one')
   })
 
+  it('both can open the files of a mail, and the key goes with the last one', async () => {
+    const first = await openTab()
+    await first.signIn('one')
+    const key = mailKey()
+    expect(key).toMatch(/^[0-9a-f]{64}$/)
+    const second = await openTab()
+    await second.signIn('two')
+    expect(mailKey()).toBe(key)
+    await first.close()
+    expect(mailKey()).toBe(key)
+    second.act()
+    await second.lookBeside()
+    await second.close()
+    expect(Object.values({ ...shared })).not.toContain(key)
+    await openTab(second.tab)
+    expect(mailKey()).toBe(key)
+  })
+
   it('the last one that goes leaves nothing behind', async () => {
     const first = await openTab()
     await first.signIn('one')
@@ -140,11 +170,4 @@ describe('two tabs with a sign-in of their own', () => {
     await openTab(second.tab)
     expect(shared.getItem('atrium.drafts')).toBe('half a mail')
   })
-})
-
-it('clears what a tab that crashed left, and starts without it', async () => {
-  shared.setItem('atrium.drafts', 'of somebody else')
-  const tab = await openTab()
-  expect(shared.getItem('atrium.drafts')).toBeNull()
-  expect(tab.reload).toHaveBeenCalledTimes(1)
 })

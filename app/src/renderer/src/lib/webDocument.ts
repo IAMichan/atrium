@@ -1,8 +1,7 @@
-import { dateLocale } from './i18n'
 import { documentPage, kindOf } from '@shared/office/page'
 import { entriesOf, MAX_FILE, type Zip } from '@shared/office/zip'
 
-/** Shows a document in the browser version, with what the desktop app uses for it. */
+/** Shows a document in the browser version, with what the desktop app uses for it. Runs in a worker. */
 
 const MAX_OFFICE = 60 * 1024 * 1024
 /** Everything that comes out of one file together. */
@@ -55,13 +54,13 @@ export async function unpack(data: Uint8Array): Promise<Zip> {
 }
 
 /** The HTML of a Word, Excel, csv or text file. */
-export async function readDocument(blob: Blob, name: string): Promise<string> {
+export async function readDocument(blob: Blob, name: string, locale: string): Promise<string> {
   const kind = kindOf(name)
   if (!kind) throw new Error('Atrium could not read this file.')
   if (blob.size > MAX_OFFICE) throw new Error('This file is too large to show here.')
   const data = new Uint8Array(await blob.arrayBuffer())
   const zip = kind === 'word' || kind === 'sheet' ? await unpack(data) : null
-  const html = documentPage(kind, data, name, dateLocale, () => zip!)
+  const html = documentPage(kind, data, name, locale, () => zip!)
   // A link opens in a new tab. A sheet only has links to its own tabs.
   return kind === 'word' ? html.replace('<title>', '<base target="_blank"><title>') : html
 }

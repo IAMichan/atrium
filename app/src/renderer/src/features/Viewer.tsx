@@ -1,3 +1,4 @@
+import '@/styles/thread-css.css'
 import {
   AppWindow,
   ChevronLeft,

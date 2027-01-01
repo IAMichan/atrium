@@ -35,9 +35,17 @@ export function groupChats(all: readonly Chat[]) {
   return { groups, byKey, statuses }
 }
 
+export interface InPlaceUpdate {
+  from: WeakRef<Chats>
+  group: number
+  key: string
+}
+
 type ChatList = ReturnType<typeof groupChats> & {
   all: readonly Chat[]
   positions: Map<string, number>
+  /** Set when updateChats changed a single conversation without affecting sort order. */
+  inPlace?: InPlaceUpdate
 }
 
 const lists = new WeakMap<Chats, ChatList>()
@@ -94,18 +102,45 @@ export function updateChats(chats: Chats, changes: Chats): Chats {
   if (!known) return { ...chats, ...changes }
   const all = known.all.slice()
   const groups = known.groups.slice()
-  for (const chat of Object.values(changes)) {
+  const changed = Object.values(changes)
+  let inPlace: InPlaceUpdate | undefined
+  let sameOrder = changed.length > 0
+  let singleGroup: number | undefined
+  let singleKey: string | undefined
+  for (const chat of changed) {
     const at = known.positions.get(chat.id)
     if (at === undefined) return { ...chats, ...changes }
     const old = all[at]!
     if (old.kind !== chat.kind || personOf(old) !== personOf(chat)) return { ...chats, ...changes }
+    if (
+      old.pinned !== chat.pinned ||
+      old.last_activity_at !== chat.last_activity_at ||
+      old.muted_until !== chat.muted_until ||
+      old.snoozed_until !== chat.snoozed_until
+    ) {
+      sameOrder = false
+    }
     all[at] = chat
-    const group = known.byKey.get(conversationKey(chat))
-    if (group !== undefined) groups[group] = groups[group]!.map((c) => (c === old ? chat : c))
+    const key = conversationKey(chat)
+    const group = known.byKey.get(key)
+    if (group !== undefined) {
+      groups[group] = groups[group]!.map((c) => (c === old ? chat : c))
+      if (singleGroup === undefined) {
+        singleGroup = group
+        singleKey = key
+      } else if (singleGroup !== group) {
+        sameOrder = false
+      }
+    } else {
+      sameOrder = false
+    }
+  }
+  if (sameOrder && singleGroup !== undefined && singleKey !== undefined) {
+    inPlace = { from: new WeakRef(chats), group: singleGroup, key: singleKey }
   }
   // We have the values already. Re-indexing them avoids enumerating thousands of properties.
   const next: Chats = Object.create(null)
   for (const chat of all) next[chat.id] = chat
-  lists.set(next, { ...known, all, groups })
+  lists.set(next, { ...known, all, groups, inPlace })
   return next
 }

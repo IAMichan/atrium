@@ -91,10 +91,13 @@ type held struct {
 	free func()
 }
 
-// large gives a handler a place when the request has a large body, or does not say how large it is.
+// heavy says whether a request has a large body, or does not say how large it is.
+func heavy(r *http.Request) bool { return r.ContentLength < 0 || r.ContentLength > heavyFrom }
+
+// large gives a handler a place when its request is heavy.
 func (s *Server) large(h func(u *user, w http.ResponseWriter, r *http.Request) (any, error)) func(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
 	return func(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
-		if r.ContentLength < 0 || r.ContentLength > heavyFrom {
+		if heavy(r) {
 			body, err := s.receive(u, w, r)
 			if err != nil {
 				return nil, err

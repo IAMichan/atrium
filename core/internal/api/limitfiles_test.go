@@ -48,6 +48,15 @@ func TestABrowserGetsNoFilesOfWhatIsLeftOut(t *testing.T) {
 			t.Errorf("%s %s: %d, not %d", c.browser, c.path, code, c.want)
 		}
 	}
+	// Nor by naming it in what is sent.
+	for path, want := range map[string]bool{secret: false, open: true} {
+		body := map[string]any{"media_id": strings.TrimPrefix(path, "/v1/media/"), "client_txn_id": path}
+		for _, to := range []string{"/v1/ai/transcribe", "/v1/chats/" + shown.ID + "/messages"} {
+			if code, out := asBrowser(t, ts, "phone", "POST", to, body); (code != 404) != want {
+				t.Errorf("%s with %s: %d %s", to, path, code, out)
+			}
+		}
+	}
 	if code, _ := asBrowser(t, ts, "phone", "PUT", secret+"/poster", nil); code != 404 {
 		t.Errorf("a poster: %d", code)
 	}

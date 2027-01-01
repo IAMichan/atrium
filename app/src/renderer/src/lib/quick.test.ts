@@ -6,8 +6,32 @@ import {
   completeSmiley,
   createSwipe,
   known,
+  messageSwipe,
   toggled,
 } from './quick'
+
+describe('messageSwipe', () => {
+  it('answers to the right and shows the info to the left', () => {
+    const both = { swipeReply: true, swipeInfo: true }
+    for (const trackpad of [true, false]) {
+      expect(messageSwipe('right', both, trackpad)).toBe('reply')
+      expect(messageSwipe('left', both, trackpad)).toBe('info')
+    }
+  })
+
+  it('answers to the left only on a trackpad, when that side has nothing else', () => {
+    const reply = { swipeReply: true, swipeInfo: false }
+    expect(messageSwipe('left', reply, true)).toBe('reply')
+    expect(messageSwipe('left', reply, false)).toBeNull()
+  })
+
+  it('does nothing to a side that is off', () => {
+    const info = { swipeReply: false, swipeInfo: true }
+    expect(messageSwipe('right', info, true)).toBeNull()
+    expect(messageSwipe('left', info, false)).toBe('info')
+    expect(messageSwipe('left', { swipeReply: false, swipeInfo: false }, true)).toBeNull()
+  })
+})
 
 describe('lists from the settings', () => {
   it('keeps what is known, once, in the chosen order', () => {

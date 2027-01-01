@@ -1,5 +1,5 @@
 import { isTouch } from '@/lib/screen'
-import { concat, type Bytes } from './crypto'
+import { concat, type Bytes } from './crypto-early'
 import type { PhotoKeeper } from './faces'
 import type { Tunnel } from './tunnel'
 

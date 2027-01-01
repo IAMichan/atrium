@@ -68,20 +68,42 @@ async function keepNewest(parts) {
   const list = listIn(await page.clone().text())
   if (!list) return
   const cache = await caches.open(APP)
-  const wanted = await filesIn(cache, list, parts)
+  const manifest = await (await cache.match(list).then((r) => r ?? add(cache, list))).json()
   const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
-  const missing = wanted.filter((file) => !have.has(file))
-  const work = async () => {
-    for (let file = missing.shift(); file; file = missing.shift()) await add(cache, file)
+  const fetchMissing = async (files) => {
+    const missing = files.filter((file) => !have.has(file))
+    const work = async () => {
+      for (let file = missing.shift(); file; file = missing.shift()) {
+        await add(cache, file)
+        have.add(file)
+      }
+    }
+    await Promise.all(Array.from({ length: AT_ONCE }, work))
   }
-  await Promise.all(Array.from({ length: AT_ONCE }, work))
+
+  // Cache only the critical startup files first so `/` is ready from cache within ~1s even on short visits.
+  const critical = Array.isArray(manifest.critical)
+    ? [list, ...manifest.critical.map((f) => `/${f}`)]
+    : null
+  const wanted = [
+    list,
+    ...['critical', 'all', ...parts].flatMap((part) => manifest[part] ?? []).map((f) => `/${f}`),
+  ]
 
   // A page that is open now still needs the files of its own version.
   const before = await cache.match('/')
   const old = before && listIn(await before.text())
+
+  if (critical) {
+    await fetchMissing(critical)
+    // Make `/` instant on the next visit before downloading the 100+ lazy chunks in the background.
+    await cache.put('/', page.clone())
+  }
+  await fetchMissing(wanted)
+
   const keep = new Set(['/', ...wanted, ...(old ? await filesIn(cache, old, parts) : [])])
   // Last, so that the page is never there without its files.
-  await cache.put('/', page)
+  if (!critical) await cache.put('/', page)
   for (const file of have) if (!keep.has(file)) await cache.delete(file)
 }
 
@@ -91,7 +113,10 @@ const listIn = (html) =>
 
 async function filesIn(cache, list, parts) {
   const files = await (await cache.match(list).then((r) => r ?? add(cache, list))).json()
-  return [list, ...['all', ...parts].flatMap((part) => files[part] ?? []).map((f) => `/${f}`)]
+  return [
+    list,
+    ...['critical', 'all', ...parts].flatMap((part) => files[part] ?? []).map((f) => `/${f}`),
+  ]
 }
 
 async function add(cache, file) {

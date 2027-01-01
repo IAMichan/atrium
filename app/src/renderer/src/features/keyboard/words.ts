@@ -157,7 +157,7 @@ const LEAST_LETTER = Math.min(COST.extraDouble, COST.missingDouble)
 const SPREAD_X = 0.34
 const SPREAD_Y = 0.37
 /** How much better another word has to be before it takes the place of what was typed. */
-const BETTER = { thanUnknown: 1.2, thanWord: 4 }
+const BETTER = { thanUnknown: 1.2, thanWord: 4, afterNext: 2, afterNextWord: 4 }
 /** What a word costs that is not in every message. */
 const RARE = 9
 /** An unknown word of the chat counts as one after so many times: once can be a typing error. */
@@ -175,6 +175,8 @@ const AIM_KEEPS = 600
 const MOST_AIM = 0.3
 /** After this many times a word of your own counts as a word. */
 const LEARNED = 3
+/** So many words that it could have been are weighed again with the next one. */
+const NEAR = 8
 const NEVER = 99
 /** Words that cost more say nothing about the next letter. */
 const LETTER_WORDS = 11
@@ -474,6 +476,42 @@ export class Words {
     if (!best) return known ? named : null
     const text = withCapitals(typed, best)
     return text === typed ? null : text
+  }
+
+  /**
+   * The word before the last one, now that the next is known: "ik hel" was "ik bel" when "je" comes
+   * after it. `written` is what stands there now. Null to leave it.
+   */
+  reconsider(
+    typed: string,
+    taps: readonly (Point | null)[] | null,
+    written: string,
+    next: string,
+  ): string | null {
+    const following = this.byKey.get(next.toLowerCase())
+    const now = this.byKey.get(written.toLowerCase())
+    // A word that is in no list says nothing about the one before it.
+    if (!this.ready || !following || !this.isUsed(following) || ALWAYS[typed.toLowerCase()])
+      return null
+    if (this.isLearned(written.toLowerCase()) || (isShouted(typed) && typed.length > 1)) return null
+    const read = this.readTaps(typed, taps)
+    const cost = this.costAfter(this.before)
+    const both = (w: Word): number => cost(w) + this.costAfter(w.key)(following)
+    const byTaps = (w: Word): number => this.costOfTaps(read, w.codes, NEVER)
+    const unknown = COST.unknown + BETTER.thanUnknown + this.costAfter('')(following)
+    const asIs = now ? byTaps(now) + both(now) : this.costAsTyped(read) + unknown
+    let best: string | null = null
+    // Whoever typed a real word mostly meant it.
+    const meant = written.toLowerCase() === typed.toLowerCase() && this.isKnown(typed)
+    let least = asIs - (meant ? BETTER.afterNextWord : BETTER.afterNext)
+    const top = new Best(NEAR, least)
+    this.find(read, cost, '', least, top)
+    for (const [w, sofar] of top.list) {
+      if (w === now) continue
+      const sum = sofar + this.costAfter(w.key)(following)
+      if (sum < least) [best, least] = [w.text, sum]
+    }
+    return best && withCapitals(typed, best)
   }
 
   /** "Ik wordt" and "hij vind" are never right. */
@@ -818,6 +856,7 @@ export class Words {
     cost: (word: Word) => number,
     typedKey: string,
     max: number,
+    top = new Best(1, max),
   ): [Word, number] | undefined {
     const { codes, x, y } = taps
     const typed = codes.length
@@ -830,7 +869,6 @@ export class Words {
       (off(a, 1) < 0.8 && (off(b, 0) < 0.8 || off(b, 2) < 1.2)) ||
       (off(b, 0) < 0.8 && typed > 2)
     const room = typed < 3 ? 7 : typed < 5 ? 10 : 15
-    const top = new Best(1, max)
     const look = (w: Word, byWord: number): void => {
       const longer = w.codes.length - typed
       if (longer > 2 || longer < -2 || (typed < 3 && longer < 0)) return

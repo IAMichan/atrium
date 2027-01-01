@@ -1,6 +1,13 @@
 import { PHONE_QUERY } from '@/lib/screen'
-import { fromBase64, openCopy, sealCopy, text, toBase64, utf8 } from './crypto'
-import { COPY, COPY_DAYS, keepsCopy, PICTURE, skipsCopy, type WebSession } from './session'
+import {
+  fromBase64,
+  openCopyEarly as openCopy,
+  sealCopyEarly as sealCopy,
+  text,
+  toBase64,
+  utf8,
+} from './crypto-early'
+import { COPY, COPY_DAYS, keepsCopy, PICTURE, skipsCopy, type WebSession } from './session-lite'
 
 /**
  * The chat list as it was drawn last time. start.ts puts it on the page at once, before the app is
@@ -46,10 +53,13 @@ export function drawPicture(shows: (key: string) => Shows): string | null {
 
   const copy = shell.cloneNode(true) as HTMLElement
   copy.className = 'shell'
-  // The app starts without a chat open.
+  const phone = onPhone()
+  // The app starts without a chat open. On a phone the rail and empty thread are hidden.
   for (const part of [...copy.children])
-    if (!part.matches('.rail, .inbox, .phone-bar')) part.remove()
-  copy.insertAdjacentHTML('beforeend', emptyPane || '<main class="thread"></main>')
+    if (!part.matches(phone ? '.inbox, .phone-bar' : '.rail, .inbox, .phone-bar')) part.remove()
+  if (!phone) copy.insertAdjacentHTML('beforeend', emptyPane || '<main class="thread"></main>')
+  let kept = 0
+  const maxRows = phone ? 14 : 24
   for (const row of copy.querySelectorAll<HTMLElement>('[data-key]')) {
     const may = shows(row.dataset.key ?? '')
     row.classList.remove('active', 'cursor', 'selected')
@@ -57,7 +67,8 @@ export function drawPicture(shows: (key: string) => Shows): string | null {
     if (may === 'name') row.querySelectorAll('.row-preview').forEach((p) => p.replaceChildren())
     // The list gives every row a place of its own; here they simply follow each other.
     const item = row.closest('.row-wrap')?.parentElement
-    if (may === 'nothing') item?.remove()
+    if (may === 'nothing' || kept >= maxRows) item?.remove()
+    else kept += 1
   }
   for (const wrap of copy.querySelectorAll('.inbox-list .row-wrap')) {
     const item = wrap.parentElement

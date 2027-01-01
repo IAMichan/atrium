@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
+import { readTypedSettings } from '@/hooks/useTyped'
 import { leads } from '@/lib/page'
 import { whileHere } from '@/lib/viewing'
 import { useStore } from '@/store'
@@ -23,8 +24,7 @@ export function useHere(): void {
   useEffect(() => {
     if (!ready) return
     let live = true
-    getClient()
-      .typedSettings()
+    readTypedSettings(epoch, version)
       .then((s) => live && setWanted(s.on && s.stay_online))
       .catch(() => undefined)
     return () => {
