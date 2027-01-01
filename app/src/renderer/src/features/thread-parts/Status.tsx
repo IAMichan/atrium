@@ -1,4 +1,4 @@
-import { Check, CheckCheck, CircleAlert, Clock, Pin } from 'lucide-react'
+import { Check, CircleAlert, Clock, Pin } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
 import type { Message, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -8,7 +8,7 @@ import { td } from '@/lib/i18n'
 import { ROBOT_CHECK, ROBOT_FLOW } from '@/lib/robotCheck'
 import { useStore } from '@/store'
 import { HoverCard, useHoverCard } from './HoverCard'
-import { SENT } from './sent'
+import { SENT, Ticks } from './sent'
 import { useReads } from './useReads'
 
 const MAX_SEEN = 5
@@ -72,7 +72,7 @@ function ReadCard({
       {...card}
       head={
         <>
-          <CheckCheck size={15} aria-hidden="true" />
+          <Ticks size={15} aria-hidden="true" />
           Read by {list.length}
         </>
       }
@@ -180,7 +180,7 @@ export function MetaLine({
           {state === 'sent' ? (
             <Check size={12} aria-hidden="true" />
           ) : (
-            <CheckCheck size={12} aria-hidden="true" />
+            <Ticks size={12} aria-hidden="true" />
           )}
           {playedAt ? 'Played' : SENT[state].label}
           {at ? ` ${formatMoment(at, Date.now())}` : ''}
