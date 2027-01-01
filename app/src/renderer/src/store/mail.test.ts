@@ -403,6 +403,12 @@ describe('the pages of mail', () => {
     expect(get().mail).toMatchObject({ page: 'today', openId: 'm1' })
   })
 
+  it('takes over that a mail is not suspicious any more', () => {
+    get().adoptMail([mail(1, { suspicious: true })])
+    get().adoptMail([mail(1)])
+    expect(get().mail.messages.m1?.suspicious).toBeUndefined()
+  })
+
   it('closes a mail that is archived from a page instead of opening the next', async () => {
     get().openMailPage('today')
     get().adoptMail([mail(1)])

@@ -82,7 +82,7 @@ While the app shows the chats of an always-on Atrium that has mailboxes, every r
 - `q` can have the filters `from:`, `to:`, `subject:`, `after:`, `before:` (days, as `2026-01-31`) and `has:file`, and words in double quotes that belong together. The Dutch and German names work too. What is no filter is text.
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
 - `bcc` is only there in your own mail and drafts, when the server knows it.
-- New in a message: `list` (from a mailing list or newsletter), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
+- New in a message: `list` (from a mailing list or newsletter), `suspicious` (it may be a trick; the insight says why), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
 - `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, html?, reply_to_id?, forward_id?, draft_id?, files?, remind_days?}`. `draft_id` is the draft that this goes on with: without `reply_to_id` the mail stays in the conversation of that draft. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
 - `html` is the mail with formatting. The core cleans it as it does with mail that comes in, and sends pictures in a `data:` address as parts of the mail. `text` is what people see whose program shows no formatting; left out it is made from `html`. From an agent `html` is dropped, because a person approves the text.
 - In the `html` of `/edit` the pictures of the mail are `data:` addresses. A picture on the internet is an empty one with its address in `data-later-src`, so nothing is asked of the sender. Give it back that way: the core puts the address back.
@@ -259,7 +259,8 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 - `code` is a code to sign in or confirm with, ready to copy.
 - `level` is `info` (good to know) or `caution` (look twice). `text` is for a person. No warnings is no proof that a mail is safe.
-- `kind` is `known_name` (the name of somebody known, another address), `name_address` (the name is another address), `reply_to`, `link` (a link shows another site than it opens), `sender_failed` (DMARC failed), `lookalike` or `first` (the first mail from this address on this computer).
+- `kind` is `known_name` (the name of somebody known, another address), `name_address` (the name is another address), `reply_to`, `link` (a link shows another site than it opens), `sender_failed` (DMARC failed), `lookalike`, `brand` (the name of a well-known company, another domain) or `first` (the first mail from this address on this computer). About what the mail says and has with it: `code`, `secret`, `new_number`, `money`, `bank`, `investment`, `job`, `prize`, `pressure` and `file`.
+- `fine` is there when the person said that a mail with cautions is fine. Those cautions are left out then. `PUT /v1/mail/messages/{id}/fine` says so and `DELETE /v1/mail/messages/{id}/fine` takes it back; in a web mailbox it is about the whole conversation.
 - `received` and `sent` count earlier mail with the sender. `verified` is left out when it is unknown.
 - `list.way` is what the list offers. Whether one click can be trusted is checked when it is used.
 

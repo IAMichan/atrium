@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { personName } from '@/lib/mail'
 import { plainText } from '@/lib/richtext'
 import { useStore } from '@/store'
+import { asksFirst } from '../careful'
 import { mailWhen } from './compose'
 import { MailFrame } from './MailFrame'
 
@@ -14,6 +15,7 @@ export function OldMail({ id }: { id: string }) {
   const [open, setOpen] = useState(true)
   const body = useStore((s) => s.mail.bodies[id])
   const problem = useStore((s) => s.mail.problems[id])
+  const suspicious = useStore((s) => !!s.mail.messages[id]?.suspicious)
   const images = useStore((s) => s.prefs.mailImages) && !body?.junk
   useEffect(() => {
     if (open) void useStore.getState().loadMailBody(id, true)
@@ -40,9 +42,10 @@ export function OldMail({ id }: { id: string }) {
             id={id}
             title={body.subject || 'Mail'}
             images={images}
+            links={!suspicious}
           />
         ) : body ? (
-          <div className="mail-text scroll" tabIndex={0} dir="auto">
+          <div className="mail-text scroll" tabIndex={0} dir="auto" {...(suspicious && asksFirst)}>
             {plainText(body.text ?? '')}
           </div>
         ) : (

@@ -246,7 +246,7 @@ func upgrade(ctx context.Context, w *sql.DB) error {
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, extraSchema+archiveSchema); err != nil {
+	if _, err = tx.ExecContext(ctx, extraSchema+archiveSchema+riskSchema); err != nil {
 		return err
 	}
 	if err = freshSnippets(ctx, tx); err != nil {

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- Atrium now warns about chats and mail that may be spam, phishing or another scam, such as somebody who asks for your sign-in code, "mum, this is my new number", a false bank or parcel service, easy profit, a link that opens another site than it shows, or a program that looks like a document. You see why under the message, and a triangle in the lists of chats and mail. Links in such a message ask first, and in such a mail they are off until you turn them on. Press **This is fine** when Atrium is wrong. Nothing leaves your computer for it ([FAQ](docs/faq.md#does-atrium-warn-about-scams)).
 - What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
 - Signing in to a network in a window of its own only follows links over https.
 - Hands-free in the Cloud and on an always-on Atrium only works with what the browser or phone that you talk to may see. What you keep away from it is no longer read, named or used there ([docs/web.md](docs/web.md)).

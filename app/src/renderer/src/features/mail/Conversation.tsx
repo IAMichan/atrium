@@ -9,6 +9,7 @@ import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
 import { ownText } from '@/lib/mailText'
 import { MailFace } from './MailFace'
+import { asksFirst } from '../careful'
 import { MailFrame } from './MailFrame'
 import { PersonButton } from './PersonCard'
 
@@ -118,11 +119,19 @@ function Part({ p, onAbout }: { p: MailPart; onAbout: (who: MailAddress) => void
               id={p.id}
               title={body.subject || 'Mail'}
               images={images}
+              links={!p.suspicious}
             />
           ) : body ? (
-            <div dir="auto">{plainText(ownText(body.text ?? '') || 'No text')}</div>
+            <div dir="auto" {...(p.suspicious && asksFirst)}>
+              {plainText(ownText(body.text ?? '') || 'No text')}
+            </div>
           ) : (
             <p role="status">{problem ?? 'Opening…'}</p>
+          )}
+          {p.suspicious && body?.has_html && (
+            <p className="mail-talk-from">
+              This mail may be a trick, so its links are off. Open it to see why.
+            </p>
           )}
           <button
             className="link-btn"

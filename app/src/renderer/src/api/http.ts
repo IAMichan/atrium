@@ -564,6 +564,9 @@ export function createHttpClient(
     deleteMessage: (id: string) => del(message(id)),
     react: (id: string, key: string) => post<Message>(message(id, '/reactions'), { key }),
     unreact: (id: string, key: string) => del<Message>(message(id, `/reactions/${enc(key)}`)),
+    /** Says that a message with warnings is fine, or takes that back. */
+    setFine: (id: string, on: boolean) =>
+      request<Message>(on ? 'PUT' : 'DELETE', message(id, '/fine')),
     bookmark: (id: string, on: boolean) =>
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
     /** Pins a message for everyone in the chat, for so many seconds. */

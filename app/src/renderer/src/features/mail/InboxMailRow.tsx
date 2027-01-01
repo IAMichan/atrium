@@ -6,6 +6,7 @@ import {
   MoreHorizontal,
   Paperclip,
   Star,
+  TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
 import { memo, type KeyboardEvent, type MouseEvent } from 'react'
@@ -75,6 +76,9 @@ export const InboxMailRow = memo(function InboxMailRow({ id, tabbable, onMenu }:
   )
   const marks = (
     <>
+      {m.suspicious && (
+        <TriangleAlert size={12} className="row-suspicious" aria-label="May be a trick" />
+      )}
       {m.starred && <Star size={12} className="row-star" aria-label="Starred" />}
       {m.has_files && <Paperclip size={12} className="row-muted" aria-label="Has files" />}
     </>

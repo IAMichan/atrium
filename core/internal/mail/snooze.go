@@ -164,8 +164,11 @@ func (s *Service) Snoozed(ctx context.Context) ([]Message, error) {
 	}
 	web, err := s.db.webWith(ctx, `snoozed > 0`+withinSQL(ctx, `mailbox_id`)+` ORDER BY snoozed, mailbox_id, key LIMIT 500`)
 	list = append(list, web...)
+	if err != nil {
+		return nil, err
+	}
 	slices.SortStableFunc(list, func(a, b Message) int { return cmp.Compare(a.SnoozedUntil, b.SnoozedUntil) })
-	return list, err
+	return list, s.markRisk(ctx, list)
 }
 
 // wake brings back what is due and says when the next one is; 0 is none.

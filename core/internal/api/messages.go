@@ -476,6 +476,11 @@ func (s *Server) bookmarks(_ http.ResponseWriter, r *http.Request) (any, error) 
 	return s.Store.Bookmarks(r.Context())
 }
 
+// fine keeps that a message with warnings is fine.
+func (s *Server) fine(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.Store.SetFine(r.Context(), r.PathValue("id"), r.Method == http.MethodPut)
+}
+
 func (s *Server) bookmark(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.Store.SetBookmark(r.Context(), r.PathValue("id"), r.Method == http.MethodPut)
 }

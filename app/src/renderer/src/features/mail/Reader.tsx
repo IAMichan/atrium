@@ -58,7 +58,7 @@ import { ruleFrom } from '@/lib/mailRules'
 import { AiItems, AiNote, useAiHelp, type AiHelp } from './AiNote'
 import { answerMail, continueDraft, keepWebDraft, mailWhen, sendWebDraft } from './compose'
 import { Conversation, useConversation } from './Conversation'
-import { InsightLines, useInsight } from './Insight'
+import { InsightLines, isCareful, useInsight } from './Insight'
 import { InviteCard, useInvite } from './InviteCard'
 import { toggleStar, toggleUnread } from './keys'
 import { askSnooze } from './later'
@@ -83,6 +83,7 @@ import { MailDetails } from './MailDetails'
 import { MailFace } from './MailFace'
 import { MailFrame } from './MailFrame'
 import { canPlan, MailMoments, planMail } from './MailMoments'
+import { asksFirst } from '../careful'
 import { factsOf } from '../thread-parts/Facts'
 
 export function Reader({ id }: { id: string }) {
@@ -110,7 +111,8 @@ export function Reader({ id }: { id: string }) {
         ? // The folder with drafts lists who gets it in the place of the sender.
           { ...row, from: { email: box?.email ?? '' } }
         : row
-  const insight = useInsight(id, !!body)
+  const [insight, setInsight] = useInsight(id, !!body)
+  const [openLinks, setOpenLinks] = useState(false)
   const parts = useConversation(id, !!body)
   const help = useAiHelp(body, parts)
   // The files of a web mailbox stay in its page, and an invitation is one.
@@ -145,7 +147,10 @@ export function Reader({ id }: { id: string }) {
   const shown = picked ?? who
   const verified = mine ? undefined : insight?.verified
   // Nothing to pay or call from a mail that Atrium warns about, and that is only known a moment later.
-  const trusted = !!insight && !body?.junk && !insight.warnings?.some((w) => w.level === 'caution')
+  const trusted = !!insight && !body?.junk && !isCareful(insight)
+  // The list already knows it of most mail, before the insight is here.
+  const careful = insight ? isCareful(insight) : !!m.suspicious
+  const links = openLinks || !careful
   const showPerson = (person: MailAddress): void => {
     setAbout(true)
     setPicked(person)
@@ -165,7 +170,7 @@ export function Reader({ id }: { id: string }) {
           onOriginal={() => setOriginal(!original)}
           onAbout={() => setAbout(!about)}
         />
-        <div className="mail-scroll scroll" tabIndex={0}>
+        <div className="mail-scroll scroll" tabIndex={0} {...(!links && asksFirst)}>
           <StuckTitle title={m.subject || 'No subject'} />
           <header className="mail-head">
             <h2 dir="auto">{m.subject || 'No subject'}</h2>
@@ -209,7 +214,15 @@ export function Reader({ id }: { id: string }) {
               ))}
           </header>
           {isWebDraft(id) && <WebDraftNote id={id} body={body} />}
-          <InsightLines m={m} insight={insight} images={images} />
+          <InsightLines
+            m={m}
+            insight={insight}
+            images={images}
+            junk={body?.junk}
+            links={links || !body?.has_html}
+            onLinks={() => setOpenLinks(true)}
+            onInsight={setInsight}
+          />
           <InviteCard state={invite} m={m} />
           {body?.has_html && !invite.invite && <MailMoments m={m} body={body} />}
           {body?.has_html && !mine && !m.list && trusted && <MailDetails m={m} body={body} />}
@@ -250,6 +263,7 @@ export function Reader({ id }: { id: string }) {
                 id={id}
                 title={m.subject || 'Mail'}
                 images={images}
+                links={links}
                 original={original}
                 height={height}
                 onHeight={setHeight}

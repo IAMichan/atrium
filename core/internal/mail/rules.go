@@ -376,7 +376,7 @@ func (s *Service) TryRule(ctx context.Context, r Rule) (*Trial, error) {
 			out.Messages = append(out.Messages, m)
 		}
 	}
-	return out, nil
+	return out, s.markRisk(ctx, out.Messages)
 }
 
 // --- running ----------------------------------------------------------------

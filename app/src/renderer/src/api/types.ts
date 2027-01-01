@@ -294,6 +294,8 @@ export interface MessagePreview {
   photo_url?: string
   /** Its first video, when there is no photo. */
   video_url?: string
+  /** It may be a trick, and you did not say that it is fine. */
+  suspicious?: boolean
 }
 
 /** The newest reaction in a chat, when that came after the last message. */
@@ -769,6 +771,10 @@ export interface Message {
   thread_count?: number
   event?: ChatEvent
   bookmarked_at?: number
+  /** Why it may be a trick, in English. */
+  warnings?: { kind: string; text: string }[]
+  /** When you said that a message with warnings is fine. */
+  fine?: number
   /** Pinned in the chat, for everyone. */
   pinned_at?: number
   chat_title?: string

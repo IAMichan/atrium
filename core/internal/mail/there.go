@@ -19,7 +19,7 @@ func init() {
 		"Mailboxes", "Update", "Remove", "Drop", "Reconnect", "Add", "Arrange", "RenewSignIn", "HoldBoxes", "HoldOutlook", "StartBoxes",
 		"Folders", "NewFolder", "RenameFolder", "CheckRemoval", "RemoveFolder",
 		"List", "Refresh", "Older", "SearchServers", "Files", "Overview", "Newsletters", "Snoozed", "FollowUps", "Outbox", "RuleLog",
-		"Get", "File", "EditHTML", "Glance", "Insight", "Invite", "AnswerInvite", "Conversation", "Leave", "PlanLeave", "Opened", "Junk",
+		"Get", "File", "EditHTML", "Glance", "Insight", "SetFine", "Invite", "AnswerInvite", "Conversation", "Leave", "PlanLeave", "Opened", "Junk",
 		"Mark", "Move", "Snooze", "Unsnooze", "Unread", "Follow", "Refollow", "Unfollow",
 		"Send", "SaveDraft", "ReplaceDraft", "Schedule", "Prepare", "TakeForward",
 		"OutboxItem", "ChangePlanned", "CancelPlanned", "SendPlanned", "PlannedData",

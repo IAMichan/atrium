@@ -100,6 +100,10 @@ Apart from the network sign-ins and what is kept of deleted messages, Atrium doe
 
 Settings, Storage and backup makes one encrypted file with your messages, accounts and network sessions, and the photos and files if you want. Whoever has the file **and** its password can read your messages and act as you on the networks, so choose a strong password and keep it somewhere safe: nobody can recover it. The file goes where you save it and nowhere else. Restoring keeps what it replaces in a `before-restore-...` folder in the data folder; delete that folder when you no longer need it.
 
+## Warnings about scams
+
+Atrium looks for signs of phishing and other tricks in your chats and mail where they are stored: on your computer, or in the Cloud for what is there. No message, link, file or address goes to anybody for it. Only two things are kept: that you said that a message is fine, and whether a mail needs a warning in the list.
+
 ## The local API
 
 The core listens on `127.0.0.1` only, on a random port, with a random token that exists in memory and changes with every start. Other users on the computer and web pages in your browser cannot use it: the token is needed, the `Host` and `Origin` are checked. The event stream does not take the token in its address: it opens with a ticket that works once and for 30 seconds. See [api.md](api.md#access-rules).

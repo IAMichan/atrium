@@ -13,6 +13,7 @@ import {
   Reply,
   Search,
   Star,
+  TriangleAlert,
   Trash2,
   X,
 } from 'lucide-react'
@@ -782,6 +783,9 @@ const Row = memo(function Row({ id, tabbable, mixed, onMenu }: RowProps) {
               <bdi>{name}</bdi>
             </span>
             {mixed && box && <BoxTag box={box} />}
+            {m.suspicious && (
+              <TriangleAlert size={12} className="row-suspicious" aria-label="May be a trick" />
+            )}
             {!!m.snoozed_until && <Clock size={12} className="row-muted" aria-label="Snoozed" />}
             {m.answered && <Reply size={12} className="row-muted" aria-label="Answered" />}
             {m.has_files && <Paperclip size={12} className="row-muted" aria-label="Has files" />}

@@ -66,6 +66,7 @@ import { fullDate } from './thread-parts/format'
 import { HoverCard, useHoverCard, type CardPerson } from './thread-parts/HoverCard'
 import { DeletedMessage } from './thread-parts/Deleted'
 import { CodeButton, factsOf } from './thread-parts/Facts'
+import { askBeforeLink } from './careful'
 import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { hasAi } from '@/lib/helper'
 import { openInViewer } from './thread-parts/open'
@@ -75,6 +76,7 @@ import { PollView } from './thread-parts/PollView'
 import { ReactionList } from './thread-parts/ReactionList'
 import { AgentLabel } from './thread-parts/Agents'
 import { copyPicture, isPicture, saveAttachments } from './thread-parts/save'
+import { ScamNote } from './thread-parts/ScamNote'
 import { SenderCard } from './thread-parts/SenderCard'
 import { FailedLine, MetaLine, SentTicks } from './thread-parts/Status'
 import { isSecret } from './secrets'
@@ -200,9 +202,14 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       .getState()
       .setSelection(chosen ? now.filter((id) => !ids.includes(id)) : [...now, ...ids])
   }
+  const careful = !!m.warnings?.length
   // While selecting, a click anywhere in the row ticks it and does nothing else.
   const onClickCapture = (event: ReactMouseEvent): void => {
-    if (!selecting || !row.current?.contains(event.target as Node)) return
+    if (!row.current?.contains(event.target as Node)) return
+    if (!selecting) {
+      if (careful) askBeforeLink(event)
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     choose()
@@ -451,6 +458,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       }}
       onFocus={() => setHasToolbar(true)}
       onClickCapture={onClickCapture}
+      onAuxClickCapture={careful ? askBeforeLink : undefined}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
       onMouseDown={onMouseDown}
@@ -564,6 +572,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
               linkPreviews &&
               m.previews?.slice(0, 2).map((p) => <LinkCard key={p.url} preview={p} />)}
             <BotButtons message={m} />
+            <ScamNote message={m} />
           </div>
           {(hasToolbar || menu) && !m.deleted && (settled || m.status === 'failed') && (
             <Toolbar

@@ -181,6 +181,10 @@ button.seen:hover {
   color: var(--link);
 }
 
+.row-kind.suspicious {
+  color: var(--warn);
+}
+
 .row-kind.sent.failed {
   color: var(--danger);
 }

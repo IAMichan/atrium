@@ -102,6 +102,9 @@ func setExtra(m *model.Message, raw string) {
 	m.Poll, m.Location, m.Previews = x.Poll, x.Location, x.Previews
 	m.Forwarded, m.Contacts, m.Call = x.Forwarded, x.Contacts, x.Call
 	m.Buttons, m.Invite, m.Event = x.Buttons, x.Invite, x.Event
+	if isFine(x.Fine, m.EditedAt) {
+		m.Fine = x.Fine
+	}
 	if x.Secret != nil && m.Kind == model.KindSecret {
 		m.Secret = &model.Secret{Kind: x.Secret.Kind, Raw: x.Secret.Raw}
 	}
@@ -123,6 +126,8 @@ type messageExtra struct {
 	Invite    *model.Invite       `json:"invite,omitempty"`
 	Secret    *storedSecret       `json:"secret,omitempty"`
 	Event     *model.ChatEvent    `json:"event,omitempty"`
+	// Fine is when the user said that a message with warnings is fine.
+	Fine int64 `json:"fine,omitempty"`
 }
 
 func truncate(s string, n int) string {
@@ -507,7 +512,7 @@ func (n NewMessage) extraJSON() string {
 	if n.Poll == nil && n.Location == nil && len(n.Previews) == 0 && n.Forwarded == nil && len(n.Contacts) == 0 && n.SenderAvatar == "" && n.Call == nil && len(n.Buttons) == 0 && n.Invite == nil && n.Secret == nil && n.Event == nil {
 		return ""
 	}
-	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite, n.Secret, n.Event})
+	raw, _ := json.Marshal(messageExtra{n.Poll, n.Location, n.Previews, n.Forwarded, n.Contacts, n.SenderAvatar, n.Call, n.Buttons, n.Invite, n.Secret, n.Event, 0})
 	return string(raw)
 }
 

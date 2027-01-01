@@ -13,7 +13,8 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
-	"golang.org/x/net/publicsuffix"
+
+	"github.com/IAMichan/atrium/core/internal/scam"
 )
 
 // The headers that say what kind of mail something is. The envelope of IMAP does not have them, so
@@ -234,14 +235,7 @@ func readAuth(value string) authResult {
 	return out
 }
 
-// site is the part of a host that somebody registered: news.shop.co.uk is of shop.co.uk.
-func site(host string) string {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	if s, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
-		return s
-	}
-	return host
-}
+func site(host string) string { return scam.Site(host) }
 
 func domainOf(email string) string {
 	return strings.ToLower(email[strings.LastIndexByte(email, '@')+1:])
