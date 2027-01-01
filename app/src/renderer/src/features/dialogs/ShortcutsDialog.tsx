@@ -2,6 +2,8 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { allKeysOf, HOTKEYS, showCombo, type HotkeyDef } from '@/lib/hotkeys'
 import { favourites } from '@/lib/prefs'
+import { messageSwipe } from '@/lib/quick'
+import { isTouch } from '@/lib/screen'
 import { useT3 } from '@/lib/t3'
 import { useStore } from '@/store'
 import { CHAT_NAMES, GESTURE_NAMES, gesturesHere } from '../settings-parts/Actions'
@@ -42,11 +44,16 @@ export function ShortcutsDialog() {
       { label: 'Close or go back', keys: showCombo('escape') },
     ],
   }
+  const swipe = (direction: 'left' | 'right'): string => {
+    const action = messageSwipe(direction, prefs, !isTouch())
+    return action === 'info' ? 'Message info' : action === 'reply' ? 'Reply' : 'Nothing'
+  }
   const mouse: Line[] = [
     { label: 'Double click beside a message', keys: GESTURE_NAMES[message(prefs.doubleClick)] },
     { label: 'Double click on the text', keys: GESTURE_NAMES[message(prefs.doubleClickText)] },
     { label: 'Middle click on a message', keys: GESTURE_NAMES[message(prefs.middleClick)] },
-    { label: 'Swipe over a message', keys: prefs.swipeReply ? 'Reply' : 'Nothing' },
+    { label: 'Swipe a message to the left', keys: swipe('left') },
+    { label: 'Swipe a message to the right', keys: swipe('right') },
     { label: 'Double click on a chat', keys: CHAT_NAMES[chat(prefs.rowDoubleClick)] },
     { label: 'Middle click on a chat', keys: CHAT_NAMES[chat(prefs.rowMiddleClick)] },
     { label: 'Swipe a chat to the left', keys: CHAT_NAMES[chat(prefs.rowSwipeLeft)] },
