@@ -53,6 +53,21 @@ export function codeToCopy(message: Message, chat: Chat, now: number): string | 
   return codeIn(message.text)
 }
 
+/** Whether what is unread in a chat counts in the number on the icon of Atrium. */
+export const countsAsUnread = (
+  chat: Chat,
+  labels: Record<string, Label>,
+  now: number,
+  channels = false,
+): boolean =>
+  !isStatusChat(chat) &&
+  (chat.kind !== 'channel' || channels) &&
+  !chat.archived &&
+  !chat.request &&
+  !chat.low_priority &&
+  !isMuted(chat, now) &&
+  !chat.labels.some((id) => labels[id] && isLabelQuiet(labels[id], now))
+
 export function unreadBadgeTotal(
   chats: Iterable<Chat>,
   labels: Record<string, Label>,
@@ -60,18 +75,7 @@ export function unreadBadgeTotal(
   channels = false,
 ): number {
   let total = 0
-  for (const chat of chats) {
-    if (
-      isStatusChat(chat) ||
-      (chat.kind === 'channel' && !channels) ||
-      chat.archived ||
-      chat.request ||
-      chat.low_priority ||
-      isMuted(chat, now)
-    )
-      continue
-    if (chat.labels.some((id) => labels[id] && isLabelQuiet(labels[id], now))) continue
-    total += chat.unread_count
-  }
+  for (const chat of chats)
+    if (countsAsUnread(chat, labels, now, channels)) total += chat.unread_count
   return total
 }

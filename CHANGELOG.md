@@ -387,6 +387,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Atrium on the home screen of a phone opens where you were when the phone had stopped it in the background, for half an hour. Until now you were back at the list of chats ([docs/web.md](docs/web.md#on-a-phone)).
+- Atrium in the browser has your new messages sooner when you come back to it after a minute or more.
 - Reactions under a message are smaller and quieter: they have the colour of a bubble and sit on its bottom edge, without covering the text or the time.
 - The emoji in the keyboard of Atrium look and work more like those of an iPhone: the ones you used last always come first, larger and with more of them, the groups have the order of an iPhone below them, and **ABC** is at the bottom left ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
 - The top of your chats is simpler on a phone. The row with All, Unread, Later and Archived is gone: one button beside **New chat** has every list, and is coloured while one of them is open. **Communities** is in there too instead of in the bar along the bottom, unless you chose a place for it in that bar yourself. In the app and in the browser, the menu leaves out Channels, Drafts, Low priority, Requests and Archived while they are empty.
@@ -554,6 +556,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The number on the icon of Atrium on your home screen stays right while Atrium is closed: it goes up with a new message and down when you read the chat elsewhere. While Atrium starts it no longer goes to 0 or an old number first.
+- Pressing a notification on an iPhone opens its chat, also when the phone wakes Atrium without saying which one it was.
+- Atrium on your home screen asks the browser to keep its data when the device gets full, so that this does not sign you out.
 - Swiping over a message with a link on a phone no longer opens that link, which could leave an empty white screen over Atrium on the home screen of an iPhone. A mail address there now goes straight to your mail app, without such an empty screen.
 - A WhatsApp chat that you read privately in Atrium is now read on your phone too, without telling the others. It stayed unread there ([docs/privacy.md](docs/privacy.md#read-privately-and-typing)).
 - Atrium in the browser can be open in more than one tab: closing or signing out one no longer takes away what the others keep there ([docs/web.md](docs/web.md)).

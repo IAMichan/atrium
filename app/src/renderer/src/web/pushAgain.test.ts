@@ -57,6 +57,7 @@ beforeEach(async () => {
     setItem: (k: string, v: string) => void kept.set(k, v),
     removeItem: (k: string) => void kept.delete(k),
   })
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
   const notification = {
     get permission() {
       return permission

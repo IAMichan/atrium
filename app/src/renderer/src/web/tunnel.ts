@@ -42,6 +42,11 @@ const HIGH_WATER = 256 << 10
 const QUIET = 5000
 /** Without an answer within this time a new connection is made next to the old one. */
 const ANSWER_WITHIN = 400
+/**
+ * While the page is awake it looks every 15 seconds. After this long without a word it slept, and a
+ * phone then ends the connection nearly always: the new one does not wait for an answer over the old.
+ */
+const SLEPT = 60_000
 /** How often to look at a connection that says nothing while the page is open. */
 const LOOK_EVERY = 15_000
 /** Nobody waits for that look, so a slow connection gets the time to answer. */
@@ -331,14 +336,15 @@ export class Tunnel {
   private async check(within = ANSWER_WITHIN): Promise<void> {
     const old = this.live
     if (document.visibilityState !== 'visible' || !old || this.checking) return
-    if (Date.now() - old.heardAt < QUIET) return
+    const quiet = Date.now() - old.heardAt
+    if (quiet < QUIET) return
     this.checking = true
     try {
       const answer = this.exchange(old, '/v1/health', { method: 'GET' }).then(
         () => true,
         () => false,
       )
-      const late = new Promise<null>((r) => setTimeout(() => r(null), within))
+      const late = new Promise<null>((r) => setTimeout(() => r(null), quiet > SLEPT ? 0 : within))
       if ((await Promise.race([answer, late])) !== null) return
       const fresh = this.dial()
       const lives = await Promise.race([answer, fresh.then(() => false)])

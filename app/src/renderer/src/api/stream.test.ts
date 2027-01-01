@@ -164,6 +164,20 @@ describe('openReconnectingStream', () => {
     expect(FakeSocket.all).toHaveLength(before + 1)
   })
 
+  it('connects again at once when the connection was fine for a while, but waits when that fails', () => {
+    start()
+    last().open()
+    vi.advanceTimersByTime(60_000)
+    last().drop()
+    vi.advanceTimersByTime(0)
+    expect(FakeSocket.all).toHaveLength(2)
+    last().drop()
+    vi.advanceTimersByTime(499)
+    expect(FakeSocket.all).toHaveLength(2)
+    vi.advanceTimersByTime(1)
+    expect(FakeSocket.all).toHaveLength(3)
+  })
+
   it('an error closes the socket, which schedules a reconnect', () => {
     start()
     last().onerror?.()
