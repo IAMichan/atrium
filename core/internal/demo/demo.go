@@ -887,6 +887,7 @@ func (s *Sim) Members(ctx context.Context, ch *model.Chat) ([]model.Person, erro
 	return out, nil
 }
 
-func (s *Sim) MarkRead(context.Context, *model.Chat) error      { return nil }
-func (s *Sim) Typing(context.Context, *model.Chat, bool) error  { return nil }
-func (s *Sim) Viewing(context.Context, *model.Chat, bool) error { return nil }
+func (s *Sim) MarkRead(context.Context, *model.Chat) error        { return nil }
+func (s *Sim) MarkReadQuietly(context.Context, *model.Chat) error { return nil }
+func (s *Sim) Typing(context.Context, *model.Chat, bool) error    { return nil }
+func (s *Sim) Viewing(context.Context, *model.Chat, bool) error   { return nil }
