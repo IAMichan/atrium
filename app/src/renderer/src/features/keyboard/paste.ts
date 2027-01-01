@@ -7,8 +7,8 @@ import { readClipboard } from '@/web/shared'
 const LOOK_MS = 1000
 
 /**
- * Is there something that a tap pastes at once? The desktop app knows. A browser does not tell, so
- * there it is only what Atrium copied itself (web/copied.ts).
+ * Is there something to paste? The desktop app knows. A browser does not tell, so there it can be
+ * until a paste finds nothing (web/copied.ts).
  */
 export function useCanPaste(wanted: boolean): boolean {
   const desktop = window.atrium
@@ -45,7 +45,6 @@ export async function pasteInto(
   try {
     found = await readClipboard()
   } catch {
-    forgetCopied()
     showToast('Could not paste. Allow it when your phone asks.', { tone: 'error' })
     return
   }

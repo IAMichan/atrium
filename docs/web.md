@@ -621,11 +621,12 @@ mainly use with your fingers, and it goes along to your other devices.
 - It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
 - **Paste** stands first above the keys while the field is empty, for text and for a photo or file you copied. It needs
-  **Suggestions above the keys**. The button only shows when there is something to paste, and one tap pastes it. A browser does not
-  tell a page whether you copied something in another app, and an iPhone asks you to tap its own **Paste** before a page may read
-  that. So in the browser the button only shows for what you copied in Atrium, until you leave Atrium, because you can copy
-  something else then. Text that you copied from a field does not count either. For all of that, hold the message field and
-  choose **Paste**. Some browsers ask once whether Atrium may read the clipboard. The desktop app also knows what you copied in other apps.
+  **Suggestions above the keys**. What you copied in Atrium is pasted with one tap. For what you copied in another app, such as a
+  screenshot, an iPhone asks you to tap its own **Paste** as well, and a web app cannot turn that off. Some other browsers ask once
+  whether Atrium may read the clipboard. A browser does not tell a page whether there is something to paste, and Atrium only reads
+  the clipboard when you tap the button. So there the button can show while there is nothing. Once a tap finds nothing it goes
+  away, until you copy something in Atrium or come back from another app. The desktop app does know, and shows the button only
+  when there is something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
   middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
