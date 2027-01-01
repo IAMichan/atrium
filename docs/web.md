@@ -162,8 +162,10 @@ With **Stay signed in** the page opens with the list of last time, while it conn
 it off in that browser with **Show the chat list right away** in Settings, Devices and Cloud.
 
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
-  accounts and labels. Not the messages in the chats, no photos, no mail, and of archived chats only whether there are any. Of a chat
+  accounts and labels. Not the messages in the chats, no mail, and of archived chats only whether there are any. Of a chat
   with disappearing messages the last message is left out.
+- The profile photos of that list are kept too, at most 400, so they are there at once. Not those of
+  locked chats, and no photos from the chats themselves. One that was not on the screen for a week goes.
 - Next to it is a picture of the list as it was drawn last time, as text and not as an image, which is
   on the screen before the app is read. It has nothing that is not in the copy, is encrypted in the
   same way and goes with it. With a passcode it is neither made nor shown. After an update of the page
@@ -178,6 +180,19 @@ it off in that browser with **Show the chat list right away** in Settings, Devic
   it is not shown any more and removed the next time the page opens. When
   you sign the browser out from another computer, it goes as soon as that browser opens Atrium with a
   connection; until then the list can show for a moment, and stays on that device.
+
+### Reading without a connection
+
+Turn on **Read your newest chats without a connection** below it to read in a train or a plane, or while your
+computer is off. It is off by default, and needs the list.
+
+- The browser then also keeps the newest messages, at most 50, of the 20 chats at the top. Not their photos and files, no mail, and nothing of locked or archived chats or chats with
+  disappearing messages. Photos to view once and messages with a secret are left out as well.
+- Without a connection the list stays and says so, and you can open these chats. Other chats load as soon as
+  there is a connection, and so does what came in meanwhile.
+- The messages are encrypted in the same way as the list, with the same limit: whoever can use the
+  browser could read them. They go together with the list, and when you turn this off.
+- The app on your computer does not have this switch, because it has your chats itself.
 
 ## Mail
 
@@ -765,7 +780,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   the browser (`atrium-app`). The build makes the list of those files. A new version only takes the
   place of the old one when all of its files are there.
 - Photos and videos go through a service worker (`app/src/renderer/web-public/sw.js`) that asks
-  the page for them, so they use the same sealed connection.
+  the page for them, so they use the same sealed connection. The worker keeps none of them; the page keeps
+  [profile photos](#the-chat-list-right-away), encrypted.
 - The first page of a PDF in a chat is drawn by the browser itself, once: your computer keeps the
   picture for the next time. The browser reads at most 8 MB of the file for it and the app 64 MB,
   because here every part comes over the connection. A PDF that needs more shows only its name.
@@ -780,7 +796,7 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   send: it has a number, so it cannot arrive twice.
 
 The copy of the chat list is in `app/src/renderer/src/web/copy.ts`, its picture in `picture.ts` next to
-it.
+it, the profile photos in `faces.ts` and the messages to read without a connection in `offline.ts`.
 
 The code: `core/internal/webaccess` (computer), `core/internal/syncserver/relay.go` (server),
 `core/internal/sync/crypt/channel.go` and `app/src/renderer/src/web` (browser).
@@ -811,8 +827,9 @@ sign out and in again, or do it in the app. Turning it off and locking it always
 When you sign out while the server cannot be reached, the page says so: remove the browser from the
 list of devices on your computer then.
 
-Of your chats only [the list](#the-chat-list-right-away) is kept, and only with
-**Stay signed in**. Next to it are ids and numbers: what was open [on a phone](#on-a-phone), and what is unread for the
+Of your chats only [the list](#the-chat-list-right-away) with its profile photos is kept, and only with
+**Stay signed in**. The newest messages are kept too when you turn on
+[reading without a connection](#reading-without-a-connection). Next to it are ids and numbers: what was open [on a phone](#on-a-phone), and what is unread for the
 [number on the icon](#notifications).
 
 ## The page before you sign in

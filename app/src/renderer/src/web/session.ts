@@ -4,6 +4,7 @@ import { clearMailStore } from '@/lib/mailFiles'
 import { clearOwnSounds } from '@/lib/ownSounds'
 import { isExtra, isPane } from '@/lib/page'
 import { fromBase64, toBase64, type Bytes } from './crypto'
+import { clearKept } from './kept'
 import { STASH } from './session-keys'
 import { hasOtherSignIn, holdTab, isShared, lookBeside, tellGone, watchTabs } from './tabs'
 
@@ -30,6 +31,8 @@ export const PICTURE = 'atrium.web.picture'
 export const LAST_PAGE = 'atrium.web.last-page'
 /** '0' once the person does not want them. */
 export const COPY_ON = 'atrium.web.copy.on'
+/** '1' once the person wants to read without a connection (offline.ts). */
+export const OFFLINE = 'atrium.web.offline'
 /** Set when the computer was not there: the page then starts without the copy and says why. */
 export const COPY_SKIP = 'atrium.web.copy.skip'
 /** On an address that this browser moved away from (move.ts): the new one. */
@@ -73,11 +76,14 @@ export const staysSignedIn = (): boolean => {
 }
 
 export const keepsCopy = (): boolean => staysSignedIn() && localStorage.getItem(COPY_ON) !== '0'
+/** Whether the newest messages are kept too. It builds on the list, so not without that. */
+export const readsOffline = (): boolean => keepsCopy() && localStorage.getItem(OFFLINE) === '1'
 export const skipsCopy = (): boolean => sessionStorage.getItem(COPY_SKIP) !== null
 
 export function dropCopy(): void {
   localStorage.removeItem(COPY)
   localStorage.removeItem(PICTURE)
+  void clearKept()
 }
 
 /** Empties the storage, but this browser still knows that Atrium has another address. */
@@ -99,7 +105,13 @@ export async function forgetEverything(notice?: string): Promise<void> {
   sessionStorage.clear()
   if (notice) sessionStorage.setItem(NOTICE, notice)
   if (inUse) return
-  await Promise.all([clearChatPictures(), clearOwnSounds(), clearMailStore(), clearGifPreviews()])
+  await Promise.all([
+    clearChatPictures(),
+    clearOwnSounds(),
+    clearMailStore(),
+    clearGifPreviews(),
+    clearKept(),
+  ])
 }
 
 /** What goes along to another address: the settings, the drafts and the computer of last time. */
@@ -227,6 +239,7 @@ export function keepStorageWithTheTab(): void {
     void clearOwnSounds()
     void clearMailStore()
     void clearGifPreviews()
+    void clearKept()
   }
   /** Settings of somebody else that this page started with. */
   let left = false

@@ -9,10 +9,12 @@ import { leads } from '@/lib/page'
 import { ApiError } from '@/api/client'
 import { isSignedOut, keepCloud } from './account'
 import { fromBase64, openCopy, sealCopy, text, toBase64, utf8 } from './crypto'
+import { keepFaces } from './faces'
 import { Home } from './home'
 import { openLastPage } from './lastPage'
 import { MEDIA_BASE, serveMedia } from './media'
 import { sessionEnded } from './runtime'
+import { followOffline, showOffline } from './offline'
 import { drawPicture, rememberEmptyPane, takeTapped, writePicture, type Shows } from './picture'
 import {
   chosenComputer,
@@ -22,6 +24,8 @@ import {
   COPY_SKIP,
   dropCopy,
   keepsCopy,
+  OFFLINE,
+  readsOffline,
   skipsCopy,
   type WebSession,
 } from './session'
@@ -54,7 +58,10 @@ export { keepsCopy }
 
 export function setKeepsCopy(on: boolean): void {
   localStorage.setItem(COPY_ON, on ? '1' : '0')
-  if (!on) dropCopy()
+  if (!on) {
+    dropCopy()
+    localStorage.removeItem(OFFLINE)
+  }
   saveNow() // when it is off, this only notes that there is nothing kept
 }
 
@@ -197,13 +204,15 @@ function start(session: WebSession): boolean {
   tunnel.onSignedOut = sessionEnded
   tunnel.onUnreachable = () => void keepCloud(session).catch(() => undefined)
   const home = new Home(session, tunnel)
-  void serveMedia(home.tunnelFor, home.besides)
+  void serveMedia(home.tunnelFor, home.besides, keepFaces(session, host))
   const store = useStore.getState()
   store.showCopy(copy)
   void store.connect(
     createHttpClient({ baseUrl: MEDIA_BASE, token: '', version: '' }, home.transport),
   )
+  void showOffline(session, host)
   followCopy(session, host)
+  followOffline(session, host)
   reopen()
   if (tapped) useStore.getState().openConversation(tapped)
   else openLastPage()
@@ -227,6 +236,8 @@ async function reach(tunnel: Tunnel): Promise<boolean> {
       return true
     } catch (error) {
       if (isSignedOut(error)) return true // the page starts again by itself
+      // There is something to read, and the list says that there is no connection.
+      if (readsOffline()) return true
       const { messages, held } = useStore.getState()
       // Something was sent already. It stays on the screen, and the app keeps trying.
       if (Object.keys(messages).length > 0 || Object.keys(held).length > 0) return true

@@ -32,6 +32,7 @@ import {
 import { biometricsName, hasBiometrics } from '@/lib/biometrics'
 import { followAhead } from './ahead'
 import { followCopy, startFromCopy } from './copy'
+import { keepFaces } from './faces'
 import { Home } from './home'
 import { addPasskey, canUsePasskeys, withPasskey } from './passkey'
 import { leaveDoor, useDoor } from './door'
@@ -42,6 +43,7 @@ import { followBackButton } from './backButton'
 import { canOfferPasskey } from './move'
 import { followMoved } from './moved'
 import { followMainWindow } from './ownWindow'
+import { followOffline } from './offline'
 import { followNotifications } from './push'
 import { followShared, forgetOldShared } from './shared'
 import { sessionEnded, signOutOfBrowser } from './runtime'
@@ -556,7 +558,7 @@ function Computers({
       await tunnel.connect()
       chooseComputer(id)
       const home = new Home(session, tunnel)
-      await serveMedia(home.tunnelFor, home.besides)
+      await serveMedia(home.tunnelFor, home.besides, keepFaces(session, id))
       const client = createHttpClient(
         { baseUrl: MEDIA_BASE, token: '', version: '' },
         home.transport,
@@ -564,6 +566,7 @@ function Computers({
       await useStore.getState().connect(client)
       await firstChats()
       followCopy(session, id)
+      followOffline(session, id)
       void home.look()
       reopen()
       openLastPage()

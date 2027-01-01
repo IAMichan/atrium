@@ -71,6 +71,12 @@ export type SettingsSection =
   | 'data'
   | 'about'
 
+/** The newest messages of a conversation that the browser kept (web/offline.ts). */
+export interface KeptMessages {
+  key: string
+  messages: Message[]
+}
+
 export interface TimelineMeta {
   status: 'loading' | 'ready' | 'error'
   hasMore: boolean
@@ -471,6 +477,8 @@ export interface Actions {
   loadTimeline(key: string): Promise<void>
   /** Loads the messages of a chat that is about to open. */
   preloadTimeline(key: string): void
+  /** Puts in what the browser kept, for as long as the chats cannot be loaded. */
+  showKept(list: readonly KeptMessages[]): void
   loadOlder(key: string): Promise<void>
   /** The page before or after what the old window shows. */
   loadPast(newer: boolean): Promise<void>

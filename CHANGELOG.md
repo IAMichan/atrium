@@ -59,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
+- Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).
 - You can give your phones and browsers a name, so that you know which is which in the list of devices: in the browser itself, or in the app on your computer, both in Settings, Devices and Cloud ([docs/web.md](docs/web.md)).
 - The icon of Atrium has shortcuts to **New chat**, **New mail**, **Calendar** and **Mail**. Hold your finger on it on Android, or right-click it on a computer: in the taskbar on Windows, in the Dock on a Mac, in most docks and menus on Linux, and on an Atrium that Chrome or Edge installed. An iPhone does not have this for web apps ([docs/web.md](docs/web.md#on-a-phone)).

@@ -544,13 +544,19 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
   }
 
   const ended = useStore((s) => conversation.chatIds.every((id) => s.historyEnd[id]))
+  /** The browser shows the list of last time and has no connection yet. */
+  const waits = useStore((s) => s.copied !== null)
   if (messages.length === 0) {
     return (
       <div className="timeline empty">
         {meta?.status === 'error' ? (
           <>
             <h2>Could not load messages</h2>
-            <p>Check that Atrium is running, then try again.</p>
+            <p>
+              {waits
+                ? 'Your chats cannot be reached right now. This loads as soon as they can.'
+                : 'Check that Atrium is running, then try again.'}
+            </p>
             <button className="btn" onClick={() => void useStore.getState().loadTimeline(key)}>
               Try again
             </button>

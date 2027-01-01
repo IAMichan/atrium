@@ -9,6 +9,8 @@ import { showPlace, useOtherComputer } from './sync/elsewhere'
 
 /** Connecting mostly takes less. A line that comes and goes only moves the list. */
 const AWAY_MS = 2500
+/** By then it is not just slow: the computer is off, or the phone has no connection that works. */
+const GONE_MS = 15_000
 
 export function Health() {
   const elsewhere = useOtherComputer()
@@ -20,6 +22,7 @@ export function Health() {
   const copied = useStore((s) => s.copied !== null)
   const online = useOnline()
   const away = useLasting(!streamOpen, AWAY_MS)
+  const gone = useLasting(!streamOpen, GONE_MS)
   const now = useNow()
   if (!loaded) return null
   const lines = healthLines(Object.values(accounts), networks, now)
@@ -36,7 +39,9 @@ export function Health() {
         <span>
           <span className="status-dot syncing" />{' '}
           {copied
-            ? 'Connecting…'
+            ? gone
+              ? 'No connection right now. Trying again…'
+              : 'Connecting…'
             : hosted
               ? 'The Cloud cannot be reached. Trying again…'
               : elsewhere
