@@ -608,6 +608,9 @@ mainly use with your fingers, and it goes along to your other devices.
 
 - It looks and works like the one of an iPhone: hold a letter for accents, hold the space bar to move the
   cursor, tap Shift twice for capitals, slide from **123** to a character, or slide over the letters of a word.
+- The emoji button shows all emoji from left to right, as on an iPhone. The 40 you used last come first, also those you chose
+  in the picker or above the keys. Before you used any, those are the emoji you react with. They stay on that phone. Tap **Search emoji** to
+  search, hold an emoji for its skin tones, and tap **ABC** to go back to the letters.
 - It knows Dutch and English at the same time. Hold the emoji button for one language, for typing with
   one hand, or to go back to the keyboard of your phone.
 - It corrects words by the words before it and by where your finger was. The button with ↩ gives back what you typed.
