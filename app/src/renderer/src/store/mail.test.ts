@@ -872,6 +872,27 @@ describe('web mailboxes', () => {
     expect(get().mail.openId).toBe('m3')
   })
 
+  it('is only marked in the list by the keys', async () => {
+    vi.useRealTimers()
+    server = [mail(1), mail(2), mail(3), mail(4)]
+    await showList(...server)
+    get().openMessageMail('m1')
+    get().closeMessageMail()
+    expect(get().mail.cursorId).toBeNull()
+    get().moveMailCursor(1)
+    expect(get().mail.cursorId).toBe('m2')
+    get().selectMail('m3')
+    get().clearMailSelection()
+    expect(get().mail.cursorId).toBeNull()
+    get().selectMail('m1', true)
+    expect(get().mail.selected).toEqual(['m1', 'm2', 'm3'])
+    get().clearMailSelection()
+    void get().moveMail(['m3'], { role: 'archive' })
+    expect(get().mail).toMatchObject({ openId: null, cursorId: null })
+    get().moveMailCursor(-1)
+    expect(get().mail.cursorId).toBe('m2')
+  })
+
   it('in Gmail is never opened by going through the list or by other mail', async () => {
     vi.useRealTimers()
     page('gmail-web')
@@ -1066,6 +1087,14 @@ describe('mail between the chats', () => {
     expect(get().cursorKey).toBeNull()
     get().moveCursor(1)
     expect(get().cursorKey).toBe('mail:m2')
+  })
+
+  it('leaves no row marked after closing a mail, and the arrows go on from it', () => {
+    get().openInboxMail('m2')
+    get().closeInboxMail()
+    expect(get().cursorKey).toBeNull()
+    get().moveCursor(1)
+    expect(get().cursorKey).toBe('mail:m3')
   })
 
   it('writes the answer beside the list too', () => {

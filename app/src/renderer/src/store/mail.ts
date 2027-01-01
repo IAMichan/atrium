@@ -131,7 +131,12 @@ export interface MailState {
   openId: string | null
   /** The open mail is beside the chats in the inbox, not on the mail screen. */
   beside: boolean
+  /** The row that the keys marked. Opening, closing or selecting with a finger or mouse marks nothing. */
   cursorId: string | null
+  /** The mail that was opened, marked or selected last: from there the keys and the list go on. */
+  lastId: string | null
+  /** The mail that was closed last in the inbox, until a chat is closed there. */
+  lastBeside: string | null
   selected: readonly string[]
   web: Record<string, MailWebState>
   webSettings: MailWebSettings
@@ -280,6 +285,8 @@ export function initialMail(): MailState {
     openId: null,
     beside: false,
     cursorId: null,
+    lastId: null,
+    lastBeside: null,
     selected: [],
     web: {},
     webSettings: loadMailWeb(),
@@ -652,6 +659,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       server: null,
       openId: null,
       cursorId: null,
+      lastId: null,
       selected: NONE,
     })
     if (!isWeb(view)) void read(view)
@@ -879,7 +887,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
    */
   function openNext(id: string): void {
     if (!webMailOf(id) || mail().bodies[id]) return get().openMessageMail(id)
-    patch({ openId: id, cursorId: id, selected: NONE })
+    patch({ openId: id, cursorId: id, lastId: id, selected: NONE })
     clearTimeout(resting)
     resting = setTimeout(() => {
       if (mail().openId === id && !mail().composing) get().openMessageMail(id)
@@ -905,7 +913,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       ),
       leaving: [...m.leaving, ...ids],
       selected: NONE,
-      cursorId: next,
+      // Without a mail open or marked, the next one is not marked either.
+      cursorId: wasOpen || (m.cursorId && ids.has(m.cursorId)) ? next : m.cursorId,
+      lastId: m.lastId && ids.has(m.lastId) ? next : m.lastId,
       openId: wasOpen ? null : m.openId,
     }))
     if (inInbox) {
@@ -1275,6 +1285,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         openId: null,
         beside: false,
         cursorId: null,
+        lastId: null,
         selected: NONE,
         leaving: NONE,
       })
@@ -1336,6 +1347,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         showing: known ? viewKey(next) : showing,
         server: null,
         cursorId: null,
+        lastId: null,
         selected: NONE,
       })
       finding?.abort()
@@ -1454,7 +1466,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         patch({ page: 'today', beside: false })
         get().setView('mail')
       }
-      patch({ openId: id, cursorId: id, selected: NONE })
+      patch({ openId: id, cursorId: id, lastId: id, selected: NONE })
       void get()
         .loadMailBody(id, true)
         .then((body) => {
@@ -1469,7 +1481,17 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       }, 150)
     },
 
-    closeMessageMail: () => patch({ openId: null, beside: false }),
+    closeMessageMail() {
+      const { openId, beside } = mail()
+      // Its row is no longer marked. `lastId` still knows it, so the arrows go on from there.
+      patch({
+        openId: null,
+        beside: false,
+        cursorId: null,
+        ...(beside && openId && { lastBeside: openId }),
+      })
+      if (beside && mailOfRow(get().cursorKey)) set({ cursorKey: null })
+    },
 
     openInboxMail(id) {
       if (readsHere(get(), id)) {
@@ -1555,7 +1577,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       const m = mail()
       const { ids, more } = listOf(m, m.showing)
       if (ids.length === 0 || m.page) return
-      const at = ids.indexOf(m.cursorId ?? m.openId ?? '')
+      const at = ids.indexOf(m.lastId ?? m.openId ?? '')
       const next = at < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, at + delta))
       const id = ids[next]
       if (!id) return
@@ -1563,20 +1585,22 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       // With a mail open the keys go from mail to mail; otherwise only the mark moves.
       if (m.openId && !m.composing && readsHere(get(), id)) {
         if (id !== m.openId) openNext(id)
-      } else patch({ cursorId: id })
+      } else patch({ cursorId: id, lastId: id })
     },
 
     selectMail(id, range) {
       patch((m) => {
-        const from = m.cursorId ?? m.openId
+        const from = m.lastId ?? m.openId
         const { ids } = listOf(m, m.showing)
         if (range && from) {
           const [a, b] = [ids.indexOf(from), ids.indexOf(id)]
           if (a >= 0 && b >= 0)
-            return { cursorId: from, selected: ids.slice(Math.min(a, b), Math.max(a, b) + 1) }
+            return { lastId: from, selected: ids.slice(Math.min(a, b), Math.max(a, b) + 1) }
         }
         return {
-          cursorId: id,
+          // With the keys it is the marked one already; a finger or mouse marks nothing.
+          cursorId: m.cursorId === id ? id : null,
+          lastId: id,
           selected: m.selected.includes(id)
             ? m.selected.filter((x) => x !== id)
             : [...m.selected, id],

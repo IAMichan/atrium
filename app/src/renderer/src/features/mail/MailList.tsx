@@ -98,7 +98,7 @@ export function MailList() {
   }, [])
   const checking = reading || asked
   const compactMail = useCompactMail()
-  const cursorId = useStore((s) => s.mail.cursorId)
+  const lastId = useStore((s) => s.mail.lastId)
   const openId = useStore((s) => s.mail.openId)
   const selecting = useStore((s) => s.mail.selected.length > 0)
   const compact = useStore((s) => s.prefs.compact)
@@ -123,20 +123,20 @@ export function MailList() {
   const ids = list?.ids ?? []
   const count = ids.length
 
-  const at = cursorId ? ids.indexOf(cursorId) : -1
+  const at = lastId ? ids.indexOf(lastId) : -1
   useEffect(() => {
     if (at < 0) return
     handle.current?.scrollToIndex(at, { align: 'nearest' })
-    // Focus follows the mark, so Enter opens that mail and not the button used before.
+    // Focus follows along, so Enter opens that mail and not the button used before.
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement
       if (isTypingTarget(active) || active?.closest('.dialog, .menu, .mail-composer')) return
       document
-        .querySelector<HTMLElement>(`[data-mail="${CSS.escape(cursorId ?? '')}"]`)
+        .querySelector<HTMLElement>(`[data-mail="${CSS.escape(lastId ?? '')}"]`)
         ?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [at, cursorId])
+  }, [at, lastId])
 
   // A new list starts at the top.
   const place = viewKey(view)
@@ -171,7 +171,7 @@ export function MailList() {
     if (h && offset > 0 && offset + h.viewportSize > h.scrollSize - AHEAD) void loadMoreMail()
   }
 
-  const focusId = at >= 0 ? cursorId : openId && ids.includes(openId) ? openId : (ids[0] ?? null)
+  const focusId = at >= 0 ? lastId : openId && ids.includes(openId) ? openId : (ids[0] ?? null)
   const searching = view.search.trim() !== ''
   const fetching = useMissingMail(list?.status === 'ready' && count === 0)
   const busy = reading || fetching
