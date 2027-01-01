@@ -53,3 +53,18 @@ it('expects something again after the person was in another app', () => {
   page.dispatchEvent(new Event('visibilitychange'))
   expect(hasCopied()).toBe(true)
 })
+
+it('is over once what another app copied is pasted', () => {
+  window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new Event('paste'))
+  expect(hasCopied()).toBe(false)
+})
+
+it('keeps what Atrium copied for another chat, until the person was somewhere else', async () => {
+  await clipboard.writeText('hello')
+  window.dispatchEvent(new Event('paste'))
+  expect(hasCopied()).toBe(true)
+  window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new Event('paste'))
+  expect(hasCopied()).toBe(false)
+})

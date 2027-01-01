@@ -7,8 +7,8 @@ import { readClipboard } from '@/web/shared'
 const LOOK_MS = 1000
 
 /**
- * Is there something to paste? The desktop app knows. A browser does not tell, so there it can be
- * until a paste finds nothing (web/copied.ts).
+ * Is there something to paste? The desktop app knows. A browser does not tell, so there it is when
+ * the person can have copied something (web/copied.ts).
  */
 export function useCanPaste(wanted: boolean): boolean {
   const desktop = window.atrium
