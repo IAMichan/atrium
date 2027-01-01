@@ -2,7 +2,6 @@ import {
   AudioLines,
   Check,
   Ellipsis,
-  Laptop,
   Moon,
   Plus,
   SlidersHorizontal,
@@ -21,7 +20,6 @@ import { resolveTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { useAiReady } from './chatActions'
 import { MenuGroups, menuGroup, PageTiles } from './MoreMenu'
-import { toggleBoth, useBoth } from './sync/both'
 
 interface TabProps {
   icon: LucideIcon
@@ -104,7 +102,6 @@ export function PhoneBar() {
   const talking = useHands((h) => h.on)
   const canTalk = useCanTalk()
   const ai = useAiReady()
-  const both = useBoth()
   const others = PHONE_TABS.filter(
     (id) => id !== 'archived' && !tabs.includes(id) && !(empty.has(id) && id !== 'mail'),
   )
@@ -182,7 +179,6 @@ export function PhoneBar() {
                 ),
                 menuGroup(
                   item(Plus, 'Add account', () => useStore.getState().setView('add-account')),
-                  both.can && item(Laptop, both.label, () => toggleBoth(both), both.on),
                   item(
                     dark ? Sun : Moon,
                     dark ? 'Switch to light mode' : 'Switch to dark mode',
