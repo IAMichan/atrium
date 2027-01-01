@@ -570,7 +570,7 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   filter menu and under **More**.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
-- Swipe a message to the right to answer it.
+- Swipe a message to the right to answer it. A link under your finger does not open then.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
@@ -663,6 +663,7 @@ you choose Safari, Chrome, Firefox, Edge or Brave itself. The setting is only th
 - Safari needs iOS 17 or later, and does not take links that start with `http://`: those open as before. It uses an
   address that Apple does not document (`x-safari-https:`), so a later iOS can stop it.
 - Places on Apple Maps and pages to sign in to an account always open as before.
+- A mail address goes straight to your mail app, whatever you choose here.
 - Links in a mail or a document need the newest version of the sync server too.
 - Android has no way for this: there the menu of that small browser has **Open in Chrome**. The desktop app and Atrium
   in a tab always open links in your browser.
