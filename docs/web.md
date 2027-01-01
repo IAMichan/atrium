@@ -165,7 +165,7 @@ With **Stay signed in** the page opens with the list of last time, while it conn
 it off in that browser with **Show the chat list right away** in Settings, Devices and Cloud.
 
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
-  accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
+  accounts and labels. Not the messages in the chats, no photos, no mail, and of archived chats only whether there are any. Of a chat
   with disappearing messages the last message is left out.
 - Next to it is a picture of the list as it was drawn last time, as text and not as an image, which is
   on the screen before the app is read. It has nothing that is not in the copy, is encrypted in the
@@ -568,7 +568,9 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Swipe a chat a little to the right for **Read** and **Pin**, or to the left for **Archive** and
   **More**. Swipe it further and it is marked as read or archived at once, without a button.
   Settings, Mouse and touch has other choices. Mail works the same way.
-- **Mark all as read** is in the filter menu above the chats.
+- **Mark all as read** is in the filter menu above the chats. That menu only has the lists with something in them.
+- **Archived** and **Later** are tabs above the chats while there is something in them. On a wide screen Archived is in the
+  filter menu and under **More**.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
 - Swipe a message to the right to answer it.
@@ -624,9 +626,11 @@ mainly use with your fingers, and it goes along to your other devices.
 - It reads the last 600 messages that you sent yourself, in all chats, from your own Atrium. When you write something that you wrote
   more often, the rest of it, up to five words, is one button. These messages stay in memory only, until the app closes.
 - **Paste** stands first above the keys while the field is empty, for text and for a photo or file you copied. It needs
-  **Suggestions above the keys**. A browser does not tell a page whether you copied something, so there the button always shows
-  in an empty field, and Atrium only reads the clipboard when you tap it. An iPhone then asks you to tap its own **Paste** as well,
-  unless you copied it in Atrium. The desktop app does know, and shows the button only when there is something to paste.
+  **Suggestions above the keys**. The button only shows when there is something to paste, and one tap pastes it. A browser does not
+  tell a page whether you copied something in another app, and an iPhone asks you to tap its own **Paste** before a page may read
+  that. So in the browser the button only shows for what you copied in Atrium, until you leave Atrium, because you can copy
+  something else then. Text that you copied from a field does not count either. For all of that, hold the message field and
+  choose **Paste**. Some browsers ask once whether Atrium may read the clipboard. The desktop app also knows what you copied in other apps.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
   middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a

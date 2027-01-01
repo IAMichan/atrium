@@ -98,12 +98,16 @@ function usePage(): PhoneTab | null {
 export function PhoneBar() {
   const { tabs, empty, rail } = usePhoneTabs()
   const page = usePage()
+  // Without a place in the bar the archive is a tab above the chats, so it belongs to those.
+  const inBar = page === 'archived' && !tabs.includes(page) ? 'chats' : page
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const talking = useHands((h) => h.on)
   const canTalk = useCanTalk()
   const ai = useAiReady()
   const both = useBoth()
-  const others = PHONE_TABS.filter((id) => !tabs.includes(id) && !(empty.has(id) && id !== 'mail'))
+  const others = PHONE_TABS.filter(
+    (id) => id !== 'archived' && !tabs.includes(id) && !(empty.has(id) && id !== 'mail'),
+  )
 
   const onTab = (id: PhoneTab): void => {
     // A second tap goes back to the top of the list, as in other apps.
@@ -120,7 +124,7 @@ export function PhoneBar() {
   return (
     <nav className="phone-bar" aria-label="Pages">
       {tabs.map((id) => {
-        const props = { ...PHONE_PAGES[id], on: page === id, onClick: () => onTab(id) }
+        const props = { ...PHONE_PAGES[id], on: inBar === id, onClick: () => onTab(id) }
         if (id === 'status') return <StatusTab key={id} {...props} />
         if (id === 'mail') return <MailTab key={id} {...props} />
         const unread =
@@ -131,7 +135,7 @@ export function PhoneBar() {
         label="More"
         side="top"
         trigger={(p) => (
-          <Tab icon={Ellipsis} label="More" on={!page || !tabs.includes(page)} {...p} />
+          <Tab icon={Ellipsis} label="More" on={!inBar || !tabs.includes(inBar)} {...p} />
         )}
       >
         {(close) => {

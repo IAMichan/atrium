@@ -232,6 +232,8 @@ export interface Prefs {
   /** Which map shows a place; auto is the one of the device (lib/location.ts). */
   maps: Maps
   bigEmoji: boolean
+  /** How far your messages got as ticks in the bubble; false says it in words under the last one. */
+  messageTicks: boolean
   linkPreviews: boolean
   /** The technical details show beside a photo, video or file that is open. */
   viewerDetails: boolean
@@ -367,6 +369,7 @@ export const defaultPrefs: Prefs = {
   linkBrowser: 'atrium',
   maps: 'auto',
   bigEmoji: true,
+  messageTicks: true,
   linkPreviews: true,
   viewerDetails: false,
   viewerDetailsMore: false,

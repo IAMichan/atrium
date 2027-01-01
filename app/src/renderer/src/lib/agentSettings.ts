@@ -440,6 +440,9 @@ const APP: Record<AppName, Setting<any>> = {
   ),
   maps: oneOf('Which map shows a place; auto is the one of the device.', ...MAPS),
   bigEmoji: onOff('Show a message of only emoji large.'),
+  messageTicks: onOff(
+    'Show how far every sent message got as ticks behind its time. Off: in words, under the last one.',
+  ),
   linkPreviews: onOff(
     'Show a preview of links in messages. For a link that is sent, its page is opened to make one.',
   ),

@@ -1817,6 +1817,13 @@
     padding-inline: 12px;
   }
 
+  /* All four fit beside each other, also in a language with longer words. */
+  @media (max-width: 720px) {
+    .tabs button {
+      padding-inline: 10px;
+    }
+  }
+
   @media (min-width: 721px) {
     .settings-tab {
       min-height: 40px;

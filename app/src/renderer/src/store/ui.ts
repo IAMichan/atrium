@@ -2,6 +2,7 @@ import { isWebVersion } from '@/lib/web'
 import { hapticError } from '@/lib/haptics'
 import { getClient } from '@/api/session'
 import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
+import { hasArchived } from '@/lib/chatList'
 import { isPhone } from '@/lib/screen'
 import { toggleShown } from '@/lib/shownDeleted'
 import { applyTheme, resolveTheme } from '@/lib/theme'
@@ -23,6 +24,7 @@ type UiActions = Pick<
   | 'openCommunity'
   | 'leaveCommunity'
   | 'loadArchived'
+  | 'findArchived'
   | 'openDialog'
   | 'closeDialog'
   | 'setSide'
@@ -98,6 +100,21 @@ export function createUiActions(set: Set, get: Get): UiActions {
         .chats({ filter: 'archived', limit: 200 })
         .then((page) => get().adoptChats(page.chats))
         .catch(() => get().showToast('Could not load archived chats', { tone: 'error' })),
+    async findArchived() {
+      const found = (): boolean => hasArchived(get().chats, get().prefs.hiddenAccounts)
+      let cursor: string | undefined
+      try {
+        while (!found()) {
+          const page = await getClient().chats({ filter: 'archived', limit: 20, cursor })
+          get().adoptChats(page.chats)
+          if (!page.next_cursor || page.next_cursor === cursor) break
+          cursor = page.next_cursor
+        }
+        set({ hadArchived: false })
+      } catch {
+        // It is asked again after the next connection.
+      }
+    },
     setNetworkFilter: (networkFilter, account) =>
       set({
         networkFilter,

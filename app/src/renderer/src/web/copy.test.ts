@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultPrefs } from '@/lib/prefs'
 import type { Account } from '@/api/types'
 import { chat, contact, label } from '@/testing/fixtures'
 import type { ListCopy } from '@/store/types'
@@ -111,10 +112,14 @@ describe('the copy of the chat list', () => {
       chats: Object.fromEntries(all.map((c) => [c.id, c])),
       contacts: { x: contact('x'), y: contact('y') },
       labels: { l: label('l') },
+      prefs: defaultPrefs,
     })
     expect(made.chats).toHaveLength(100)
     expect(made.chats.slice(0, 3).map((c) => c.id)).toEqual(['p', 'g', 'c149'])
     expect(JSON.stringify(made)).not.toContain('psst')
     expect(made.contacts.map((c) => c.id)).toEqual(['x'])
+    // Only that there are archived chats, and nothing about them.
+    expect(made.archived).toBe(true)
+    expect(made.chats.some((c) => c.id === 'z')).toBe(false)
   })
 })

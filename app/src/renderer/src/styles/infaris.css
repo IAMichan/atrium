@@ -93,7 +93,7 @@
 }
 
 /* Red means "look here", so read gets the green of the house style. */
-:root[data-variant='infaris'] :is(.row-kind.sent.read, .msg-meta .state.read) {
+:root[data-variant='infaris'] :is(.row-kind.sent.read, .msg-meta .state.read, .tick-mark.read) {
   color: var(--ok);
 }
 

@@ -265,6 +265,8 @@ export interface ListCopy {
   chats: Chat[]
   contacts: Contact[]
   labels: Label[]
+  /** There were archived chats. Which ones is not kept. */
+  archived?: boolean
 }
 
 export interface UiState {
@@ -274,6 +276,8 @@ export interface UiState {
   loaded: boolean
   /** The chats on the screen that a browser kept from last time, until the real ones are here. */
   copied: ReadonlySet<string> | null
+  /** There were archived chats last time, until it is known how it is now. */
+  hadArchived: boolean
   loadError: string | null
   /** The settings of the core are in. Until then nobody is told that the user reads or types. */
   settled: boolean
@@ -404,6 +408,8 @@ export interface Actions {
   /** Back to where it was opened. Returns false when none is open. */
   leaveCommunity(): boolean
   loadArchived(): Promise<void>
+  /** Loads no more of the archive than it takes to know whether there is something in it. */
+  findArchived(): Promise<void>
   setPanelOpen(open: boolean): void
   setPaletteOpen(open: boolean, chips?: Chip[]): void
   openDialog(dialog: DialogState): void
