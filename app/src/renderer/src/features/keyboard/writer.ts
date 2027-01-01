@@ -52,6 +52,16 @@ interface Current {
   glued: boolean
 }
 
+/** A word that was typed letter by letter. */
+interface Typed {
+  from: number
+  typed: string
+  written: string
+  taps: (Point | null)[] | null
+  /** The word that came before it. */
+  before: string
+}
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 interface Tools {
@@ -85,6 +95,8 @@ export class Writer {
   /** Where a word starts that must stay as it was typed. */
   private kept: number | null = null
   private ownSpace = false
+  /** The word before, as long as only a space came after it: the next one can still change it. */
+  private last: Typed | null = null
   private erased: { at: number; text: string } | null = null
   /** The correction of the word that is being typed, so it is not looked for twice. */
   private found: { version: number; from: number; text: string; to: string | null } | null = null
@@ -136,6 +148,15 @@ export class Writer {
   }
   get lines(): boolean {
     return this.field.lines
+  }
+  /** Was Delete the last key? */
+  get hasErased(): boolean {
+    return this.erased !== null
+  }
+  /** Does the cursor stand right after a letter? */
+  get insideWord(): boolean {
+    const { text, start } = this.field
+    return isLetter(text[start - 1])
   }
 
   /** The cursor may have been moved, or the text sent. Then the word before no longer counts. */
@@ -232,6 +253,7 @@ export class Writer {
       this.put('', from)
     }
     const { fixed } = this
+    this.last = null
     this.fixed = fixed && field.start === fixed.from + fixed.to.length ? fixed : null
     if (fixed && !this.fixed) this.refused = { from: fixed.from, typed: fixed.typed }
     if (wholeWord) this.taps = []
@@ -333,7 +355,7 @@ export class Writer {
     if (kind === 'undo' && this.fixed) {
       const { from, to } = this.fixed
       this.put(text + field.text.slice(from + to.length, field.start), from)
-      words.learn(text, 3)
+      for (const word of text.split(' ')) words.learn(word, 3)
       this.tools.learned()
       this.moved()
       this.kept = from
@@ -439,18 +461,54 @@ export class Writer {
       words.learn(current.text)
     }
     const written = to ?? current.text
-    const { taps } = this
-    if (
-      taps[0]?.at === current.from &&
-      taps.length === current.text.length &&
-      words.isKnown(written)
-    )
-      words.learnAim(
-        written,
-        taps.map((t) => t.where),
-      )
-    if (!/\s/.test(written)) words.learnPair(this.wordBefore(current.from), written)
+    const taps = this.tapsOf(current)
+    if (taps && words.isKnown(written)) words.learnAim(written, taps)
+    const from = current.from + this.fixBefore(current.from, written)
+    this.settle()
+    const before = this.wordBefore(from)
+    this.last = { from, typed: current.text, written, taps, before }
+    // What was given back by hand does not change any more.
+    if (this.kept === current.from) this.settle()
     this.tools.learned()
+  }
+
+  /** The word before stays as it is. Only now it counts for what this person writes after what. */
+  private settle(): void {
+    const { last } = this
+    this.last = null
+    if (last && !/\s/.test(last.written)) this.tools.words.learnPair(last.before, last.written)
+  }
+
+  /** Looks at the word before again, now that the next one is there. Gives how far that moved. */
+  private fixBefore(from: number, next: string): number {
+    const { field, last } = this
+    const { words, options } = this.tools
+    if (!last || !options().correct) return 0
+    const { from: at, typed, written, taps } = last
+    const end = at + written.length
+    if (field.text.slice(at, from) !== `${written} `) return 0
+    // Erased before, so it was meant.
+    if (this.refused?.from === at && this.refused.typed.startsWith(`${typed} `)) return 0
+    words.readContext(field.text.slice(0, at))
+    const to = words.reconsider(typed, taps, written, next)
+    if (!to || to === written) return 0
+    const { fixed } = this
+    this.last = { ...last, written: to }
+    const cursor = field.start + to.length - written.length
+    this.put(to, at, end)
+    field.select(cursor)
+    this.remember()
+    // One button gives back both.
+    const now = fixed ? fixed.typed : next
+    this.fixed = { from: at, typed: `${typed} ${now}`, to: `${to} ${next}` }
+    return to.length - written.length
+  }
+
+  /** Where the finger was for each letter, when all of the word was typed. */
+  private tapsOf({ from, text }: Current): (Point | null)[] | null {
+    const { taps } = this
+    const whole = taps.length === text.length && taps[0]?.at === from
+    return whole ? taps.map((t) => t.where) : null
   }
 
   private replacementFor(current: Current): string | null {
@@ -470,9 +528,7 @@ export class Writer {
     const own = replacements.find(([from]) => from.toLowerCase() === typed)?.[1]
     if (own) return own === current.text ? null : own
     if (!correct) return null
-    const { taps } = this
-    const whole = taps.length === current.text.length && taps[0]?.at === current.from
-    return words.correct(current.text, whole ? taps.map((t) => t.where) : null)
+    return words.correct(current.text, this.tapsOf(current))
   }
 
   /** The word that ends at the cursor, or with `inside` the one that it stands in. */
@@ -508,6 +564,7 @@ export class Writer {
     this.taps = []
     this.erased = null
     this.fixed = null
+    this.settle()
     this.refused = null
     this.kept = null
     this.ownSpace = false

@@ -567,6 +567,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - After you close, swipe away or select a mail, no mail in the list stays marked. The mark only shows where you are with the arrow keys.
 - The number on the icon of Atrium on your home screen stays right while Atrium is closed: it goes up with a new message and down when you read the chat elsewhere. While Atrium starts it no longer goes to 0 or an old number first.
+- You make fewer mistakes when you type fast with the keyboard of Atrium on a phone. As on an iPhone, the next word can still put the one before it right, a tap on the edge of **Delete** or **Shift** gives the letter you were going for instead of erasing or capitals, and a quick tap that slips stays on its key. It no longer learns a typing error as something you write often ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
 - Pressing a notification on an iPhone opens its chat, also when the phone wakes Atrium without saying which one it was.
 - Atrium on your home screen asks the browser to keep its data when the device gets full, so that this does not sign you out.
 - Swiping over a message with a link on a phone no longer opens that link, which could leave an empty white screen over Atrium on the home screen of an iPhone. A mail address there now goes straight to your mail app, without such an empty screen.

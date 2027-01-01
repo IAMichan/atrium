@@ -23,8 +23,16 @@ const SURE = 0.3
 const SPREAD = 0.25
 /** A space in the middle of a word cannot be put right afterwards, a wrong letter can. */
 const ENDS_WORD = 2
+/**
+ * How seldom somebody wants Delete or Shift where a word can go on, for a tap on their edge. Taking
+ * them for a letter costs one tap more, the other way around it spoils the word.
+ */
+const EDGE = { delete: 4, shift: 3.5, shiftInside: 6 }
 /** A finger rolls a little while it goes up. Only further than this it goes to another key. */
 const ROLL = 0.35
+/** In a quick tap the finger is on its way to the next key already. */
+const QUICK_MS = 160
+const QUICK_ROLL = 0.8
 
 /** So many letters can be in sight at once: the one before fades while the next is there. */
 const PLACES = 3
@@ -52,6 +60,7 @@ interface Finger {
   y: number
   startX: number
   startY: number
+  since: number
   way: Point[]
   capital: boolean
   mode: 'tap' | 'swipe' | 'cursor' | 'slide' | 'variants' | 'wipe'
@@ -120,6 +129,7 @@ export class Touches {
       y,
       startX: x,
       startY: y,
+      since: performance.now(),
       way: [inKeys(x, y, size)],
       capital: writer.shift > 0,
       mode: 'tap',
@@ -227,9 +237,10 @@ export class Touches {
     this.tools.changed()
   }
 
-  private rolled({ x, y, startX, startY }: Finger): boolean {
+  private rolled({ x, y, startX, startY, since }: Finger): boolean {
     const [across, down] = inKeys(x - startX, y - startY, this.size)
-    return Math.hypot(across, down) < ROLL
+    const quick = performance.now() - since < QUICK_MS
+    return Math.hypot(across, down) < (quick ? QUICK_ROLL : ROLL)
   }
 
   /**
@@ -243,16 +254,19 @@ export class Touches {
     const [atX, atY] = [x - offX * (width / 10), y - offY * (height / ROWS)]
     const nearest = keyAt(writer.layer, atX, atY, this.size)
     const types = ({ action }: Key): boolean => action === 'char' || action === 'space'
-    if (writer.layer !== 'letters' || !types(nearest)) return nearest
+    const edge = nearest.action === 'delete' || nearest.action === 'shift'
+    if (writer.layer !== 'letters' || !(types(nearest) || edge)) return nearest
     const at = inKeys(atX, atY, this.size)
     const off = (key: Key): number => Math.hypot(...besideKey(key, at))
     if (off(nearest) < SURE) return nearest
     const costs = writer.keyCosts()
     if (!costs) return nearest
-    const cost = (key: Key): number =>
-      (off(key) / SPREAD) ** 2 / 2 +
-      costs(key.id) +
-      (key.action === 'space' && key !== nearest ? ENDS_WORD : 0)
+    const byText = ({ id, action }: Key): number => {
+      if (action === 'delete') return writer.hasErased ? 0 : EDGE.delete
+      if (action === 'shift') return writer.insideWord ? EDGE.shiftInside : EDGE.shift
+      return costs(id) + (action === 'space' && id !== nearest.id ? ENDS_WORD : 0)
+    }
+    const cost = (key: Key): number => (off(key) / SPREAD) ** 2 / 2 + byText(key)
     return KEYS.letters
       .filter((key) => types(key) && off(key) < 1)
       .reduce((a, b) => (cost(b) < cost(a) ? b : a), nearest)
