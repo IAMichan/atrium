@@ -310,6 +310,10 @@ func (s *Server) relayWho(r *http.Request, conn *websocket.Conn) (*relayHost, *u
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	// To join with a token is the same as to ask for a ticket first.
+	if err = u.Kind.may("POST /v1/relay/ticket"); err != nil {
+		return nil, nil, nil, err
+	}
 	const limit = "GET /v1/relay/client"
 	if !s.rl.allow("s:"+u.SessionID+":"+limit, sessionLimit(limit)) || !s.rl.allow("u:"+u.ID+":"+limit, authedLimit(limit)) {
 		return nil, nil, nil, tooMany()

@@ -8,6 +8,9 @@ export interface PipeTable<T> {
 
 /** A cell of the line under the names of the columns. */
 const RULE = /^:?-+:?$/
+/** More than this is not for reading, and a few letters can ask for millions of empty cells. */
+const MAX_COLUMNS = 60
+const MAX_CELLS = 6000
 
 /** The text of a line, with something that has no bars in the place of a link. */
 const written = <T>(line: Piece<T>[]): string =>
@@ -67,8 +70,15 @@ export function pipeTables<T>(pieces: Piece<T>[]): (Piece<T> | { table: PipeTabl
     const under = lines[i + 1]
     if (under && isRow(line) && isRule(under)) {
       const head = cells(line)
+      if (head.length > MAX_COLUMNS) {
+        if (open) out.push({ end: true })
+        out.push(...line)
+        open = true
+        continue
+      }
       const rows: Piece<T>[][][] = []
-      for (i += 2; i < lines.length && isRow(lines[i] ?? []); i++) {
+      const most = Math.floor(MAX_CELLS / Math.max(1, head.length))
+      for (i += 2; i < lines.length && rows.length < most && isRow(lines[i] ?? []); i++) {
         const row = cells(lines[i] ?? [])
         rows.push(head.map((_, at) => row[at] ?? []))
       }

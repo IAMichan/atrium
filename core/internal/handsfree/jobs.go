@@ -270,7 +270,7 @@ func (s *Service) prompt(ctx context.Context, ask string, chat *model.Chat, ids 
 	l := s.lang()
 	parts := []string{ask}
 	if chat != nil {
-		parts = append(parts, l.say("Uit mijn chat met ", "From my chat with ")+chat.Title+" ("+chat.Network+"):")
+		parts = append(parts, l.say("Uit mijn chat met ", "From my chat with ")+strconv.Quote(strings.Join(strings.Fields(chat.Title), " "))+" ("+chat.Network+"):")
 		for _, m := range s.around(ctx, chat.ID, ids) {
 			who := m.Sender.Name
 			if m.Sender.IsMe {

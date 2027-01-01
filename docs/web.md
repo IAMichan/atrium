@@ -827,6 +827,13 @@ sign out and in again, or do it in the app. Turning it off and locking it always
 When you sign out while the server cannot be reached, the page says so: remove the browser from the
 list of devices on your computer then.
 
+Without **Stay signed in** the files and the text of a mail that you are writing wait in the browser sealed, with a
+key that goes when the last tab with Atrium closes.
+
+A browser does not let a page see where the name of a picture leads. When a mail has a picture with the name of a
+server that points to something in your own network, the app refuses it and the browser version asks for it. Browsers
+block or ask for a part of those themselves. Turn off **Load pictures in mail** to have them wait for a click.
+
 Of your chats only [the list](#the-chat-list-right-away) with its profile photos is kept, and only with
 **Stay signed in**. The newest messages are kept too when you turn on
 [reading without a connection](#reading-without-a-connection). Next to it are ids and numbers: what was open [on a phone](#on-a-phone), and what is unread for the

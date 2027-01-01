@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { access } from 'node:fs/promises'
-import { delimiter, join } from 'node:path'
+import { delimiter, isAbsolute, join } from 'node:path'
 import {
   choicesFor,
   isRef,
@@ -37,9 +37,12 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** On the PATH, or where the installers of 1Password put it. */
+/**
+ * On the PATH, or where the installers of 1Password put it. A folder such as "." on the PATH does not
+ * count: what is there depends on where Atrium was started.
+ */
 export async function findOp(): Promise<string | null> {
-  const dirs = (process.env.PATH ?? '').split(delimiter).filter(Boolean)
+  const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)
   const local = process.env.LOCALAPPDATA
   if (local) dirs.push(join(local, 'Microsoft', 'WinGet', 'Links'))
   dirs.push('C:\\Program Files\\1Password CLI', '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin')

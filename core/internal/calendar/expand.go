@@ -237,6 +237,10 @@ func walk(value string, clock time.Time, day bool, lastYear int, each func(time.
 		}
 		return clock.After(last)
 	}
+	if !countable(r) {
+		each(clock, until)
+		return
+	}
 	parts := []string{}
 	for _, k := range []string{"FREQ", "INTERVAL", "COUNT", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "BYYEARDAY", "BYWEEKNO", "WKST"} {
 		if r[k] != "" {
@@ -266,6 +270,30 @@ func walk(value string, clock time.Time, day bool, lastYear int, each func(time.
 			return
 		}
 	}
+}
+
+// countable says whether rrule-go can follow a rule. It takes every number and then looks outside its
+// lists: a month has at most five of each weekday, and a year 53. maxInterval is more than anybody uses.
+func countable(r map[string]string) bool {
+	if v := r["INTERVAL"]; v != "" {
+		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > maxInterval {
+			return false
+		}
+	}
+	most := 5
+	if r["FREQ"] == "YEARLY" && r["BYMONTH"] == "" {
+		most = 53
+	}
+	for day := range strings.SplitSeq(r["BYDAY"], ",") {
+		which := strings.TrimRight(strings.TrimSpace(day), "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+		if which == "" {
+			continue
+		}
+		if n, err := strconv.Atoi(which); err != nil || n == 0 || n > most || n < -most {
+			return false
+		}
+	}
+	return true
 }
 
 // once leaves out what is in a list already: a rule can name the same day any number of times.

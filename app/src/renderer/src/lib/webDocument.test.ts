@@ -34,7 +34,7 @@ describe('documents in the browser version', () => {
       'word/document.xml':
         '<w:document><w:body><w:p><w:r><w:t>Plan één</w:t></w:r></w:p></w:body></w:document>',
     })
-    const doc = await readDocument(new Blob([data]), 'a.docx')
+    const doc = await readDocument(new Blob([data]), 'a.docx', 'nl')
     expect(doc).toContain('<p>Plan één</p>')
     expect(doc).toContain('<base target="_blank">')
   })
@@ -45,6 +45,6 @@ describe('documents in the browser version', () => {
     expect(files('xl/workbook.xml', 2)).toBeNull()
   })
   it('leaves what it does not know alone', async () => {
-    await expect(readDocument(new Blob(['<script>']), 'a.html')).rejects.toThrow()
+    await expect(readDocument(new Blob(['<script>']), 'a.html', 'nl')).rejects.toThrow()
   })
 })

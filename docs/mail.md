@@ -178,7 +178,7 @@ Planned mail goes out and rules work at any time.
 
 - Deleting moves to the trash. Atrium never removes mail for good.
 - Removing a mailbox from Atrium changes nothing on the server.
-- Mail is shown without scripts, and pictures from the internet load when you open it. They tell the sender that you did: turn off **Load pictures in mail** in Settings, Mail to have them wait for a click, as they always do in junk. Pictures with an address in your own network, such as `192.168.1.1` or `printer.local`, are never loaded. Atrium looks at the address as it is in the mail: it does not check where another name leads, or where a website sends the request on to.
+- Mail is shown without scripts, and pictures from the internet load when you open it. They tell the sender that you did: turn off **Load pictures in mail** in Settings, Mail to have them wait for a click, as they always do in junk. Pictures with an address in your own network, such as `192.168.1.1` or `printer.local`, are never loaded. The app also refuses another name, or a website that sends the request on, when it leads there. [A browser cannot](web.md#what-you-trust).
 - On Windows and macOS a file that you save is marked as coming from the internet, so the computer warns you before a program in it starts.
 - When the DNS names a mail server of another domain than your address, Atrium says so before you type your password.
 - Passwords are in the keychain of your system. On Linux that is the Secret Service (GNOME Keyring, KWallet, KeePassXC). Without one, the password is in a file that only your user can read, and Atrium says so.

@@ -15,7 +15,7 @@ import (
 func TestPublic(t *testing.T) {
 	for ip, want := range map[string]bool{
 		"1.1.1.1": true, "2606:4700:4700::1111": true, "::ffff:1.1.1.1": true,
-		"127.0.0.1": false, "10.1.2.3": false, "172.17.0.1": false, "192.168.1.1": false, "169.254.169.254": false, "100.100.100.200": false,
+		"127.0.0.1": false, "10.1.2.3": false, "172.17.0.1": false, "192.168.1.1": false, "169.254.169.254": false, "168.63.129.16": false, "100.100.100.200": false,
 		"0.0.0.0": false, "255.255.255.255": false, "224.0.0.1": false, "::": false, "::1": false, "::127.0.0.1": false, "::ffff:10.0.0.1": false,
 		"fe80::1%eth0": false, "fd00:ec2::254": false, "fec0::1": false, "64:ff9b::a9fe:a9fe": false, "2002:7f00:1::": false,
 	} {

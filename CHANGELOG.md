@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- The limits for a browser now also count for trying out a rule for chats and for the numbers of photos, files and links.
+- In the app, a picture in a mail no longer loads when its address leads into your own network in a roundabout way ([docs/mail.md](docs/mail.md)).
+- Atrium also warns about a link whose text has signs in it that you cannot see, or letters of another alphabet.
+- Files and text of a mail that you are writing in a browser are kept sealed when you do not stay signed in ([docs/web.md](docs/web.md)).
+- Documents, tables, contact cards and calendar rules that are made to take all memory, or to stop Atrium, no longer do so.
+- On Windows, AI agents can no longer name a file in a way that goes around the checks, and only programs with a full path are used for 1Password.
+- The sync server takes less memory for devices that write at the same time, and checks the rights of a device in one more place.
 - Atrium now warns about chats and mail that may be spam, phishing or another scam, such as somebody who asks for your sign-in code, "mum, this is my new number", a false bank or parcel service, easy profit, a link that opens another site than it shows, or a program that looks like a document. You see why under the message, and a triangle in the lists of chats and mail. Links in such a message ask first, and in such a mail they are off until you turn them on. Press **This is fine** when Atrium is wrong. Nothing leaves your computer for it ([FAQ](docs/faq.md#does-atrium-warn-about-scams)).
 - What a browser may ask of your computer is checked more strictly: an address that is written in an unusual way, or a chat or account that Atrium cannot look up at that moment, is now refused instead of let through.
 - Signing in to a network in a window of its own only follows links over https.
