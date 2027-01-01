@@ -12,7 +12,7 @@ import {
   type SentLast,
 } from '@/lib/merge'
 import { ALL_INBOXES, viewKey, webMailOf, type MailView } from '@/lib/mail'
-import { mailOfRow, mixRows } from '@/lib/mixed'
+import { mailOfRow, mailRowKey, mixRows } from '@/lib/mixed'
 import { listedChats, ownNewest } from '@/lib/listed'
 import { withPhotos } from '@/lib/personPhoto'
 import { keepSame } from '@/lib/same'
@@ -197,6 +197,10 @@ export const mailBeside = (state: Pick<AppState, 'view' | 'activeKey' | 'mail'>)
   !state.activeKey &&
   state.mail.beside &&
   !!(state.mail.openId ?? state.mail.composing)
+
+/** The row of the inbox that was closed last: a mail, or else a chat. */
+export const lastRow = (state: Pick<AppState, 'back' | 'mail'>): string | null =>
+  state.mail.lastBeside ? mailRowKey(state.mail.lastBeside) : (state.back.at(-1) ?? null)
 
 /** The mail in the inbox that a key is about: the marked row, or else the open one. */
 export function inboxMail(state: AppState): string | null {

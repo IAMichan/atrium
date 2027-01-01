@@ -37,7 +37,7 @@ import { networkInfo } from '@/lib/networks'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import { closeLockedChats } from '@/store/lockedChats'
-import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
+import { lastRow, mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { groupCount } from './CommunitiesPage'
 import { InboxEdge } from './InboxEdge'
 import { InboxMailRow } from './mail/InboxMailRow'
@@ -124,7 +124,7 @@ export function Inbox() {
   const tab = useStore((s) => s.tab)
   const cursorKey = useStore((s) => s.cursorKey)
   const activeKey = useStore((s) => s.activeKey)
-  const lastKey = useStore((s) => s.back.at(-1) ?? null)
+  const lastKey = useStore(lastRow)
   const loaded = useStore((s) => s.loaded)
   const loadError = useStore((s) => s.loadError)
   const networkFilter = useStore((s) => s.networkFilter)

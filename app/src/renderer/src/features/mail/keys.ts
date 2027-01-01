@@ -87,7 +87,10 @@ export const mailActions: Record<MailKey, (s: AppState) => void> = {
   next: (s) => step(s, 1),
   previous: (s) => step(s, -1),
   open: (s) => {
-    if (s.mail.cursorId) s.openMessageMail(s.mail.cursorId)
+    // After closing a mail nothing is marked, but its row still has focus.
+    const row = document.activeElement?.closest<HTMLElement>('.mail-list [data-mail]')
+    const id = s.mail.cursorId ?? row?.dataset.mail
+    if (id) s.openMessageMail(id)
   },
   archive: (s) => void s.moveMail(targetMails(s), { role: 'archive' }),
   trash: (s) => void s.moveMail(targetMails(s), { role: 'trash' }),
