@@ -11,7 +11,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
-	"golang.org/x/net/idna"
+
+	"github.com/IAMichan/atrium/core/internal/scam"
 )
 
 // What can be said about a message without asking anybody. A warning that is wrong most of the time
@@ -29,6 +30,8 @@ type Insight struct {
 	List *Leaving `json:"list,omitempty"`
 	// Verified says that the own mail server confirmed the domain of the sender. Nil is unknown.
 	Verified *bool `json:"verified,omitempty"`
+	// Fine says that there were warnings to look twice, and that the person said that the mail is fine.
+	Fine bool `json:"fine,omitempty"`
 }
 
 // Code is a code to copy.
@@ -52,6 +55,8 @@ const (
 	WarnDMARC     = "sender_failed" // the check of the sender failed
 	WarnLookalike = "lookalike"     // a domain that looks like another
 	WarnFirst     = "first"         // the first mail of this sender
+	WarnBrand     = "brand"         // the name of a company, and not its domain
+	// The rest are about what the mail says, see the kinds of scam.
 
 	LevelInfo    = "info"    // good to know
 	LevelCaution = "caution" // look twice
@@ -89,8 +94,13 @@ func (s *Service) Insight(ctx context.Context, id string) (*Insight, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.insight(ctx, m)
+}
+
+// insight is Insight for a message that is here with its text.
+func (s *Service) insight(ctx context.Context, m *Message) (*Insight, error) {
 	if !m.Web { // the page does not give the headers
-		if err = s.db.loadHeaders(ctx, m); err != nil {
+		if err := s.db.loadHeaders(ctx, m); err != nil {
 			return nil, err
 		}
 	}
@@ -138,7 +148,34 @@ func (s *Service) Insight(ctx context.Context, id string) (*Insight, error) {
 		ok := c.auth.DMARC == "pass"
 		out.Verified = &ok
 	}
+	if m.html == "" {
+		for _, u := range scam.Find(m.Text) {
+			c.page.links = append(c.page.links, pageLink{to: u})
+		}
+	}
 	out.Warnings = slices.DeleteFunc(c.warnings(), func(w Warning) bool { return w.Kind == WarnFirst && !first })
+	caution := func(w Warning) bool { return w.Level == LevelCaution }
+	risky := slices.ContainsFunc(out.Warnings, caution)
+	changed, err := s.judge(ctx, m, risky)
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		folder := m.FolderID
+		if m.Web {
+			folder = WebPrefix + m.MailboxID
+		}
+		s.publishChanged(m.MailboxID, folder)
+	}
+	if risky {
+		v, err := s.db.verdict(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		if out.Fine = v == verdictFine; out.Fine {
+			out.Warnings = slices.DeleteFunc(out.Warnings, caution)
+		}
+	}
 	return out, nil
 }
 
@@ -273,7 +310,7 @@ func look(source string) page {
 			case atom.A:
 				open = nil
 				if u, err := url.Parse(attr["href"]); err == nil && (u.Scheme == "http" || u.Scheme == "https") && len(p.links) < 1000 {
-					open = &pageLink{to: unwrap(u)}
+					open = &pageLink{to: scam.Unwrap(u)}
 				}
 			case atom.Img:
 				u, err := url.Parse(attr["src"])
@@ -285,26 +322,6 @@ func look(source string) page {
 			}
 		}
 	}
-}
-
-// unwrap finds the real address in a link that a mail filter rewrote.
-func unwrap(u *url.URL) *url.URL {
-	host, q := strings.ToLower(u.Hostname()), u.Query()
-	inner := ""
-	switch {
-	case strings.HasSuffix(host, ".safelinks.protection.outlook.com"):
-		inner = q.Get("url")
-	case host == "www.google.com" && u.Path == "/url":
-		inner = q.Get("q") + q.Get("url")
-	case host == "urldefense.com" || host == "urldefense.proofpoint.com":
-		if _, rest, ok := strings.Cut(u.Path, "/v3/__"); ok {
-			inner, _, _ = strings.Cut(rest, "__")
-		}
-	}
-	if in, err := url.Parse(inner); err == nil && in.Host != "" {
-		return in
-	}
-	return u
 }
 
 // The services that companies send mail with, by the site of their pictures.
@@ -376,6 +393,17 @@ type inspector struct {
 	received, sent int
 }
 
+// lookalike gives the domain that a host pretends to be, or nothing.
+func (c inspector) lookalike(host string) string {
+	var known []string
+	for _, k := range c.people {
+		if d := site(domainOf(k.Email)); k.Sent > 0 && !slices.Contains(known, d) {
+			known = append(known, d)
+		}
+	}
+	return scam.Lookalike(host, known)
+}
+
 // verified says that the own server confirmed the domain in the address of the sender.
 func (c inspector) verified() bool {
 	if c.auth == nil {
@@ -400,7 +428,7 @@ func (c inspector) warnings() []Warning {
 		add(WarnDMARC, LevelCaution, "Your mail server could not confirm that this mail is really from %s. That also happens with forwarded mail. If it asks for something, check it in another way first.", domain)
 	}
 	if like := c.lookalike(domain); like != "" {
-		add(WarnLookalike, LevelCaution, "The sender uses %s, which looks like %s but is another domain.", shownDomain(domain), like)
+		add(WarnLookalike, LevelCaution, "The sender uses %s, which looks like %s but is another domain.", scam.ShownDomain(domain), like)
 	}
 	switch other := addressIn(from.Name); {
 	case other != "" && site(domainOf(other)) != site(domain):
@@ -419,14 +447,22 @@ func (c inspector) warnings() []Warning {
 	}
 	if shown, real := c.falseLink(); shown != "" {
 		add(WarnLink, LevelCaution, "A link shows %s but opens %s.", shown, real)
+	} else if w, found := c.trick(); found {
+		out = append(out, w)
 	}
 	if !slices.ContainsFunc(out, func(w Warning) bool { return w.Kind == WarnLookalike }) {
 		for _, l := range c.page.links {
 			host := strings.ToLower(l.to.Hostname())
 			if like := c.lookalike(host); like != "" {
-				add(WarnLookalike, LevelCaution, "A link opens %s, which looks like %s but is another domain.", shownDomain(host), like)
+				add(WarnLookalike, LevelCaution, "A link opens %s, which looks like %s but is another domain.", scam.ShownDomain(host), like)
 				break
 			}
+		}
+	}
+	imitates := slices.ContainsFunc(out, func(w Warning) bool { return w.Kind == WarnLookalike })
+	for _, w := range c.content() {
+		if w.Kind != WarnBrand || !imitates { // the two say the same
+			out = append(out, w)
 		}
 	}
 	if c.received == 0 && c.sent == 0 && !c.m.List && !c.m.auto {
@@ -489,8 +525,6 @@ func (c inspector) replyTo() string {
 	return ""
 }
 
-var shownHost = regexp.MustCompile(`(?i)^(?:https?://)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#]\S*)?$`)
-
 // falseLink finds a link whose text is the address of another site.
 func (c inspector) falseLink() (shown, real string) {
 	hosts := map[string]int{}
@@ -500,12 +534,12 @@ func (c inspector) falseLink() (shown, real string) {
 	own := site(domainOf(c.m.From.Email))
 	for _, l := range c.page.links {
 		text := strings.TrimSpace(spaces.ReplaceAllString(l.text, " "))
-		found := shownHost.FindStringSubmatch(text)
+		found := scam.ShownHost.FindStringSubmatch(text)
 		if found == nil {
 			continue
 		}
-		says, goes := site(asciiHost(found[1])), site(l.to.Hostname())
-		if says == goes || !realTop(says) {
+		says, goes := site(scam.ASCIIHost(found[1])), site(l.to.Hostname())
+		if says == goes || !scam.RealTop(says) {
 			continue
 		}
 		// A mail service counts clicks by sending every link through its own address. That is
@@ -520,34 +554,7 @@ func (c inspector) falseLink() (shown, real string) {
 		if goes == own && c.familiar() {
 			continue
 		}
-		return strings.ToLower(found[1]), shownDomain(strings.ToLower(l.to.Hostname()))
+		return strings.ToLower(found[1]), scam.ShownDomain(strings.ToLower(l.to.Hostname()))
 	}
 	return "", ""
-}
-
-// fileEnds are ends of file names that are also a top level domain.
-var fileEnds = []string{"zip", "mov", "md", "py", "sh", "rs", "pl", "ps", "ai"}
-
-// realTop leaves out text that only looks like a domain, such as "report.pdf" or "Node.js".
-func realTop(host string) bool {
-	top := host[strings.LastIndexByte(host, '.')+1:]
-	if slices.Contains(fileEnds, top) {
-		return false
-	}
-	return isTop(top)
-}
-
-func asciiHost(host string) string {
-	if a, err := idna.Lookup.ToASCII(host); err == nil {
-		return a
-	}
-	return strings.ToLower(host)
-}
-
-// shownDomain shows a domain in the letters it has, together with what it really is.
-func shownDomain(host string) string {
-	if u, err := idna.ToUnicode(host); err == nil && u != host {
-		return u + " (" + host + ")"
-	}
-	return host
 }

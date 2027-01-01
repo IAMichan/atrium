@@ -2624,6 +2624,41 @@ button.msg-sender:hover {
   background: var(--hover);
 }
 
+/* Why a message may be a trick */
+.scam-note {
+  display: flex;
+  gap: 10px;
+  max-width: 460px;
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.scam-note > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.scam-note b {
+  font-weight: var(--fw-semibold);
+}
+
+.scam-note p {
+  margin: 2px 0 0;
+  color: var(--soft);
+}
+
+.scam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
 /* Selecting messages */
 .msg.selecting {
   --check: max(var(--thread-pad), 32px);

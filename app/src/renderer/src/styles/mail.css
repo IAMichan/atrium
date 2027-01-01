@@ -695,6 +695,11 @@ img.box-mark {
   font-weight: var(--fw-regular, 400);
 }
 
+.row-suspicious {
+  flex-shrink: 0;
+  color: var(--warn);
+}
+
 .row-star {
   flex-shrink: 0;
   color: var(--warn);

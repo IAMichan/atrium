@@ -79,7 +79,9 @@ func (s *Sim) LoadHistory(ctx context.Context, ch *model.Chat) (bool, error) {
 	for i := range 20 {
 		m := store.NewMessage{
 			ID: s.nextID(), ChatID: ch.ID, Timestamp: at.Add(-time.Duration(20-i) * 3 * hr).UnixMilli(),
-			Text: fmt.Sprintf("An older message (%d)", (historyBatches-n-1)*20+i+1), Status: model.StatusRead, IsMe: i%3 == 1,
+			Text: fmt.Sprintf("An older message (%d)", (historyBatches-n-1)*20+i+1), Status: model.StatusRead,
+			// Nothing was ever written back to somebody who still asks to chat.
+			IsMe: i%3 == 1 && !ch.Request,
 		}
 		if !m.IsMe {
 			m.SenderID, m.SenderName = ch.OtherRemoteID, ch.Title

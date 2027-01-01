@@ -145,6 +145,15 @@ func (s *Service) Start(ctx context.Context) error {
 				return err
 			}
 		}
+		boxes, err := s.db.mailboxes(ctx)
+		if err != nil {
+			return err
+		}
+		for _, b := range boxes {
+			if err = s.catchUp(ctx, b.ID, "f"+b.ID+RoleInbox); err != nil {
+				return err
+			}
+		}
 	}
 	s.wg.Add(1)
 	go s.runClock(ctx)
@@ -848,6 +857,14 @@ func (s *Service) Folders(ctx context.Context, id string) ([]Folder, error) {
 
 // List gives a page of messages from this computer. It never waits for a server.
 func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
+	page, err := s.page(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return page, s.markRisk(ctx, page.Messages)
+}
+
+func (s *Service) page(ctx context.Context, q Query) (*Page, error) {
 	if q.Limit <= 0 {
 		q.Limit = 50
 	}
@@ -1043,7 +1060,14 @@ func (s *Service) Get(ctx context.Context, id string) (*Message, error) {
 			return nil, err
 		}
 	}
-	return &m, s.db.body(ctx, &m)
+	if err = s.db.body(ctx, &m); err != nil {
+		return nil, err
+	}
+	one := []Message{m}
+	if err = s.markRisk(ctx, one); err != nil {
+		return nil, err
+	}
+	return &one[0], nil
 }
 
 // HTML gives the cleaned HTML of a message. inline makes the address of a picture in the message

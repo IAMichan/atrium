@@ -220,6 +220,8 @@ type Message struct {
 	InTrash bool `json:"in_trash,omitempty"`
 	// List says that it is from a mailing list or a newsletter.
 	List bool `json:"list,omitempty"`
+	// Suspicious says that it may be a trick, for a mark in the list. Insight says why.
+	Suspicious bool `json:"suspicious,omitempty"`
 	// SnoozedUntil is when it comes back to the inbox, ReturnedAt when it did.
 	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
 	ReturnedAt   int64 `json:"returned_at,omitempty"`

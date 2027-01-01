@@ -1,4 +1,4 @@
-package mail
+package scam
 
 import (
 	"slices"
@@ -35,11 +35,25 @@ func bones(label string) string {
 		}
 		b.WriteRune(plainLetter(r))
 	}
-	return strings.NewReplacer("rn", "m", "vv", "w", "cl", "d", "i", "l", "-", "").Replace(b.String())
+	return pairs.Replace(b.String())
 }
+
+var pairs = strings.NewReplacer("rn", "m", "vv", "w", "cl", "d", "i", "l", "-", "")
+
+// imitatedBones has the bones of the imitated names, which every link is compared with.
+var imitatedBones = func() map[string]string {
+	out := make(map[string]string, len(imitated))
+	for _, real := range imitated {
+		out[real] = bones(label(real))
+	}
+	return out
+}()
 
 // plainLetter takes accents away.
 func plainLetter(r rune) rune {
+	if r < 0x80 {
+		return r
+	}
 	const with, without = "àáâãäåāăąçćčďèéêëēęěìíîïīğģĺľñńňòóôõöōőŕřśšşťùúûüūůűýÿžźż", "aaaaaaaaacccdeeeeeeeiiiiiggllnnnooooooorrssstuuuuuuuyyzzz"
 	if i := slices.Index([]rune(with), r); i >= 0 {
 		return rune(without[i])
@@ -68,24 +82,20 @@ func mixed(word string) bool {
 	return latin && other
 }
 
-// lookalike gives the domain that a host pretends to be, or nothing.
-func (c inspector) lookalike(host string) string {
+// Lookalike gives the domain that a host pretends to be, or nothing. known are the sites of people
+// that somebody writes with.
+func Lookalike(host string, known []string) string {
 	host = strings.ToLower(host)
-	own := site(host)
+	own := Site(host)
 	shown, err := idna.ToUnicode(own)
 	if err != nil {
 		shown = own
-	}
-	var known []string
-	for _, k := range c.people {
-		if d := site(domainOf(k.Email)); k.Sent > 0 && !slices.Contains(known, d) {
-			known = append(known, d)
-		}
 	}
 	if slices.Contains(known, own) || slices.Contains(imitated, own) {
 		return ""
 	}
 	name := label(shown)
+	looks := bones(name)
 	for _, real := range slices.Concat(imitated, known) {
 		is := label(real)
 		if len(is) < 4 {
@@ -98,7 +108,11 @@ func (c inspector) lookalike(host string) string {
 		if name == is {
 			continue // the same name in another country is mostly the same company
 		}
-		if bones(name) == bones(is) || len(is) >= 8 && oneOff(name, is) && slices.Contains(imitated, real) {
+		its, famous := imitatedBones[real]
+		if !famous {
+			its = bones(is)
+		}
+		if looks == its || famous && len(is) >= 8 && oneOff(name, is) {
 			return real
 		}
 	}

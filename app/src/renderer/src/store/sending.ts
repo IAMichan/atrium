@@ -29,6 +29,7 @@ type SendingActions = Pick<
   | 'undoSend'
   | 'flushHeld'
   | 'toggleBookmark'
+  | 'setFine'
   | 'editMessage'
   | 'deleteMessage'
   | 'toggleReaction'
@@ -479,6 +480,18 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         })
       } catch {
         get().showToast('Could not change the bookmark', { tone: 'error' })
+      }
+    },
+
+    async setFine(message, on) {
+      try {
+        put(await getClient().setFine(message.id, on))
+        if (on)
+          get().showToast('Atrium no longer warns about this message', {
+            undo: () => void get().setFine(message, false),
+          })
+      } catch {
+        get().showToast('Could not change the warning', { tone: 'error' })
       }
     },
 

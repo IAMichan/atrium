@@ -192,6 +192,8 @@ type MessagePreview struct {
 	MessageID string `json:"message_id,omitempty"`
 	PhotoURL  string `json:"photo_url,omitempty"`
 	VideoURL  string `json:"video_url,omitempty"`
+	// Suspicious is set when the message has Warnings and the user did not say that it is fine.
+	Suspicious bool `json:"suspicious,omitempty"`
 }
 
 // ReactionPreview is the newest reaction in a chat, when that came after the last message.
@@ -275,6 +277,8 @@ type Chat struct {
 	// Internal fields, not part of the API.
 	RoomID        string `json:"-"`
 	OtherRemoteID string `json:"-"`
+	// Last has what is needed of the last message to see whether it may be a trick.
+	Last *Message `json:"-"`
 }
 
 // The statuses that colleagues can see of an account at work.
@@ -793,6 +797,12 @@ type ReplyRef struct {
 	Attachment *Attachment `json:"attachment,omitempty"`
 }
 
+// Warning is a reason to look twice at a message. Text is in English, and the app translates it.
+type Warning struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
 type Message struct {
 	ID        string `json:"id"`
 	ChatID    string `json:"chat_id"`
@@ -846,6 +856,9 @@ type Message struct {
 	ThreadRoot   string `json:"thread_root,omitempty"`
 	ThreadCount  int    `json:"thread_count,omitempty"`
 	BookmarkedAt int64  `json:"bookmarked_at,omitempty"`
+	// Warnings say why the message may be a trick. Fine is when the user said that it is not.
+	Warnings []Warning `json:"warnings,omitempty"`
+	Fine     int64     `json:"fine,omitempty"`
 
 	// ChatTitle lets search results name the chat.
 	ChatTitle string `json:"chat_title,omitempty"`

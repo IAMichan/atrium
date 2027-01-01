@@ -1024,6 +1024,14 @@ func (b *Both) Insight(ctx context.Context, id string) (*Insight, error) {
 	return b.Service.Insight(ctx, id)
 }
 
+// SetFine says that a message with warnings is fine, or takes that back.
+func (b *Both) SetFine(ctx context.Context, id string, on bool) error {
+	if b.mailAway(ctx, id) {
+		return none(ctx, b, "SetFine", id, on)
+	}
+	return b.Service.SetFine(ctx, id, on)
+}
+
 // Invite reads the invitation in a message.
 func (b *Both) Invite(ctx context.Context, id string) (*Invite, error) {
 	if b.mailAway(ctx, id) {

@@ -19,6 +19,8 @@ export function readFrame(data: unknown): { height?: number; escape?: true; link
  */
 export function useFrameHeight(
   onHeight?: (height: number) => void,
+  /** Whether a link that was clicked in it may open. */
+  links = true,
 ): RefObject<HTMLIFrameElement | null> {
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
@@ -27,7 +29,7 @@ export function useFrameHeight(
       const { height, escape, link } = readFrame(e.data)
       if (height) onHeight?.(height)
       // Only right after a click of the person, whatever the frame says.
-      if (link && linksLeave() && navigator.userActivation?.isActive) openLink(link)
+      if (link && links && linksLeave() && navigator.userActivation?.isActive) openLink(link)
       // Not when the focus went elsewhere in the meantime.
       if (escape && document.activeElement === frame.current)
         frame.current.dispatchEvent(
@@ -36,6 +38,6 @@ export function useFrameHeight(
     }
     window.addEventListener('message', hear)
     return () => window.removeEventListener('message', hear)
-  }, [onHeight])
+  }, [onHeight, links])
   return frame
 }

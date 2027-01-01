@@ -235,5 +235,8 @@ func (s *Service) Person(ctx context.Context, email string) (*Person, error) {
 			out.Messages = append(out.Messages, m)
 		}
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.markRisk(ctx, out.Messages)
 }

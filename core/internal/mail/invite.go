@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/ical"
+	"github.com/IAMichan/atrium/core/internal/scam"
 )
 
 // Invitations in a mail (RFC 5546 and 6047). Reading one changes nothing and asks nobody. An answer
@@ -332,11 +333,11 @@ func (inv *Invite) readLink() {
 		if err != nil || len(raw) > 2000 || !strings.EqualFold(u.Scheme, "https") || u.User != nil || u.Opaque != "" || !strings.Contains(u.Hostname(), ".") || strings.ContainsAny(raw, " \n\t\\") {
 			continue
 		}
-		host := asciiHost(u.Hostname())
+		host := scam.ASCIIHost(u.Hostname())
 		if u.Host = host; u.Port() != "" {
 			u.Host += ":" + u.Port()
 		}
-		inv.Link, inv.Host = u.String(), shownDomain(host)
+		inv.Link, inv.Host = u.String(), scam.ShownDomain(host)
 		if name == "LOCATION" {
 			inv.Place = ""
 		}
