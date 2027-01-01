@@ -5,6 +5,9 @@ const BACKOFF = [500, 1000, 2000, 4000]
 /** For a computer that can be off for days, while the rest works without it. */
 export const PATIENT = [500, 1000, 2000, 4000, 8000, 15_000, 30_000]
 
+/** A connection that lived this long was fine, so the next one does not have to wait. */
+const LIVED = 10_000
+
 /** The part of a WebSocket that is used here, so that something else can take its place. */
 export interface StreamSocket {
   onopen: (() => void) | null
@@ -26,12 +29,15 @@ export function openReconnectingStream(
   let attempt = 0
   let lastSeq: number | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let openedAt: number | undefined
 
   const retry = (): void => {
     if (closed) return
     handlers.onStatus('closed')
-    const delay = backoff[Math.min(attempt, backoff.length - 1)] ?? 4000
-    attempt += 1
+    const lived = openedAt !== undefined && Date.now() - openedAt > LIVED
+    openedAt = undefined
+    const delay = lived ? 0 : (backoff[Math.min(attempt, backoff.length - 1)] ?? 4000)
+    if (!lived) attempt += 1
     timer = setTimeout(connect, delay)
   }
 
@@ -54,6 +60,7 @@ export function openReconnectingStream(
     socket = ws
     ws.onopen = () => {
       attempt = 0
+      openedAt = Date.now()
       handlers.onStatus('open')
     }
     ws.onmessage = (message) => {

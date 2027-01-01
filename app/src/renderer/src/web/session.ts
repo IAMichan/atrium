@@ -26,6 +26,8 @@ const NOTICE = 'atrium.web.notice'
 export const COPY = 'atrium.web.copy'
 /** How that list looked, sealed as well (picture.ts). */
 export const PICTURE = 'atrium.web.picture'
+/** What was open when Atrium went to the background (lastPage.ts). */
+export const LAST_PAGE = 'atrium.web.last-page'
 /** '0' once the person does not want them. */
 export const COPY_ON = 'atrium.web.copy.on'
 /** Set when the computer was not there: the page then starts without the copy and says why. */
@@ -91,7 +93,8 @@ export function clearLocal(): void {
  */
 export async function forgetEverything(notice?: string): Promise<void> {
   const inUse = hasOtherSignIn()
-  if (inUse) for (const key of [KEY, HOST, STAY, COPY, PICTURE]) localStorage.removeItem(key)
+  if (inUse)
+    for (const key of [KEY, HOST, STAY, COPY, PICTURE, LAST_PAGE]) localStorage.removeItem(key)
   else clearLocal()
   sessionStorage.clear()
   if (notice) sessionStorage.setItem(NOTICE, notice)
@@ -111,7 +114,7 @@ export function storedHere(): StoredHere {
       string,
       string
     >
-  const local = pick(localStorage, (k) => ![KEY, COPY, PICTURE, MOVED].includes(k))
+  const local = pick(localStorage, (k) => ![KEY, COPY, PICTURE, LAST_PAGE, MOVED].includes(k))
   const lock = local['atrium.lock']
   // Face ID and the like belong to the address. The passcode works on.
   if (lock) local['atrium.lock'] = JSON.stringify({ ...(JSON.parse(lock) as object), bio: '' })

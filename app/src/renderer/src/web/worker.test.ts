@@ -241,6 +241,92 @@ it('takes only https for a meeting', async () => {
   expect(showNotification.mock.calls[0]?.at(1)).not.toHaveProperty('actions')
 })
 
+describe('the number on the icon', () => {
+  /** The pushes that come in one after the other, and the number after each. */
+  async function numbers(notes: object[], clients: unknown[] = []): Promise<number[]> {
+    const seen: number[] = []
+    let kept = JSON.stringify({ by: { c1: 2, c2: 1 }, quiet: ['muted'] })
+    const on = new Map<string, (event: unknown) => void>()
+    runInNewContext(code, {
+      self: {
+        addEventListener: (type: string, fn: (event: unknown) => void) => on.set(type, fn),
+        navigator: { userAgent: SAFARI, setAppBadge: async (n: number) => void seen.push(n) },
+        clients: { matchAll: async () => clients },
+        registration: { showNotification, getNotifications: async () => [] },
+      },
+      caches: {
+        match: async (key: string) => (key === '/unread' ? new Response(kept) : undefined),
+        open: async () => ({
+          put: async (_: string, response: Response) => void (kept = await response.text()),
+        }),
+      },
+      URL,
+      Response,
+      MessageChannel,
+      setTimeout,
+      clearTimeout,
+    })
+    for (const note of notes) {
+      let done: Promise<void> | undefined
+      const waitUntil = (p: Promise<void>): void => void (done = p)
+      on.get('push')?.({ data: { json: () => note }, waitUntil })
+      await done
+    }
+    return seen
+  }
+
+  it('goes up with a new message, and down once its chat was read elsewhere', async () => {
+    expect(
+      await numbers([
+        { chat: 'c1', message: 'm1', batch: 1 },
+        { chat: 'c3', message: 'm2', batch: 2 },
+        { chat: 'c2', message: 'm3', batch: 3, cleared: [1] },
+        { chat: 'c3', read: true, batch: 2 },
+      ]),
+    ).toEqual([4, 5, 3, 2])
+  })
+
+  it('does not count what the page does not count either', async () => {
+    const notes = [
+      { chat: 'muted', message: 'm1' },
+      { chat: 'c1', loose: true, ring: true },
+      { mail: 'mail:1' },
+    ]
+    expect(await numbers(notes)).toEqual([3, 3, 3])
+  })
+
+  it('is left to a page that is awake', async () => {
+    expect(await numbers([{ chat: 'c1', message: 'm1' }], [page(true)])).toEqual([])
+  })
+})
+
+it('leaves what was pressed for a page that does not get the message', async () => {
+  const put = vi.fn(async (_path: string, _response: Response) => undefined)
+  const on = new Map<string, (event: unknown) => void>()
+  const postMessage = vi.fn()
+  const client = { ...page(), postMessage, focus: async () => undefined }
+  runInNewContext(code, {
+    self: {
+      addEventListener: (type: string, fn: (event: unknown) => void) => on.set(type, fn),
+      clients: { matchAll: async () => [client], openWindow },
+    },
+    caches: { open: async () => ({ put }) },
+    URL,
+    Response,
+  })
+  let done: Promise<unknown> | undefined
+  on.get('notificationclick')?.({
+    notification: { close: () => undefined, data: { chat: 'c1', mail: '' } },
+    waitUntil: (p: Promise<unknown>) => (done = p),
+  })
+  await done
+  const [path, response] = put.mock.calls[0] ?? []
+  const left = (await response?.json()) as { at: number }
+  expect(path).toBe('/pressed')
+  expect(left).toMatchObject({ chat: 'c1' })
+  expect(postMessage).toHaveBeenCalledWith({ type: 'open-chat', chat: 'c1', at: left.at })
+})
+
 describe('the files that it keeps', () => {
   const html = (list: string): string => `<meta name="atrium-files" content="/assets/${list}.json">`
   const lists: Record<string, object> = {

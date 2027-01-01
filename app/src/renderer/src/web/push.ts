@@ -10,6 +10,7 @@ import { onAskEventPush, onShown } from '@/lib/shown'
 import { useStore } from '@/store'
 import { isAppleTouch, isInstalled } from './installed'
 import { loadSession, staysSignedIn } from './session'
+import { countsHere } from './unread'
 
 // Notifications while Atrium is not open. The browser makes an address and a key, and the person's
 // own Atrium sends sealed messages there (core/internal/push); sw.js shows them.
@@ -267,6 +268,32 @@ async function tellShown(ids: string[]): Promise<void> {
   if (sub) await getClient().pushShown(sub.endpoint, ids)
 }
 
+/** What a notification is about. `at` is when it was pressed. */
+interface Pressed {
+  at?: number
+  chat?: unknown
+  mail?: unknown
+  event?: unknown
+}
+
+/** sw.js knows this name too. */
+const PRESSED = 'atrium-pressed'
+const PRESSED_MS = 60_000
+
+/**
+ * The notification that was pressed last, which sw.js also leaves here. An iPhone can wake or start
+ * Atrium without the message or the address that says what to open. It comes out only once.
+ */
+async function takePressed(): Promise<Pressed | null> {
+  if (!('caches' in window)) return null
+  const kept = await caches.match('/pressed', { cacheName: PRESSED })
+  if (!kept) return null
+  const pressed = (await kept.json()) as Pressed
+  await caches.delete(PRESSED)
+  const age = Date.now() - (pressed.at ?? 0)
+  return age >= 0 && age < PRESSED_MS ? pressed : null
+}
+
 /** Opens the chat or mail of a notification that was pressed, also one that started this page. */
 export function followNotifications(): () => void {
   followChanges().catch(() => undefined) // the next start tries again
@@ -284,38 +311,51 @@ export function followNotifications(): () => void {
     if (typeof link === 'string' && /^mail(box)?:./.test(link))
       useStore.getState().openMailLink(link)
   }
+  const openEvent = (link: string): void =>
+    void whenThere(
+      (s) => s.loaded && !s.copied,
+      () => void openEventLink(link),
+    )
+  const whenMailIsThere = (then: () => void): void =>
+    void whenThere((s) => s.mail.loaded && s.mail.boxes.length > 0, then)
   const [, kind, wanted] = /^#(chat|open)=(.+)$/.exec(location.hash) ?? []
   if (wanted) {
     history.replaceState(history.state, '', location.pathname)
     const id = decodeURIComponent(wanted)
     if (kind === 'chat') open(id)
-    else if (isEventLink(id))
-      whenThere(
-        (s) => s.loaded && !s.copied,
-        () => void openEventLink(id),
-      )
-    else
-      whenThere(
-        (s) => s.mail.loaded && s.mail.boxes.length > 0,
-        () => openMail(id),
-      )
+    else if (isEventLink(id)) openEvent(id)
+    else whenMailIsThere(() => openMail(id))
   }
+  /** The address said it already. */
+  let handled = wanted ? Date.now() : 0
+  const openPressed = ({ at = Date.now(), chat, mail, event }: Pressed): void => {
+    if (at <= handled) return
+    handled = at
+    if (typeof event === 'string' && event) openEvent(event)
+    else if (mail) whenMailIsThere(() => openMail(mail))
+    else open(chat)
+  }
+  const look = (): void => {
+    if (document.visibilityState !== 'visible') return
+    takePressed()
+      .then((pressed) => pressed && openPressed(pressed))
+      .catch(() => undefined)
+  }
+  look()
+  document.addEventListener('visibilitychange', look)
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
-  const onMessage = (
-    e: MessageEvent<{ type?: string; chat?: unknown; mail?: unknown; event?: unknown }>,
-  ): void => {
-    if (e.data?.type === 'in-use')
-      e.ports[0]?.postMessage(atriumInUse() && useStore.getState().streamOpen)
-    if (e.data?.type === 'open-chat') open(e.data.chat)
-    if (e.data?.type === 'open-mail') openMail(e.data.mail)
-    if (e.data?.type === 'open-event' && typeof e.data.event === 'string')
-      void openEventLink(e.data.event)
+  const onMessage = (e: MessageEvent<Pressed & { type?: string }>): void => {
+    const { type } = e.data ?? {}
+    if (type === 'in-use') e.ports[0]?.postMessage(atriumInUse() && useStore.getState().streamOpen)
+    if (type === 'counts') e.ports[0]?.postMessage(countsHere(useStore.getState()))
+    if (type === 'open-chat' || type === 'open-mail' || type === 'open-event') openPressed(e.data)
   }
   workers?.addEventListener('message', onMessage)
   return () => {
     onShown(undefined)
     onAskEventPush(undefined)
     stopFollowing()
+    document.removeEventListener('visibilitychange', look)
     workers?.removeEventListener('message', onMessage)
   }
 }

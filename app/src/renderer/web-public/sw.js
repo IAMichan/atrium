@@ -19,6 +19,10 @@ const APP = 'atrium-app'
 const AT_ONCE = 6
 /** What was shared to Atrium, until the page takes it (src/web/shared.ts). */
 const SHARED = 'atrium-shared'
+/** What is unread, as the page left it (src/web/unread.ts). */
+const UNREAD = 'atrium-unread'
+/** The notification that was pressed last, until the page takes it (src/web/push.ts). */
+const PRESSED = 'atrium-pressed'
 
 self.addEventListener('install', (event) => {
   void self.skipWaiting()
@@ -150,7 +154,7 @@ self.addEventListener('push', (event) => event.waitUntil(notify(event)))
 const latest = new Map()
 /** Reads that can overtake a message in transit or while it is getting its photo. */
 const readBatches = new Set()
-let count = 0
+let order = 0
 
 async function notify(event) {
   let note = {}
@@ -160,11 +164,50 @@ async function notify(event) {
     // Something else than Atrium sent it. A browser wants to see a notification all the same.
   }
   if (note.read === true && note.ring === true) return stopRinging(String(note.chat))
-  if (note.read === true) return tidy(String(note.chat || note.mail), note.batch)
+  const counted = count(note)
+  if (note.read === true) await tidy(String(note.chat || note.mail), note.batch)
   // Safari and Firefox get recent reads with a regular notification, even with no open page.
-  if (Array.isArray(note.cleared)) {
+  else if (Array.isArray(note.cleared))
     await Promise.all([clearBatches(note.cleared).catch(() => undefined), show(note)])
-  } else await show(note)
+  else await show(note)
+  await counted
+}
+
+let counting = Promise.resolve()
+
+/** Keeps the number on the icon right while no page does. One at a time: each goes on from the last. */
+function count(note) {
+  counting = counting.then(() => recount(note)).catch(() => undefined)
+  return counting
+}
+
+async function recount({ chat, message, loose, read, batch, cleared }) {
+  if (!self.navigator.setAppBadge) return
+  const kept = await caches.match('/unread', { cacheName: UNREAD })
+  // A page that is awake hears of the same message, and counts by itself.
+  if (!kept || (await pageCounts())) return
+  const { by, quiet, batches = {} } = await kept.json()
+  const drop = (id) => {
+    delete by[id]
+    delete batches[id]
+  }
+  const gone = new Set(Array.isArray(cleared) ? cleared : [])
+  for (const [id, of] of Object.entries(batches)) if (gone.has(of)) drop(id)
+  if (read === true) {
+    // What came in after it was read has a later batch.
+    if (!(batches[chat] > batch)) drop(chat)
+  } else if (chat && message && loose !== true && !quiet.includes(chat)) {
+    by[chat] = (by[chat] ?? 0) + 1
+    if (batch) batches[chat] = batch
+  }
+  const cache = await caches.open(UNREAD)
+  await cache.put('/unread', new Response(JSON.stringify({ by, quiet, batches })))
+  await self.navigator.setAppBadge(Object.values(by).reduce((sum, n) => sum + n, 0))
+}
+
+async function pageCounts() {
+  const pages = (await self.clients.matchAll({ type: 'window' })).filter(mainWindow)
+  return (await Promise.all(pages.map((c) => ask(c, 'counts', false)))).includes(true)
 }
 
 async function clearBatches(batches) {
@@ -190,7 +233,7 @@ async function show(note) {
   // Each message has its own (src/shared/noticeTag.ts). An older Atrium names none: one for each chat.
   const tag =
     (chat && note.message ? `${chat}#${note.message}` : chat) || mail || calendar || 'atrium'
-  const mine = (count += 1)
+  const mine = (order += 1)
   latest.set(tag, mine)
   // Safari puts it next to the one before.
   if (safari) for (const old of await self.registration.getNotifications({ tag })) old.close()
@@ -233,7 +276,7 @@ const RING = [800, 400, 800, 400, 800]
 
 /** A call was answered or given up. That it was missed has the same tag, and stays. */
 async function stopRinging(chat) {
-  const now = (count += 1)
+  const now = (order += 1)
   // Just after this push was handled, see tidy.
   setTimeout(async () => {
     if (latest.get(chat) > now) return
@@ -250,21 +293,24 @@ async function busy() {
   // A locked phone can leave a sleeping page behind. Only ask it about a visible window,
   // including a separate chat that reports its activity to the main page.
   const visible = windows.filter((c) => c.visibilityState !== 'hidden')
-  const ask = visible.every(mainWindow) ? visible : windows.filter(mainWindow)
-  return (await Promise.all(ask.map(inUse))).includes(true)
+  const asked = visible.every(mainWindow) ? visible : windows.filter(mainWindow)
+  return (await Promise.all(asked.map(inUse))).includes(true)
 }
 
 /** Whether somebody is busy in Atrium, by what its page says (src/lib/front.ts). */
-function inUse(client) {
+const inUse = (client) =>
+  ask(client, 'in-use', client.focused && client.visibilityState === 'visible')
+
+/** Asks a page something that it answers with yes or no. `otherwise` is for one that says nothing. */
+function ask(client, type, otherwise) {
   const { port1: port, port2 } = new MessageChannel()
   return new Promise((resolve) => {
-    const looks = client.focused && client.visibilityState === 'visible'
-    const timer = setTimeout(() => resolve(looks), ANSWER_MS)
+    const timer = setTimeout(() => resolve(otherwise), ANSWER_MS)
     port.onmessage = ({ data }) => {
       clearTimeout(timer)
       resolve(data === true)
     }
-    client.postMessage({ type: 'in-use' }, [port2])
+    client.postMessage({ type }, [port2])
   }).finally(() => port.close())
 }
 
@@ -275,7 +321,7 @@ function inUse(client) {
  */
 async function tidy(of, batch) {
   const under = (tag) => tag === of || tag.startsWith(`${of}#`)
-  const now = (count += 1)
+  const now = (order += 1)
   if (batch) {
     readBatches.add(batch)
     if (readBatches.size > 64) readBatches.delete(readBatches.values().next().value)
@@ -377,10 +423,28 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
+/**
+ * An iPhone can wake a page without giving it the message, or start Atrium at its first page whatever
+ * the address says. So what was pressed is also here, and the page looks when it shows.
+ */
+async function leavePressed(pressed) {
+  const cache = await caches.open(PRESSED)
+  await cache.put('/pressed', new Response(JSON.stringify(pressed)))
+}
+
 /** Without the windows and panes beside a tab (src/web/ownWindow.ts, src/lib/page.ts). */
 const mainWindow = (c) => !['chat', 'beside'].some((name) => new URL(c.url).searchParams.has(name))
 
 async function openNote({ chat, mail, event }) {
+  const at = Date.now()
+  // Nobody waits for it: a browser only lets a worker open a window right after the press.
+  const left = leavePressed({ at, chat, mail, event }).catch(() => undefined)
+  const window = await openPage({ at, chat, mail, event })
+  await left
+  return window
+}
+
+async function openPage({ at, chat, mail, event }) {
   const client = (await self.clients.matchAll({ type: 'window' })).find(mainWindow)
   if (!client) {
     const page = mail || event
@@ -389,8 +453,8 @@ async function openNote({ chat, mail, event }) {
       : chat && `/#chat=${encodeURIComponent(chat)}`
     return self.clients.openWindow(place || '/')
   }
-  if (event) client.postMessage({ type: 'open-event', event })
-  else client.postMessage(mail ? { type: 'open-mail', mail } : { type: 'open-chat', chat })
+  if (event) client.postMessage({ type: 'open-event', event, at })
+  else client.postMessage(mail ? { type: 'open-mail', mail, at } : { type: 'open-chat', chat, at })
   return client.focus()
 }
 

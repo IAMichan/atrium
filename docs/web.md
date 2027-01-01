@@ -499,6 +499,10 @@ Notifications, Atrium. Come back to Atrium after it and the switch is there agai
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,
   how large it is and from which address. Without **Show message text** the text is not sent at all.
+- The number on the icon goes on while Atrium is closed, on an iPhone or iPad and on computers: up with a new message, down when
+  you read the chat elsewhere. Safari hears of that last one with the next notification. Without notifications on this
+  device the number stays as it was when you left. For this the browser keeps how many messages are unread in which chat and which
+  chats do not count, by their ids, without names. Android shows a dot of its own.
 - Turning off **Open this computer elsewhere** ends them for every browser, and without mail in the browser there
   are none for mail. Turn them on again in the browser when you want them back.
 - With a [passcode](privacy.md#on-your-screen) on this browser a notification does not say who wrote or
@@ -673,6 +677,16 @@ you choose Safari, Chrome, Firefox, Edge or Brave itself. The setting is only th
 With **Show places on**, in the app too, you choose Apple Maps, Google Maps or OpenStreetMap for the place of an event and
 a location in a chat. A location that you send yourself on a network without locations stays a link to OpenStreetMap.
 
+A phone stops an app on the home screen when it needs the memory. When you come back within half an hour, the chat or page that was open is
+there again, and Back goes to the list. Of mail that is the list, not the mail itself. A locked chat does not open by itself. Only which
+chat or page it was is kept on the phone, until you sign out. The desktop app is not stopped that way, so it needs none of this.
+
+When you come back after a minute or more, Atrium makes a new connection right away and does not first wait for
+the old one, which the phone has nearly always ended by then.
+
+Atrium asks the browser to keep what it has stored when the device gets full, because losing that signs you out. The browser
+decides; it does not do so for Atrium in a tab.
+
 The start screen, which the phone shows before Atrium itself is there, has the colour of your theme:
 
 - **Android** and computers take it over by themselves when you change the theme. On Android that can
@@ -798,7 +812,8 @@ When you sign out while the server cannot be reached, the page says so: remove t
 list of devices on your computer then.
 
 Of your chats only [the list](#the-chat-list-right-away) is kept, and only with
-**Stay signed in**.
+**Stay signed in**. Next to it are ids and numbers: what was open [on a phone](#on-a-phone), and what is unread for the
+[number on the icon](#notifications).
 
 ## The page before you sign in
 

@@ -228,13 +228,14 @@ function SystemHooks(): null {
   const labels = useStore((s) => s.labels)
   const channels = useStore((s) => s.prefs.channelsInInbox)
   const unread = unreadBadgeTotal(chatList(chats).all, labels, Date.now(), channels)
+  // Until the chats are there the icon keeps what it had, which is newer than the list of last time.
+  const counted = useStore((s) => s.loaded && !s.copied)
   useEffect(() => {
     if (!main) return
-    if (isWebVersion) {
-      // On the icon of a page that was put on the home screen or in the taskbar.
-      void navigator.setAppBadge?.(unread).catch(() => undefined)
-    } else window.atrium?.setBadgeCount(unread)
-  }, [unread, main])
+    if (!isWebVersion) window.atrium?.setBadgeCount(unread)
+    // On the icon of a page that was put on the home screen or in the taskbar (web/unread.ts).
+    else if (counted) void navigator.setAppBadge?.(unread).catch(() => undefined)
+  }, [unread, main, counted])
 
   useEffect(
     () =>

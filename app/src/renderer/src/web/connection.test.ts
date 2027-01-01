@@ -245,6 +245,22 @@ describe('the connection to the computer', () => {
     expect((await list).status).toBe(200)
   })
 
+  it('does not wait for the old connection after a phone had the page asleep', async () => {
+    const tunnel = await connected()
+    Object.assign(page, { visibilityState: 'hidden' })
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    Object.assign(page, { visibilityState: 'visible' })
+    page.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(20)
+    expect(at(0).closed).toBe(true)
+    const list = tunnel.fetch('/v1/labels', get)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(paths(1)).toEqual(['/v1/labels'])
+    at(1).answer('/v1/labels')
+    expect((await list).status).toBe(200)
+    tunnel.close()
+  })
+
   it('replaces a connection that died while the page stays open', async () => {
     const tunnel = await connected()
     await vi.advanceTimersByTimeAsync(15_000)

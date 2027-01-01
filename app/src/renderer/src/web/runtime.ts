@@ -6,6 +6,7 @@ import { closeChatWindows } from './ownWindow'
 import { pushOff } from './push'
 import { forgetShared } from './shared'
 import { forgetEverything, loadSession } from './session'
+import { forgetUnread } from './unread'
 
 function forget(notice?: string): void {
   // What still waits to be written would come back in the storage while the page reloads.
@@ -19,7 +20,7 @@ export async function signOutOfBrowser(): Promise<void> {
   const session = loadSession()
   closeChatWindows()
   await pushOff()
-  await forgetShared()
+  await Promise.all([forgetShared(), forgetUnread()])
   const ended = !session || (await logOut(session.token))
   forget(
     ended
@@ -33,6 +34,7 @@ export async function signOutOfBrowser(): Promise<void> {
 export function sessionEnded(): void {
   void pushOff()
   void forgetShared()
+  void forgetUnread()
   forget('This browser was signed out. Sign in again to go on.')
   startAgain()
 }
