@@ -565,9 +565,11 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
 - Swipe a chat a little to the right for **Read** and **Pin**, or to the left for **Archive** and
   **More**. Swipe it further and it is marked as read or archived at once, without a button.
   Settings, Mouse and touch has other choices. Mail works the same way.
-- **Mark all as read** is in the filter menu above the chats. That menu only has the lists with something in them.
-- **Archived** and **Later** are tabs above the chats while there is something in them. On a wide screen Archived is in the
-  filter menu and under **More**.
+- The button beside **New chat** has every list: All, Unread, Later, People, Groups, Archived and the rest. It only
+  has the lists with something in them, and is coloured while one of them is open. **Mark all as read** is there too.
+  On a wide screen All, Unread, Later and People are tabs above the chats, with the other lists in the menu beside them.
+- **Communities** is in that menu as well, unless you gave it a place in the bar along the bottom. On a wide screen it
+  is under **More** in the bar on the left, or in that bar when you put it there.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
 - Swipe a message to the right to answer it. A link under your finger does not open then.

@@ -79,6 +79,9 @@ function open(page: PhoneTab): void {
   else s.setView(page)
 }
 
+/** In the filter menu above the chats, unless they have a place in the bar. */
+const WITH_CHATS: readonly PhoneTab[] = ['archived', 'communities']
+
 /** The page of the bar that is on the screen, null for one that is only under More. */
 function usePage(): PhoneTab | null {
   const view = useStore((s) => s.view)
@@ -96,14 +99,14 @@ function usePage(): PhoneTab | null {
 export function PhoneBar() {
   const { tabs, empty, rail } = usePhoneTabs()
   const page = usePage()
-  // Without a place in the bar the archive is a tab above the chats, so it belongs to those.
-  const inBar = page === 'archived' && !tabs.includes(page) ? 'chats' : page
+  // Without a place in the bar these are in the filter menu of the chats, so they belong to those.
+  const inBar = page && WITH_CHATS.includes(page) && !tabs.includes(page) ? 'chats' : page
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const talking = useHands((h) => h.on)
   const canTalk = useCanTalk()
   const ai = useAiReady()
   const others = PHONE_TABS.filter(
-    (id) => id !== 'archived' && !tabs.includes(id) && !(empty.has(id) && id !== 'mail'),
+    (id) => !WITH_CHATS.includes(id) && !tabs.includes(id) && !(empty.has(id) && id !== 'mail'),
   )
 
   const onTab = (id: PhoneTab): void => {
