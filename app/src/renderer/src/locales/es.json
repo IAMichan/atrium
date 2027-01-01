@@ -79,6 +79,8 @@
   "Looking for models…": "Buscando modelos…",
   "No program with models found. Install Ollama or LM Studio, get a model in it, start it and look again.": "No se ha encontrado ningún programa con modelos. Instala Ollama o LM Studio, descarga un modelo, inícialo y busca de nuevo.",
   "Not signed in. Run “claude auth login” in a terminal and check again.": "Sin sesión iniciada. Ejecuta «claude auth login» en un terminal y comprueba de nuevo.",
+  "Ticks in messages": "Marcas en los mensajes",
+  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Detrás de la hora de cada mensaje que envías: enviado, entregado o leído. Si está desactivado, se indica con palabras debajo de tu último mensaje.",
   "This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.": "Primero necesita una actualización. Hasta entonces, eliges en el teléfono o en el navegador qué se ve de ahí.",
   "Online service": "Servicio en línea",
   "Online service for voice messages": "Servicio en línea para mensajes de voz",

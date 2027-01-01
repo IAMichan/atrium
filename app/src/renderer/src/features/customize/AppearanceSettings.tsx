@@ -1,5 +1,5 @@
 import { Problem } from '@/components/Problem'
-import { Check, Copy, ImagePlus, Link2, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, CheckCheck, Copy, ImagePlus, Link2, RotateCcw, Trash2 } from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -447,6 +447,7 @@ const SAMPLE_TIME = new Date(2026, 0, 14, 14, 32).getTime()
 
 function Preview() {
   const compact = usePref('compact')
+  const ticks = usePref('messageTicks')
   usePref('clock')
   const time = formatClock(SAMPLE_TIME)
   const avatar = compact ? 28 : 40
@@ -541,7 +542,14 @@ function Preview() {
                   <div className="bubble">
                     <span className="msg-text">Perfect, see you there</span>
                     <span className="bubble-foot">
-                      <time className="bubble-time">{time}</time>
+                      <span className="bubble-time">
+                        <time>{time}</time>
+                        {ticks && (
+                          <span className="tick-mark read">
+                            <CheckCheck size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </div>
                 </div>
@@ -853,6 +861,7 @@ export function AppearanceSettings() {
   const bubbleWidth = usePref('bubbleWidth')
   const avatars = usePref('showAvatars')
   const bigEmoji = usePref('bigEmoji')
+  const messageTicks = usePref('messageTicks')
   const linkPreviews = usePref('linkPreviews')
   const corners = usePref('corners')
   const font = usePref('font')
@@ -1006,6 +1015,13 @@ export function AppearanceSettings() {
         >
           <PersonPhotos />
         </Row>
+        <Switch
+          id="message-ticks"
+          title="Ticks in messages"
+          hint="Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message."
+          checked={messageTicks}
+          onChange={set('messageTicks')}
+        />
         <Switch
           id="big-emoji"
           title="Large emoji"

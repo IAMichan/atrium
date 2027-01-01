@@ -10,8 +10,6 @@ import {
   ChevronRight,
   Clock,
   Check,
-  CheckCheck,
-  CircleAlert,
   File as FileIcon,
   MapPin,
   Phone,
@@ -62,6 +60,7 @@ import { useStore } from '@/store'
 import { writeNext } from './commands'
 import { openRowPhoto, RowPhoto } from './RowPhoto'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
+import { SENT } from './thread-parts/sent'
 import { useSwipeActions, type SwipeAction, type SwipeSides } from './SwipeActions'
 
 const KINDS: [RegExp, LucideIcon][] = [
@@ -109,14 +108,6 @@ function previewOf(c: Conversation, typing: string | undefined): Preview {
     agent: last.agent,
     sent: last.is_me && !call ? last.status : undefined,
   }
-}
-
-const SENT = {
-  pending: { icon: Clock, label: 'Sending' },
-  sent: { icon: Check, label: 'Sent' },
-  delivered: { icon: CheckCheck, label: 'Delivered' },
-  read: { icon: CheckCheck, label: 'Read' },
-  failed: { icon: CircleAlert, label: 'Not sent' },
 }
 
 /** In front of your own last message, instead of "You:": how far it got. */

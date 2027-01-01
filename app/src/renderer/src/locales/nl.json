@@ -79,6 +79,8 @@
   "Looking for models…": "Modellen zoeken…",
   "No program with models found. Install Ollama or LM Studio, get a model in it, start it and look again.": "Geen programma met modellen gevonden. Installeer Ollama of LM Studio, haal daar een model op, start het en zoek opnieuw.",
   "Not signed in. Run “claude auth login” in a terminal and check again.": "Niet ingelogd. Voer “claude auth login” uit in een terminal en controleer opnieuw.",
+  "Ticks in messages": "Vinkjes in berichten",
+  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Achter de tijd van elk bericht dat je stuurt: verstuurd, bezorgd of gelezen. Staat dit uit, dan staat het in woorden onder je laatste bericht.",
   "This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.": "Dit heeft eerst een update nodig. Tot die tijd kies je op de telefoon of in de browser zelf wat ervan te zien is.",
   "Online service": "Online dienst",
   "Online service for voice messages": "Online dienst voor spraakberichten",
