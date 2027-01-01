@@ -213,6 +213,7 @@ export function createConversationActions(
         past: null,
         unreadHeld: null,
         cursorKey: null,
+        mail: { ...s.mail, lastBeside: null },
         back: [...s.back, activeKey].slice(-50),
         ahead: [],
         highlightId: null,

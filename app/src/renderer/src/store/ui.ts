@@ -7,7 +7,7 @@ import { isPhone } from '@/lib/screen'
 import { toggleShown } from '@/lib/shownDeleted'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { mailOfRow } from '@/lib/mixed'
-import { conversationByKey, inboxKeys, visibleConversations } from './selectors'
+import { conversationByKey, inboxKeys, lastRow, visibleConversations } from './selectors'
 import type { Get, Set } from './slice'
 import type { Actions } from './types'
 
@@ -195,8 +195,8 @@ export function createUiActions(set: Set, get: Get): UiActions {
       const state = get()
       const list = inboxKeys(state, Date.now())
       if (list.length === 0) return
-      // Without a marked or open chat, go on from the one that was closed last.
-      const from = state.cursorKey ?? state.activeKey ?? state.back.at(-1)
+      // Without a marked or open row, go on from the one that was closed last.
+      const from = state.cursorKey ?? state.activeKey ?? lastRow(state)
       const current = list.indexOf(from ?? '')
       const next = current < 0 ? 0 : Math.min(list.length - 1, Math.max(0, current + delta))
       set({ cursorKey: list[next] ?? null })
