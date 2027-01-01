@@ -1000,6 +1000,19 @@ func (b *Both) File(ctx context.Context, id, part string) (*Attachment, []byte, 
 	return a, raw, nil
 }
 
+// FileNamed finds a file of a message by its name. For a message there it looks in what Get gives, so
+// that it also works with an older version there.
+func (b *Both) FileNamed(ctx context.Context, id, name string) (messageID, part string, err error) {
+	if !b.mailAway(ctx, id) {
+		return b.Service.FileNamed(ctx, id, name)
+	}
+	m, err := b.Get(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return fileNamed([]Message{*m}, name, false)
+}
+
 // EditHTML gives a message as the editor needs it.
 func (b *Both) EditHTML(ctx context.Context, id string) (string, error) {
 	if b.mailAway(ctx, id) {

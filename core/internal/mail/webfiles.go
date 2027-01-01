@@ -246,6 +246,11 @@ func (s *Service) FileNamed(ctx context.Context, id, name string) (messageID, pa
 		}
 		mails = []Message{*m}
 	}
+	return fileNamed(mails, name, web)
+}
+
+// fileNamed looks in these mails. several says that they are a conversation, in which the newest counts.
+func fileNamed(mails []Message, name string, several bool) (messageID, part string, err error) {
 	want := oneLine(name)
 	var names []string
 	for _, m := range mails {
@@ -258,7 +263,7 @@ func (s *Service) FileNamed(ctx context.Context, id, name string) (messageID, pa
 		}
 	}
 	switch {
-	case len(names) == 1, len(names) > 1 && want != "" && web:
+	case len(names) == 1, len(names) > 1 && want != "" && several:
 		return messageID, part, nil
 	case len(names) == 0 && want == "":
 		return "", "", invalid("This mail has no files")
