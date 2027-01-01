@@ -568,6 +568,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a touch screen, the plus and the camera next to the message field are as large as the microphone again, and the camera no longer leaves an empty space while you write.
 - In a browser, every computer in the map of Settings, Accounts has a switch for its mail, also while the mail of another computer shows. Turning it on shows that one instead ([docs/web.md](docs/web.md#what-shows-where)).
 - After you close, swipe away or select a mail, no mail in the list stays marked. The mark only shows where you are with the arrow keys.
 - The number on the icon of Atrium on your home screen stays right while Atrium is closed: it goes up with a new message and down when you read the chat elsewhere. While Atrium starts it no longer goes to 0 or an old number first.

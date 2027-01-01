@@ -1773,6 +1773,13 @@
     height: 36px;
   }
 
+  /* The round ones next to the field stay as high as the field and the microphone, and the camera
+     can still fold away while you write. */
+  .composer-row .tool-btn.round {
+    min-width: 0;
+    height: var(--bar);
+  }
+
   .composer textarea,
   .composer .ghost {
     padding-block: 7px;
