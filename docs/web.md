@@ -648,9 +648,10 @@ mainly use with your fingers, and it goes along to your other devices.
   **Suggestions above the keys**. What you copied in Atrium is pasted with one tap. For what you copied in another app, such as a
   screenshot, an iPhone asks you to tap its own **Paste** as well, and a web app cannot turn that off. Some other browsers ask once
   whether Atrium may read the clipboard. A browser does not tell a page whether there is something to paste, and Atrium only reads
-  the clipboard when you tap the button. So there the button can show while there is nothing. Once a tap finds nothing it goes
-  away, until you copy something in Atrium or come back from another app. The desktop app does know, and shows the button only
-  when there is something to paste.
+  the clipboard when you tap the button. So there the button shows when you can have copied something: after you copy in Atrium,
+  when Atrium opens, and when you come back from another app. It goes away once you pasted what another app copied, or when a tap
+  finds nothing. It can therefore show while there is nothing. The desktop app does know, and shows the button only when there is
+  something to paste.
 - It learns how far beside the middle of the keys you tap, and corrects for that. Only that distance is kept, on your phone.
 - As on an iPhone, a tap between two keys gives the letter that the word can go on with, or the space bar after a whole word. In the
   middle of a key you always get that key. A finger that rolls a little while it goes up stays on its key, and a
