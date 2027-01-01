@@ -35,12 +35,6 @@ export const PasteIcon = () => (
     <path d="M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13.5A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2M9 3h6v3.5H9z" />
   </Icon>
 )
-export const KeysIcon = () => (
-  <Icon size={28}>
-    <rect x="2.5" y="5.5" width="19" height="13" rx="3" />
-    <path d="M6.5 9.5h.01M10 9.5h.01M14 9.5h.01M17.5 9.5h.01M8 14.5h8" />
-  </Icon>
-)
 export const WideIcon = () => (
   <svg width="24" height="34" viewBox="0 0 12 20" aria-hidden="true">
     <path d="m3 3 7 7-7 7" />

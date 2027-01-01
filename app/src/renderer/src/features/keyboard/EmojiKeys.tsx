@@ -1,6 +1,17 @@
-import { Clock } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { GROUP_ICONS } from '@/components/EmojiGrid'
+import {
+  Apple,
+  Car,
+  Clock,
+  Dog,
+  Flag,
+  Heart,
+  Lightbulb,
+  Search,
+  Smile,
+  Volleyball,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Tick } from '@/components/Tick'
 import {
   recentEmoji,
@@ -13,21 +24,33 @@ import {
   type EmojiEntry,
 } from '@/lib/emoji'
 import { haptic } from '@/lib/haptics'
-import { emojiData, readEmoji } from './emoji'
+import { favouritesIn } from '@/lib/prefs'
+import { useStore } from '@/store'
+import { emojiData, emojiSections, readEmoji, RECENT, type EmojiKey } from './emoji'
 import { DeleteIcon } from './icons'
 
-const ROWS = 5
+const ROWS = 4
 /** Drawn together. All of them at once would stop the phone for seconds. */
-const COLUMNS = 6
+const COLUMNS = 8
 const BLOCK = ROWS * COLUMNS
 const HOLD_MS = 420
 const TONES = [0, 1, 2, 3, 4, 5]
-const RECENT = 'recent'
+const ICONS: Record<string, LucideIcon> = {
+  'smileys-emotion': Smile,
+  'animals-nature': Dog,
+  'food-drink': Apple,
+  activities: Volleyball,
+  'travel-places': Car,
+  objects: Lightbulb,
+  symbols: Heart,
+  flags: Flag,
+}
 
-interface Section {
-  id: string
-  name: string
-  entries: EmojiEntry[]
+/** Before you used any, those you react with. */
+const lastUsed = (): string[] => {
+  const recent = recentEmoji()
+  if (recent.length > 0) return recent
+  return favouritesIn(useStore.getState().prefs.quickReactions, undefined)
 }
 
 interface Props {
@@ -36,18 +59,17 @@ interface Props {
   /** The search gets the keys below it, or loses them. */
   onSearch: () => void
   onPick: (emoji: string) => void
-  onLetters: () => void
   onErase: () => void
 }
 
 /** All emoji in the place of the keys, from left to right, as on the keyboard of a phone. */
-export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props) {
+export function EmojiKeys({ query, onSearch, onPick, onErase }: Props) {
   const [data, setData] = useState<EmojiData | null>(emojiData)
   const [failed, setFailed] = useState(false)
   const [tone, setTone] = useState(skinTone)
   const [held, setHeld] = useState<EmojiEntry | null>(null)
   const [here, setHere] = useState(RECENT)
-  const [recent] = useState(recentEmoji)
+  const [recent, setRecent] = useState(lastUsed)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -55,21 +77,22 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
     readEmoji().then(setData, () => setFailed(true))
   }, [data])
 
-  const sections = useMemo<Section[]>(() => {
-    if (!data) return []
-    const groups = data.groups.map((g) => ({ id: g.key, name: g.name, entries: g.entries }))
-    if (recent.length === 0) return groups
-    const byEmoji = new Map(data.all.map((e) => [e.emoji, e]))
-    const entries = recent.map(
-      (emoji) =>
-        byEmoji.get(emoji) ?? { emoji, label: emoji, tags: [], group: 0, skins: [], codes: [] },
-    )
-    return [{ id: RECENT, name: 'Recent', entries }, ...groups]
-  }, [data, recent])
-  const found = useMemo(() => (data && query ? searchEmoji(data, query, 60) : null), [data, query])
+  // Searching, and coming back from it, starts with the ones you used last.
+  const searching = query !== null
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = 0
+  }, [searching])
+
+  const sections = useMemo(() => (data ? emojiSections(data, recent) : []), [data, recent])
+  const found = useMemo<EmojiKey[] | null>(
+    () => (data && query ? searchEmoji(data, query, 60).map((entry) => ({ entry })) : null),
+    [data, query],
+  )
 
   const pick = (emoji: string): void => {
     rememberEmoji(emoji)
+    // Otherwise only the next time: an emoji may not move while you tap it again.
+    if (searching) setRecent(lastUsed())
     onPick(emoji)
   }
   const onScroll = (): void => {
@@ -82,14 +105,16 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
   const jump = (id: string): void => {
     const box = scroller.current
     const section = box?.querySelector<HTMLElement>(`[data-section="${id}"]`)
-    if (box && section) box.scrollLeft = section.offsetLeft
+    const first = box?.querySelector<HTMLElement>('[data-section]')
+    if (box && section) box.scrollLeft = section.offsetLeft - (first?.offsetLeft ?? 0)
   }
 
   return (
-    <div className="keys-emoji" data-searching={query !== null || undefined}>
+    <div className="keys-emoji" data-searching={searching || undefined}>
       <button type="button" className="keys-search" onClick={onSearch}>
+        <Search size={20} aria-hidden="true" />
         {query ? <span>{query}</span> : <span className="hint">Search emoji</span>}
-        {query !== null && <i aria-hidden="true" />}
+        {searching && <i aria-hidden="true" />}
       </button>
       {held ? (
         <div className="keys-tones" role="group" aria-label="Skin tone">
@@ -117,16 +142,16 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
         <div className="keys-emoji-scroll" ref={scroller} onScroll={onScroll}>
           {found
             ? found.length > 0 && (
-                <Block entries={found} tone={tone} rows={1} onPick={pick} onHold={setHeld} />
+                <Block keys={found} tone={tone} rows={1} onPick={pick} onHold={setHeld} />
               )
             : sections.map((s) => (
                 <section key={s.id} data-section={s.id} aria-label={s.name}>
-                  {Array.from({ length: Math.ceil(s.entries.length / BLOCK) }, (_, i) => (
+                  {Array.from({ length: Math.ceil(s.keys.length / BLOCK) }, (_, i) => (
                     <Block
                       key={i}
-                      entries={s.entries.slice(i * BLOCK, (i + 1) * BLOCK)}
+                      keys={s.keys.slice(i * BLOCK, (i + 1) * BLOCK)}
                       tone={tone}
-                      rows={query === null ? ROWS : 1}
+                      rows={searching ? 1 : ROWS}
                       onPick={pick}
                       onHold={setHeld}
                     />
@@ -135,13 +160,10 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
               ))}
         </div>
       )}
-      {query === null && (
+      {!searching && (
         <div className="keys-groups">
-          <button type="button" className="keys-letters" onClick={onLetters}>
-            ABC
-          </button>
           {sections.map((s) => {
-            const Icon = GROUP_ICONS[s.id] ?? Clock
+            const Icon = ICONS[s.id] ?? Clock
             return (
               <button
                 type="button"
@@ -150,7 +172,7 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
                 aria-current={here === s.id || undefined}
                 onClick={() => jump(s.id)}
               >
-                <Icon size={19} aria-hidden="true" />
+                <Icon size={20} aria-hidden="true" />
               </button>
             )
           })}
@@ -162,13 +184,13 @@ export function EmojiKeys({ query, onSearch, onPick, onLetters, onErase }: Props
 }
 
 function Block(props: {
-  entries: EmojiEntry[]
+  keys: EmojiKey[]
   tone: number
   rows: number
   onPick: (emoji: string) => void
   onHold: (entry: EmojiEntry) => void
 }) {
-  const { entries, tone, rows, onPick, onHold } = props
+  const { keys, tone, rows, onPick, onHold } = props
   const [near, setNear] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -193,14 +215,14 @@ function Block(props: {
       ref={box}
       style={{
         gridTemplateRows: `repeat(${rows}, 1fr)`,
-        width: `calc(var(--emoji-cell) * ${Math.ceil(entries.length / rows)})`,
+        width: `calc(var(--emoji-cell) * ${Math.ceil(keys.length / rows)})`,
       }}
     >
       {near &&
-        entries.map((entry) => (
+        keys.map(({ entry, emoji = withSkin(entry, tone) }) => (
           <button
             type="button"
-            key={entry.emoji}
+            key={emoji}
             aria-label={entry.label}
             onPointerDown={() => {
               held.current = false
@@ -214,9 +236,9 @@ function Block(props: {
             onPointerUp={release}
             onPointerCancel={release}
             onPointerLeave={release}
-            onClick={() => !held.current && onPick(withSkin(entry, tone))}
+            onClick={() => !held.current && onPick(emoji)}
           >
-            {withSkin(entry, tone)}
+            {emoji}
             <Tick />
           </button>
         ))}

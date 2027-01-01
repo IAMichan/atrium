@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { Tick } from '@/components/Tick'
 import { haptic, hapticsAllowed, hapticsBy, hapticSwitch, watchAllowed } from '@/lib/haptics'
 import { dateLocale, voiceLanguage } from '@/lib/i18n'
+import { rememberEmoji } from '@/lib/emoji'
 import { coverWithKeys } from '@/lib/ownKeys'
 import { useStore } from '@/store'
 import { followChat, type OpenChat } from './chat'
@@ -25,7 +26,6 @@ import { OwnField, PageField } from './field'
 import {
   CapsIcon,
   DeleteIcon,
-  KeysIcon,
   MicIcon,
   PasteIcon,
   ReturnIcon,
@@ -230,7 +230,6 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
           <EmojiKeys
             query={panel === 'search' ? search.text : null}
             onSearch={() => show('search')}
-            onLetters={() => show('keys')}
             onErase={() => writer.erase()}
             onPick={(picked) => {
               if (panel === 'search') show('emoji')
@@ -263,6 +262,7 @@ export function OwnKeyboard({ field }: { field: HTMLTextAreaElement | HTMLInputE
             }
             onPick={(s) => {
               if (options.sound) playKey()
+              if (s.kind === 'emoji') rememberEmoji(s.text)
               writer.choose(s)
             }}
           />
@@ -536,7 +536,7 @@ function FaceButton(props: { emoji: boolean; onTap: () => void; onHold: () => vo
       onPointerCancel={release}
       onClick={() => !held.current && props.onTap()}
     >
-      {props.emoji ? <KeysIcon /> : <SmileIcon />}
+      {props.emoji ? 'ABC' : <SmileIcon />}
       <Tick />
     </button>
   )

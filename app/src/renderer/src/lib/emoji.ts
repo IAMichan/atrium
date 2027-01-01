@@ -133,7 +133,8 @@ export function loadEmoji(): Promise<EmojiData> {
 
 const RECENT_KEY = 'atrium.emoji.recent'
 const SKIN_KEY = 'atrium.emoji.skin'
-const RECENT_MAX = 24
+/** Ten columns on the emoji keys, five rows in the picker. */
+const RECENT_MAX = 40
 
 function readJson<T>(key: string, fallback: T): T {
   try {
