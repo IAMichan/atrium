@@ -21,6 +21,22 @@ describe('misleadingHost', () => {
   it('shows a punycode host as it really is', () => {
     expect(misleadingHost('apple.com', 'https://xn--pple-43d.com/')).toBe('xn--pple-43d.com')
   })
+  it('sees through signs that are not there and letters that look alike', () => {
+    for (const text of [
+      'bank\u200b.com',
+      '\u2060bank.com',
+      'bank\u00ad.com',
+      'bank\uff0ecom',
+      'bank\u3002com',
+      'bank.com\u2215login',
+      'b\u0430nk.com',
+    ])
+      expect(misleadingHost(text, 'https://evil.example/'), text).toBe('evil.example')
+  })
+  it('stays quiet for a name with other letters that is the same', () => {
+    expect(misleadingHost('m\u00fcnchen.de', 'https://m\u00fcnchen.de/')).toBeNull()
+    expect(misleadingHost('https://b\u0430nk.com', 'https://bank.com/')).toBe('bank.com')
+  })
   it('has no host for mailto links', () => {
     expect(realHost('mailto:a@b.nl')).toBeNull()
     expect(misleadingHost('bank.com', 'mailto:a@b.nl')).toBeNull()

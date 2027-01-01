@@ -7,6 +7,16 @@ const seen = (text: string) =>
   factsIn(text, NOW, NOW).map((f) => [f.type, text.slice(f.start, f.end)])
 
 describe('factsIn', () => {
+  it('is quick with a text that is made to be slow', () => {
+    const start = Date.now()
+    for (const text of [
+      'a'.repeat(200_000),
+      `${'a.'.repeat(100_000)}@`,
+      `a@${'b.'.repeat(100_000)}1`,
+    ])
+      expect(seen(text)).toEqual([])
+    expect(Date.now() - start).toBeLessThan(2000)
+  })
   it('finds what you can use', () => {
     expect(seen('Bel 06-5550 0142 of mail sanne@example.com')).toEqual([
       ['phone', '06-5550 0142'],

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -45,7 +46,8 @@ var secretPlaces = []string{
 }
 
 // within says whether a file is a folder or in it. Upper and lower case are the same, as they are on
-// most Macs and Windows computers.
+// most Macs and Windows computers. The folders are compared on disk as well, because one file can have
+// more than one path without any link, such as below /System/Volumes/Data on a Mac.
 func within(file, folder string) bool {
 	if folder == "" {
 		return false
@@ -53,8 +55,35 @@ func within(file, folder string) bool {
 	if real, err := filepath.EvalSymlinks(folder); err == nil {
 		folder = real
 	}
-	file, folder = strings.ToLower(filepath.Clean(file)), strings.ToLower(filepath.Clean(folder))
-	return file == folder || strings.HasPrefix(file, strings.TrimSuffix(folder, string(filepath.Separator))+string(filepath.Separator))
+	file, folder = filepath.Clean(file), filepath.Clean(folder)
+	if name, in := strings.ToLower(file), strings.ToLower(folder); name == in || strings.HasPrefix(name, strings.TrimSuffix(in, string(filepath.Separator))+string(filepath.Separator)) {
+		return true
+	}
+	place, err := os.Stat(folder)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := os.Stat(file); err == nil && os.SameFile(info, place) {
+			return true
+		}
+		up := filepath.Dir(file)
+		if up == file {
+			return false
+		}
+		file = up
+	}
+}
+
+// plainPath says whether a path is an ordinary one on a disk. On Windows a path can also name a device
+// or another computer. Those are other names for the same files, and only looking at one on another
+// computer can sign the user in there. Something after a second colon names a stream of a file.
+func plainPath(full string) bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	disk := filepath.VolumeName(full)
+	return len(disk) == 2 && disk[1] == ':' && !strings.Contains(full[2:], ":")
 }
 
 // isSecret says whether a file belongs to Atrium itself or holds keys. file has no links in it.
@@ -76,16 +105,24 @@ func isSecret(file, dir string) bool {
 	return err == nil && slices.ContainsFunc(secretPlaces, func(p string) bool { return within(file, filepath.Join(home, filepath.FromSlash(p))) })
 }
 
+var errNotPlain = errors.New("only a file with an ordinary path that starts with a drive letter can be sent, not one of a device or of another computer. The user can add it in Atrium by hand")
+
 func (c *client) openFile(path string) (*os.File, int64, error) {
 	if c.inCore {
 		return nil, 0, errNoDisk
 	}
 	full, err := filepath.Abs(path)
+	if err == nil && !plainPath(full) { // before anything looks at it
+		return nil, 0, errNotPlain
+	}
 	if err == nil {
 		full, err = filepath.EvalSymlinks(full)
 	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("cannot read %s", path)
+	}
+	if !plainPath(full) {
+		return nil, 0, errNotPlain
 	}
 	if isSecret(full, c.dir) {
 		return nil, 0, fmt.Errorf("%s is in a place for keys and passwords, or belongs to Atrium itself, so it is not sent. The user can add it in Atrium by hand", path)

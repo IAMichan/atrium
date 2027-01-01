@@ -566,7 +566,7 @@ func (s *Store) TryChatRule(ctx context.Context, r model.ChatRule) (*model.ChatR
 		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = m.sender_id
 		LEFT JOIN identities o ON c.kind = 'dm' AND o.network = c.network AND o.remote_id = c.other_remote_id
 		WHERE m.is_me = 0 AND m.deleted = 0 AND m.kind NOT IN ('system', 'notice') AND c.hidden = 0
-			AND c.kind <> 'status' AND c.request = 0 AND c.blocked = 0 AND `+notLocked+`
+			AND c.kind <> 'status' AND c.request = 0 AND c.blocked = 0 AND `+notLocked+` AND `+withoutSQL(ctx, "c.account_id")+`
 		ORDER BY m.ts DESC LIMIT ?`, ruleTrialLook)
 	if err != nil {
 		return nil, err

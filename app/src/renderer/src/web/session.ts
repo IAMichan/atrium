@@ -1,9 +1,9 @@
 import { clearChatPictures } from '@/lib/chatPictures'
 import { clearGifPreviews } from '@/lib/gifPreviews'
-import { clearMailStore } from '@/lib/mailFiles'
+import { clearMailStore, sealMailWith } from '@/lib/mailFiles'
 import { clearOwnSounds } from '@/lib/ownSounds'
 import { isExtra, isPane } from '@/lib/page'
-import { fromBase64, toBase64, type Bytes } from './crypto'
+import { fromBase64, random, toBase64, type Bytes } from './crypto'
 import { clearKept } from './kept'
 import { STASH } from './session-keys'
 import { hasOtherSignIn, holdTab, isShared, lookBeside, tellGone, watchTabs } from './tabs'
@@ -38,6 +38,7 @@ export const COPY_SKIP = 'atrium.web.copy.skip'
 /** On an address that this browser moved away from (move.ts): the new one. */
 export const MOVED = 'atrium.web.moved'
 const SIGNED_IN = 'atrium.web.signed-in'
+const MAIL_KEY = 'atrium.web.mail-key'
 /** After this long the list says little, and somebody may have forgotten this browser. */
 export const COPY_DAYS = 7 * 24 * 60 * 60_000
 
@@ -61,6 +62,20 @@ export function saveSession(session: WebSession, stay: boolean, at = Date.now())
   ;(stay ? localStorage : sessionStorage).setItem(KEY, raw)
   sessionStorage.setItem(SIGNED_IN, String(at))
   if (!stay) holdTab(session.deviceId)
+}
+
+/**
+ * The key for the mail that is being written, when the sign-in ends with the tab (mailFiles.ts). It is
+ * with the drafts: the tabs share those, and the last one that goes takes both along.
+ */
+function mailKey(): string | null {
+  if (staysSignedIn()) return null
+  let key = localStorage.getItem(MAIL_KEY)
+  if (!key) {
+    key = Array.from(random(32), (b) => b.toString(16).padStart(2, '0')).join('')
+    localStorage.setItem(MAIL_KEY, key)
+  }
+  return key
 }
 
 /** When the person signed in, as far as this tab knows. */
@@ -126,7 +141,10 @@ export function storedHere(): StoredHere {
       string,
       string
     >
-  const local = pick(localStorage, (k) => ![KEY, COPY, PICTURE, LAST_PAGE, MOVED].includes(k))
+  const local = pick(
+    localStorage,
+    (k) => ![KEY, COPY, PICTURE, LAST_PAGE, MOVED, MAIL_KEY].includes(k),
+  )
   const lock = local['atrium.lock']
   // Face ID and the like belong to the address. The passcode works on.
   if (lock) local['atrium.lock'] = JSON.stringify({ ...(JSON.parse(lock) as object), bio: '' })
@@ -224,6 +242,7 @@ const besideItsTab = (): boolean => !!tab && !tab.closed
  * that is signed in. Runs before the app reads its settings.
  */
 export function keepStorageWithTheTab(): void {
+  sealMailWith(mailKey)
   // The page around a pane does this for both.
   if (isPane) return
   const restore = (): void => {
@@ -278,6 +297,7 @@ export function keepStorageWithTheTab(): void {
       clearLocal()
       void clearChatPictures()
       void clearOwnSounds()
+      // The files of a mail stay for a page that only loads again. They are sealed (mailKey).
     })
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) restore()

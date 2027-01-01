@@ -241,7 +241,7 @@ func (s *Server) rekeyCommit(u *user, w http.ResponseWriter, r *http.Request) (a
 	}
 	var used int64
 	for _, it := range items {
-		used += cost(it.rid, it.blob)
+		used += cost(it.rid, len(it.blob))
 	}
 	if used > s.cfg.QuotaBytes {
 		return nil, &apiErr{413, "quota", "This account is full."}

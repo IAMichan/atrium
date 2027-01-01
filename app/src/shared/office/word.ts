@@ -12,6 +12,9 @@ const PICTURES: Record<string, string> = {
   bmp: 'image/bmp',
 }
 const MAX_PICTURES = 40 * 1024 * 1024
+/** The whole page. A link or the number of a list is in the file once and can be shown very often. */
+const MAX_PAGE = 120_000_000
+const MAX_LINK = 4096
 
 const on = (props: Node | undefined, name: string): boolean => {
   const node = child(props, name)
@@ -110,6 +113,13 @@ export function wordToHtml(zip: Zip): string {
     )
   }
 
+  let made = 0
+  const grown = (html: string): string => {
+    made += html.length
+    if (made > MAX_PAGE) throw new Error('This file is too large to show here.')
+    return html
+  }
+
   let pictureBytes = 0
   const picture = (node: Node): string => {
     const id = find(node, 'a:blip')?.attrs['r:embed'] ?? find(node, 'v:imagedata')?.attrs['r:id']
@@ -162,9 +172,10 @@ export function wordToHtml(zip: Zip): string {
         if (c.name === 'w:hyperlink') {
           const target = links.get(c.attrs['r:id'] ?? '') ?? ''
           const text = inline(c)
-          return /^(https?|mailto):/i.test(target)
-            ? `<a href="${escapeHtml(target)}" title="${escapeHtml(target)}">${text}</a>`
-            : text
+          if (target.length > MAX_LINK || !/^(https?|mailto):/i.test(target)) return text
+          const to = escapeHtml(target)
+          grown(to + to)
+          return `<a href="${to}" title="${to}">${text}</a>`
         }
         // Text that was taken out while tracking changes (w:del) stays out.
         return ['w:ins', 'w:smartTag', 'w:sdt', 'w:sdtContent', 'w:fldSimple'].includes(c.name)
@@ -209,7 +220,7 @@ export function wordToHtml(zip: Zip): string {
   const blocks = (node: Node): string =>
     node.children
       .map((c) => {
-        if (c.name === 'w:p') return paragraph(c)
+        if (c.name === 'w:p') return grown(paragraph(c))
         if (c.name === 'w:tbl') return table(c)
         return c.name === 'w:sdt' || c.name === 'w:sdtContent' || c.name === 'w:ins'
           ? blocks(c)

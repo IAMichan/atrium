@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // What WhatsApp sends for one shared contact.
@@ -96,5 +97,16 @@ func TestContactsText(t *testing.T) {
 	})
 	if want := "Nina Roos\n+31 6 5550 0188\n\n+31 6 5550 0199\na@example.org"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestManyFoldedLinesAreQuick(t *testing.T) {
+	card := "BEGIN:VCARD\nFN:Ben\n" + strings.Repeat(" a\n", 1_000_000) + "END:VCARD\n"
+	began := time.Now()
+	if got := unfold(card); len(got) != 3 || len(got[1]) != len("FN:Ben")+1_000_000 {
+		t.Fatalf("%d lines", len(got))
+	}
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("it took %v", took)
 	}
 }

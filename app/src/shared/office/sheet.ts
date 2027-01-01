@@ -8,6 +8,10 @@ const MAX_ROWS = 5000
 const MAX_COLUMNS = 200
 /** Of all sheets together, empty ones too. */
 const MAX_CELLS = 3_000_000
+/** The letters of all cells together. One long text can stand in every cell, and is in the file once. */
+const MAX_TEXT = 20_000_000
+/** As much as Excel allows in a cell. */
+const MAX_CELL = 32_767
 const DAY = 86_400_000
 
 type Format = 'date' | 'time' | 'moment' | 'percent' | null
@@ -49,7 +53,8 @@ export function columnOf(ref: string): number {
   return n - 1
 }
 
-export function tableHtml(rows: string[][], more: boolean): string {
+/** `room` is for the letters that may still be shown, over all tables of a file. */
+export function tableHtml(rows: string[][], more: boolean, room = { left: MAX_TEXT }): string {
   const width = Math.min(
     MAX_COLUMNS,
     rows.reduce((n, r) => Math.max(n, r.length), 0),
@@ -58,17 +63,21 @@ export function tableHtml(rows: string[][], more: boolean): string {
     (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') +
     String.fromCharCode(65 + (i % 26))
   const head = Array.from({ length: width }, (_, i) => `<th>${name(i)}</th>`).join('')
-  const body = rows
+  const fits = rows.findIndex((row) => {
+    for (const text of row) room.left -= Math.min(text.length, MAX_CELL)
+    return room.left < 0
+  })
+  const body = (fits < 0 ? rows : rows.slice(0, fits))
     .map((row, y) => {
       const cells = Array.from({ length: width }, (_, x) => {
-        const text = row[x] ?? ''
+        const text = (row[x] ?? '').slice(0, MAX_CELL)
         const number = /^-?[\d.,\s]+%?$/.test(text) && /\d/.test(text)
         return `<td${number ? ' class="n"' : ''}>${escapeHtml(text)}</td>`
       }).join('')
       return `<tr><th>${y + 1}</th>${cells}</tr>`
     })
     .join('')
-  const rest = more ? '<p class="more">…</p>' : ''
+  const rest = more || fits >= 0 ? '<p class="more">…</p>' : ''
   return `<div class="grid"><table><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>${rest}`
 }
 
@@ -99,6 +108,7 @@ export function sheetToHtml(zip: Zip, locale: string): string {
     .filter((s) => !s.attrs.state || s.attrs.state === 'visible')
     .slice(0, 30)
   let cells = 0
+  const room = { left: MAX_TEXT }
   const used = new Set<string>()
   const parts = sheets.map((sheet, i) => {
     const target = targets.get(sheet.attrs['r:id'] ?? '') ?? ''
@@ -133,7 +143,11 @@ export function sheetToHtml(zip: Zip, locale: string): string {
     }
     cells += rows.length * rows.reduce((n, r) => Math.max(n, r.length), 0)
     if (cells > MAX_CELLS) [rows, more] = [[], true]
-    return { id: `s${i}`, name: escapeHtml(sheet.attrs.name ?? ''), html: tableHtml(rows, more) }
+    return {
+      id: `s${i}`,
+      name: escapeHtml(sheet.attrs.name ?? ''),
+      html: tableHtml(rows, more, room),
+    }
   })
   const tabs = parts.map((p) => `<a href="#${p.id}">${p.name}</a>`).join('')
   return (

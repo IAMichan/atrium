@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,5 +170,50 @@ func TestAFullTableOfLimitsStaysQuick(t *testing.T) {
 	}
 	if n := len(l.m); n > maxBuckets || n < maxBuckets*9/10 {
 		t.Errorf("%d entries", n)
+	}
+}
+
+// A small request can ask for a lot: every record that changed comes back.
+func TestConflictsTakeNoMoreThanAPage(t *testing.T) {
+	r := newRig(t, func(c *Config) { c.QuotaBytes = 64 << 20 })
+	m := r.signup("devon")
+	var old []proto.PushItem
+	for i := range 5 {
+		list := items(fmt.Sprintf("p%d-", i), 4, 200<<10)
+		if code, b := r.do("POST", "/v1/push", m.tok, proto.PushRequest{Items: list}); code != 200 {
+			t.Fatalf("%d %s", code, b)
+		}
+		for _, it := range list {
+			old = append(old, proto.PushItem{ID: it.ID, Base: 999, Blob: []byte("x")})
+		}
+	}
+	// A device gets everything in a few rounds.
+	for round := 0; len(old) > 0; round++ {
+		code, b := r.do("POST", "/v1/push", m.tok, proto.PushRequest{Items: old})
+		if code != 200 || len(b) > pageBytes*3/2 || round > 5 { // base64 is a third longer
+			t.Fatalf("round %d: %d with %d bytes", round, code, len(b))
+		}
+		var out proto.PushResponse
+		_ = json.Unmarshal(b, &out)
+		got := map[string]bool{}
+		for _, res := range out.Results {
+			if res.Conflict == nil || len(res.Conflict.Blob) != 200<<10 {
+				t.Fatalf("%s is not a whole conflict", res.ID)
+			}
+			got[res.ID] = true
+		}
+		if len(got) == 0 {
+			t.Fatal("nothing came back")
+		}
+		old = slices.DeleteFunc(old, func(it proto.PushItem) bool { return got[it.ID] })
+	}
+	twice := append(items("new", 1, 10), items("new", 1, 10)...)
+	if code, _ := r.do("POST", "/v1/push", m.tok, proto.PushRequest{Items: twice}); code != http.StatusBadRequest {
+		t.Errorf("one record twice: %d", code)
+	}
+	r.s.slots.mu.Lock()
+	defer r.s.slots.mu.Unlock()
+	if r.s.slots.all != 0 {
+		t.Errorf("%d places are still taken", r.s.slots.all)
 	}
 }

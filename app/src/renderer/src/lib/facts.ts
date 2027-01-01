@@ -19,7 +19,8 @@ export interface When {
   dated?: boolean
 }
 
-const EMAIL = /[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.\p{L}{2,}/gu
+/** It only starts where a word does, and its parts have an end: a long text costs no more than its length. */
+const EMAIL = /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64}@(?:[\p{L}\d-]{1,63}\.){1,8}\p{L}{2,63}/gu
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?\b/g
 const PHONE =
   /(?<![\p{L}\d/.,:-])(?:\+|00|0(?=[1-9]))\d(?:[ -]?\(?\d\)?){7,13}(?![\p{L}\d/:]|[.,-]\d)/gu
@@ -82,6 +83,8 @@ const NOT_ONE =
 const GREETING = /(?:^|goede|goeie|guten?|heute|am)\s*$/i
 /** Most messages have none of these. */
 const MAY_HAVE = /[\d@]|dag|day|tag|tomorrow|morgen|mittwoch/i
+/** Far more than somebody writes. What comes after it stays plain text. */
+const MAX_TEXT = 50_000
 /** A date without a year that was a while ago is not one of next year. */
 const FAR = 270
 
@@ -190,7 +193,8 @@ function isIp(value: string): boolean {
 }
 
 /** In the order of the text, without overlap. `at` is when it was said: "tomorrow" counts from there. */
-export function factsIn(text: string, at: number, now: number): Fact[] {
+export function factsIn(whole: string, at: number, now: number): Fact[] {
+  const text = whole.slice(0, MAX_TEXT)
   if (!MAY_HAVE.test(text)) return []
   const found: Fact[] = []
   const add = (fact: Fact): void => {

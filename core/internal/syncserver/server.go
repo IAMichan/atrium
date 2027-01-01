@@ -530,7 +530,7 @@ func (s *Server) Handler() http.Handler {
 	current("POST /v1/recovery/confirm", s.confirmRecovery)
 	authed("POST /v1/account/delete", s.deleteAccount)
 	authed("GET /v1/changes", s.changes)
-	current("POST /v1/push", s.large(s.push))
+	current("POST /v1/push", s.push)
 	authed("GET /v1/pair", s.pairList)
 	current("POST /v1/pair/{id}/offer", s.pairOffer)
 	current("POST /v1/pair/{id}/approve", s.pairApprove)
@@ -1452,67 +1452,112 @@ func (s *Server) readChanges(ctx context.Context, uid string, since, after int64
 }
 
 // cost is what a record takes of the room of an account.
-func cost(rid string, blob []byte) int64 { return int64(max(len(blob), rowBytes) + len(rid)) }
+func cost(rid string, size int) int64 { return int64(max(size, rowBytes) + len(rid)) }
 
+// push needs a place for the answer too: with a small request it can ask for many records that changed.
 func (s *Server) push(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
+	big := heavy(r)
+	if big {
+		body, err := s.receive(u, w, r)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = body.Close() }()
+		r.Body = body
+	}
 	var in proto.PushRequest
-	if err := decode(w, r, maxBody, &in); err != nil {
-		return nil, err
-	}
-	if len(in.Items) == 0 || len(in.Items) > maxPushItems {
-		return nil, bad("Send between 1 and 200 records at a time")
-	}
-	for _, it := range in.Items {
-		if it.ID == "" || len(it.ID) > 64 || len(it.Blob) == 0 || len(it.Blob) > maxBlob {
-			return nil, &apiErr{413, "too_large", "A record is empty or too large"}
+	if !big { // it comes in first, so that whoever sends slowly keeps nobody else from a place
+		if err := decode(w, r, maxBody, &in); err != nil {
+			return nil, err
 		}
 	}
-	if err := s.checkRoom(u); err != nil {
-		return nil, err
-	}
-	tx, err := s.db.BeginTx(r.Context(), nil)
+	free, err := s.slots.take(r.Context(), u.ID, slotWait)
 	if err != nil {
 		return nil, err
 	}
+	if big {
+		if err = decode(w, r, maxBody, &in); err != nil {
+			free()
+			return nil, err
+		}
+	}
+	out, size, err := s.write(r.Context(), u, in)
+	if err != nil || size <= heavyFrom {
+		free()
+		return out, err
+	}
+	return held{out, free}, nil
+}
+
+// write stores records, and says how many bytes of others it gives back.
+func (s *Server) write(ctx context.Context, u *user, in proto.PushRequest) (res any, size int, err error) {
+	if len(in.Items) == 0 || len(in.Items) > maxPushItems {
+		return nil, 0, bad("Send between 1 and 200 records at a time")
+	}
+	seen := make(map[string]bool, len(in.Items))
+	for _, it := range in.Items {
+		if it.ID == "" || len(it.ID) > 64 || len(it.Blob) == 0 || len(it.Blob) > maxBlob {
+			return nil, 0, &apiErr{413, "too_large", "A record is empty or too large"}
+		}
+		if seen[it.ID] {
+			return nil, 0, bad("A record is in it twice")
+		}
+		seen[it.ID] = true
+	}
+	if err = s.checkRoom(u); err != nil {
+		return nil, 0, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, 0, err
+	}
 	defer func() { _ = tx.Rollback() }()
 	if err = u.still(tx); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var rev, used int64
 	var tag string
 	if err = tx.QueryRow(`SELECT rev, used, tag FROM users WHERE id = ?`, u.ID).Scan(&rev, &used, &tag); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := proto.PushResponse{Results: make([]proto.PushResult, 0, len(in.Items))}
 	wrote := false
 	for _, it := range in.Items {
 		var curRev int64
-		var cur []byte
-		err = tx.QueryRow(`SELECT rev, blob FROM records WHERE user_id = ? AND rid = ?`, u.ID, it.ID).Scan(&curRev, &cur)
+		var curSize int
+		err = tx.QueryRow(`SELECT rev, length(blob) FROM records WHERE user_id = ? AND rid = ?`, u.ID, it.ID).Scan(&curRev, &curSize)
 		exists := err == nil
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
+			return nil, 0, err
 		}
 		if (exists && curRev != it.Base) || (!exists && it.Base != 0) {
 			res := proto.PushResult{ID: it.ID}
 			if exists {
-				res.Conflict = &proto.Record{ID: it.ID, Rev: curRev, Blob: cur}
+				// What does not fit is left out. The device reads the conflicts that it gets and tries the rest again.
+				if size > 0 && size+curSize > pageBytes {
+					continue
+				}
+				size += curSize
+				res.Conflict = &proto.Record{ID: it.ID, Rev: curRev}
+				if err = tx.QueryRow(`SELECT blob FROM records WHERE user_id = ? AND rid = ?`, u.ID, it.ID).Scan(&res.Conflict.Blob); err != nil {
+					return nil, 0, err
+				}
 			}
 			out.Results = append(out.Results, res)
 			continue
 		}
-		delta := cost(it.ID, it.Blob)
+		delta := cost(it.ID, len(it.Blob))
 		if exists {
-			delta -= cost(it.ID, cur)
+			delta -= cost(it.ID, curSize)
 		}
 		if used+delta > s.cfg.QuotaBytes {
-			return nil, &apiErr{413, "quota", "This account is full. Remove something or ask the server owner for more room."}
+			return nil, 0, &apiErr{413, "quota", "This account is full. Remove something or ask the server owner for more room."}
 		}
 		rev++
 		used += delta
 		if _, err = tx.Exec(`INSERT INTO records (user_id, rid, rev, blob) VALUES (?,?,?,?)
 			ON CONFLICT (user_id, rid) DO UPDATE SET rev = excluded.rev, blob = excluded.blob`, u.ID, it.ID, rev, it.Blob); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		out.Results = append(out.Results, proto.PushResult{ID: it.ID, OK: true, Rev: rev})
 		wrote = true
@@ -1520,23 +1565,23 @@ func (s *Server) push(u *user, w http.ResponseWriter, r *http.Request) (any, err
 	if wrote {
 		tag = hex.EncodeToString(crypt.Random(8))
 		if _, err = tx.Exec(`UPDATE users SET rev = ?, tag = ?, used = ? WHERE id = ?`, rev, tag, used, u.ID); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if _, err = tx.Exec(`INSERT INTO commits (user_id, rev, tag) VALUES (?,?,?)`, u.ID, rev, tag); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if _, err = tx.Exec(`DELETE FROM commits WHERE user_id = ? AND rev <= ?`, u.ID, rev-keepCommits); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out.Rev, out.Tag = rev, tag
 	if wrote {
 		s.notify(u.ID)
 	}
-	return out, nil
+	return out, size, nil
 }
 
 // --- approving a new device -------------------------------------------------

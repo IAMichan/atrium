@@ -41,19 +41,19 @@ type SharedQuery struct {
 // Shared lists the messages with photos and videos, files or links, newest first, over all chats or
 // those asked for. A message with several photos comes once, with all of them.
 func (s *Store) Shared(ctx context.Context, q SharedQuery) (msgs []*model.Message, next string, err error) {
-	page, err := s.sharedPage(q)
+	page, err := s.sharedPage(ctx, q)
 	if err != nil {
 		return nil, "", err
 	}
 	return s.messagePage(ctx, page)
 }
 
-func (s *Store) sharedPage(q SharedQuery) (messagePage, error) {
+func (s *Store) sharedPage(ctx context.Context, q SharedQuery) (messagePage, error) {
 	if q.Limit <= 0 {
 		q.Limit = 60
 	}
 	q.Limit = min(q.Limit, 200)
-	where := []string{"m.deleted = 0"}
+	where := []string{"m.deleted = 0", withoutSQL(ctx, "c.account_id")}
 	var args []any
 	add := func(cond string, vals ...any) {
 		where = append(where, cond)
@@ -232,7 +232,7 @@ func (s *Store) CountShared(ctx context.Context, q SharedQuery) (SharedCounts, e
 	var out SharedCounts
 	for kind, n := range map[string]*int{SharedMedia: &out.Media, SharedFiles: &out.Files, SharedLinks: &out.Links} {
 		q.Kind = kind
-		page, err := s.sharedPage(q)
+		page, err := s.sharedPage(ctx, q)
 		if err != nil {
 			return out, err
 		}
