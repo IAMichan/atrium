@@ -265,7 +265,7 @@ The requests come from your mail, so the browser has them once you allow mail th
 ## The chats of your computer beside those of the Cloud
 
 With your chats in the [cloud](cloud.md#the-chats-of-this-computer-beside-it) or on an always-on Atrium,
-turn on **Also show the chats of your computer** to see its networks, such as Snapchat, in the same list.
+turn on **Also show the chats of your computer** in Settings, Devices and Cloud, to see its networks, such as Snapchat, in the same list.
 The browser uses the connection above for it, so that computer has to be on with **Open this computer
 elsewhere**. Each browser has its own choice. Networks on the computer are connected, signed in to and
 removed only at that computer, as always: a stolen browser cannot do that.

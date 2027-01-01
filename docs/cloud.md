@@ -70,8 +70,8 @@ some days longer.
 ### The chats of this computer beside it
 
 Networks that are only connected on a computer, such as Snapchat, can show in one list with those of the
-Cloud or of another Atrium. Turn on **Also show the chats of this computer** in the More menu of the side
-bar, or in Settings, Devices and Cloud, **Main place for your chats**. It is on by itself when a computer starts to show the Cloud. In
+Cloud or of another Atrium. Turn on **Also show the chats of this computer** in Settings, Devices and
+Cloud, **Main place for your chats**. It is on by itself when a computer starts to show the Cloud. In
 the browser the same switch names your computer, such as **Also show the chats of ASUS**.
 
 Nothing is copied to the Cloud: the app asks both, and each network stays where it is connected. An

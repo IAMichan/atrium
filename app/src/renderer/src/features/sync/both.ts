@@ -55,7 +55,7 @@ interface BothChoice {
   /** The chats come from somewhere else, so there is something to put beside them. */
   can: boolean
   on: boolean
-  /** What the switch is called, in the menus and in the settings. */
+  /** What the switch is called. */
   label: string
   /** The page loads again when it worked. */
   set: (on: boolean) => Promise<void>
@@ -96,7 +96,7 @@ export function useBoth(): BothChoice {
   }
 }
 
-/** For a menu: a failure shows below the chats. */
+/** For a link outside the settings: a failure shows below the chats. */
 export function toggleBoth({ on, set }: BothChoice): void {
   set(!on).catch(() =>
     useStore.getState().showToast('It cannot be reached right now.', { tone: 'error' }),
