@@ -149,6 +149,7 @@ export function useWebView(): WebView {
             // Without mail in the Cloud there is nothing else to show.
             canHide: beside && cloud.hasMail,
             beside,
+            shown: desk?.state === 'with' ? desk.name : undefined,
             take,
             ask,
           }),
@@ -287,12 +288,15 @@ export function awayText(boxes: number | undefined): string {
     : `${boxes} mailboxes are only there. They show here by themselves once that computer is on, with Atrium running.`
 }
 
-function mailOf(
+/** The switch or the button for the mail of a computer, and why it is like that. */
+export function mailOf(
   state: WebMailState,
-  { id }: Surveyed,
+  { id }: Pick<Surveyed, 'id'>,
   o: {
     canHide: boolean
     beside: boolean
+    /** The computer whose mail shows now. */
+    shown?: string
     take: (id: string | null) => Promise<void>
     ask: (id: string) => Promise<void>
   },
@@ -307,6 +311,16 @@ function mailOf(
     case 'hidden':
       return { state: 'off', onChange: (on) => o.take(on ? id : NO_DESK) }
     case 'other':
+      // A switch only where it can go off again.
+      if (o.canHide)
+        return {
+          state: 'off',
+          why: o.shown
+            ? `You see the mail of ${o.shown} now. One computer at a time can stand beside the Cloud.`
+            : 'The mail of one computer at a time can stand beside that of the Cloud.',
+          onChange: (on) => o.take(on ? id : NO_DESK),
+          act: { label: 'Show this one', run: () => o.take(id) },
+        }
       return {
         state: 'off',
         why: 'The mail of one computer at a time can stand beside that of the Cloud.',

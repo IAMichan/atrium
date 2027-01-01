@@ -6010,6 +6010,7 @@
   "You see {0} and {1} together.": "Ves {0} y {1} juntos.",
   "Show only this one": "Mostrar solo este",
   "The mail of one computer at a time can stand beside that of the Cloud.": "Junto al correo de la Nube puede estar el de un solo ordenador a la vez.",
+  "You see the mail of {0} now. One computer at a time can stand beside the Cloud.": "Ahora ves el correo de {0}. Junto a la Nube puede estar un solo ordenador a la vez.",
   "Sign out and sign in again to turn on the Cloud": "Cierra sesión y vuelve a entrar para activar la Nube",
   "The key of your account was replaced, and the chats in the Cloud still have the old one. Turn the Cloud on from the computer where you replaced the key. Or turn it off first: that removes those chats.": "La clave de tu cuenta se cambió, y los chats de la Nube todavía tienen la antigua. Activa la Nube desde el ordenador donde cambiaste la clave. O desactívala antes: así se eliminan esos chats.",
   "the Cloud": "la Nube",

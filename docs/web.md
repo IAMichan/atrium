@@ -247,8 +247,9 @@ switch keeps working as well, and a computer with an older Atrium only has the s
   the mail of the Cloud, and when it is on again its mailboxes come back by themselves, mostly within half a minute.
 - Under the mailboxes a line says how that goes: that the mail of your computer is there too, that it is off and how many
   mailboxes are only there, or what it still needs. It opens [Accounts](#what-shows-where).
-- The mail of one computer at a time stands beside that of the Cloud. Atrium takes the best one; choose another one in the
-  map. The chats of [more computers](#more-computers-at-once) can show at once.
+- The mail of one computer at a time stands beside that of the Cloud. Atrium takes the best one. Each computer
+  has a switch for its mail in the map: turn on another one to show that one instead, or turn off the one that shows to
+  see only the mail of the Cloud. The chats of [more computers](#more-computers-at-once) can show at once.
 - New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
   mail**, see [below](#notifications).
 

@@ -168,7 +168,9 @@ export function noticesOf(screens: readonly (readonly FlowPlace[])[], kind: Flow
       const matters =
         s.state === 'ask' ||
         s.kept ||
-        (s.state === 'off' && !s.onChange && !s.items.every((i) => shown.has(sameThing(i)))) ||
+        (s.state === 'off' &&
+          (!s.onChange || s.act) &&
+          !s.items.every((i) => shown.has(sameThing(i)))) ||
         (place.away && s.items.length === 0)
       const key = `${place.id}:${s.why}`
       if (matters) found.set(key, { key, place: place.name, why: s.why, act: s.act })

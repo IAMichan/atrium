@@ -83,6 +83,7 @@ export interface FlowStream {
   open?: (first: () => Promise<void>) => Promise<void>
   /** Some of it goes to no phone or browser, which `why` says. */
   kept?: boolean
+  /** A button. The map leaves it out beside a switch, which does the same. */
   act?: { label: string; run: () => Promise<void> | void }
 }
 
