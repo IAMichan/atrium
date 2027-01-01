@@ -398,6 +398,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Atrium on the home screen of a phone opens where you were when the phone had stopped it in the background, for half an hour. Until now you were back at the list of chats ([docs/web.md](docs/web.md#on-a-phone)).
+- Typing a message takes the browser about a third of the time per letter that it took, in the app and in the browser, with every keyboard. You notice it most on an older phone.
 - Atrium in the browser has your new messages sooner when you come back to it after a minute or more.
 - Reactions under a message are smaller and quieter: they have the colour of a bubble and sit on its bottom edge, without covering the text or the time.
 - The emoji in the keyboard of Atrium look and work more like those of an iPhone: the ones you used last always come first, larger and with more of them, the groups have the order of an iPhone below them, and **ABC** is at the bottom left ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).

@@ -56,6 +56,7 @@ import { useKeepOpen } from '@/lib/busy'
 import { gist } from '@/lib/moments'
 import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
 import { completeSmiley } from '@/lib/quick'
+import { quietDefaultText } from '@/lib/quietField'
 import { openedByKeyboard } from '@/lib/navIntent'
 import { isComposing } from '@/lib/keys'
 import { later } from '@/lib/later'
@@ -541,6 +542,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     const line = [...typed.getClientRects()].at(-1)
     if (line) box.scrollTop += line.top - box.getBoundingClientRect().top - 6
   }, [rest])
+  useLayoutEffect(() => quietDefaultText(input.current))
   // The browser scrolls to the cursor itself, but Safari leaves the last line half in sight.
   useLayoutEffect(() => {
     const field = input.current
