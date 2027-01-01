@@ -1851,9 +1851,16 @@
     min-height: 40px;
   }
 
+  /* Small to see, but with room around it to hit. */
   .reactions button {
-    min-height: 32px;
-    padding-inline: 10px;
+    min-height: 26px;
+    padding-inline: 7px;
+  }
+
+  .reactions button::after {
+    position: absolute;
+    inset: -5px -3px;
+    content: '';
   }
 }
 

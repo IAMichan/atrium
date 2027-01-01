@@ -386,6 +386,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Reactions under a message are smaller and quieter: they have the colour of a bubble and sit on its bottom edge, without covering the text or the time.
 - The emoji in the keyboard of Atrium look and work more like those of an iPhone: the ones you used last always come first, larger and with more of them, the groups have the order of an iPhone below them, and **ABC** is at the bottom left ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
 - The top of your chats is simpler on a phone. **Archived** is a tab beside All and Unread instead of a row of its own, and only shows when you have archived chats. **Later** only shows when something is in it, and **People** is in the filter menu with Groups. In the app and in the browser, that menu leaves out Channels, Drafts, Low priority, Requests and Archived while they are empty.
 - An open account in Settings, Accounts is easier to read: one line says whether it is connected, with its buttons at the end of that line. Chats, mail and calendars look the same.
