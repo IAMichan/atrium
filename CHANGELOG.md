@@ -553,6 +553,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Swiping over a message with a link on a phone no longer opens that link, which could leave an empty white screen over Atrium on the home screen of an iPhone. A mail address there now goes straight to your mail app, without such an empty screen.
 - A WhatsApp chat that you read privately in Atrium is now read on your phone too, without telling the others. It stayed unread there ([docs/privacy.md](docs/privacy.md#read-privately-and-typing)).
 - Atrium in the browser can be open in more than one tab: closing or signing out one no longer takes away what the others keep there ([docs/web.md](docs/web.md)).
 - After your connection was away for long, a chat no longer misses the messages between what it had and what is new. Atrium gets them when you scroll there.

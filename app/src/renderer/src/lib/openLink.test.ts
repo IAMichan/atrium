@@ -61,6 +61,14 @@ describe('openLink', () => {
     expect(page.href).toBe('x-safari-https://a.example/')
     expect(open).not.toHaveBeenCalled()
   })
+  it('hands a mail address to its app without a window, which would stay empty', () => {
+    openLink('mailto:a@a.example')
+    expect(page.href).toBe('mailto:a@a.example')
+    expect(open).not.toHaveBeenCalled()
+    at.home = false
+    openLink('mailto:a@a.example')
+    expect(open).toHaveBeenCalledOnce()
+  })
   it('opens as always when it is not chosen, or not on the home screen', () => {
     openLink('https://a.example/')
     chooseBrowser('safari')
