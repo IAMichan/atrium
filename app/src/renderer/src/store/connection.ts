@@ -248,6 +248,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     get().adoptChats([...older, ...later])
     set((s) => applyEvents(s, duringLoad))
     openWanted() // a window for one chat can be waiting for an older one
+    if (!get().soloKey) void get().findArchived()
     await get().readStatuses()
     await behind
   }
@@ -431,13 +432,14 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       await window.atrium?.restartCore()
     },
 
-    showCopy({ accounts, chats, contacts, labels }) {
+    showCopy({ accounts, chats, contacts, labels, archived }) {
       set({
         accounts: indexById(accounts),
         chats: indexById(chats),
         contacts: indexById(contacts),
         labels: indexById(labels),
         copied: new Set(chats.map((c) => c.id)),
+        hadArchived: !!archived,
         loaded: true,
       })
     },
@@ -502,6 +504,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           loadError: null,
         })
         set((s) => applyEvents(s, duringLoad))
+        if (!get().soloKey) void get().findArchived()
         const key = get().activeKey ?? get().soloKey
         const lanes = key
           ? (conversationByKey(get(), key, Date.now())?.chatIds ?? [])

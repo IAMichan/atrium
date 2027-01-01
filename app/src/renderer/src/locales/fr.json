@@ -79,6 +79,8 @@
   "Looking for models…": "Recherche de modèles…",
   "No program with models found. Install Ollama or LM Studio, get a model in it, start it and look again.": "Aucun programme avec des modèles trouvé. Installez Ollama ou LM Studio, ajoutez-y un modèle, lancez-le et cherchez à nouveau.",
   "Not signed in. Run “claude auth login” in a terminal and check again.": "Non connecté. Lancez « claude auth login » dans un terminal et vérifiez à nouveau.",
+  "Ticks in messages": "Coches dans les messages",
+  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Après l’heure de chaque message que vous envoyez : envoyé, distribué ou lu. Si cette option est désactivée, c’est écrit en toutes lettres sous votre dernier message.",
   "This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.": "Une mise à jour est d’abord nécessaire. En attendant, choisissez sur le téléphone ou dans le navigateur ce qui s’en affiche.",
   "Online service": "Service en ligne",
   "Online service for voice messages": "Service en ligne pour les messages vocaux",
@@ -6325,7 +6327,5 @@
   "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this.": "Un réglage est trop volumineux pour être synchronisé et reste donc sur cet ordinateur. De longues listes, comme de nombreux extraits de texte, peuvent en être la cause.",
   "Something is too large to sync, so it stays on this computer.": "Un élément est trop volumineux pour être synchronisé et reste donc sur cet ordinateur.",
   "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.": "Votre clé a été remplacée, mais la réponse du serveur de synchronisation s’est perdue ; vous n’avez donc pas vu la nouvelle clé de récupération. L’ancienne ne fonctionne plus : créez-en une nouvelle maintenant. Si votre ancien mot de passe ne fonctionne pas, utilisez le nouveau.",
-  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "Le serveur de synchronisation n’a pas répondu à temps ; on ne sait donc pas encore si votre clé a été remplacée. Atrium le découvrira tout seul. Si votre ancien mot de passe ne fonctionne plus, utilisez le nouveau.",
-  "Ticks in messages": "Coches dans les messages",
-  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Après l’heure de chaque message que vous envoyez : envoyé, distribué ou lu. Si cette option est désactivée, c’est écrit en toutes lettres sous votre dernier message."
+  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "Le serveur de synchronisation n’a pas répondu à temps ; on ne sait donc pas encore si votre clé a été remplacée. Atrium le découvrira tout seul. Si votre ancien mot de passe ne fonctionne plus, utilisez le nouveau."
 }

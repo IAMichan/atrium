@@ -94,6 +94,31 @@ describe('loadAll', () => {
     expect(Object.keys(useStore.getState().chats)).toHaveLength(TOTAL)
   })
 
+  it('looks in the archive until it knows whether there is something in it', async () => {
+    const asked: (string | undefined)[] = []
+    const person = { contact_id: 'p' }
+    const client = {
+      ...fakeClient(),
+      chats: async ({ filter, cursor }: { filter: ChatFilter; cursor?: string }) => {
+        if (filter === 'inbox') return { chats: [fullChat('here', person)] }
+        if (filter !== 'archived') return { chats: [] }
+        asked.push(cursor)
+        // The first is of somebody who is still in the inbox.
+        return cursor
+          ? { chats: [fullChat('away', { archived: true })], next_cursor: '3' }
+          : { chats: [fullChat('part', { ...person, archived: true })], next_cursor: '2' }
+      },
+    } as unknown as AtriumClient
+    setClient(client)
+    const { showCopy, loadAll } = useStore.getState()
+    showCopy({ accounts: [], contacts: [], labels: [], chats: [], archived: true })
+    expect(useStore.getState().hadArchived).toBe(true)
+    await loadAll()
+    await vi.waitFor(() => expect(useStore.getState().hadArchived).toBe(false))
+    expect(asked).toEqual([undefined, '2'])
+    expect(useStore.getState().chats.away?.archived).toBe(true)
+  })
+
   it('requests the visible inbox before contact suggestions', async () => {
     const order: string[] = []
     const client = fakeClient(() => order.push('inbox'))

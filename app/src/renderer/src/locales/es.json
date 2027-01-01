@@ -79,6 +79,8 @@
   "Looking for models…": "Buscando modelos…",
   "No program with models found. Install Ollama or LM Studio, get a model in it, start it and look again.": "No se ha encontrado ningún programa con modelos. Instala Ollama o LM Studio, descarga un modelo, inícialo y busca de nuevo.",
   "Not signed in. Run “claude auth login” in a terminal and check again.": "Sin sesión iniciada. Ejecuta «claude auth login» en un terminal y comprueba de nuevo.",
+  "Ticks in messages": "Marcas en los mensajes",
+  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Detrás de la hora de cada mensaje que envías: enviado, entregado o leído. Si está desactivado, se indica con palabras debajo de tu último mensaje.",
   "This needs an update first. Until then you choose on the phone or in the browser itself what shows of it.": "Primero necesita una actualización. Hasta entonces, eliges en el teléfono o en el navegador qué se ve de ahí.",
   "Online service": "Servicio en línea",
   "Online service for voice messages": "Servicio en línea para mensajes de voz",
@@ -6325,7 +6327,5 @@
   "A setting is too large to sync, so it stays on this computer. Long lists, such as many text snippets, can cause this.": "Un ajuste es demasiado grande para sincronizarse y se queda en este ordenador. Puede deberse a listas largas, como muchos fragmentos de texto.",
   "Something is too large to sync, so it stays on this computer.": "Algo es demasiado grande para sincronizarse y se queda en este ordenador.",
   "Your key was replaced, but the answer of the sync server got lost, so you did not see the new recovery key. The old one does not work any more: make a new recovery key now. When your old password does not work, use the new one.": "Tu clave se sustituyó, pero la respuesta del servidor de sincronización se perdió, así que no viste la nueva clave de recuperación. La antigua ya no funciona: crea una nueva ahora. Si tu contraseña antigua no funciona, usa la nueva.",
-  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "El servidor de sincronización no respondió a tiempo, así que aún no se sabe si tu clave se sustituyó. Atrium lo averiguará por sí solo. Si tu contraseña antigua ya no funciona, usa la nueva.",
-  "Ticks in messages": "Marcas en los mensajes",
-  "Behind the time of every message you send: sent, delivered or read. When this is off, it says so in words under your last message.": "Detrás de la hora de cada mensaje que envías: enviado, entregado o leído. Si está desactivado, se indica con palabras debajo de tu último mensaje."
+  "The sync server did not answer in time, so it is not known yet whether your key was replaced. Atrium finds out by itself. When your old password does not work any more, use the new one.": "El servidor de sincronización no respondió a tiempo, así que aún no se sabe si tu clave se sustituyó. Atrium lo averiguará por sí solo. Si tu contraseña antigua ya no funciona, usa la nueva."
 }

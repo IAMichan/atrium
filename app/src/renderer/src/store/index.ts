@@ -23,6 +23,7 @@ export const useStore = create<AppState>()((set, get) => {
     streamOpen: false,
     loaded: false,
     copied: null,
+    hadArchived: false,
     loadError: null,
     settled: false,
     epoch: 0,

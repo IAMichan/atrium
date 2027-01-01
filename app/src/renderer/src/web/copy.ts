@@ -1,4 +1,5 @@
 import { createHttpClient } from '@/api/http'
+import { hasArchived } from '@/lib/chatList'
 import { reopen } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import { visibleConversations } from '@/store/selectors'
@@ -57,7 +58,9 @@ export function setKeepsCopy(on: boolean): void {
 }
 
 /** What the list shows of the newest chats, and nothing of the others. */
-export function listOf(state: Pick<AppState, keyof ListCopy>): ListCopy {
+export function listOf(
+  state: Pick<AppState, Exclude<keyof ListCopy, 'archived'> | 'prefs'>,
+): ListCopy {
   const chats = Object.values(state.chats)
     .filter((c) => !c.archived)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.last_activity_at - a.last_activity_at)
@@ -70,6 +73,7 @@ export function listOf(state: Pick<AppState, keyof ListCopy>): ListCopy {
     chats,
     contacts: Object.values(state.contacts).filter((c) => people.has(c.id)),
     labels: Object.values(state.labels),
+    archived: hasArchived(state.chats, state.prefs.hiddenAccounts),
   }
 }
 
