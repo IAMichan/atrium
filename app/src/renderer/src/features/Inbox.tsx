@@ -13,6 +13,7 @@ import {
 import { displayName } from '@/lib/files'
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -36,11 +37,13 @@ import { mixRows } from '@/lib/mixed'
 import { networkInfo } from '@/lib/networks'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
+import { setAheadViewport } from '@/lib/ahead'
 import { closeLockedChats } from '@/store/lockedChats'
 import { lastRow, mixedMail, mixedMore, mixedView } from '@/store/selectors'
-import { groupCount } from './CommunitiesPage'
 import { InboxEdge } from './InboxEdge'
 import { InboxMailRow } from './mail/InboxMailRow'
+
+const groupCount = (n: number): string => (n === 1 ? '1 group' : `${n} groups`)
 import { MailMenu } from './mail/MailMenu'
 import { NetworkMenu } from './NetworkMenu'
 import { LabelIcon } from './labelIcon'
@@ -140,7 +143,10 @@ export function Inbox() {
   const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
   const noAccounts = useStore((s) => Object.keys(s.accounts).length === 0)
   const { setTab, setPaletteOpen, loadAll, setNetworkFilter, setLabelFilter } = useStore.getState()
-  const all = useAllConversations()
+  const rawAll = useAllConversations()
+  const deferredAll = useDeferredValue(rawAll)
+  // When opening a chat in a large inbox, defer re-filtering all rows so the thread paints first.
+  const all = rawAll.length > 200 && activeKey ? deferredAll : rawAll
   const visible = useVisibleConversations(all)
   const community = useMemo(
     () =>
@@ -244,16 +250,40 @@ export function Inbox() {
     return () => cancelAnimationFrame(frame)
   }, [moreMail, items, readAhead])
 
-  const focusKey = useMemo(() => {
-    const rows = items.filter((i) => i.type !== 'quiet')
-    const shown = (key: string | null): boolean => !!key && rows.some((i) => i.id === key)
-    if (shown(cursorKey)) return cursorKey
-    if (shown(activeKey)) return activeKey
-    if (shown(lastKey)) return lastKey
-    return rows[0]?.id ?? null
-  }, [items, cursorKey, activeKey, lastKey])
+  const itemIndex = useMemo(() => {
+    const map = new Map<string, number>()
+    let firstRow: string | null = null
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!
+      if (item.type === 'quiet') continue
+      map.set(item.id, i)
+      firstRow ??= item.id
+    }
+    return { map, firstRow }
+  }, [items])
 
-  const cursorIndex = items.findIndex((i) => i.type !== 'quiet' && i.id === cursorKey)
+  const focusKey = useMemo(() => {
+    if (cursorKey && itemIndex.map.has(cursorKey)) return cursorKey
+    if (activeKey && itemIndex.map.has(activeKey)) return activeKey
+    if (lastKey && itemIndex.map.has(lastKey)) return lastKey
+    return itemIndex.firstRow
+  }, [itemIndex, cursorKey, activeKey, lastKey])
+
+  const cursorIndex = cursorKey ? (itemIndex.map.get(cursorKey) ?? -1) : -1
+
+  const onListScroll = useCallback((): void => {
+    if (mixed) readAhead()
+    const h = list.current
+    if (!h) return
+    const start = Math.max(0, h.findItemIndex(h.scrollOffset))
+    const end = Math.min(items.length - 1, h.findItemIndex(h.scrollOffset + h.viewportSize) + 2)
+    const keys: string[] = []
+    for (let i = start; i <= end; i++) {
+      const item = items[i]
+      if (item?.type === 'chat') keys.push(item.id)
+    }
+    setAheadViewport(keys)
+  }, [mixed, readAhead, items])
   useEffect(() => {
     if (cursorIndex < 0) return
     list.current?.scrollToIndex(cursorIndex, { align: 'nearest' })
@@ -498,7 +528,7 @@ export function Inbox() {
             itemSize={phone ? 79 : 62}
             // Without it the first picture is an empty list, until its height is known.
             ssrCount={FIRST_ROWS}
-            onScroll={mixed ? readAhead : undefined}
+            onScroll={onListScroll}
           >
             {(item) =>
               item.type === 'quiet' ? (

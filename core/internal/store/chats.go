@@ -9,10 +9,30 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 )
+
+// capsCache caches parsed ChatCapabilities JSON by raw string: thousands of chats share a handful
+// of identical capability blobs.
+var capsCache sync.Map
+
+func parseCaps(raw, network, kind string) model.ChatCapabilities {
+	if raw == "" {
+		return networks.Caps(network, kind)
+	}
+	if v, ok := capsCache.Load(raw); ok {
+		return v.(model.ChatCapabilities)
+	}
+	var parsed model.ChatCapabilities
+	if json.Unmarshal([]byte(raw), &parsed) != nil {
+		return networks.Caps(network, kind)
+	}
+	capsCache.Store(raw, parsed)
+	return parsed
+}
 
 // ChatIDFromRoom derives the API chat ID from an internal room ID.
 func ChatIDFromRoom(roomID string) string {
@@ -106,27 +126,30 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.Title = "Unnamed chat"
 	}
 	c.AvatarURL = model.MediaURL(avatar)
-	if caps == "" || json.Unmarshal([]byte(caps), &c.Capabilities) != nil {
-		c.Capabilities = networks.Caps(c.Network, c.Kind)
-	}
+	c.Capabilities = parseCaps(caps, c.Network, c.Kind)
 	if lmTS.Valid {
 		text, agent := previewText(lmText.String, lmAtt.String)
 		if lmDeleted.Int64 == 1 {
 			text, agent = "Message deleted", false
 		}
+		atts := readAttachments(lmAtt.String)
 		c.LastMessage = &model.MessagePreview{
 			SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64, Agent: agent,
 			MessageID: lmID.String,
 		}
-		c.LastMessage.PhotoURL, c.LastMessage.VideoURL = listPicture(lmKind.String, lmAtt.String)
+		c.LastMessage.PhotoURL, c.LastMessage.VideoURL = listPictureFrom(lmKind.String, atts)
 		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
 			c.LastMessage.Status = lmStatus.String
 		}
-		c.Last = &model.Message{
-			ID: lmID.String, ChatID: c.ID, Network: c.Network, Kind: lmKind.String, Text: lmText.String, HTML: lmHTML.String,
-			Sender:    model.Sender{ID: lmSenderID.String, IsMe: lmMe.Int64 == 1},
-			Timestamp: lmTS.Int64, EditedAt: lmEdited.Int64, Fine: lmFine.Int64, Deleted: lmDeleted.Int64 == 1,
-			Agent: agent, Attachments: readAttachments(lmAtt.String),
+		// Only build c.Last when suspect() could actually warn on it.
+		if lmDeleted.Int64 != 1 && lmMe.Int64 == 0 && !agent && !isFine(lmFine.Int64, lmEdited.Int64) &&
+			c.Network != "t3code" && (lmKind.String == "text" || lmKind.String == "media") {
+			c.Last = &model.Message{
+				ID: lmID.String, ChatID: c.ID, Network: c.Network, Kind: lmKind.String, Text: lmText.String, HTML: lmHTML.String,
+				Sender:    model.Sender{ID: lmSenderID.String, IsMe: false},
+				Timestamp: lmTS.Int64, EditedAt: lmEdited.Int64, Fine: lmFine.Int64,
+				Attachments: atts,
+			}
 		}
 	}
 	if lrTS.Valid {
@@ -157,7 +180,14 @@ func listPicture(kind, attachments string) (photo, video string) {
 	if kind == model.KindViewOnce {
 		return "", ""
 	}
-	for _, a := range readAttachments(attachments) {
+	return listPictureFrom(kind, readAttachments(attachments))
+}
+
+func listPictureFrom(kind string, atts []model.Attachment) (photo, video string) {
+	if kind == model.KindViewOnce {
+		return "", ""
+	}
+	for _, a := range atts {
 		switch {
 		case a.State != "":
 		case a.Kind == "image":
@@ -259,6 +289,9 @@ func (s *Store) ListChats(ctx context.Context, f ChatFilter) ([]*model.Chat, str
 	t := now()
 	where := []string{"c.hidden = 0"}
 	args := []any{}
+	if w := withoutSQL(ctx, "c.account_id"); w != "1" {
+		where = append(where, w)
+	}
 	if f.Unlocked {
 		where = append(where, notLocked)
 	}

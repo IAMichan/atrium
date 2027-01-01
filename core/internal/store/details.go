@@ -27,14 +27,84 @@ func (s *Store) loadDetails(ctx context.Context, db *sql.DB, msgs []*model.Messa
 	if err := s.loadWaitingSecrets(ctx, db, msgs); err != nil {
 		return err
 	}
-	for _, m := range msgs {
-		if m.Poll != nil {
-			if err := s.loadVotes(ctx, db, m); err != nil {
-				return err
-			}
-		}
+	if err := s.loadAllVotes(ctx, db, msgs); err != nil {
+		return err
 	}
 	return s.warn(ctx, db, msgs)
+}
+
+func (s *Store) loadAllVotes(ctx context.Context, db *sql.DB, msgs []*model.Message) error {
+	var polls []*model.Message
+	for _, m := range msgs {
+		if m.Poll != nil {
+			polls = append(polls, m)
+		}
+	}
+	if len(polls) == 0 {
+		return nil
+	}
+	if len(polls) == 1 {
+		return s.loadVotes(ctx, db, polls[0])
+	}
+	ids := make([]string, len(polls))
+	opts := make(map[string]map[string]*model.PollOption, len(polls))
+	counted := make(map[string]int, len(polls))
+	for i, m := range polls {
+		ids[i] = m.ID
+		byID := make(map[string]*model.PollOption, len(m.Poll.Options))
+		for j := range m.Poll.Options {
+			o := &m.Poll.Options[j]
+			o.Voters, o.People = []string{}, nil
+			byID[o.ID] = o
+		}
+		opts[m.ID] = byID
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT v.message_id, v.sender_id, COALESCE(NULLIF(i.name, ''), v.sender_name), COALESCE(i.avatar, a.avatar, ''), v.is_me, v.answers, v.ts
+		FROM poll_votes v
+		JOIN messages m ON m.id = v.message_id
+		JOIN chats c ON c.id = m.chat_id
+		LEFT JOIN identities i ON v.is_me = 0 AND i.network = c.network AND i.remote_id = v.sender_id
+		LEFT JOIN accounts a ON v.is_me = 1 AND a.id = c.account_id
+		WHERE v.message_id IN (`+placeholders(len(ids))+`) ORDER BY v.ts`, anySlice(ids)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mid, id, name, avatar, raw string
+		var me int
+		var ts int64
+		if err = rows.Scan(&mid, &id, &name, &avatar, &me, &raw, &ts); err != nil {
+			return err
+		}
+		var answers []string
+		_ = json.Unmarshal([]byte(raw), &answers)
+		if me == 1 {
+			name = "You"
+		}
+		by := model.PollVoter{Reactor: model.Reactor{ID: id, Name: name, AvatarURL: model.MediaURL(avatar), Me: me == 1}, VotedAt: ts}
+		byID := opts[mid]
+		voted := false
+		for _, a := range answers {
+			if o := byID[a]; o != nil {
+				voted = true
+				o.Me = o.Me || me == 1
+				o.Voters = append(o.Voters, name)
+				o.People = append(o.People, by)
+			}
+		}
+		if voted {
+			counted[mid]++
+		}
+	}
+	for _, m := range polls {
+		for _, o := range opts[m.ID] {
+			o.Votes = max(o.Votes, len(o.Voters))
+		}
+		m.Poll.TotalVoters = max(m.Poll.TotalVoters, counted[m.ID])
+	}
+	return rows.Err()
 }
 
 func (s *Store) loadVotes(ctx context.Context, db *sql.DB, m *model.Message) error {

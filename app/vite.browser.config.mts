@@ -21,10 +21,13 @@ const brotli = promisify(brotliCompress)
 const gz = promisify(gzip)
 
 /** Start the largest files first and keep at most four Brotli encoders in memory. */
-async function compressAssets(dir: string) {
-  const files = readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(js|css|svg)$/.test(entry.name))
-    .map(({ name }) => join(dir, name))
+async function compressAssets(dir: string, extra: string[] = []) {
+  const files = [
+    ...readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(js|css|svg)$/.test(entry.name))
+      .map(({ name }) => join(dir, name)),
+    ...extra,
+  ]
     .map((path) => ({ path, source: readFileSync(path) }))
     .filter(({ source }) => source.length >= 1024)
     .sort((a, b) => a.source.length - b.source.length)
@@ -201,16 +204,23 @@ const isWords = (file: Rollup.OutputAsset | Rollup.OutputChunk): boolean =>
   file.type === 'chunk' && file.moduleIds.some((id) => WORDS.test(id.replaceAll('\\', '/')))
 
 /**
- * What the service worker keeps so that the next visit opens without the network (sw.js), by the
- * language that needs it, and `keyboard` for who types with that of Atrium. Letters of other alphabets and the icons stay out: few ever need those.
+ * What the service worker keeps so that the next visit opens without the network (sw.js), split into
+ * `critical` (needed to boot `/` right away) and `all` (lazy screens), plus per-language and `keyboard`.
  */
-function keptFiles(bundle: Rollup.OutputBundle) {
-  const files: Record<string, string[]> = { all: [start.fileName, look.fileName] }
+function keptFiles(bundle: Rollup.OutputBundle, criticalSet: Set<string>) {
+  const files: Record<string, string[]> = {
+    critical: [start.fileName, look.fileName],
+    all: [],
+  }
   for (const file of Object.values(bundle)) {
     if (!/\.(js|css|svg)$|-latin-wght-normal-[\w-]+\.woff2$/.test(file.fileName)) continue
     if (file.fileName === start.fileName || file.fileName === look.fileName) continue
     // The PDF reader is 2 MB, and only for a chat with a PDF of which nobody saw the first page yet.
     if (/\/pdf[\w.]*-[\w-]+\.js$/.test(file.fileName)) continue
+    if (criticalSet.has(file.fileName)) {
+      files.critical!.push(file.fileName)
+      continue
+    }
     ;(files[isWords(file) ? 'keyboard' : (languageOf(file) ?? 'all')] ??= []).push(file.fileName)
   }
   for (const list of Object.values(files)) list.sort()
@@ -294,49 +304,42 @@ export default defineConfig({
       // After Vite, which would look for these files in the source.
       transformIndexHtml: {
         order: 'post',
-        handler: (_html, { bundle }) => {
-          kept = keptFiles(bundle ?? {})
+        handler: (html, { bundle }) => {
+          const allBundle = bundle ?? {}
+          const interFonts = Object.keys(allBundle).filter((file) =>
+            /\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(file),
+          )
+          const webAppNeeds = Object.values(allBundle)
+            .filter((c) => c.type === 'chunk' && (c.name === 'WebApp' || c.isEntry))
+            .flatMap((c) => [...needs(allBundle, c.fileName)])
+          const criticalSet = new Set<string>([
+            ...interFonts,
+            ...webAppNeeds,
+            ...Object.keys(allBundle).filter((f) => html.includes(`/${f}`)),
+          ])
+          kept = keptFiles(allBundle, criticalSet)
+          const manifestTag = `<link rel="manifest" href="/${manifests[0]?.fileName}" data-colours="${colours.map((c) => c.slice(1)).join(' ')}">`
           const tags: HtmlTagDescriptor[] = [
             // Which build this is (src/lib/webUpdate.ts). The names have the content of the files in them.
             {
               tag: 'meta',
               attrs: {
                 name: 'atrium-build',
-                content: `${buildId([start.fileName, look.fileName, ...Object.keys(bundle ?? {})])} ${Date.now()}`,
+                content: `${buildId([start.fileName, look.fileName, ...Object.keys(allBundle)])} ${Date.now()}`,
               },
             },
             { tag: 'meta', attrs: { name: 'atrium-files', content: `/${kept.fileName}` } },
-            {
+            // Known here already, or the texts change their letters after the first picture.
+            ...interFonts.map((file) => ({
               tag: 'link',
               attrs: {
-                rel: 'manifest',
-                href: `/${manifests[0]?.fileName}`,
-                'data-colours': colours.map((c) => c.slice(1)).join(' '),
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                crossorigin: true,
+                href: `/${file}`,
               },
-            },
-            // Light or dark, before anything is drawn. It also picks the manifest above.
-            { tag: 'script', attrs: { src: `/${look.fileName}` } },
-            // Known here already, or the texts change their letters after the first picture.
-            ...Object.keys(bundle ?? {})
-              .filter((file) => /\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(file))
-              .map((file) => ({
-                tag: 'link',
-                attrs: {
-                  rel: 'preload',
-                  as: 'font',
-                  type: 'font/woff2',
-                  crossorigin: true,
-                  href: `/${file}`,
-                },
-              })),
-            // Next to the app instead of after it: what connects, and the page around the app.
-            ...Object.values(bundle ?? {})
-              .filter((c) => c.type === 'chunk' && c.name === 'WebApp')
-              .flatMap((c) => [...needs(bundle ?? {}, c.fileName)])
-              .map((file) => ({
-                tag: 'link',
-                attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
-              })),
+            })),
             { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `/${touchIcon.fileName}` } },
             // For the tab in a Safari that does not take the drawing above.
             ...icons.slice(0, 1).map(({ size, fileName }) => ({
@@ -349,16 +352,22 @@ export default defineConfig({
               },
             })),
           ]
-          // After the styles: with few connections the scripts would hold those up, and the logo too.
-          return [
-            ...tags.map((tag) => ({ ...tag, injectTo: 'head' as const })),
-            // The list of last time and the connection. After the page, which it draws in.
-            {
-              tag: 'script',
-              attrs: { src: `/${start.fileName}` },
-              injectTo: 'body' as const,
-            },
-          ]
+          return {
+            // Put manifest + look.js BEFORE the stylesheet so theme/colors + early WS start immediately.
+            html: html.replace(
+              '<link rel="stylesheet"',
+              `${manifestTag}\n    <script src="/${look.fileName}"></script>\n    <link rel="stylesheet"`,
+            ),
+            tags: [
+              ...tags.map((tag) => ({ ...tag, injectTo: 'head' as const })),
+              // The list of last time and the connection. After the page, which it draws in.
+              {
+                tag: 'script',
+                attrs: { src: `/${start.fileName}` },
+                injectTo: 'body' as const,
+              },
+            ],
+          }
         },
       },
     },
@@ -368,10 +377,11 @@ export default defineConfig({
       // The sync server gives these copies to every browser that takes them (syncserver/web.go).
       async writeBundle({ dir }) {
         writeFileSync(join(dir ?? '', kept.fileName), kept.source)
-        const index = readFileSync(join(dir ?? '', 'index.html'), 'utf8')
+        const indexPath = join(dir ?? '', 'index.html')
+        const index = readFileSync(indexPath, 'utf8')
         const front = await frontPage(index, { picture: sharePicture.fileName, alias })
         writeFileSync(join(dir ?? '', 'front.html'), front)
-        await compressAssets(join(dir ?? '', 'assets'))
+        await compressAssets(join(dir ?? '', 'assets'), [indexPath, join(dir ?? '', 'sw.js')])
       },
     },
   ],

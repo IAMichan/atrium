@@ -152,31 +152,40 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
     return meta?.status === 'ready' && !!found && found.timestamp >= (meta.from ?? 0)
   }
 
-  async function seek(key: string, chatIds: string[], messageId: string): Promise<void> {
+  async function seek(
+    key: string,
+    chatIds: string[],
+    message: Pick<Message, 'id' | 'chat_id'> & Partial<Message>,
+  ): Promise<void> {
     const ticket = latest
     const stale = (): boolean => ticket !== latest || get().activeKey !== key
     const client = getClient()
-    let target = await client.message(messageId)
+    let target: Message =
+      message.timestamp !== undefined && 'sender' in message && message.sender
+        ? (message as Message)
+        : await client.message(message.id)
     // An answer in a thread is not in the timeline; the message it answers is.
     if (target.thread_root && target.thread_root !== target.id)
       target = await client.message(target.thread_root).catch(() => target)
     if (stale()) return
-    const shownId = target.thread_root === target.id || !target.thread_root ? target.id : messageId
+    const shownId = target.thread_root === target.id || !target.thread_root ? target.id : message.id
     const meta = get().timelines[key]
     const from = meta?.status === 'ready' ? meta.from : undefined
     if (from !== undefined && target.timestamp >= from) {
       set((s) => joined(s, key, chatIds, [target], meta?.hasMore ?? true))
       return arrive(key, shownId)
     }
-    const older = await client.messages({ chatIds, before: from, limit: NEAR })
+    // Fetch the near page and the target window in parallel so a far jump costs 1 RTT instead of 2.
+    const [older, around] = await Promise.all([
+      client.messages({ chatIds, before: from, limit: NEAR }),
+      client.messages({ chatIds, around: target.timestamp, limit: WINDOW }),
+    ])
     if (stale()) return
     const reaches = (older.messages[0]?.timestamp ?? Infinity) <= target.timestamp
     if (reaches || !older.has_more) {
       set((s) => joined(s, key, chatIds, older.messages, older.has_more))
       return arrive(key, shownId)
     }
-    const around = await client.messages({ chatIds, around: target.timestamp, limit: WINDOW })
-    if (stale()) return
     // A core from before this, on another computer, answers with the newest page.
     if (around.has_newer === undefined) {
       const all = await pageBack(chatIds, older, target.timestamp, stale)
@@ -211,7 +220,7 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
   async function show(
     key: string,
     chatIds: string[],
-    message: Pick<Message, 'id' | 'chat_id'>,
+    message: Pick<Message, 'id' | 'chat_id'> & Partial<Message>,
     ticket: number,
   ): Promise<void> {
     if (loaded(key, message.chat_id, message.id)) return arrive(key, message.id)
@@ -221,7 +230,7 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
     }
     under = ticket
     try {
-      await seek(key, chatIds, message.id)
+      await seek(key, chatIds, message)
     } catch (error) {
       if (ticket !== latest || get().activeKey !== key) return
       gone(error)

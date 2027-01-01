@@ -12,11 +12,17 @@ type Messages = Record<string, Message[]>
 
 const isLeaving = (m: Message): boolean => m.id.startsWith('pending:')
 
+const ownCache = new WeakMap<Message[], Message | undefined>()
+
 /** Your message, when it is the newest of the chat and did not fail. */
 export function ownNewest(list: Message[] | undefined): Message | undefined {
+  if (!list) return undefined
+  if (ownCache.has(list)) return ownCache.get(list)
   // An answer in a thread is not part of the timeline.
-  const last = list?.findLast((m) => !m.thread_root && !m.deleted && m.kind !== 'system')
-  return last?.sender.is_me && last.status !== 'failed' ? last : undefined
+  const last = list.findLast((m) => !m.thread_root && !m.deleted && m.kind !== 'system')
+  const out = last?.sender.is_me && last.status !== 'failed' ? last : undefined
+  ownCache.set(list, out)
+  return out
 }
 
 function fileWord(files: Attachment[]): string {

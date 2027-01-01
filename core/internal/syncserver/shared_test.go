@@ -29,7 +29,10 @@ func TestSlowSendersKeepNobodyOut(t *testing.T) {
 	other := r.signup("other")
 	addr := strings.TrimPrefix(r.ts.URL, "http://")
 	for i := range slotsAll / slotsUser {
-		r.s.rl = newLimiter()
+		// Slow requests from the previous group can still be using this limiter.
+		r.s.rl.mu.Lock()
+		clear(r.s.rl.m)
+		r.s.rl.mu.Unlock()
 		m := r.signup(fmt.Sprint("slow", i))
 		for range slotsUser {
 			c, err := net.Dial("tcp", addr)

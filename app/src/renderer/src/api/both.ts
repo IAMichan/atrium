@@ -239,6 +239,7 @@ export class Both implements Transport {
     if (!aside) return this.main.fetch(path, init)
     const url = new URL(path, 'http://atrium')
     const route = `${init.method} ${url.pathname}`
+    if (route === 'GET /v1/bootstrap') return new Response(null, { status: 404 })
     if (route === 'GET /v1/accounts') return this.accounts(init)
     const single = ONE.exec(url.pathname)?.[1]
     if (single === undefined && !MEDIA.test(url.pathname) && !this.isShared(route))

@@ -192,10 +192,17 @@ function isIp(value: string): boolean {
   )
 }
 
+const HAS_IBAN_PREFIX = /[A-Z]{2}\d{2}/
+const factsCache = new Map<string, Fact[]>()
+const MAX_FACTS_CACHE = 2000
+
 /** In the order of the text, without overlap. `at` is when it was said: "tomorrow" counts from there. */
 export function factsIn(whole: string, at: number, now: number): Fact[] {
   const text = whole.slice(0, MAX_TEXT)
   if (!MAY_HAVE.test(text)) return []
+  const cacheKey = `${at}|${now}|${text}`
+  const cached = factsCache.get(cacheKey)
+  if (cached) return cached
   const found: Fact[] = []
   const add = (fact: Fact): void => {
     if (!found.some((f) => fact.start < f.end && f.start < fact.end)) found.push(fact)
@@ -206,19 +213,25 @@ export function factsIn(whole: string, at: number, now: number): Fact[] {
   ): void => {
     for (const m of text.matchAll(pattern)) take(m[0], m.index, m.index + m[0].length)
   }
-  each(EMAIL, (value, start, end) => add({ type: 'email', start, end, value }))
-  each(IBAN, (value, start) => {
-    // A word in capitals right behind it is not part of the number.
-    let own = value
-    while (!isIban(own) && own.includes(' ')) own = own.slice(0, own.lastIndexOf(' '))
-    if (isIban(own))
-      add({ type: 'iban', start, end: start + own.length, value: own.replace(/ /g, '') })
-  })
-  each(IP, (value, start, end) => {
-    if (isIp(value) && !NOT_IP.test(text.slice(Math.max(0, start - 20), start)))
-      add({ type: 'ip', start, end, value })
-  })
-  for (const pattern of [WHEN, TODAY])
+  if (text.includes('@'))
+    each(EMAIL, (value, start, end) => add({ type: 'email', start, end, value }))
+  if (HAS_IBAN_PREFIX.test(text)) {
+    each(IBAN, (value, start) => {
+      // A word in capitals right behind it is not part of the number.
+      let own = value
+      while (!isIban(own) && own.includes(' ')) own = own.slice(0, own.lastIndexOf(' '))
+      if (isIban(own))
+        add({ type: 'iban', start, end: start + own.length, value: own.replace(/ /g, '') })
+    })
+  }
+  if (text.includes('.')) {
+    each(IP, (value, start, end) => {
+      if (isIp(value) && !NOT_IP.test(text.slice(Math.max(0, start - 20), start)))
+        add({ type: 'ip', start, end, value })
+    })
+  }
+  const patterns = text.includes(':') ? [WHEN, TODAY] : [WHEN]
+  for (const pattern of patterns)
     for (const m of text.matchAll(pattern)) {
       const before = text.slice(Math.max(0, m.index - 20), m.index)
       if (!/\d/.test(m[0]) && NOT_ONE.test(before)) continue
@@ -229,11 +242,21 @@ export function factsIn(whole: string, at: number, now: number): Fact[] {
       const said = m[0].replace(/[ .]+$/, '')
       add({ type: 'when', start: m.index, end: m.index + said.length, ...when })
     }
-  each(PHONE, (value, start, end) => {
-    const digits = value.replace(/\D/g, '').length
-    if (digits >= 9 && digits <= 15) add({ type: 'phone', start, end, value: value.trim() })
-  })
-  return found.sort((a, b) => a.start - b.start)
+  let digits = 0
+  for (let i = 0; i < text.length && digits < 9; i++) {
+    const c = text.charCodeAt(i)
+    if (c >= 48 && c <= 57) digits++
+  }
+  if (digits >= 9) {
+    each(PHONE, (value, start, end) => {
+      const n = value.replace(/\D/g, '').length
+      if (n >= 9 && n <= 15) add({ type: 'phone', start, end, value: value.trim() })
+    })
+  }
+  found.sort((a, b) => a.start - b.start)
+  if (factsCache.size >= MAX_FACTS_CACHE) factsCache.clear()
+  factsCache.set(cacheKey, found)
+  return found
 }
 
 /** The numbers in a text that you would copy, each once. An IBAN is in groups, to compare it. */

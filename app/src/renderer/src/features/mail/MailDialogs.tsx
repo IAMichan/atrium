@@ -1,3 +1,5 @@
+import '@/styles/mail-css.css'
+import '@/styles/rest-css.css'
 import { Download } from 'lucide-react'
 import { later } from '@/lib/later'
 import { Dialog } from '@/components/Dialog'

@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
 import {
   useEffect,

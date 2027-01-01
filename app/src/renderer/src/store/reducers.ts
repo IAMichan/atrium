@@ -128,6 +128,28 @@ export function withReaction(message: Message, key: string, on: boolean): Messag
   }
 }
 
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (!deepEqual(a[i], b[i])) return false
+    return true
+  }
+  if (Array.isArray(b)) return false
+  const ao = a as Record<string, unknown>
+  const bo = b as Record<string, unknown>
+  let countA = 0
+  for (const k in ao) {
+    if (ao[k] === undefined) continue
+    countA++
+    if (!deepEqual(ao[k], bo[k])) return false
+  }
+  let countB = 0
+  for (const k in bo) if (bo[k] !== undefined) countB++
+  return countA === countB
+}
+
 function mergeMessage(existing: Message, incoming: Message): Message {
   const merged: Message = {
     ...incoming,
@@ -141,7 +163,7 @@ function mergeMessage(existing: Message, incoming: Message): Message {
   ) {
     merged.status = existing.status
   }
-  return JSON.stringify(merged) === JSON.stringify(existing) ? existing : merged
+  return deepEqual(merged, existing) ? existing : merged
 }
 
 /**

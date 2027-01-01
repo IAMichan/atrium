@@ -113,7 +113,8 @@ export function watchWebUpdate(): () => void {
   const back = (): void => {
     if (document.visibilityState === 'visible' && Date.now() - last > AFTER) check()
   }
-  void checkWebUpdate(true)
+  // Wait until the initial chat list has arrived before checking for a newer page.
+  const first = setTimeout(() => void checkWebUpdate(true), 4000)
   const timer = setInterval(check, EVERY)
   document.addEventListener('visibilitychange', back)
   // A part of this page is not on the server any more, which is how an update often shows.
@@ -121,6 +122,7 @@ export function watchWebUpdate(): () => void {
   const stop = updateWhenAway()
   return () => {
     stop()
+    clearTimeout(first)
     clearInterval(timer)
     document.removeEventListener('visibilitychange', back)
     window.removeEventListener('vite:preloadError', check)
@@ -151,9 +153,13 @@ export async function reloadPage(): Promise<void> {
   if (isPane) return void splitHost()?.reload()
   flushPanes()
   keepPlace()
+  const hasHeld = Object.keys(useStore.getState().held ?? {}).length > 0
   // Drafts and held messages go now. A phone does not send this event by itself.
   window.dispatchEvent(new Event('beforeunload'))
-  await Promise.all([dropOldPage(), new Promise((done) => setTimeout(done, LEAVE_MS))])
+  await Promise.all([
+    dropOldPage(),
+    hasHeld ? new Promise((done) => setTimeout(done, LEAVE_MS)) : Promise.resolve(),
+  ])
   location.reload()
 }
 

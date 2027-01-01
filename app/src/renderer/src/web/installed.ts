@@ -40,19 +40,22 @@ export function followTheme(): () => void {
   }
   const bar = meta
   let timer: ReturnType<typeof setTimeout> | undefined
-  const paint = (): void => {
-    bar.content = getComputedStyle(root).getPropertyValue('--bg').trim()
+  const schedule = (): void => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      keepLook(bar.content)
-      const scheme = root.dataset.theme === 'dark' ? 'dark' : 'light'
-      followManifest(bar.content, scheme, root.lang)
-      if (isAppleTouch()) followPicture(scheme)
+      const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+      if (bg) {
+        bar.content = bg
+        keepLook(bg)
+        const scheme = root.dataset.theme === 'dark' ? 'dark' : 'light'
+        followManifest(bg, scheme, root.lang)
+        if (isAppleTouch()) followPicture(scheme)
+      }
     }, 300)
   }
-  const watch = new MutationObserver(paint)
+  const watch = new MutationObserver(schedule)
   watch.observe(root, { attributes: true })
-  paint()
+  schedule()
   return () => {
     clearTimeout(timer)
     watch.disconnect()

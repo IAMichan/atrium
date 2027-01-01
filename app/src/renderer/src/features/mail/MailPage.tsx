@@ -1,3 +1,5 @@
+import '@/styles/mail-css.css'
+import '@/styles/rest-css.css'
 import { Spinner } from '@/components/Spinner'
 import {
   ArrowUpDown,

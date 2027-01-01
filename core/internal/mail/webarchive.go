@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS web_lines (
 CREATE INDEX IF NOT EXISTS web_lines_by_folder ON web_lines (mailbox_id, path, date DESC, key DESC);
 DROP INDEX IF EXISTS web_lines_path;
 CREATE INDEX IF NOT EXISTS web_lines_by_date ON web_lines (date DESC, mailbox_id DESC, key DESC);
+CREATE INDEX IF NOT EXISTS web_lines_by_sender ON web_lines (lower(from_email), date DESC);
 CREATE VIRTUAL TABLE IF NOT EXISTS web_fts USING fts5 (
 	subject, sender, body, folder, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
 );

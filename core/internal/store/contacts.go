@@ -209,6 +209,14 @@ func (s *Store) GetContact(ctx context.Context, id string) (*model.Contact, erro
 	return cs[0], nil
 }
 
+// ContactsByIDs returns the contacts with the given IDs along with their identities.
+func (s *Store) ContactsByIDs(ctx context.Context, ids []string) ([]*model.Contact, error) {
+	if len(ids) == 0 {
+		return []*model.Contact{}, nil
+	}
+	return s.queryContacts(ctx, `WHERE c.id IN (`+placeholders(len(ids))+`)`, anySlice(ids)...)
+}
+
 // talksTo are the contacts with a direct chat.
 const talksTo = `SELECT i.contact_id FROM chats h JOIN identities i ON i.network = h.network AND i.remote_id = h.other_remote_id
 	WHERE h.hidden = 0 AND h.kind = 'dm' AND i.is_self = 0`

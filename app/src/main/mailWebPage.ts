@@ -144,11 +144,15 @@ export class MailPage {
     until: number,
     step = STEP_MS,
   ): Promise<T | null> {
+    // Progressive backoff for interactive polls: wake in 20 ms instead of burning a flat 200 ms.
+    let delay = step >= 1000 ? step : Math.min(20, step)
     while (this.alive) {
       const answer = await ask()
       if (answer) return answer
-      if (Date.now() + step > until) return null
-      await wait(step)
+      const left = until - Date.now()
+      if (left <= 0) return null
+      await wait(Math.min(delay, left))
+      if (delay < step) delay = Math.min(step, Math.round(delay * 1.8))
     }
     return null
   }

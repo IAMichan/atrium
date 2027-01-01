@@ -82,6 +82,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 | Route | Answer |
 | --- | --- |
 | `GET /v1/health` | `{version, uptime_ms, demo, always_on, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. `always_on` is `true` when the answers come from an [always-on Atrium](always-on.md); the core then passes requests about chats and networks on to it, and answers `503 offline` when it cannot be reached. |
+| `GET /v1/bootstrap` | `{accounts, chats, contacts, contacts_partial, labels, next_cursor?}` returns the first inbox page (default `limit` 100), accounts and labels. When `contacts_partial` is true, only contacts on that page are included. Fetch `GET /v1/contacts` for the full list. |
 | `GET /v1/networks` | List of `Network`: `{id, name, letter, color, status: "available" \| "planned", login_flows: [{id, name, description}]}`. Available networks come first. |
 
 ### Accounts and logins

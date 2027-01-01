@@ -25,12 +25,14 @@ import (
 
 const (
 	relayTicketTTL  = 30 * time.Second
+	relayPairTTL    = 15 * time.Second
 	relayAnswerTime = 15 * time.Second
 	relayPing       = 25 * time.Second
 	relayJoinTime   = 10 * time.Second
 	maxRelayHosts   = 10 // computers of one account
 	maxRelayClients = 16 // browsers, and apps that follow it, on one computer
 	maxRelayTickets = 16 // of one account
+	maxRelaySpares  = 2  // pre-warmed connections per host (main + media/reconnect)
 	// What one computer may pass on, so nobody uses the server as a free tunnel.
 	relayBytesPerSecond = 4 << 20
 	relayBurst          = 16 << 20
@@ -44,7 +46,17 @@ type relay struct {
 	mu      sync.Mutex
 	hosts   map[string]map[string]*relayHost // account, device
 	tickets map[string]relayTicket
+	paired  map[string]*relayPaired
 	waiting map[string]*relayWait
+}
+
+type relayPaired struct {
+	user    *user
+	host    *relayHost
+	release func()
+	answer  *relayAnswer
+	expires time.Time
+	timer   *time.Timer
 }
 
 type relayHost struct {
@@ -53,7 +65,7 @@ type relayHost struct {
 	since       time.Time
 	conn        *websocket.Conn
 	clients     int
-	spare       *relayAnswer // for the next browser; nil when there is none
+	spares      []*relayAnswer // pre-warmed connections for the next browsers
 	limit       *rate.Limiter
 }
 
@@ -77,7 +89,12 @@ type relayAnswer struct {
 }
 
 func newRelay() *relay {
-	return &relay{hosts: map[string]map[string]*relayHost{}, tickets: map[string]relayTicket{}, waiting: map[string]*relayWait{}}
+	return &relay{
+		hosts:   map[string]map[string]*relayHost{},
+		tickets: map[string]relayTicket{},
+		paired:  map[string]*relayPaired{},
+		waiting: map[string]*relayWait{},
+	}
 }
 
 // errHijacked ends a handler whose connection became a WebSocket: nothing is written any more.
@@ -134,11 +151,14 @@ func (s *Server) relayHost(u *user, w http.ResponseWriter, r *http.Request) (any
 				delete(s.relay.hosts, u.ID)
 			}
 		}
-		if h.spare != nil {
-			_ = h.spare.conn.CloseNow()
+		for _, sp := range h.spares {
+			_ = sp.conn.CloseNow()
 		}
+		h.spares = nil
 	}()
-	h.askSpare(r.Context())
+	for range maxRelaySpares {
+		h.askSpare(r.Context())
+	}
 	ctx := conn.CloseRead(r.Context())
 	s.relayWatch(ctx, u.ID, []string{h.session}, conn)
 	return nil, errHijacked
@@ -273,13 +293,111 @@ func (s *Server) relayClient(w http.ResponseWriter, r *http.Request) (any, error
 	return nil, errHijacked
 }
 
+// relayPair forwards the browser's E2E hello to the computer over HTTP so it can run in parallel
+// with the browser's WebSocket upgrade. The host connection stays parked until the WebSocket claims
+// the returned ticket (or expires), keeping the E2E handshake and anti-replay check unchanged.
+func (s *Server) relayPair(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
+	var in proto.RelayPairRequest
+	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if len(in.Hello) == 0 || len(in.Hello) > 256 {
+		return nil, bad("Invalid request")
+	}
+	h, release, err := s.relayReserve(u, in.Host)
+	if err != nil {
+		return nil, err
+	}
+	ok := false
+	var a *relayAnswer
+	defer func() {
+		if !ok {
+			if a != nil {
+				_ = a.conn.CloseNow()
+				close(a.done)
+			}
+			release()
+		}
+	}()
+	a = s.relayAcquire(r.Context(), u, h)
+	if a == nil {
+		return nil, &apiErr{503, "host_timeout", "The computer did not answer"}
+	}
+	wctx, stop := context.WithTimeout(r.Context(), relayAnswerTime)
+	defer stop()
+	if a.asks {
+		visitor, _ := json.Marshal(proto.RelayVisitor{Session: u.SessionID, Kind: u.Kind.visitor()})
+		if err := a.conn.Write(wctx, websocket.MessageText, visitor); err != nil {
+			return nil, &apiErr{503, "host_timeout", "The computer did not answer"}
+		}
+	}
+	if err := a.conn.Write(wctx, websocket.MessageBinary, in.Hello); err != nil {
+		return nil, &apiErr{503, "host_timeout", "The computer did not answer"}
+	}
+	var reply []byte
+	if a.first != nil {
+		select {
+		case msg := <-a.first:
+			reply = msg
+		case <-wctx.Done():
+		}
+	} else {
+		typ, msg, err := a.conn.Read(wctx)
+		if err == nil && typ == websocket.MessageBinary {
+			reply = msg
+		}
+	}
+	if len(reply) == 0 {
+		return nil, &apiErr{503, "host_timeout", "The computer did not answer"}
+	}
+	ticket := base64.RawURLEncoding.EncodeToString(crypt.Random(32))
+	now := s.now()
+	p := &relayPaired{user: u, host: h, release: release, answer: a, expires: now.Add(relayPairTTL)}
+	s.relay.mu.Lock()
+	mine := 0
+	for k, v := range s.relay.paired {
+		if now.After(v.expires) {
+			delete(s.relay.paired, k)
+			v.timer.Stop()
+			go func(stale *relayPaired) {
+				_ = stale.answer.conn.CloseNow()
+				close(stale.answer.done)
+				stale.release()
+			}(v)
+		} else if v.user.ID == u.ID {
+			mine++
+		}
+	}
+	if mine >= maxRelayTickets {
+		s.relay.mu.Unlock()
+		return nil, tooMany()
+	}
+	p.timer = time.AfterFunc(relayPairTTL, func() {
+		s.relay.mu.Lock()
+		cur := s.relay.paired[ticket]
+		if cur == p {
+			delete(s.relay.paired, ticket)
+		}
+		s.relay.mu.Unlock()
+		if cur == p {
+			_ = p.answer.conn.CloseNow()
+			close(p.answer.done)
+			p.release()
+		}
+	})
+	s.relay.paired[ticket] = p
+	s.relay.mu.Unlock()
+	ok = true
+	return proto.RelayPairResponse{Ticket: ticket, Reply: reply}, nil
+}
+
 func (s *Server) relayJoin(w http.ResponseWriter, r *http.Request) (any, error) {
 	conn, err := acceptSocket(w, r)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.CloseNow() }()
-	h, u, release, err := s.relayWho(r, conn)
+	h, u, paired, release, err := s.relayWho(r, conn)
 	if err != nil {
 		var ae *apiErr
 		if !errors.As(err, &ae) {
@@ -290,55 +408,75 @@ func (s *Server) relayJoin(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, errHijacked
 	}
 	defer release()
+	if paired != nil {
+		s.relayPipe(r.Context(), u, []string{u.SessionID, h.session}, h.limit, conn, paired, true)
+		close(paired.done)
+		return nil, errHijacked
+	}
 	s.relayConnect(r.Context(), u, h, conn)
 	return nil, errHijacked
 }
 
 // relayWho reads the first message of a browser without a ticket. Until then it is a stranger, so
 // it gets little time and room.
-func (s *Server) relayWho(r *http.Request, conn *websocket.Conn) (*relayHost, *user, func(), error) {
+func (s *Server) relayWho(r *http.Request, conn *websocket.Conn) (*relayHost, *user, *relayAnswer, func(), error) {
 	ctx, stop := context.WithTimeout(r.Context(), relayJoinTime)
 	defer stop()
 	conn.SetReadLimit(1024)
 	typ, raw, err := conn.Read(ctx)
 	var in proto.RelayJoin
 	if err != nil || typ != websocket.MessageText || json.Unmarshal(raw, &in) != nil {
-		return nil, nil, nil, bad("Invalid request")
+		return nil, nil, nil, nil, bad("Invalid request")
 	}
 	conn.SetReadLimit(proto.RelayMaxMessage)
 	u, err := s.authToken(r, in.Token)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	// To join with a token is the same as to ask for a ticket first.
 	if err = u.Kind.may("POST /v1/relay/ticket"); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	const limit = "GET /v1/relay/client"
 	if !s.rl.allow("s:"+u.SessionID+":"+limit, sessionLimit(limit)) || !s.rl.allow("u:"+u.ID+":"+limit, authedLimit(limit)) {
-		return nil, nil, nil, tooMany()
+		return nil, nil, nil, nil, tooMany()
 	}
 	if err = u.isCurrent(); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
+	}
+	if in.Ticket != "" {
+		s.relay.mu.Lock()
+		p := s.relay.paired[in.Ticket]
+		if p != nil && p.user.ID == u.ID && p.user.SessionID == u.SessionID && !s.now().After(p.expires) {
+			delete(s.relay.paired, in.Ticket)
+		} else {
+			p = nil
+		}
+		s.relay.mu.Unlock()
+		if p == nil {
+			return nil, nil, nil, nil, &apiErr{401, "unauthorized", "Ask for a new ticket"}
+		}
+		p.timer.Stop()
+		return p.host, u, p.answer, p.release, nil
 	}
 	h, release, err := s.relayReserve(u, in.Host)
-	return h, u, release, err
+	return h, u, nil, release, err
 }
 
-// relayConnect joins a browser with a connection of its computer, until one of them stops.
-func (s *Server) relayConnect(ctx context.Context, u *user, h *relayHost, conn *websocket.Conn) {
-	sessions := []string{u.SessionID, h.session}
+// relayAcquire claims a pre-warmed spare connection or asks the host to open a new one.
+func (s *Server) relayAcquire(ctx context.Context, u *user, h *relayHost) *relayAnswer {
 	s.relay.mu.Lock()
-	spare := h.spare
-	h.spare = nil
+	var spare *relayAnswer
+	if len(h.spares) > 0 {
+		spare = h.spares[0]
+		h.spares = h.spares[1:]
+	}
 	s.relay.mu.Unlock()
 	if spare != nil {
-		h.askSpare(ctx) // for the browser after this one
-		s.relayPipe(ctx, u, sessions, h.limit, conn, spare)
-		close(spare.done)
-		return
+		// Replenish asynchronously so the browser's first packet goes out without waiting on h.conn.
+		go h.askSpare(context.Background())
+		return spare
 	}
-
 	id := newID()
 	wait := &relayWait{user: u.ID, host: h.id, answer: make(chan *relayAnswer)}
 	s.relay.mu.Lock()
@@ -357,11 +495,20 @@ func (s *Server) relayConnect(ctx context.Context, u *user, h *relayHost, conn *
 		select {
 		case a := <-wait.answer:
 			stopWaiting()
-			s.relayPipe(ctx, u, sessions, h.limit, conn, a)
-			close(a.done)
-			return
+			return a
 		case <-wctx.Done():
 		}
+	}
+	return nil
+}
+
+// relayConnect joins a browser with a connection of its computer, until one of them stops.
+func (s *Server) relayConnect(ctx context.Context, u *user, h *relayHost, conn *websocket.Conn) {
+	sessions := []string{u.SessionID, h.session}
+	if a := s.relayAcquire(ctx, u, h); a != nil {
+		s.relayPipe(ctx, u, sessions, h.limit, conn, a, false)
+		close(a.done)
+		return
 	}
 	_ = conn.Close(websocket.StatusTryAgainLater, "the computer did not answer")
 }
@@ -394,13 +541,13 @@ func (s *Server) relaySpare(u *user, w http.ResponseWriter, r *http.Request) (an
 	a := &relayAnswer{conn: conn, done: make(chan struct{}), first: make(chan []byte, 1), asks: asksVisitor(r)}
 	since := time.Now()
 	s.relay.mu.Lock()
-	ok := s.relay.hosts[u.ID][h.id] == h && h.spare == nil
+	ok := s.relay.hosts[u.ID][h.id] == h && len(h.spares) < maxRelaySpares
 	if ok {
-		h.spare = a
+		h.spares = append(h.spares, a)
 	}
 	s.relay.mu.Unlock()
 	if !ok {
-		return nil, errHijacked // one is enough
+		return nil, errHijacked // enough spares already
 	}
 	// Somebody has to read, or the pings get no answer. The computer says nothing before a browser
 	// did, so what comes is for that browser.
@@ -423,9 +570,13 @@ func (s *Server) relaySpare(u *user, w http.ResponseWriter, r *http.Request) (an
 	}()
 	s.relayWatch(ctx, u.ID, []string{h.session}, conn)
 	s.relay.mu.Lock()
-	unused := h.spare == a
-	if unused {
-		h.spare = nil
+	unused := false
+	for i, sp := range h.spares {
+		if sp == a {
+			h.spares = append(h.spares[:i], h.spares[i+1:]...)
+			unused = true
+			break
+		}
 	}
 	s.relay.mu.Unlock()
 	if !unused {
@@ -466,11 +617,11 @@ func (s *Server) relayAccept(u *user, w http.ResponseWriter, r *http.Request) (a
 func asksVisitor(r *http.Request) bool { return r.Header.Get(proto.RelayVisitorHeader) != "" }
 
 // relayPipe passes messages on until one side stops. The first of sessions is the one of the browser.
-func (s *Server) relayPipe(ctx context.Context, u *user, sessions []string, limit *rate.Limiter, browser *websocket.Conn, computer *relayAnswer) {
+func (s *Server) relayPipe(ctx context.Context, u *user, sessions []string, limit *rate.Limiter, browser *websocket.Conn, computer *relayAnswer, paired bool) {
 	a, b := browser, computer.conn
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if computer.asks {
+	if computer.asks && !paired {
 		visitor, _ := json.Marshal(proto.RelayVisitor{Session: sessions[0], Kind: u.Kind.visitor()})
 		wctx, stop := context.WithTimeout(ctx, relayAnswerTime)
 		err := b.Write(wctx, websocket.MessageText, visitor)
@@ -514,7 +665,11 @@ func (s *Server) relayPipe(ctx context.Context, u *user, sessions []string, limi
 	}
 	wg.Add(2)
 	go pass(a, b, nil)
-	go pass(b, a, computer.first)
+	if paired {
+		go pass(b, a, nil)
+	} else {
+		go pass(b, a, computer.first)
+	}
 	s.relayWatch(ctx, u.ID, sessions, a, b)
 	cancel()
 	wg.Wait()

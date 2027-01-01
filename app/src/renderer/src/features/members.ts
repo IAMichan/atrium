@@ -11,8 +11,6 @@ export interface Members {
 
 /** Opening a chat again after this time asks who is in it now: people come and go. */
 export const MEMBERS_TTL_MS = 60_000
-/** The header, the panel and a dialog that open together ask only once. */
-const TOGETHER_MS = 2000
 const asked = new Map<string, { at: number; people: Promise<Person[]> }>()
 /** The last answer of each group, to show while a new one is on its way. */
 const answers = new Map<string, Person[]>()
@@ -35,7 +33,7 @@ function ask(chatId: string, maxAge: number): Promise<Person[]> {
 }
 
 /** Who is in a group. `maxAge` is how old an answer may be. */
-export function useMembers(chatId: string | null, maxAge = TOGETHER_MS): Members {
+export function useMembers(chatId: string | null, maxAge = MEMBERS_TTL_MS): Members {
   const [state, setState] = useState<{ chatId: string; people?: Person[]; error?: unknown }>()
   const [round, setRound] = useState(0)
 

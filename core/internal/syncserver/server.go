@@ -488,6 +488,7 @@ func (s *Server) Handler() http.Handler {
 		current("GET /v1/relay/host", s.relayHost)
 		current("GET /v1/relay/hosts", s.relayHosts)
 		current("POST /v1/relay/ticket", s.relayTicket)
+		current("POST /v1/relay/pair", s.relayPair)
 		current("GET /v1/relay/accept/{id}", s.relayAccept)
 		current("GET /v1/relay/spare", s.relaySpare)
 		route("GET /v1/relay/client", 60, s.relayClient)

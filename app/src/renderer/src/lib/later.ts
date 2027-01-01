@@ -4,6 +4,11 @@ type Load = () => Promise<unknown>
 
 const waiting = new Set<Load>()
 
+/** Registers a side-effect chunk (like deferred CSS or fonts) to prefetch once the inbox is painted. */
+export function prefetchLater(load: Load): void {
+  waiting.add(load)
+}
+
 /**
  * A screen that is not part of the first picture. Its code is in a file of its own, so the window
  * opens without reading it, and `loadLater` fetches it once the inbox is there. From then on it

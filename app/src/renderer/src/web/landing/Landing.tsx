@@ -1,3 +1,4 @@
+import '@fontsource-variable/instrument-sans'
 import { Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Logo } from '@/components/Logo'

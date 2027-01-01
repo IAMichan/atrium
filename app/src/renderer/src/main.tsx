@@ -2,47 +2,18 @@ import '@/lib/paneBridge'
 import '@/web/early'
 import '@/lib/sampleEarly'
 import '@fontsource-variable/inter'
-import '@fontsource-variable/instrument-sans'
-import '@fontsource-variable/jetbrains-mono'
-import './styles/tokens.css'
-import './styles/base.css'
-import './styles/shell.css'
-import './styles/toast.css'
-import './styles/thread.css'
-import './styles/composer.css'
-import './styles/staging.css'
-import './styles/panels.css'
-import './styles/dialogs.css'
-import './styles/viewer.css'
-import './styles/pages.css'
-import './styles/customize.css'
-import './styles/sync.css'
-import './styles/accounts.css'
-import './styles/flow.css'
-import './styles/status.css'
-import './styles/stats.css'
-import './styles/moments.css'
-import './styles/handsfree.css'
-import './styles/calls.css'
-import './styles/actions.css'
-import './styles/mail.css'
-import './styles/calendar.css'
-import './styles/infaris.css'
-import './styles/zinc.css'
-import './styles/gate.css'
-import './styles/keyboard.css'
-import './styles/small.css'
-import './styles/split.css'
-import './styles/lock.css'
-import './styles/titlebar.css'
+import './styles/critical.css'
 import { loadLanguage } from '@/lib/i18n'
 import { painted } from '@/web/painted'
-import { followNewAddress, isMoving } from '@/web/session'
+import { followNewAddress, isMoving } from '@/web/session-lite'
 
 // Many texts are read once, when their file loads. So the language comes first, then the app.
 const language = loadLanguage()
-// In the browser the page shows something already; that goes first.
-const first = import.meta.env.VITE_ATRIUM_WEB === true ? painted() : undefined
+// When the cached inbox picture is already on screen, let the browser paint it first before
+// executing the app bundle; otherwise start loading immediately without an extra frame wait.
+const hasPicture =
+  import.meta.env.VITE_ATRIUM_WEB === true && !!document.querySelector('#root > .app')
+const first = hasPicture ? painted() : undefined
 const start = (): Promise<unknown> => Promise.all([language, first]).then(() => import('./start'))
 if (import.meta.env.VITE_ATRIUM_WEB !== true) void start()
 else if (isMoving())

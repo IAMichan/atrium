@@ -40,7 +40,33 @@ export function everyConversation(state: Sources, now: number): Conversation[] {
     now < built.until
   )
     return built.list
-  const { list, from, until } = conversationList(chatList(chats).groups, contacts, now)
+  const cl = chatList(chats)
+  // Fast path: when a single conversation changed (e.g. unread_count -> 0 on chat open) without
+  // changing sort keys, update just that 1 entry instead of rebuilding & re-sorting 5,000 chats.
+  if (
+    built &&
+    cl.inPlace &&
+    cl.inPlace.from.deref() === built.chats &&
+    built.contacts === contacts &&
+    now >= built.from &&
+    now < built.until
+  ) {
+    const idx = built.list.findIndex((c) => c.key === cl.inPlace!.key)
+    if (idx >= 0) {
+      const updated = buildCached(cl.groups[cl.inPlace.group]!, contacts, now)
+      const list = built.list.slice()
+      list[idx] = updated.conversation
+      built = {
+        chats,
+        contacts,
+        from: Math.max(built.from, updated.from),
+        until: Math.min(built.until, updated.until),
+        list,
+      }
+      return built.list
+    }
+  }
+  const { list, from, until } = conversationList(cl.groups, contacts, now)
   built = { chats, contacts, from, until, list: keepSame(built?.list, list) }
   return built.list
 }

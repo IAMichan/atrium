@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import {
   memo,
   useCallback,

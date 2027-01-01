@@ -316,7 +316,12 @@ export function startSettingsBridge(): () => void {
       names.rebuild(state.chats)
       applyWaiting()
     }
-    if (ready && (state.chats !== before.chats || state.contacts !== before.contacts)) {
+    if (
+      ready &&
+      (state.contacts !== before.contacts ||
+        (state.chats !== before.chats &&
+          Object.keys(state.chats).length !== Object.keys(before.chats).length))
+    ) {
       clearTimeout(namesTimer)
       namesTimer = setTimeout(() => {
         void names.refresh(useStore.getState().chats).then(() => {

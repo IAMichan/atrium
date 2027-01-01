@@ -374,8 +374,9 @@ func (a *answer) begin(first int) {
 			out.Headers[k] = v
 		}
 	}
-	isJSON := strings.HasPrefix(a.header.Get("Content-Type"), "application/json")
-	if a.s.lean && first >= smallest && a.status == http.StatusOK && isJSON {
+	ct := a.header.Get("Content-Type")
+	packable := strings.HasPrefix(ct, "application/json") || strings.HasPrefix(ct, "text/html") || strings.HasPrefix(ct, "text/plain")
+	if a.s.lean && first >= smallest && a.status == http.StatusOK && packable {
 		out.Deflate = true
 		delete(out.Headers, "Content-Length")
 		a.pack, _ = packers.Get().(*flate.Writer)
@@ -384,7 +385,7 @@ func (a *answer) begin(first int) {
 	raw, _ := json.Marshal(out)
 	// A separate small header can leave the actual result waiting for an
 	// acknowledgement. Reuse the normal first-piece buffer to send both at once.
-	if a.single && isJSON && len(raw) < pieceSize {
+	if a.single && packable && len(raw) < pieceSize {
 		a.head = raw
 		return
 	}
