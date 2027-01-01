@@ -145,7 +145,9 @@ export function FlowMap({
       onDrag={setDragged}
     />
   )
-  const canPick = places.some((p) => p.streams.some((s) => s.items.some((i) => i.pick)))
+  const canPick = places.some((p) =>
+    p.streams.some((s) => s.state !== 'off' && s.items.some((i) => i.pick)),
+  )
   const clouds = places.filter((p) => p.cloud)
   const own = places.filter((p) => !p.cloud)
   return (
@@ -343,6 +345,9 @@ function Stream({
   const { title, icon: Icon } = KINDS[s.kind]
   const state = flows(s)
   const [all, setAll] = useState(false)
+  /** What was just chosen, until that is done. */
+  const [wanted, setWanted] = useState<boolean | null>(null)
+  const act = s.onChange ? undefined : s.act
   const shown = all ? s.items : s.items.slice(0, NAMES)
   const more = s.items.length - shown.length
   const why = useId()
@@ -367,11 +372,12 @@ function Stream({
               role="switch"
               aria-label={[title, place].join(', ')}
               aria-describedby={s.why ? why : undefined}
-              checked={s.state === 'on' || s.state === 'ask'}
+              checked={wanted ?? (s.state === 'on' || s.state === 'ask')}
               disabled={busy}
               onChange={(e) => {
                 const on = e.target.checked
-                void run(async () => s.onChange?.(on))
+                setWanted(on)
+                void run(async () => s.onChange?.(on)).finally(() => setWanted(null))
               }}
             />
           </label>
@@ -380,7 +386,13 @@ function Stream({
       {s.items.length > 0 && (
         <ul className="flow-items">
           {shown.map((item) => (
-            <Item key={item.id} item={item} choose={choose} onDrag={onDrag} />
+            <Item
+              key={item.id}
+              // A check beside a name says that it shows, which nothing does while this is off.
+              item={s.state === 'off' ? { ...item, pick: undefined } : item}
+              choose={choose}
+              onDrag={onDrag}
+            />
           ))}
           {more > 0 && (
             <li>
@@ -391,17 +403,17 @@ function Stream({
           )}
         </ul>
       )}
-      {(s.why || s.act) && (
+      {(s.why || act) && (
         <div className="flow-why">
           {s.why && <p id={why}>{s.why}</p>}
-          {s.act && (
+          {act && (
             <button
               className="btn"
               type="button"
               disabled={busy}
-              onClick={() => void run(async () => s.act?.run())}
+              onClick={() => void run(async () => act.run())}
             >
-              {s.act.label}
+              {act.label}
             </button>
           )}
         </div>

@@ -120,6 +120,13 @@ describe('the list of accounts', () => {
 it('tells what a place still needs, once', () => {
   const ask: FlowStream = { kind: 'mail', state: 'ask', items: [], why: 'Allow it there.' }
   const screen = [place('Laptop', false, ask, { ...chats('on', wa('a')), why: 'Shows once.' })]
+  // One that waits for another computer still says so below the list, with its button.
+  const act = { label: 'Show this one', run: () => undefined }
+  const box = { id: 'm', name: 'Work' }
+  const off: FlowStream = { kind: 'mail', state: 'off', items: [box], why: 'One at a time.' }
+  const other = { ...off, onChange: () => undefined }
+  expect(noticesOf([[place('Mac', false, { ...other, act })]], 'mail')).toMatchObject([{ act }])
+  expect(noticesOf([[place('Mac', false, other)]], 'mail')).toEqual([])
   expect(noticesOf([screen, screen], 'mail').map((n) => n.why)).toEqual(['Allow it there.'])
   expect(noticesOf([screen], 'chats')).toEqual([])
 })

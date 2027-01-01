@@ -247,8 +247,7 @@ export class Home {
   private stream: StreamHandle | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private busy = false
-  /** The choice changed during a look. */
-  private again = false
+  private looking: Promise<void> = Promise.resolve()
   /** The chats come from an always-on Atrium. Not known until the first look. */
   private alwaysOn: boolean | undefined
   /** What that one last said about itself. */
@@ -388,6 +387,11 @@ export class Home {
   async look(): Promise<void> {
     if (this.busy) return
     this.busy = true
+    this.looking = this.lookNow()
+    await this.looking
+  }
+
+  private async lookNow(): Promise<void> {
     clearTimeout(this.timer)
     try {
       if (document.visibilityState === 'visible') {
@@ -403,8 +407,7 @@ export class Home {
       const complete =
         mail === 'here' && (!desk || desk.state === 'with' || desk.state === 'hidden')
       const wait = ask === 'waiting' ? ASKED_MS : complete ? CHECK_MS : LOOK_MS
-      this.timer = setTimeout(() => void this.look(), this.again ? 0 : wait)
-      this.again = false
+      this.timer = setTimeout(() => void this.look(), wait)
     }
   }
 
@@ -569,8 +572,9 @@ export class Home {
   /** Shows the mail of this computer from now on, of the best one (null), or of none (NO_DESK). */
   async takeMailFrom(id: string | null): Promise<void> {
     setMailFrom(id)
-    if (this.busy) this.again = true
-    else await this.look()
+    // A look that is going on may have begun with the choice of before.
+    while (this.busy) await this.looking
+    await this.look()
   }
 
   /** Lets that computer ask the person whether its mail may be in a browser. */

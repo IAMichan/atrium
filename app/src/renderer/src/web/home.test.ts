@@ -245,6 +245,22 @@ describe('the mail of a computer beside that of the cloud', () => {
     expect(at()).toBe('desk')
   })
 
+  it('goes to another computer and back, also during a look', async () => {
+    says.laptop = { ...says.desk }
+    const { home, at } = await start()
+    const first = at()
+    const other = first === 'desk' ? 'laptop' : 'desk'
+    void home.look()
+    await home.takeMailFrom(other)
+    expect(at()).toBe(other)
+    expect(useHome.getState().desk).toMatchObject({ id: other, state: 'with' })
+    void home.look()
+    await home.takeMailFrom('none')
+    expect(at()).toBe('cloud')
+    await home.takeMailFrom(first)
+    expect(at()).toBe(first)
+  })
+
   it('shows what is on every computer', async () => {
     const { home } = await start()
     says.desk = undefined
