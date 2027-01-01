@@ -10,12 +10,16 @@ import {
   ChevronRight,
   Check,
   CheckCheck,
+  Clock,
   Eye,
+  Inbox as InboxIcon,
   ListFilter,
   LockKeyhole,
   Mail,
   MailOpen,
   Megaphone,
+  MessageCircleDashed,
+  Network,
   PenLine,
   Reply,
   User,
@@ -27,6 +31,7 @@ import {
 import { useState } from 'react'
 import { Popover } from '@/components/Popover'
 import { usePhone } from '@/hooks/useNarrow'
+import { usePhoneTabs } from '@/hooks/usePhoneTabs'
 import { hasLocked } from '@/lib/chatList'
 import { type Conversation, type InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
@@ -34,6 +39,10 @@ import { useStore } from '@/store'
 import { filledTabs, selectedConversations } from '@/store/selectors'
 
 const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
+  // On a phone the menu has every list; elsewhere these are tabs beside it.
+  { id: 'all', label: 'All', icon: InboxIcon },
+  { id: 'unread', label: 'Unread', icon: MessageCircleDashed },
+  { id: 'later', label: 'Later', icon: Clock },
   { id: 'people', label: 'People', icon: User },
   { id: 'groups', label: 'Groups', icon: Users },
   { id: 'channels', label: 'Channels', icon: Megaphone },
@@ -46,7 +55,14 @@ const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
 ]
 
 /** These are only in the menu while there is something in them. */
-const MAYBE: readonly InboxTab[] = ['channels', 'drafts', 'low', 'requests', 'archived']
+const MAYBE: readonly InboxTab[] = ['later', 'channels', 'drafts', 'low', 'requests', 'archived']
+
+interface Counts {
+  unread: number
+  requests: number
+  low: number
+  drafts: number
+}
 
 /** Takes the place of the tabs while chats are selected. */
 export function SelectionBar({ visible }: { visible: Conversation[] }) {
@@ -104,7 +120,7 @@ function Filters({
   archived,
   close,
 }: {
-  counts: { requests: number; low: number; drafts: number }
+  counts: Counts
   tabs: readonly InboxTab[]
   archived: boolean
   close: () => void
@@ -116,6 +132,7 @@ function Filters({
   const phone = usePhone()
   const [filled] = useState(() => filledTabs(useStore.getState(), MAYBE, Date.now()))
   const hints: Partial<Record<InboxTab, number>> = {
+    unread: counts.unread,
     requests: counts.requests,
     low: counts.low,
     drafts: counts.drafts,
@@ -129,7 +146,7 @@ function Filters({
     if (id === 'channels' && phone && !channelsInInbox && !narrowed) return false
     return !MAYBE.includes(id) || filled.includes(id) || (id === 'archived' && archived)
   })
-  return shown.map(({ id, label, icon: Icon }) => (
+  const lists = shown.map(({ id, label, icon: Icon }) => (
     <button
       key={id}
       className="menu-item"
@@ -149,6 +166,31 @@ function Filters({
       <Tick />
     </button>
   ))
+  return (
+    <>
+      {lists}
+      {phone && !narrowed && <Communities close={close} />}
+    </>
+  )
+}
+
+/** The page with the communities, for who has no place for it in the bar of the phone. */
+function Communities({ close }: { close: () => void }) {
+  const { tabs, empty } = usePhoneTabs()
+  if (tabs.includes('communities') || empty.has('communities')) return null
+  return (
+    <button
+      className="menu-item"
+      onClick={() => {
+        close()
+        useStore.getState().setView('communities')
+      }}
+    >
+      <Network size={15} aria-hidden="true" />
+      <span>Communities</span>
+      <ChevronRight size={14} className="menu-next" aria-hidden="true" />
+    </button>
+  )
 }
 
 export function FilterMenu({
@@ -156,10 +198,10 @@ export function FilterMenu({
   tabs,
   archived,
 }: {
-  counts: { requests: number; low: number; drafts: number }
+  counts: Counts
   /** The lists beside the menu, which are not in it. */
   tabs: readonly InboxTab[]
-  /** There are archived chats, which nothing beside the menu opens. */
+  /** There are archived chats. */
   archived: boolean
 }) {
   const tab = useStore((s) => s.tab)
@@ -180,7 +222,8 @@ export function FilterMenu({
   const total = inboxes.length + (hasMail ? 1 : 0)
   const showing =
     inboxes.filter((a) => !hiddenAccounts.includes(a.id)).length + (hasMail && mailInInbox ? 1 : 0)
-  const active = MORE.find((m) => m.id === tab && !tabs.includes(tab))
+  const active = MORE.find((m) => m.id === tab && tab !== 'all' && !tabs.includes(tab))
+  const phone = usePhone()
   const canTidy = ['all', 'unread', 'people', 'groups', 'channels', 'unanswered', 'low'].includes(
     tab,
   )
@@ -190,7 +233,7 @@ export function FilterMenu({
       align="end"
       trigger={(p) => (
         <button
-          className="tab-more"
+          className={phone ? 'inbox-filter' : 'tab-more'}
           aria-pressed={!!active}
           aria-label={active ? `Filter: ${active.label}` : 'More filters'}
           title="More filters"
@@ -200,7 +243,11 @@ export function FilterMenu({
             p.onClick()
           }}
         >
-          {active ? (
+          {phone ? (
+            <span>
+              <ListFilter size={18} aria-hidden="true" />
+            </span>
+          ) : active ? (
             <>
               <active.icon size={14} aria-hidden="true" /> <span>{active.label}</span>
             </>
