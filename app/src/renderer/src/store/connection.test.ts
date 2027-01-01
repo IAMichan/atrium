@@ -87,6 +87,21 @@ describe('loadAll', () => {
     expect([chats.c1?.title, chats.c2500?.title]).toEqual(['Chat 1', 'Chat 2500'])
   })
 
+  it('shows the messages that a browser kept until the chats are there', async () => {
+    const { showCopy, showKept, loadAll } = useStore.getState()
+    const kept = [{ key: 'chat:c1', messages: [message('m1', { chat_id: 'c1' })] }]
+    showKept(kept) // no list of last time: the chats themselves are there
+    expect(useStore.getState().timelines).toEqual({})
+    showCopy({ accounts: [], contacts: [], labels: [], chats: [chat(1)] })
+    showKept(kept)
+    const { messages, timelines } = useStore.getState()
+    expect(messages.c1?.map((m) => m.id)).toEqual(['m1'])
+    expect(timelines['chat:c1']).toMatchObject({ status: 'ready', missed: 1000 })
+    setClient(fakeClient())
+    await loadAll()
+    expect(useStore.getState().timelines['chat:c1']).toBeUndefined() // loads when it opens
+  })
+
   it('loads every chat, however many there are', async () => {
     setClient(fakeClient())
     await useStore.getState().loadAll()

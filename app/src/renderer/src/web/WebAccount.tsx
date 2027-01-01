@@ -24,12 +24,14 @@ import {
   type Computer,
 } from './account'
 import { keepsCopy, setKeepsCopy } from './copy'
+import { setReadsOffline } from './offline'
 import { addPasskey, canUsePasskeys, mayAddPasskey, passkeys, removePasskey } from './passkey'
 import { signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
   chosenComputer,
   loadSession,
+  readsOffline,
   staysSignedIn,
   switchComputer,
   type WebSession,
@@ -153,6 +155,7 @@ function BrowserName() {
 /** What this browser keeps for itself. */
 function ThisBrowser() {
   const [copy, setCopy] = useState(keepsCopy)
+  const [offline, setOffline] = useState(readsOffline)
   const [stays] = useState(staysSignedIn)
   return (
     <Group title="This browser">
@@ -162,7 +165,7 @@ function ThisBrowser() {
         title="Show the chat list right away"
         hint={
           stays
-            ? 'Keeps a copy of your newest chats in this browser, encrypted: names and the last message of each. Whoever can use this browser could see it, also while your computer is off. Only for a phone or computer that is yours.'
+            ? 'Keeps a copy of your newest chats in this browser, encrypted: names, profile photos and the last message of each. Whoever can use this browser could see it, also while your computer is off. Only for a phone or computer that is yours.'
             : 'Sign in with “Stay signed in” first. Without it nothing is kept here.'
         }
         checked={copy}
@@ -170,6 +173,18 @@ function ThisBrowser() {
         onChange={(on) => {
           setKeepsCopy(on)
           setCopy(on)
+          setOffline(readsOffline())
+        }}
+      />
+      <Switch
+        id="read-offline"
+        title="Read your newest chats without a connection"
+        hint="Also keeps the newest messages of the 20 chats at the top in this browser, encrypted, without photos and files. Nothing of locked chats or chats with disappearing messages. Whoever can use this browser could read them."
+        checked={offline}
+        disabled={!copy}
+        onChange={(on) => {
+          setReadsOffline(on)
+          setOffline(on)
         }}
       />
     </Group>
