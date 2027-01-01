@@ -36,6 +36,7 @@ import {
   createSwipe,
   known,
   MESSAGE_ACTIONS,
+  messageSwipe,
   SWIPE_AT,
   type MessageAction,
   type MessageGesture,
@@ -43,7 +44,7 @@ import {
 import { plainText, richText } from '@/lib/richtext'
 import { isTouch } from '@/lib/screen'
 import { formatClock, formatSpan } from '@/lib/time'
-import { createTouchSwipe } from '@/lib/touchSwipe'
+import { createTouchSwipe, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
 import {
   allows,
@@ -269,6 +270,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       useStore.getState().chats[m.chat_id]?.capabilities,
       { panel: context === 'panel', t3: t3Installed() },
     )
+  const canShowInfo = !selecting && !m.deleted && settled
   /** What a gesture or a key asks of this message. A picker opens at the mouse, or at the text. */
   const act = ({ action, emoji = 0 }: RowRequest, at?: { x: number; y: number }): boolean => {
     if (isFileAction(action)) {
@@ -277,7 +279,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       return did
     }
     if (action === 'translate' || action === 'info') {
-      if (selecting || m.deleted || !settled) return false
+      if (!canShowInfo) return false
       if (action === 'translate' && (m.text === '' || isViewOnce(m) || isSecret(m))) return false
       setMenu(null)
       if (action === 'info') useStore.getState().openDialog({ type: 'message-info', message: m })
@@ -357,7 +359,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
 
   const swipeEnd = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(swipeEnd.current), [])
-  const showSwipe = (offset: number, speed = 0): void => {
+  const showSwipe = (offset: number, speed = 0, action?: 'reply' | 'info' | null): void => {
     const el = row.current
     if (!el) return
     clearTimeout(swipeEnd.current)
@@ -367,23 +369,33 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       setGlide(el, way)
       el.dataset.swipe = 'back'
       swipeEnd.current = setTimeout(() => delete el.dataset.swipe, way.ms)
-    } else el.dataset.swipe = Math.abs(offset) >= SWIPE_AT ? 'ready' : 'on'
+    } else {
+      el.dataset.swipe = Math.abs(offset) >= SWIPE_AT ? 'ready' : 'on'
+      el.dataset.swipeTo = action ?? 'reply'
+    }
     el.style.setProperty('--swipe', `${offset}px`)
     el.style.setProperty('--near', String(Math.min(1, Math.abs(offset) / SWIPE_AT)))
   }
-  const latestCanDo = useRef(canDo)
+  /** What a swipe to that side does to this message now. */
+  const swipeAction = (direction: Direction, trackpad: boolean): 'reply' | 'info' | null => {
+    const action = messageSwipe(direction, useStore.getState().prefs, trackpad)
+    if (action === 'info') return canShowInfo ? action : null
+    return action && canDo(action) ? action : null
+  }
+  const latestSwipe = useRef(swipeAction)
   useEffect(() => {
-    latestCanDo.current = canDo
+    latestSwipe.current = swipeAction
   })
-  // To the right only, as in other apps on a phone.
+  const sideOf = (offset: number): Direction => (offset < 0 ? 'left' : 'right')
+  const doSwipe = (direction: Direction, trackpad: boolean): void => {
+    const action = latestSwipe.current(direction, trackpad)
+    if (action) latestAct.current({ action })
+  }
   const [touch] = useState(() =>
     createTouchSwipe(
-      (direction) =>
-        direction === 'right' &&
-        useStore.getState().prefs.swipeReply &&
-        latestCanDo.current('reply'),
-      showSwipe,
-      () => latestAct.current({ action: 'reply' }),
+      (direction) => latestSwipe.current(direction, false) !== null,
+      (offset, speed) => showSwipe(offset, speed, latestSwipe.current(sideOf(offset), false)),
+      (direction) => doSwipe(direction, false),
     ),
   )
   const onTouch = (event: ReactPointerEvent): void => {
@@ -397,8 +409,14 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   useEffect(() => () => swipe.current?.stop(), [])
   const onWheel = (event: ReactWheelEvent): void => {
     if (event.shiftKey || event.ctrlKey || (event.target as HTMLElement).closest('pre')) return
-    if (!useStore.getState().prefs.swipeReply || !canDo('reply')) return
-    swipe.current ??= createSwipe(showSwipe, () => latestAct.current({ action: 'reply' }))
+    if (!swipeAction('left', true) && !swipeAction('right', true)) return
+    swipe.current ??= createSwipe(
+      (offset) => {
+        const action = latestSwipe.current(sideOf(offset), true)
+        showSwipe(action ? offset : 0, 0, action)
+      },
+      (direction) => doSwipe(direction, true),
+    )
     swipe.current.wheel(event.deltaX, event.deltaY)
   }
 

@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Swipe a message to the left to see its info: who read it, who got it and when, as far as the network tells. It works with a finger and with two fingers on a trackpad, where a swipe to the left answered before; to the right still answers. Turn it off in Settings, Mouse and touch, **Swipe for message info** ([docs/web.md](docs/web.md)).
 - Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
 - Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).

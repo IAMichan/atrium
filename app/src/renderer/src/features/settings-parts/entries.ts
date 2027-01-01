@@ -620,6 +620,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'trackpad reply gesture two fingers',
   },
   {
+    id: 'swipe-info',
+    section: 'gestures',
+    title: 'Swipe for message info',
+    words: 'trackpad gesture two fingers left read by seen delivered receipts',
+  },
+  {
     id: 'row-actions',
     section: 'gestures',
     title: 'Buttons when you point at a chat',

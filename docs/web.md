@@ -591,7 +591,8 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   is under **More** in the bar on the left, or in that bar when you put it there.
 - Above an open mail are Reply, Archive and Trash. The rest, such as Forward, the star, Snooze and moving to a
   folder, is in the **…** menu there.
-- Swipe a message to the right to answer it. A link under your finger does not open then.
+- Swipe a message to the right to answer it, or to the left for its info: who read it, who got it and when, as far
+  as the network tells. A link under your finger does not open then. Settings, Mouse and touch, turns each of them off.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat

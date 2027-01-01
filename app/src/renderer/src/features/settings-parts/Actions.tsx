@@ -61,6 +61,7 @@ const KEYS = [
   'doubleClickText',
   'middleClick',
   'swipeReply',
+  'swipeInfo',
   'rowActions',
   'rowMiddleClick',
   'rowDoubleClick',
@@ -146,9 +147,16 @@ export function ActionSettings() {
         <Switch
           id="swipe-reply"
           title="Swipe to answer"
-          hint="Two fingers sideways over a message on a trackpad, or one finger to the right on a touch screen."
+          hint="To the right over a message, with two fingers on a trackpad or one on a touch screen."
           checked={prefs.swipeReply}
           onChange={(v) => setPref('swipeReply', v)}
+        />
+        <Switch
+          id="swipe-info"
+          title="Swipe for message info"
+          hint="To the left over a message, to see who read it and when. When this is off, two fingers to the left on a trackpad answer too."
+          checked={prefs.swipeInfo}
+          onChange={(v) => setPref('swipeInfo', v)}
         />
       </Group>
 
