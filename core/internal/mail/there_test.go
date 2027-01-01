@@ -464,6 +464,40 @@ func datedMail(name string, i int, ago time.Duration) string {
 	return strings.Replace(plainMail("ann@example.com", subject, "text"), "Mon, 02 Mar 2026 10:00:00 +0100", time.Now().Add(-ago*time.Hour).Format(time.RFC1123Z), 1)
 }
 
+func TestAFileOfMailThereIsFoundByItsName(t *testing.T) {
+	near, far := startProvider(t, modern...), startProvider(t, modern...)
+	b, there, _ := bothOf(t)
+	far.deliver(t, "INBOX", fancy)
+	far.deliver(t, "Trash", fancy)
+	home := near.add(t, b.Service)
+	far.add(t, there)
+	for _, role := range []string{RoleInbox, RoleTrash} {
+		if err := there.Refresh(t.Context(), Query{Role: role}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the mail in "+role, func() bool { return len(there.mustList(t, Query{Role: role})) == 1 })
+		id := there.mustList(t, Query{Role: role})[0].ID
+		for _, name := range []string{"menu.pdf", "MENU.PDF", ""} {
+			message, part, err := b.FileNamed(t.Context(), id, name)
+			if err != nil || message != id || part != "2" {
+				t.Errorf("%s, %q: %q %q %v", role, name, message, part, err)
+				continue
+			}
+			if a, raw, err := b.File(t.Context(), message, part); err != nil || a.Name != "menu.pdf" || string(raw) != "Hello PDF" {
+				t.Errorf("%s, %q: %+v %q %v", role, name, a, raw, err)
+			}
+		}
+		var wrong *Invalid
+		if _, _, err := b.FileNamed(t.Context(), id, "other.pdf"); !errors.As(err, &wrong) {
+			t.Errorf("%s, a name that is not there: %v", role, err)
+		}
+		// An agent only reaches what is shared with it.
+		if _, _, err := b.FileNamed(Within(t.Context(), []string{home.ID}), id, "menu.pdf"); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s, an agent found it: %v", role, err)
+		}
+	}
+}
+
 func TestMailOnAServerIsSealed(t *testing.T) {
 	v, err := atrest.New(make([]byte, 32))
 	if err != nil {

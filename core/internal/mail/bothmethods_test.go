@@ -13,7 +13,7 @@ import (
 // onlyHere are the methods of Service that Both leaves as they are, because they are about this
 // computer: its web mailboxes, its settings, and what the program calls and not the app.
 var onlyHere = strings.Fields(`
-	AddSynced Answer Arrange CancelSignIn Close Connection Drop FileNamed FinishMoves ForgetTalk
+	AddSynced Answer Arrange CancelSignIn Close Connection Drop FinishMoves ForgetTalk
 	ForgetWeb Guess HoldBoxes HoldOutlook Index Indexing Instance Jobs Junk KeepRule KeepTemplate
 	LookedAtWeb MicrosoftApp OnChange OnNew Password Pictures PlacedRules PlannedData PutPhotos PutWeb
 	PutWebFolders ReadWeb RefreshWeb RefreshWebRole Release RenewSignIn Scored SearchServer
