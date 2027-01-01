@@ -553,6 +553,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A WhatsApp chat that you read privately in Atrium is now read on your phone too, without telling the others. It stayed unread there ([docs/privacy.md](docs/privacy.md#read-privately-and-typing)).
 - Atrium in the browser can be open in more than one tab: closing or signing out one no longer takes away what the others keep there ([docs/web.md](docs/web.md)).
 - After your connection was away for long, a chat no longer misses the messages between what it had and what is new. Atrium gets them when you scroll there.
 - A scheduled message goes out as you last wrote it, also when you change it right before its time, and a message that is being sent right now can no longer be removed as if it did not go out.

@@ -88,6 +88,8 @@ type Backend interface {
 	React(ctx context.Context, chat *model.Chat, msg *model.Message, key string) error
 	Unreact(ctx context.Context, chat *model.Chat, msg *model.Message, key string) error
 	MarkRead(ctx context.Context, chat *model.Chat) error
+	// MarkReadQuietly tells only the user's own devices, on networks that can.
+	MarkReadQuietly(ctx context.Context, chat *model.Chat) error
 	Typing(ctx context.Context, chat *model.Chat, typing bool) error
 	// Viewing tells which chat is open, for networks that only then say who is typing.
 	Viewing(ctx context.Context, chat *model.Chat, viewing bool) error

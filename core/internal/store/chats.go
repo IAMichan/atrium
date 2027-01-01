@@ -773,6 +773,12 @@ func (s *Store) LastMessageID(ctx context.Context, chatID string) (string, int64
 	return id, ts, err
 }
 
+// LastReceived returns the newest messages of others in a chat, at most n, newest first.
+func (s *Store) LastReceived(ctx context.Context, chatID string, n int) ([]string, error) {
+	return idsOf(s.r.QueryContext(ctx, `SELECT id FROM messages WHERE chat_id = ? AND is_me = 0 AND kind != 'system'
+		ORDER BY ts DESC, rowid DESC LIMIT ?`, chatID, n))
+}
+
 // MessageTS returns the timestamp and chat of a message.
 func (s *Store) MessageTS(ctx context.Context, id string) (string, int64, error) {
 	var chat string
