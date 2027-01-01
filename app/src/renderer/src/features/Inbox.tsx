@@ -2,7 +2,6 @@ import { Tick } from '@/components/Tick'
 import { AccountAvatar } from '@/components/AccountAvatar'
 import { viaName } from '@/lib/accounts'
 import {
-  Archive,
   ArrowDownToLine,
   ArrowLeft,
   ChevronRight,
@@ -28,12 +27,14 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
 import { useJumpHints } from '@/hooks/useJumpHints'
 import { usePhone } from '@/hooks/useNarrow'
+import { useHasArchived } from '@/hooks/usePhoneTabs'
 import { useFaceSize } from '@/hooks/useFaceSize'
 import { formatShortcut } from '@/lib/keys'
 import { hasLocked } from '@/lib/chatList'
 import { isHidden, type Conversation, type InboxTab } from '@/lib/merge'
 import { mixRows } from '@/lib/mixed'
 import { networkInfo } from '@/lib/networks'
+import { phoneTabs } from '@/lib/phoneTabs'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import { closeLockedChats } from '@/store/lockedChats'
@@ -47,7 +48,7 @@ import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
 import { LockedAway } from './lock/UnlockChats'
 import { Row } from './InboxRow'
-import { MORE, SelectionBar, FilterMenu } from './InboxFilter'
+import { SelectionBar, FilterMenu } from './InboxFilter'
 import { Health } from './InboxHealth'
 
 const TABS: { id: InboxTab; label: string }[] = [
@@ -55,6 +56,12 @@ const TABS: { id: InboxTab; label: string }[] = [
   { id: 'unread', label: 'Unread' },
   { id: 'later', label: 'Later' },
   { id: 'people', label: 'People' },
+]
+
+/** A phone has room for a few: people are in the menu there, and the archive is here. */
+const PHONE_TABS: typeof TABS = [
+  ...TABS.filter((t) => t.id !== 'people'),
+  { id: 'archived', label: 'Archived' },
 ]
 
 const TITLES: Record<InboxTab, string> = {
@@ -107,7 +114,7 @@ const EMPTY_TOUCH: Partial<typeof EMPTY> = {
 
 type Item =
   | { type: 'mail'; id: string; mail: string }
-  | { type: 'quiet'; id: 'requests' | 'low' | 'archived'; count: number }
+  | { type: 'quiet'; id: 'requests' | 'low'; count: number }
   /** `at` counts the chats only, for the keys that open one by its number. */
   | { type: 'chat'; id: string; conversation: Conversation; at: number }
 
@@ -153,6 +160,7 @@ export function Inbox() {
     mixedView(s) ? s.mail.boxes.reduce((n, b) => n + b.unread, 0) : 0,
   )
   const unread = useVisibleConversations(all, 'unread').length + unreadMail
+  const anyLater = useVisibleConversations(all, 'later').length > 0
   const list = useRef<VirtualizerHandle>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // A community starts at its top, and going back brings you to where you were in the list.
@@ -171,6 +179,8 @@ export function Inbox() {
   const selecting = useStore((s) => s.selected.length > 0)
   const hints = useJumpHints()
   const phone = usePhone()
+  const anyArchived = useHasArchived()
+  const archiveInBar = useStore((s) => phoneTabs(s.prefs.phoneTabs, NONE).includes('archived'))
   const shut = useStore((s) => s.tab === 'locked' && !s.lockedOpen && hasLocked(s.chats))
   const [menu, setMenu] = useState<MenuState | null>(null)
 
@@ -208,9 +218,6 @@ export function Inbox() {
   const items = useMemo<Item[]>(() => {
     const out: Item[] = []
     if (tab === 'all' && !labelFilter && !communityFilter) {
-      // Where WhatsApp has them. On a computer they are in the side bar.
-      if (phone && !networkFilter && visible.length + mails.length > 0)
-        out.push({ type: 'quiet', id: 'archived', count: 0 })
       if (counts.requests > 0) out.push({ type: 'quiet', id: 'requests', count: counts.requests })
       if (counts.lowUnread > 0) out.push({ type: 'quiet', id: 'low', count: counts.lowUnread })
     }
@@ -220,7 +227,7 @@ export function Inbox() {
       else out.push({ type: 'chat', id: row.key, conversation: row.conversation, at: at++ })
     }
     return out
-  }, [visible, mails, moreMail, tab, networkFilter, labelFilter, communityFilter, counts, phone])
+  }, [visible, mails, moreMail, tab, labelFilter, communityFilter, counts])
 
   const listed = loaded && items.length > 0
   useLayoutEffect(() => {
@@ -298,7 +305,14 @@ export function Inbox() {
     useStore.getState().moveCursor(event.key === 'ArrowDown' ? 1 : -1)
   }
 
-  const extra = MORE.some((m) => m.id === tab)
+  // On a phone a tab with nothing in it only takes room.
+  const shownTabs = phone
+    ? PHONE_TABS.filter(({ id }) => {
+        if (id === 'archived') return !archiveInBar && (anyArchived || tab === id)
+        return id !== 'later' || anyLater || tab === id
+      })
+    : TABS
+  const extra = !shownTabs.some((t) => t.id === tab)
   const network = networkFilter ? networkInfo(networks, networkFilter) : null
   const networkTitle =
     network && accountFilter ? viaName(accounts, accountFilter, network.name) : network?.name
@@ -341,7 +355,7 @@ export function Inbox() {
   const search = (
     <button className="inbox-search" onClick={() => setPaletteOpen(true)}>
       <Search size={15} aria-hidden="true" />
-      <span>Search or run…</span>
+      <span>{phone ? 'Search' : 'Search or run…'}</span>
       {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
     </button>
   )
@@ -349,7 +363,7 @@ export function Inbox() {
   const tabs = (
     <div className="tabs" role="group" aria-label="Show">
       <div className="tabs-row">
-        {TABS.map((t) => (
+        {shownTabs.map((t) => (
           <button
             key={t.id}
             aria-pressed={tab === t.id}
@@ -366,7 +380,11 @@ export function Inbox() {
           </button>
         ))}
       </div>
-      <FilterMenu counts={counts} />
+      <FilterMenu
+        counts={counts}
+        tabs={shownTabs.map((t) => t.id)}
+        archived={anyArchived && !phone}
+      />
     </div>
   )
 
@@ -532,6 +550,8 @@ export function Inbox() {
   )
 }
 
+const NONE: ReadonlySet<never> = new Set()
+
 /** Fills a tall window. */
 const FIRST_ROWS = 20
 
@@ -541,14 +561,12 @@ const AHEAD = 900
 /** 1 to 9 for the chats that Ctrl or Cmd with that number opens, otherwise 0. */
 const jumpNumber = (index: number): number => (index < 9 ? index + 1 : 0)
 
-function QuietRow({ id, count }: { id: 'requests' | 'low' | 'archived'; count: number }) {
+function QuietRow({ id, count }: { id: 'requests' | 'low'; count: number }) {
   const requests = id === 'requests'
-  const Icon = requests ? UserPlus : id === 'archived' ? Archive : ArrowDownToLine
+  const Icon = requests ? UserPlus : ArrowDownToLine
   const text = requests
     ? `${count} message ${count === 1 ? 'request' : 'requests'}`
-    : id === 'archived'
-      ? 'Archived'
-      : `${count} low priority ${count === 1 ? 'chat' : 'chats'} with new messages`
+    : `${count} low priority ${count === 1 ? 'chat' : 'chats'} with new messages`
   return (
     <div className="row-wrap">
       <button className="row-quiet" onClick={() => useStore.getState().setTab(id)}>

@@ -18,6 +18,7 @@ import {
   Megaphone,
   PenLine,
   Reply,
+  User,
   UserPlus,
   Users,
   X,
@@ -25,13 +26,15 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Popover } from '@/components/Popover'
+import { usePhone } from '@/hooks/useNarrow'
 import { hasLocked } from '@/lib/chatList'
 import { type Conversation, type InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
-import { selectedConversations } from '@/store/selectors'
+import { filledTabs, selectedConversations } from '@/store/selectors'
 
-export const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
+const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
+  { id: 'people', label: 'People', icon: User },
   { id: 'groups', label: 'Groups', icon: Users },
   { id: 'channels', label: 'Channels', icon: Megaphone },
   { id: 'drafts', label: 'Drafts', icon: PenLine },
@@ -41,6 +44,9 @@ export const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
   { id: 'archived', label: 'Archived', icon: Archive },
   { id: 'locked', label: 'Locked chats', icon: LockKeyhole },
 ]
+
+/** These are only in the menu while there is something in them. */
+const MAYBE: readonly InboxTab[] = ['channels', 'drafts', 'low', 'requests', 'archived']
 
 /** Takes the place of the tabs while chats are selected. */
 export function SelectionBar({ visible }: { visible: Conversation[] }) {
@@ -91,10 +97,70 @@ export function SelectionBar({ visible }: { visible: Conversation[] }) {
   )
 }
 
-export function FilterMenu({
+/** The lists to choose from. It is made when the menu opens, so nothing moves under your finger. */
+function Filters({
   counts,
+  tabs,
+  archived,
+  close,
 }: {
   counts: { requests: number; low: number; drafts: number }
+  tabs: readonly InboxTab[]
+  archived: boolean
+  close: () => void
+}) {
+  const tab = useStore((s) => s.tab)
+  const anyLocked = useStore((s) => hasLocked(s.chats))
+  const narrowed = useStore((s) => !!s.networkFilter || !!s.labelFilter)
+  const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
+  const phone = usePhone()
+  const [filled] = useState(() => filledTabs(useStore.getState(), MAYBE, Date.now()))
+  const hints: Partial<Record<InboxTab, number>> = {
+    requests: counts.requests,
+    low: counts.low,
+    drafts: counts.drafts,
+  }
+  const shown = MORE.filter(({ id }) => {
+    if (tabs.includes(id)) return false
+    if (id === tab) return true
+    if (id === 'locked') return anyLocked
+    if (id === 'archived' && !narrowed) return archived
+    // On a phone they are a page in the bar or under More.
+    if (id === 'channels' && phone && !channelsInInbox && !narrowed) return false
+    return !MAYBE.includes(id) || filled.includes(id) || (id === 'archived' && archived)
+  })
+  return shown.map(({ id, label, icon: Icon }) => (
+    <button
+      key={id}
+      className="menu-item"
+      aria-pressed={tab === id}
+      onClick={() => {
+        close()
+        useStore.getState().setTab(tab === id ? 'all' : id)
+      }}
+    >
+      <Icon size={15} aria-hidden="true" />
+      <span>{label}</span>
+      {tab === id ? (
+        <Check size={14} className="menu-check" aria-hidden="true" />
+      ) : (
+        !!hints[id] && <span className="hint">{hints[id]}</span>
+      )}
+      <Tick />
+    </button>
+  ))
+}
+
+export function FilterMenu({
+  counts,
+  tabs,
+  archived,
+}: {
+  counts: { requests: number; low: number; drafts: number }
+  /** The lists beside the menu, which are not in it. */
+  tabs: readonly InboxTab[]
+  /** There are archived chats, which nothing beside the menu opens. */
+  archived: boolean
 }) {
   const tab = useStore((s) => s.tab)
   const accounts = useStore((s) => s.accounts)
@@ -102,7 +168,7 @@ export function FilterMenu({
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
   const hasMail = useStore((s) => s.mail.boxes.length > 0)
   const mailInInbox = useStore((s) => s.prefs.mailInInbox)
-  const { setTab, archiveRead, readAll, toggleAccountHidden, setPref } = useStore.getState()
+  const { archiveRead, readAll, toggleAccountHidden, setPref } = useStore.getState()
   const inboxes = Object.values(accounts)
     .map((a) => ({
       id: a.id,
@@ -114,13 +180,7 @@ export function FilterMenu({
   const total = inboxes.length + (hasMail ? 1 : 0)
   const showing =
     inboxes.filter((a) => !hiddenAccounts.includes(a.id)).length + (hasMail && mailInInbox ? 1 : 0)
-  const active = MORE.find((m) => m.id === tab)
-  const anyLocked = useStore((s) => hasLocked(s.chats))
-  const hints: Partial<Record<InboxTab, number>> = {
-    requests: counts.requests,
-    low: counts.low,
-    drafts: counts.drafts,
-  }
+  const active = MORE.find((m) => m.id === tab && !tabs.includes(tab))
   const canTidy = ['all', 'unread', 'people', 'groups', 'channels', 'unanswered', 'low'].includes(
     tab,
   )
@@ -190,28 +250,7 @@ export function FilterMenu({
           </>
         ) : (
           <>
-            {MORE.filter((m) => m.id !== 'locked' || anyLocked || tab === 'locked').map(
-              ({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  className="menu-item"
-                  aria-pressed={tab === id}
-                  onClick={() => {
-                    close()
-                    setTab(tab === id ? 'all' : id)
-                  }}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  <span>{label}</span>
-                  {tab === id ? (
-                    <Check size={14} className="menu-check" aria-hidden="true" />
-                  ) : (
-                    !!hints[id] && <span className="hint">{hints[id]}</span>
-                  )}
-                  <Tick />
-                </button>
-              ),
-            )}
+            <Filters counts={counts} tabs={tabs} archived={archived} close={close} />
             <div className="menu-sep" role="separator" />
             <button
               className="menu-item"

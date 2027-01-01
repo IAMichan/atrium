@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useMemo } from 'react'
+import { hasArchived } from '@/lib/chatList'
 import { phoneTabs, type PhoneTab } from '@/lib/phoneTabs'
 import { railPages, type RailPage } from '@/lib/railPages'
 import { useStore } from '@/store'
@@ -40,18 +41,28 @@ interface Pages {
   rail: ReturnType<typeof useRail>
 }
 
+/** Whether there are archived chats to show. */
+export function useHasArchived(): boolean {
+  const chats = useStore((s) => s.chats)
+  const hidden = useStore((s) => s.prefs.hiddenAccounts)
+  const before = useStore((s) => s.hadArchived)
+  return useMemo(() => before || hasArchived(chats, hidden), [before, chats, hidden])
+}
+
 function usePages(): Pages {
   const rail = useRail()
   const { hasStatus, hasChannels, hasCommunities } = rail
   const hasMail = useStore((s) => s.mail.boxes.length > 0)
+  const anyArchived = useHasArchived()
   const empty = useMemo(() => {
     const out = new Set<PhoneTab>()
     if (!hasMail) out.add('mail')
     if (!hasStatus) out.add('status')
     if (!hasChannels) out.add('channels')
     if (!hasCommunities) out.add('communities')
+    if (!anyArchived) out.add('archived')
     return out
-  }, [hasMail, hasStatus, hasChannels, hasCommunities])
+  }, [hasMail, hasStatus, hasChannels, hasCommunities, anyArchived])
   return { empty, rail }
 }
 
