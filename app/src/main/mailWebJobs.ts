@@ -436,7 +436,8 @@ export class MailJob {
   /** Back in the inbox. From a search or another folder that takes no new page. */
   async toInbox(knownInboxKey?: string): Promise<PageFacts> {
     if (this.state.at === 'browsing' && this.page.kind === 'outlook') {
-      const key = knownInboxKey || inboxKey((await this.page.facts()) ?? ({} as PageFacts))
+      const facts = knownInboxKey ? null : await this.page.facts()
+      const key = knownInboxKey || (facts && inboxKey(facts))
       if (key && (await this.page.call<boolean>('pressFolder', key, 'open'))) {
         const there = await this.page.poll(async () => {
           const now = await this.page.facts()
@@ -1126,7 +1127,9 @@ export class MailJob {
           // A page that does not show it this way: then only by what is in the list.
           return Date.now() - from > 4000 && this.page.call<boolean>('replaced', this.page.kind)
         },
-        this.by(Date.now() - from < 2000 ? 120 : 800),
+        // Outlook can keep the folder selected briefly after accepting Enter. A second
+        // submission would replace the rows while the first result is being read.
+        this.by(Date.now() - from < 2000 ? 400 : 800),
         25,
       )
     }, this.by(SEARCH_MS))
