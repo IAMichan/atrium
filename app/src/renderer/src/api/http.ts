@@ -284,6 +284,15 @@ export function createHttpClient(
     cleanStorage: () => post<{ freed_bytes: number }>('/v1/storage/clean'),
 
     accounts: () => get<Account[]>('/v1/accounts'),
+    bootstrap: (limit: number) =>
+      get<{
+        accounts: Account[]
+        chats: Chat[]
+        next_cursor?: string
+        contacts: Contact[]
+        contacts_partial?: boolean
+        labels: Label[]
+      }>('/v1/bootstrap', { limit }),
     reconnectAccount: (id: string) => post<Account>(account(id, '/reconnect')),
     removeAccount: (id: string) => del(account(id)),
     renameAccount: (id: string, customName: string) =>

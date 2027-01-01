@@ -29,9 +29,12 @@ export function concat(...parts: Uint8Array[]): Bytes {
 export const random = (n: number): Bytes => crypto.getRandomValues(new Uint8Array(n))
 
 export function toBase64(bytes: Uint8Array): string {
-  let s = ''
-  for (const b of bytes) s += String.fromCharCode(b)
-  return btoa(s)
+  const CHUNK = 8192
+  if (bytes.length <= CHUNK) return btoa(String.fromCharCode(...bytes))
+  const parts: string[] = []
+  for (let i = 0; i < bytes.length; i += CHUNK)
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)))
+  return btoa(parts.join(''))
 }
 
 /** A plain loop: the kept list is hundreds of kB, and Uint8Array.from takes 25 times as long. */
@@ -281,20 +284,69 @@ export function offerChannel(
       if (answer.length !== 64 || !equal(answer.subarray(32), mac('host', pub, pubHost)))
         throw damaged()
       const shared = x25519.getSharedSecret(priv, pubHost)
-      const root = derive(concat(shared, psk, sha256(utf8(host)), pub, pubHost), 'relay-root')
-      const toHost = derive(root, 'relay-to-host')
-      const toClient = derive(root, 'relay-to-client')
-      const [out, into] = [counter(), counter()]
-      return {
-        seal: (plain) => new Uint8Array(xchacha20poly1305(toHost, out()).encrypt(plain)),
-        open(sealed) {
-          try {
-            return new Uint8Array(xchacha20poly1305(toClient, into()).decrypt(sealed))
-          } catch {
-            throw damaged()
-          }
-        },
+      return finishChannel(shared, psk, host, pub, pubHost)
+    },
+  }
+}
+
+function finishChannel(
+  shared: Uint8Array,
+  psk: Uint8Array,
+  host: string,
+  pub: Uint8Array,
+  pubHost: Uint8Array,
+): Channel {
+  const root = derive(concat(shared, psk, sha256(utf8(host)), pub, pubHost), 'relay-root')
+  const toHost = derive(root, 'relay-to-host')
+  const toClient = derive(root, 'relay-to-client')
+  const [out, into] = [counter(), counter()]
+  return {
+    seal: (plain) => new Uint8Array(xchacha20poly1305(toHost, out()).encrypt(plain)),
+    open(sealed) {
+      try {
+        return new Uint8Array(xchacha20poly1305(toClient, into()).decrypt(sealed))
+      } catch {
+        throw damaged()
       }
     },
   }
+}
+
+/**
+ * Hardware-accelerated X25519 channel offer via WebCrypto when available (<1ms off main thread),
+ * falling back seamlessly to pure-JS `@noble/curves`.
+ */
+export async function offerChannelFast(
+  dataKey: Uint8Array,
+  host: string,
+): Promise<{ hello: Bytes; accept: (answer: Uint8Array) => Promise<Channel> }> {
+  const subtle = globalThis.crypto?.subtle
+  if (subtle) {
+    try {
+      const pair = (await subtle.generateKey({ name: 'X25519' }, false, [
+        'deriveBits',
+      ])) as CryptoKeyPair
+      const pub = new Uint8Array(await subtle.exportKey('raw', pair.publicKey))
+      const psk = derive(dataKey, 'relay')
+      const mac = (side: string, ...keys: Uint8Array[]): Uint8Array =>
+        hmac(sha256, psk, concat(utf8(`atrium-relay|${side}|${host}|`), ...keys))
+      return {
+        hello: concat(pub, mac('client', pub)),
+        async accept(answer) {
+          const pubHost = answer.slice(0, 32)
+          if (answer.length !== 64 || !equal(answer.subarray(32), mac('host', pub, pubHost)))
+            throw damaged()
+          const peer = await subtle.importKey('raw', pubHost, { name: 'X25519' }, false, [])
+          const shared = new Uint8Array(
+            await subtle.deriveBits({ name: 'X25519', public: peer }, pair.privateKey, 256),
+          )
+          return finishChannel(shared, psk, host, pub, pubHost)
+        },
+      }
+    } catch {
+      // Browser lacks WebCrypto X25519: fall back to pure-JS below.
+    }
+  }
+  const sync = offerChannel(dataKey, host)
+  return { hello: sync.hello, accept: async (answer) => sync.accept(answer) }
 }

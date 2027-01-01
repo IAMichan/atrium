@@ -196,7 +196,6 @@ function start(session: WebSession): boolean {
   // Without the worker there, such as after a reload around it, photos would stay empty.
   if (skip || !host || !navigator.serviceWorker?.controller) return false
   const copy = readCopy(session, host)
-  if (!copy) return false
 
   const early = window.atriumEarly
   delete window.atriumEarly
@@ -206,7 +205,7 @@ function start(session: WebSession): boolean {
   const home = new Home(session, tunnel)
   void serveMedia(home.tunnelFor, home.besides, keepFaces(session, host))
   const store = useStore.getState()
-  store.showCopy(copy)
+  if (copy) store.showCopy(copy)
   void store.connect(
     createHttpClient({ baseUrl: MEDIA_BASE, token: '', version: '' }, home.transport),
   )
@@ -217,7 +216,18 @@ function start(session: WebSession): boolean {
   if (tapped) useStore.getState().openConversation(tapped)
   else openLastPage()
   void reach(tunnel).then((reached) => {
-    if (reached) return void home.look()
+    if (reached) {
+      // Wait for the first fresh list so home.look() (/v1/health, /v1/web) does not contend with bootstrap.
+      const s = useStore.getState()
+      if (s.loaded && !s.copied) return void home.look()
+      const unsub = useStore.subscribe((next) => {
+        if (next.loaded && !next.copied) {
+          unsub()
+          void home.look()
+        }
+      })
+      return
+    }
     sessionStorage.setItem(COPY_SKIP, '1')
     location.reload()
   })

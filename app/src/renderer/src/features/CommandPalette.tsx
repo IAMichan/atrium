@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { usePhone } from '@/hooks/useNarrow'
 import { viaName } from '@/lib/accounts'
 import {

@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { useStore } from '@/store'
 import { CoderDialog, NewCoderDialog } from './coder/CoderDialogs'
 import { AgentsDialog } from './dialogs/AgentsDialog'

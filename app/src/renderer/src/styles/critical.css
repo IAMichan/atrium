@@ -1,0 +1,14 @@
+/* Critical startup stylesheet: layered so deferred feature stylesheets always keep exact cascade order. */
+@layer core, features, overrides;
+
+@import './tokens.css' layer(core);
+@import './base.css' layer(core);
+@import './shell.css' layer(core);
+@import './toast.css' layer(core);
+@import './infaris.css' layer(core);
+
+@import './zinc.css' layer(overrides);
+@import './small.css' layer(overrides);
+@import './split.css' layer(overrides);
+@import './lock.css' layer(overrides);
+@import './titlebar.css' layer(overrides);

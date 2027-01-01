@@ -7,7 +7,6 @@ import { isPane } from '@/lib/page'
 import { panesCalling } from '@/lib/split'
 import { isWebVersion } from '@/lib/web'
 import { startLockedChats } from '@/store/lockedChats'
-import { LockScreen } from './LockScreen'
 
 /** Keys and files that must not reach the app behind the lock. */
 const HELD = [
@@ -49,13 +48,19 @@ export function startLock(): void {
   }
   startAppLock(() => useCalls.getState().mine !== null || panesCalling())
 
-  // The one of the window lies over its panes too.
-  if (!isPane) {
-    const place = document.createElement('div')
-    place.className = 'app-lock'
-    document.body.append(place)
-    createRoot(place).render(createElement(LockScreen))
+  // The one of the window lies over its panes too; only mount its React root when a passcode is enabled.
+  let mounted = false
+  const mountLock = (): void => {
+    if (mounted || isPane) return
+    mounted = true
+    void import('./LockScreen').then(({ LockScreen }) => {
+      const place = document.createElement('div')
+      place.className = 'app-lock'
+      document.body.append(place)
+      createRoot(place).render(createElement(LockScreen))
+    })
   }
+  if (useLock.getState().on) mountLock()
 
   startLockedChats()
 
@@ -79,6 +84,7 @@ export function startLock(): void {
   let { on, locked } = useLock.getState()
   void tellWorker(on).catch(() => undefined)
   useLock.subscribe((now) => {
+    if (now.on) mountLock()
     if (now.locked !== locked) apply((locked = now.locked))
     if (now.on !== on) void tellWorker((on = now.on)).catch(() => undefined)
   })

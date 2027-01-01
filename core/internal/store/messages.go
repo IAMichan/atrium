@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -148,10 +149,29 @@ func (s *Store) loadReactions(ctx context.Context, db *sql.DB, msgs []*model.Mes
 		ids[i] = m.ID
 		byID[m.ID] = m
 	}
-	rows, err := db.QueryContext(ctx, `SELECT r.message_id, r.key, COALESCE(NULLIF(i.name, ''), r.sender_name), r.is_me, r.sender_id, COALESCE(i.avatar, '')
-		FROM reactions r JOIN messages m ON m.id = r.message_id JOIN chats c ON c.id = m.chat_id
-		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = r.sender_id
-		WHERE r.message_id IN (`+placeholders(len(ids))+`) ORDER BY r.ts`, anySlice(ids)...)
+	sameNet := msgs[0].Network
+	for _, m := range msgs[1:] {
+		if m.Network != sameNet {
+			sameNet = ""
+			break
+		}
+	}
+	var rows *sql.Rows
+	var err error
+	if sameNet != "" {
+		args := make([]any, 0, len(ids)+1)
+		args = append(args, sameNet)
+		args = append(args, anySlice(ids)...)
+		rows, err = db.QueryContext(ctx, `SELECT r.message_id, r.key, COALESCE(NULLIF(i.name, ''), r.sender_name), r.is_me, r.sender_id, COALESCE(i.avatar, '')
+			FROM reactions r
+			LEFT JOIN identities i ON i.network = ? AND i.remote_id = r.sender_id
+			WHERE r.message_id IN (`+placeholders(len(ids))+`) ORDER BY r.ts`, args...)
+	} else {
+		rows, err = db.QueryContext(ctx, `SELECT r.message_id, r.key, COALESCE(NULLIF(i.name, ''), r.sender_name), r.is_me, r.sender_id, COALESCE(i.avatar, '')
+			FROM reactions r JOIN messages m ON m.id = r.message_id JOIN chats c ON c.id = m.chat_id
+			LEFT JOIN identities i ON i.network = c.network AND i.remote_id = r.sender_id
+			WHERE r.message_id IN (`+placeholders(len(ids))+`) ORDER BY r.ts`, anySlice(ids)...)
+	}
 	if err != nil {
 		return err
 	}
@@ -257,10 +277,43 @@ func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64
 	if before <= 0 {
 		before = math.MaxInt64
 	}
+	if len(chatIDs) == 1 {
+		chatID := chatIDs[0]
+		out, err := s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? AND m.ts < ? ORDER BY m.ts DESC, m.rowid DESC LIMIT ?`,
+			chatID, before, limit+1)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(out) <= limit {
+			slices.Reverse(out)
+			return out, false, nil
+		}
+		cutoff := out[limit-1].Timestamp
+		if out[limit].Timestamp < cutoff {
+			out = out[:limit]
+			slices.Reverse(out)
+			return out, true, nil
+		}
+		more, err := s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? AND m.ts = ? AND m.rowid < ? ORDER BY m.rowid DESC`,
+			chatID, cutoff, out[limit].Order)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, more...)
+		slices.Reverse(out)
+		hasMore, err := s.hasMessage(ctx, chatIDs, `m.ts < ?`, cutoff)
+		return out, hasMore, err
+	}
 	in := `m.chat_id IN (` + placeholders(len(chatIDs)) + `)`
 	cutoff := int64(math.MinInt64)
-	err := s.r.QueryRowContext(ctx, `SELECT m.ts FROM messages m WHERE `+in+` AND m.ts < ? ORDER BY m.ts DESC LIMIT 1 OFFSET ?`,
-		append(anySlice(chatIDs), before, limit-1)...).Scan(&cutoff)
+	parts := make([]string, len(chatIDs))
+	topArgs := make([]any, 0, len(chatIDs)*3+1)
+	for i, id := range chatIDs {
+		parts[i] = `SELECT ts FROM (SELECT ts FROM messages WHERE chat_id = ? AND ts < ? ORDER BY ts DESC LIMIT ?)`
+		topArgs = append(topArgs, id, before, limit)
+	}
+	topArgs = append(topArgs, limit-1)
+	err := s.r.QueryRowContext(ctx, `SELECT ts FROM (`+strings.Join(parts, ` UNION ALL `)+`) ORDER BY ts DESC LIMIT 1 OFFSET ?`, topArgs...).Scan(&cutoff)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, false, err
 	}
@@ -327,10 +380,39 @@ func (s *Store) ListMessagesAfter(ctx context.Context, chatIDs []string, after i
 	if len(chatIDs) == 0 {
 		return []*model.Message{}, false, nil
 	}
+	if len(chatIDs) == 1 {
+		chatID := chatIDs[0]
+		out, err := s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? AND m.ts > ? ORDER BY m.ts, m.rowid LIMIT ?`,
+			chatID, after, limit+1)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(out) <= limit {
+			return out, false, nil
+		}
+		cutoff := out[limit-1].Timestamp
+		if out[limit].Timestamp > cutoff {
+			return out[:limit], true, nil
+		}
+		more, err := s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? AND m.ts = ? AND m.rowid > ? ORDER BY m.rowid`,
+			chatID, cutoff, out[limit].Order)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, more...)
+		newer, err := s.hasMessage(ctx, chatIDs, `m.ts > ?`, cutoff)
+		return out, newer, err
+	}
 	in := `m.chat_id IN (` + placeholders(len(chatIDs)) + `)`
 	cutoff := int64(math.MaxInt64)
-	err := s.r.QueryRowContext(ctx, `SELECT m.ts FROM messages m WHERE `+in+` AND m.ts > ? ORDER BY m.ts LIMIT 1 OFFSET ?`,
-		append(anySlice(chatIDs), after, limit-1)...).Scan(&cutoff)
+	parts := make([]string, len(chatIDs))
+	topArgs := make([]any, 0, len(chatIDs)*3+1)
+	for i, id := range chatIDs {
+		parts[i] = `SELECT ts FROM (SELECT ts FROM messages WHERE chat_id = ? AND ts > ? ORDER BY ts LIMIT ?)`
+		topArgs = append(topArgs, id, after, limit)
+	}
+	topArgs = append(topArgs, limit-1)
+	err := s.r.QueryRowContext(ctx, `SELECT ts FROM (`+strings.Join(parts, ` UNION ALL `)+`) ORDER BY ts LIMIT 1 OFFSET ?`, topArgs...).Scan(&cutoff)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, false, err
 	}

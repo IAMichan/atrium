@@ -121,14 +121,36 @@ func (s *Store) dropWaitingSecrets(ctx context.Context, accountID string) error 
 }
 
 func (s *Store) loadWaitingSecrets(ctx context.Context, db *sql.DB, msgs []*model.Message) error {
+	var ids []string
+	var byID map[string]*model.Message
 	for _, m := range msgs {
 		if m.Secret == nil || !m.Sender.IsMe || m.Secret.Kind != secret.KindAsk {
 			continue
 		}
-		if err := db.QueryRowContext(ctx, `SELECT count(*), COALESCE(MAX(problem), '') FROM secret_waiting WHERE message_id = ?`, m.ID).
-			Scan(&m.Secret.Waiting, &m.Secret.Problem); err != nil {
+		if byID == nil {
+			byID = map[string]*model.Message{}
+		}
+		ids = append(ids, m.ID)
+		byID[m.ID] = m
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT message_id, count(*), COALESCE(MAX(problem), '') FROM secret_waiting
+		WHERE message_id IN (`+placeholders(len(ids))+`) GROUP BY message_id`, anySlice(ids)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, problem string
+		var waiting int
+		if err = rows.Scan(&id, &waiting, &problem); err != nil {
 			return err
 		}
+		if m := byID[id]; m != nil {
+			m.Secret.Waiting, m.Secret.Problem = waiting, problem
+		}
 	}
-	return nil
+	return rows.Err()
 }

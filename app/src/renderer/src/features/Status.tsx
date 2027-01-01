@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { Tab, Tabs } from '@/components/Tabs'
 import { CheckCheck, ChevronLeft, ChevronRight, ImageOff, Pause, Play, X } from 'lucide-react'
 import {

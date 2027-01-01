@@ -303,17 +303,23 @@ function leaves(row) {
     const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
     while (walk.nextNode()) {
       const parent = walk.currentNode.parentElement
-      if (!clean(walk.currentNode.data) || !shown(parent)) continue
+      if (!parent || !clean(walk.currentNode.data) || parent.getClientRects().length === 0) continue
+      const style = getComputedStyle(parent)
+      if (style.visibility === 'hidden') continue
       const out = parent.closest(skip)
       if (out && out !== row && row.contains(out)) continue
       const box = parent.getBoundingClientRect()
       if (box.width <= 1 || box.height <= 1) continue
       let block = parent
-      while (block !== row && !attr(block, 'title') && getComputedStyle(block).display === 'inline') block = block.parentElement
+      let blockStyle = style
+      while (block !== row && !attr(block, 'title') && blockStyle.display === 'inline') {
+        block = block.parentElement
+        if (block !== row && !attr(block, 'title')) blockStyle = getComputedStyle(block)
+      }
       const titled = parent.closest('[title]')
       const have = blocks.get(block)
       if (have) have.text += walk.currentNode.data
-      else blocks.set(block, { text: walk.currentNode.data, title: titled && titled !== row && row.contains(titled) ? titled.title : '', bold: Number(getComputedStyle(parent).fontWeight) >= 600 })
+      else blocks.set(block, { text: walk.currentNode.data, title: titled && titled !== row && row.contains(titled) ? titled.title : '', bold: Number(style.fontWeight) >= 600 })
     }
     return [...blocks.values()].map((l) => ({ ...l, text: clean(l.text) })).filter((l) => l.text)
   }
@@ -466,10 +472,12 @@ return {
   paints(quick) {
     return new Promise((resolve) => {
       const late = setTimeout(() => resolve(false), quick ? 350 : 1500)
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      const done = () => {
         clearTimeout(late)
         resolve(true)
-      }))
+      }
+      if (quick) requestAnimationFrame(done)
+      else requestAnimationFrame(() => requestAnimationFrame(done))
     })
   },
   /** What says whether the rows are all there is. */
@@ -515,15 +523,23 @@ return {
   waitForSearch(kind, pattern) {
     const empty = new RegExp(pattern, 'i')
     return new Promise((resolve) => {
+      let pending = false
       const done = () => {
         observer.disconnect()
         clearTimeout(timer)
         resolve(true)
       }
       const check = () => {
+        pending = false
         if (rowElements(kind).length || pieces().some(({ text }) => empty.test(text))) done()
       }
-      const observer = new MutationObserver(check)
+      const schedule = () => {
+        if (!pending) {
+          pending = true
+          setTimeout(check, 16)
+        }
+      }
+      const observer = new MutationObserver(schedule)
       const timer = setTimeout(done, 800)
       observer.observe(document.body, { childList: true, subtree: true, characterData: true })
       check()
@@ -547,7 +563,7 @@ return {
   },
   async scroll(kind, toTop) {
     const el = listBox(kind)
-    if (!el) return false
+    if (!el) return toTop ? false : 'none'
     const before = el.scrollTop
     if (toTop && before === 0) return false
     const keys = () => rowElements(kind).map((row) => keyOf(kind, row))
@@ -570,12 +586,27 @@ return {
     return true
   },
   /** To the last row there is now, which makes the page load the ones after it. */
-  toEnd(kind) {
+  async toEnd(kind) {
     const el = listBox(kind)
-    if (!el) return false
+    if (!el) return 'none'
     const before = el.scrollTop
+    const beforeHeight = el.scrollHeight
+    const old = new Set(rowElements(kind).map((row) => keyOf(kind, row)))
     el.scrollTop = el.scrollHeight
-    return el.scrollTop !== before
+    if (el.scrollTop === before) return false
+    await new Promise((resolve) => {
+      const done = () => {
+        observer.disconnect()
+        clearTimeout(timer)
+        resolve()
+      }
+      const observer = new MutationObserver(() => {
+        if (el.scrollHeight !== beforeHeight || rowElements(kind).some((row) => !old.has(keyOf(kind, row)))) done()
+      })
+      const timer = setTimeout(done, 600)
+      observer.observe(el, { childList: true, subtree: true, attributeFilter: ['data-convid', 'data-thread-id'] })
+    })
+    return true
   },
   /** A bit back up, so that the next step down asks the page again for more. */
   nudge(kind) {
@@ -698,6 +729,41 @@ return {
     })
     return { type: blob.type, data: url.slice(url.indexOf(',') + 1) }
   },
+  /** Fetches all ready inline pictures in parallel in a single call. */
+  async picturesData(kind, wanted, maxOne, maxAll) {
+    const cids = JSON.parse(wanted)
+    const map = inlinePictures(kind)
+    const limitOne = Number(maxOne)
+    const fetched = await Promise.all(
+      cids.map(async (cid) => {
+        const el = map.get(cid)
+        if (!el || !/^blob:/.test(el.src)) return null
+        try {
+          const blob = await (await fetch(el.src)).blob()
+          if (blob.size > limitOne) return null
+          const url = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result)
+            reader.onerror = reject
+            reader.readAsDataURL(blob)
+          })
+          return { cid, type: blob.type, size: blob.size, data: url.slice(url.indexOf(',') + 1) }
+        } catch {
+          return null
+        }
+      }),
+    )
+    const out = []
+    let left = Number(maxAll)
+    for (const item of fetched) {
+      if (!item || item.size > left) continue
+      left -= item.size
+      out.push({ cid: item.cid, type: item.type, data: item.data })
+    }
+    return out
+  },
+  /** Whether the reading pane renders expandable per-message cards whose attachments load asynchronously. */
+  hasCards: () => !!document.querySelector('[id^=MSG_][id$=_FROM]'),
   /** The names of the files that the page shows with the open mail, and the end of the id of their mail. */
   files(kind) {
     return fileRows(kind).slice(0, 100).map((el) => {
@@ -798,7 +864,7 @@ return {
     sendKey(field, 'Enter', 13)
     return true
   },
-  compose() {
+  compose(withEmails) {
     const body = bodyEditor()
     const subject = subjectField()
     return {
@@ -808,7 +874,7 @@ return {
       bcc: recipients('bcc'),
       subject: subject ? subject.value : null,
       body: body ? body.innerText.slice(0, 1100000) : '',
-      emails: emailsIn(document.body, body),
+      emails: withEmails ? emailsIn(document.body, body) : [],
       sender: body ? senderIn(body) : [],
       own: body ? ownPart(body) : null,
       signed: !!body && !!body.querySelector('[id^=Signature],[id*=_Signature],.gmail_signature'),
@@ -1064,7 +1130,9 @@ return {
   },
   notices() {
     const body = bodyEditor()
-    const text = document.body ? clean(document.body.innerText) : ''
+    // Avoid full-document innerText layout reflow when the full mailbox UI is on screen.
+    const fullApp = !!document.querySelector('[role=treeitem],[data-convid]')
+    const text = !fullApp && document.body ? clean(document.body.innerText) : ''
     return {
       composing: !!body,
       live: all(LIVE).filter((el) => shown(el) && !(body && (body.contains(el) || el.contains(body)))).map((el) => clean(el.textContent).slice(0, 300)).filter(Boolean),
@@ -1104,6 +1172,8 @@ export type MailCall =
   | 'rowSays'
   | 'pictures'
   | 'picture'
+  | 'picturesData'
+  | 'hasCards'
   | 'fileMenu'
   | 'files'
   | 'moveDialog'

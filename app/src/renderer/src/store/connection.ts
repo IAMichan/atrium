@@ -85,7 +85,7 @@ let repeatsUntil = 0
 const REPEAT_MS = 2000
 
 /** Show a small first screen, then use the largest pages the core accepts. */
-const FIRST_SCREEN = 100
+const FIRST_SCREEN = 50
 const CHAT_PAGE = 1000
 
 /**
@@ -134,11 +134,13 @@ async function fetchChats(
   client: AtriumClient,
   filter: ChatFilter,
   cursor?: string,
+  onPage?: (chats: Chat[]) => void,
 ): Promise<Chat[]> {
   const chats: Chat[] = []
   do {
     const result = await client.chats({ filter, cursor, limit: CHAT_PAGE })
-    chats.push(...result.chats)
+    if (onPage) onPage(result.chats)
+    else chats.push(...result.chats)
     if (result.next_cursor === cursor) break
     cursor = result.next_cursor
   } while (cursor)
@@ -192,35 +194,41 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
    * (which can still be starting), come in behind it.
    */
   async function firstLoad(client: AtriumClient): Promise<void> {
-    // Queue the visible inbox first, before background requests take up the connections.
-    const inbox = Promise.all([
-      client.accounts(),
-      client.chats({ filter: 'inbox', limit: FIRST_SCREEN }),
-      client.contacts(),
-      client.labels(),
-    ])
-    const behind = Promise.all([
-      client.networks().then((list) => set({ networks: indexById(list) })),
-      client.suggestions().then((suggestions) => set({ suggestions })),
-      client.health().then((health) => set({ health })),
-      Promise.all([client.reminders(), client.scheduled()]).then(([reminders, scheduled]) => {
-        flushEvents()
-        set({ reminders: indexById(reminders), scheduled: indexById(scheduled) })
-        set((s) => applyEvents(s, duringLoad))
-      }),
-    ])
-    behind.catch(() => undefined) // reported by the await below, also when the chats fail first
-    const [accounts, first, contacts, labels] = await inbox
+    // Wave 1: fetch accounts, first screen of chats, contacts and labels in one round-trip
+    // (falling back to 4 separate calls for older cores or multi-source Both transport).
+    let accounts: Awaited<ReturnType<AtriumClient['accounts']>>
+    let first: Awaited<ReturnType<AtriumClient['chats']>>
+    let contacts: Awaited<ReturnType<AtriumClient['contacts']>>
+    let labels: Awaited<ReturnType<AtriumClient['labels']>>
+    let contactsPartial = false
+    try {
+      const boot = await client.bootstrap(FIRST_SCREEN)
+      accounts = boot.accounts
+      first = { chats: boot.chats, next_cursor: boot.next_cursor }
+      contacts = boot.contacts
+      contactsPartial = !!boot.contacts_partial
+      labels = boot.labels
+    } catch {
+      ;[accounts, first, contacts, labels] = await Promise.all([
+        client.accounts(),
+        client.chats({ filter: 'inbox', limit: FIRST_SCREEN }),
+        client.contacts(),
+        client.labels(),
+      ])
+    }
     flushEvents() // events seen before the snapshot must not land on top of it
-    set((s) => ({
-      accounts: indexById(accounts),
-      chats: { ...s.chats, ...indexById(first.chats) },
-      contacts: indexById(contacts),
-      labels: indexById(labels),
-      loaded: true,
-      loadError: null,
-    }))
-    set((s) => applyEvents(s, duringLoad))
+    set((s) => {
+      const next = {
+        ...s,
+        accounts: indexById(accounts),
+        chats: { ...s.chats, ...indexById(first.chats) },
+        contacts: indexById(contacts),
+        labels: indexById(labels),
+        loaded: true,
+        loadError: null,
+      }
+      return duringLoad.length > 0 ? applyEvents(next, duringLoad) : next
+    })
     // The first picture with chats in it; scripts/startup.mjs measures up to here.
     requestAnimationFrame(() => {
       performance.mark('atrium:list')
@@ -246,19 +254,63 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     }
     openWanted()
 
-    const [older, later] = await Promise.all([
-      first.next_cursor ? fetchChats(client, 'inbox', first.next_cursor) : [],
+    // Wave 2: background state & secondary screens start only after the first screen is rendered.
+    void useCalls.getState().load()
+    if (!get().soloKey) {
+      if (leads(get())) {
+        if (!isWebVersion) void get().loadAgentRequests()
+        void useHands.getState().connected()
+      }
+      void get().loadMail()
+      void useCalendar.getState().load()
+    }
+    const behind = Promise.all([
+      contactsPartial
+        ? client.contacts().then((list) => {
+            flushEvents()
+            set((s) => {
+              const next = { ...s, contacts: { ...s.contacts, ...indexById(list) } }
+              return duringLoad.length > 0 ? applyEvents(next, duringLoad) : next
+            })
+          })
+        : Promise.resolve(),
+      client.networks().then((list) => set({ networks: indexById(list) })),
+      client.suggestions().then((suggestions) => set({ suggestions })),
+      client.health().then((health) => set({ health })),
+      Promise.all([client.reminders(), client.scheduled()]).then(([reminders, scheduled]) => {
+        flushEvents()
+        set({ reminders: indexById(reminders), scheduled: indexById(scheduled) })
+        set((s) => applyEvents(s, duringLoad))
+      }),
+    ])
+    behind.catch(() => undefined) // reported by the await below, also when the chats fail first
+
+    const { copied } = get()
+    const seen = copied ? new Set(first.chats.map((c) => c.id)) : null
+    const adoptPage = (page: Chat[]): void => {
+      if (page.length === 0) return
+      if (copied && seen) {
+        for (const c of page) seen.add(c.id)
+        set((s) => {
+          const next: Record<string, Chat> = { ...indexById(page), ...s.chats }
+          for (const c of page) if (copied.has(c.id)) next[c.id] = c
+          return { chats: next }
+        })
+      } else {
+        get().adoptChats(page)
+      }
+    }
+    const [, later] = await Promise.all([
+      first.next_cursor ? fetchChats(client, 'inbox', first.next_cursor, adoptPage) : [],
       fetchChats(client, 'later'),
     ])
     flushEvents()
-    const { copied } = get()
-    if (copied) {
+    if (copied && seen) {
       // What was kept from last time makes room for how it is now, also when that is: gone.
-      const now = new Set(first.chats.map((c) => c.id))
-      const old = [...copied].filter((id) => !now.has(id))
+      const old = [...copied].filter((id) => !seen.has(id))
       set((s) => ({ chats: omitAll(s.chats, old), copied: null }))
     }
-    get().adoptChats([...older, ...later])
+    get().adoptChats(later)
     set((s) => applyEvents(s, duringLoad))
     openWanted() // a window for one chat can be waiting for an older one
     if (!get().soloKey) void get().findArchived()
@@ -307,6 +359,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         void get().loadAll()
       },
     })
+    // Start loading immediately in parallel with stream handshake instead of waiting for onopen:
+    // firstLoad() buffers any stream events that arrive during the load, and any early prefetched
+    // bootstrap response on Web can be consumed right away.
+    if (!initialLoadStarted) {
+      initialLoadStarted = true
+      void get().loadAll()
+    }
   }
 
   /**
@@ -462,19 +521,19 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       // Read before anything newer comes in: up to here, what is loaded has no holes.
       const upTo = newestLoaded(get())
       loadsInFlight += 1
-      void useCalls.getState().load()
-      if (!get().soloKey) {
-        if (leads(get())) {
-          if (!isWebVersion) void get().loadAgentRequests()
-          void useHands.getState().connected()
-        }
-        void get().loadMail()
-        void useCalendar.getState().load()
-      }
       try {
         if (!get().loaded || get().copied) {
           await firstLoad(client)
           return
+        }
+        void useCalls.getState().load()
+        if (!get().soloKey) {
+          if (leads(get())) {
+            if (!isWebVersion) void get().loadAgentRequests()
+            void useHands.getState().connected()
+          }
+          void get().loadMail()
+          void useCalendar.getState().load()
         }
         const [
           networks,

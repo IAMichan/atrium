@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { Spinner } from '@/components/Spinner'
 import { ArrowLeft, Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'

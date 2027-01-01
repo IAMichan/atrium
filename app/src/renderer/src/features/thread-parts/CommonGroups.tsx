@@ -7,24 +7,38 @@ import { displayName } from '@/lib/files'
 import { useStore } from '@/store'
 
 const SHOWN = 4
+const GROUPS_TTL_MS = 60_000
+const groupsCache = new Map<string, { at: number; epoch: number; list: Chat[] }>()
 
 /** The groups that you and this person are both in. Nothing when there are none. */
 export function CommonGroups({ contactId }: { contactId: string }) {
-  const [groups, setGroups] = useState<Chat[]>([])
+  const epoch = useStore((s) => s.epoch)
+  const hit = groupsCache.get(contactId)
+  const fresh = hit && hit.epoch === epoch && Date.now() - hit.at < GROUPS_TTL_MS ? hit.list : null
+  const [groups, setGroups] = useState<Chat[]>(() => fresh ?? [])
   const [all, setAll] = useState(false)
   useEffect(() => {
+    setAll(false)
+    const cached = groupsCache.get(contactId)
+    if (cached && cached.epoch === epoch && Date.now() - cached.at < GROUPS_TTL_MS) {
+      setGroups(cached.list)
+      return
+    }
     let live = true
     setGroups([])
-    setAll(false)
     getClient()
       .contactGroups(contactId)
-      .then((list) => live && setGroups(list.filter((c) => !c.locked)))
+      .then((list) => {
+        const filtered = list.filter((c) => !c.locked)
+        groupsCache.set(contactId, { at: Date.now(), epoch, list: filtered })
+        if (live) setGroups(filtered)
+      })
       // An older core does not know; then there is nothing to show.
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [contactId])
+  }, [contactId, epoch])
   if (groups.length === 0) return null
   return (
     <section>

@@ -1,3 +1,4 @@
+import '@/styles/rest-css.css'
 import { ChevronDown, ChevronUp, Mic, Send, Settings, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type { VoiceJob } from '@/api/types'

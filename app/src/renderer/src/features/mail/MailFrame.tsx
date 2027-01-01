@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import { frameSandbox, HtmlFrame } from '@/components/HtmlFrame'
 import { useFrameHeight } from '@/hooks/useFrameHeight'
 import { useDarkPage } from '@/hooks/useDarkPage'
+import { mailHtml } from '@/lib/mailFrame'
 import { isWebVersion } from '@/lib/web'
 
 interface Shown {
@@ -62,12 +63,10 @@ function WebMailBody({ id, title, images, links, dark, height, onHeight }: Color
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true
-    import('@/lib/mailFrame')
-      .then(({ mailHtml }) => mailHtml(getClient(), id, dark))
-      .then(
-        (text) => live && setHtml(text),
-        (e: unknown) => live && setProblem(e instanceof Error ? e.message : ''),
-      )
+    mailHtml(getClient(), id, dark).then(
+      (text) => live && setHtml(text),
+      (e: unknown) => live && setProblem(e instanceof Error ? e.message : ''),
+    )
     return () => {
       live = false
     }

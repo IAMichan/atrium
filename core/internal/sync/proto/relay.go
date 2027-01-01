@@ -45,9 +45,25 @@ type RelayTicketResponse struct {
 
 // RelayJoin is the first message, as text, of a browser that connects without a ticket. It can
 // send what it has for the computer right behind it, so nothing waits for an answer in between.
+// When Ticket is set, it claims a connection already paired via POST /v1/relay/pair.
 type RelayJoin struct {
-	Token string `json:"token"`
+	Token  string `json:"token"`
+	Host   string `json:"host,omitempty"`
+	Ticket string `json:"ticket,omitempty"`
+}
+
+// RelayPairRequest runs the E2E client-hello exchange over HTTP in parallel with the WebSocket
+// upgrade, saving a full network round trip on startup without changing the E2E handshake.
+type RelayPairRequest struct {
 	Host  string `json:"host"`
+	Hello []byte `json:"hello"`
+}
+
+// RelayPairResponse returns the host's E2E reply and a single-use ticket to claim the parked host
+// connection on GET /v1/relay/client.
+type RelayPairResponse struct {
+	Ticket string `json:"ticket"`
+	Reply  []byte `json:"reply"`
 }
 
 // RelayRefused plus the HTTP status is the code that closes the WebSocket of such a browser. The
