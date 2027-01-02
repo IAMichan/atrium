@@ -2331,6 +2331,7 @@ const testSure = jobPart(
     ...{ quiet: { sent: 'silent' }, slow: { wait: 3000, sent: 'silent' } },
     reminds: { asks: 'You may have forgotten to attach a file.' },
     loads: { loads: 5000 },
+    stale: { stale: true, sent: 'silent' },
     policy: { asks: 'This mail has a credit card number. Your organisation does not allow that.' },
     plain: { noNew: true },
     resets: { resets: true },
@@ -2349,6 +2350,14 @@ const testSure = jobPart(
       same(server.sends.length, before + 1, 'sent')
       assert(seconds < 10, `it took ${seconds} s`)
       return `${seconds} s`
+    })
+    await step('also when that list stays old until it opens again', async () => {
+      const before = server.sends.length
+      const seconds = [await timed('stale', mail(1)), await timed('stale', mail(2))]
+      same(server.sends.length, before + 2, 'sent')
+      // Waiting for the list to come by itself takes half a minute.
+      assert(Math.max(...seconds) < 12, `it took ${seconds} s`)
+      return `${seconds.join(' and ')} s`
     })
     await step('an answer is looked up there too', async () => {
       const { key, subject, email } = server.user('quiet').inbox[4]

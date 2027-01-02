@@ -448,13 +448,16 @@
         let timer
         const changed = () => {
           clearTimeout(timer)
-          timer = setTimeout(async () => {
-            await act({ op: 'draft', mail: mail() })
-            status.textContent = w.saved
-            // `forgets`: the page puts its own empty subject back each time.
-            if (settings.forgets) subject.value = ''
-            if (settings.blinks) blink()
-          }, 400)
+          timer = setTimeout(
+            async () => {
+              await act({ op: 'draft', mail: mail() })
+              status.textContent = w.saved
+              // `forgets`: the page puts its own empty subject back each time.
+              if (settings.forgets) subject.value = ''
+              if (settings.blinks) blink()
+            },
+            settings.forgets ? 20 : 400,
+          )
         }
         // `blinks`: it draws the people again after it saved, and for a moment nobody is there.
         const blink = () => {
@@ -853,11 +856,14 @@
         }
         // From the inbox it searches in all folders, and from another one only in that.
         const inFolder = (f) => state[STORE[f]] ?? state.nested[f]
+        let oldSent
         const visible = () => {
           if (searching) return []
           if (!query) {
             if (window.partialSent !== undefined && open === 'sentitems')
               return inFolder(open).slice(0, window.partialSent)
+            // `stale`: new sent mail only shows after another folder was open.
+            if (settings.stale && open === 'sentitems') return (oldSent ??= [...inFolder(open)])
             const parts = split && open === 'inbox'
             return inFolder(open).filter((m) => !parts || !!m.other === (part === 1))
           }
@@ -1038,6 +1044,7 @@
                 'aria-selected': String(f === open && !query && level > 1),
                 title: `${name} - ${inFolder(f).length} ${w.items} (0 ${w.n})`,
                 onclick: () => {
+                  if (f !== open) oldSent = undefined
                   open = f
                   query = search.value = ''
                   list.replaceChildren()
@@ -1081,6 +1088,7 @@
                     'aria-selected': String(f === open && !query),
                     // Like Outlook: a click opens the folder and changes the address.
                     onclick: () => {
+                      if (f !== open) oldSent = undefined
                       open = f
                       query = search.value = ''
                       searching = false

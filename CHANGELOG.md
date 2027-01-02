@@ -67,6 +67,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - AI agents can send up to 100 mails in one go, each with its own people, name and files. You get one question that shows all of them, they go out one after another, and the agent sees what happened to each one. Without asking, an agent may now send 100 mails an hour; above that Atrium asks you instead of refusing ([docs/ai-agents.md](docs/ai-agents.md)).
+- Mail from an Outlook web mailbox goes out faster, also for AI agents: in a series about two and a half seconds for each mail with a picture in the signature, and Atrium no longer waits half a minute when Outlook shows an old list of sent mail.
 - AI agents can read 100 mails and list 200 in one go, get longer answers, and can send an answer from a web mailbox instead of only making a draft.
 - Swipe a message to the left to see its info: who read it, who got it and when, as far as the network tells. It works with a finger and with two fingers on a trackpad, where a swipe to the left answered before; to the right still answers. Turn it off in Settings, Mouse and touch, **Swipe for message info** ([docs/web.md](docs/web.md)).
 - Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
