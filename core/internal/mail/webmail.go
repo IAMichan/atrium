@@ -267,61 +267,101 @@ func leaves(action string) bool {
 
 // WebDone takes over what a job did to a message, before the page is looked at again.
 func (s *Service) WebDone(ctx context.Context, mailboxID, key string, change Job) error {
-	action := change.Action
-	s.talks.done(WebID(mailboxID, key), action)
-	counted, err := s.countDone(ctx, mailboxID, key, change)
-	if err != nil {
-		return err
+	return s.WebDoneMany(ctx, mailboxID, []string{key}, change)
+}
+
+// WebDoneMany takes over what a job did to several messages in one transaction and one notification.
+func (s *Service) WebDoneMany(ctx context.Context, mailboxID string, keys []string, change Job) error {
+	if len(keys) == 0 {
+		return nil
 	}
-	if counted {
-		defer s.publishMailbox(mailboxID)
+	action := change.Action
+	for _, key := range keys {
+		s.talks.done(WebID(mailboxID, key), action)
 	}
 	gmail := false
-	query, args := `UPDATE web_messages SET unread = ? WHERE mailbox_id = ? AND key = ?`, []any{action == JobUnread, mailboxID, key}
-	switch {
-	case leaves(action):
-		if err := s.leaving(ctx, mailboxID, key, change); err != nil {
-			return err
+	if leaves(action) {
+		for _, key := range keys {
+			if err := s.leaving(ctx, mailboxID, key, change); err != nil {
+				return err
+			}
 		}
 		box, err := s.db.mailbox(ctx, mailboxID)
 		if err != nil {
 			return err
 		}
 		if gmail = box.Provider == ProviderGmailWeb && action != JobMove; gmail {
-			if err = s.movedInGmail(ctx, mailboxID, key, action); err != nil {
-				return err
+			for _, key := range keys {
+				if err = s.movedInGmail(ctx, mailboxID, key, action); err != nil {
+					return err
+				}
 			}
 		}
-		query, args = `DELETE FROM web_messages WHERE mailbox_id = ? AND key = ?`, args[1:]
-	case action == JobStar || action == JobUnstar:
-		query = `UPDATE web_messages SET starred = ? WHERE mailbox_id = ? AND key = ?`
-		args[0] = action == JobStar
-		if _, err := s.db.w.ExecContext(ctx, `UPDATE web_lines SET starred = ? WHERE mailbox_id = ? AND key = ?`, args...); err != nil {
-			return err
+	}
+	counted := false
+	err := s.db.tx(ctx, func(tx *sql.Tx) error {
+		for _, key := range keys {
+			c, err := s.countDoneTx(ctx, tx, mailboxID, key, change)
+			if err != nil {
+				return err
+			}
+			counted = counted || c
+			switch {
+			case leaves(action):
+				if _, err := tx.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ? AND key = ?`, mailboxID, key); err != nil {
+					return err
+				}
+				if !gmail {
+					// Where it went is read again with that folder.
+					if _, err := tx.ExecContext(ctx, `DELETE FROM web_lines WHERE mailbox_id = ? AND key = ?`, mailboxID, key); err != nil {
+						return err
+					}
+					if action == JobTrash {
+						// One more in the trash, so that its top is read again soon and a search finds it there.
+						if _, err := tx.ExecContext(ctx, `UPDATE web_folders SET total = total + 1 WHERE mailbox_id = ? AND role = ? AND total >= 0`, mailboxID, RoleTrash); err != nil {
+							return err
+						}
+					}
+				}
+				if action == JobMove && change.Folder == RoleInbox {
+					if err := s.comeBackTx(ctx, tx, mailboxID, key); err != nil {
+						return err
+					}
+				}
+			case action == JobStar || action == JobUnstar:
+				v := action == JobStar
+				if _, err := tx.ExecContext(ctx, `UPDATE web_lines SET starred = ? WHERE mailbox_id = ? AND key = ?`, v, mailboxID, key); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE web_messages SET starred = ? WHERE mailbox_id = ? AND key = ?`, v, mailboxID, key); err != nil {
+					return err
+				}
+			default:
+				v := action == JobUnread
+				if _, err := tx.ExecContext(ctx, `UPDATE web_messages SET unread = ? WHERE mailbox_id = ? AND key = ?`, v, mailboxID, key); err != nil {
+					return err
+				}
+				if action == JobSeen || action == JobUnread {
+					if _, err := tx.ExecContext(ctx, `UPDATE web_lines SET unread = ? WHERE mailbox_id = ? AND key = ?`, v, mailboxID, key); err != nil {
+						return err
+					}
+				}
+			}
 		}
+		return nil
+	})
+	if counted {
+		s.publishMailbox(mailboxID)
 	}
-	_, err = s.db.w.ExecContext(ctx, query, args...)
-	if err == nil && (action == JobSeen || action == JobUnread) {
-		_, err = s.db.w.ExecContext(ctx, `UPDATE web_lines SET unread = ? WHERE mailbox_id = ? AND key = ?`, args...)
+	if err == nil {
+		s.webChanged(mailboxID)
 	}
-	if err == nil && leaves(action) && !gmail {
-		// Where it went is read again with that folder.
-		_, err = s.db.w.ExecContext(ctx, `DELETE FROM web_lines WHERE mailbox_id = ? AND key = ?`, mailboxID, key)
-	}
-	if err == nil && action == JobTrash && !gmail {
-		// One more in the trash, so that its top is read again soon and a search finds it there.
-		_, err = s.db.w.ExecContext(ctx, `UPDATE web_folders SET total = total + 1 WHERE mailbox_id = ? AND role = ? AND total >= 0`, mailboxID, RoleTrash)
-	}
-	if err == nil && action == JobMove && change.Folder == RoleInbox {
-		err = s.comeBack(ctx, mailboxID, key)
-	}
-	s.webChanged(mailboxID)
 	return err
 }
 
-// countDone changes the count of the page for what a job did to a message in the inbox, because a page
+// countDoneTx changes the count of the page for what a job did to a message in the inbox, because a page
 // that sleeps only counts again at the next check. A page that told its count meanwhile knows better.
-func (s *Service) countDone(ctx context.Context, mailboxID, key string, change Job) (bool, error) {
+func (s *Service) countDoneTx(ctx context.Context, tx *sql.Tx, mailboxID, key string, change Job) (bool, error) {
 	by, was := -1, true
 	switch {
 	case change.Action == JobUnread:
@@ -332,7 +372,7 @@ func (s *Service) countDone(ctx context.Context, mailboxID, key string, change J
 	if s.WebTold(mailboxID) != change.Told {
 		return false, nil
 	}
-	res, err := s.db.w.ExecContext(ctx, `UPDATE mailboxes SET web_unread = MAX(0, web_unread + ?) WHERE id = ?
+	res, err := tx.ExecContext(ctx, `UPDATE mailboxes SET web_unread = MAX(0, web_unread + ?) WHERE id = ?
 		AND EXISTS (SELECT 1 FROM web_messages WHERE mailbox_id = mailboxes.id AND key = ? AND tab != ? AND unread = ?)`, by, mailboxID, key, tabFound, was)
 	if err != nil {
 		return false, err

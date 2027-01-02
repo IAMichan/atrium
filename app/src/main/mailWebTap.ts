@@ -21,6 +21,8 @@ export const TAP = String.raw`(() => {
   const PHOTO = 150000
   let lists = []
   const talks = new Map()
+  const listWaiters = []
+  const talkWaiters = new Map()
   const seen = new WeakSet()
   const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
   const person = (p) => {
@@ -48,6 +50,10 @@ export const TAP = String.raw`(() => {
     if (last && JSON.stringify({ ...last, at: 0 }) === JSON.stringify({ ...next, at: 0 })) return
     lists.push({ ...next, at: Date.now() })
     if (lists.length > LISTS) lists = lists.slice(-LISTS)
+    if (listWaiters.length) {
+      const w = listWaiters.splice(0)
+      for (const resolve of w) resolve(true)
+    }
   }
   const item = (i) => ({
     id: text((i.ItemId && i.ItemId.Id) || i.id, 1000),
@@ -76,8 +82,14 @@ export const TAP = String.raw`(() => {
     // Now and then only a part comes, without the text that was there before.
     for (const i of now) if (!i.html && known.has(i.id)) i.html = known.get(i.id).html
     talks.delete(key)
-    talks.set(key, { at: Date.now(), items: now })
+    const entry = { at: Date.now(), items: now }
+    talks.set(key, entry)
     if (talks.size > TALKS) talks.delete(talks.keys().next().value)
+    const w = talkWaiters.get(key)
+    if (w) {
+      talkWaiters.delete(key)
+      for (const resolve of w) resolve(entry)
+    }
   }
   const look = (message) => {
     if (!message || !Array.isArray(message.argumentList)) return
@@ -142,20 +154,67 @@ export const TAP = String.raw`(() => {
         return all
       },
       lists: () => { const all = lists; lists = []; return all },
+      waitList: (ms) => {
+        if (lists.length) return Promise.resolve(true)
+        return new Promise((resolve) => {
+          const done = (v) => {
+            clearTimeout(t)
+            const i = listWaiters.indexOf(done)
+            if (i >= 0) listWaiters.splice(i, 1)
+            resolve(v)
+          }
+          const t = setTimeout(() => done(false), Math.max(0, Math.min(Number(ms) || 0, 5000)))
+          listWaiters.push(done)
+        })
+      },
       talk: (key, after) => {
         const found = talks.get(key)
         return found && found.at > after ? found : null
+      },
+      waitTalk: (key, after, ms) => {
+        const found = talks.get(key)
+        if (found && found.at > after) return Promise.resolve(found)
+        return new Promise((resolve) => {
+          const done = (v) => {
+            clearTimeout(t)
+            const list = talkWaiters.get(key)
+            if (list) {
+              const i = list.indexOf(done)
+              if (i >= 0) list.splice(i, 1)
+              if (!list.length) talkWaiters.delete(key)
+            }
+            resolve(v)
+          }
+          const t = setTimeout(() => done(null), Math.max(0, Math.min(Number(ms) || 0, 5000)))
+          const list = talkWaiters.get(key) || []
+          list.push(done)
+          talkWaiters.set(key, list)
+        })
       },
     },
   })
 })()`
 
+const safeKey = (key: string): string =>
+  JSON.stringify(key).replace(
+    /[<\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  )
+
 /** The lists that came since the last time. */
 export const TAKE_LISTS = `window.${NAME} ? window.${NAME}.lists() : null`
+
+/** Resolves as soon as a new list packet arrives from Outlook's worker, or false after `ms`. */
+export const waitList = (ms: number): string =>
+  `window.${NAME} ? window.${NAME}.waitList(${Math.max(0, Math.round(ms))}) : false`
 
 /** The photos of people that came since the last time. */
 export const TAKE_PHOTOS = `window.${NAME} ? window.${NAME}.photos() : null`
 
 /** The mails of one conversation, when Outlook has loaded them later than `after`. */
 export const takeTalk = (key: string, after: number): string =>
-  `window.${NAME} ? window.${NAME}.talk(${JSON.stringify(key).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}, ${Number(after)}) : null`
+  `window.${NAME} ? window.${NAME}.talk(${safeKey(key)}, ${Number(after)}) : null`
+
+/** Resolves as soon as Outlook loads the conversation later than `after`, or null after `ms`. */
+export const waitTalk = (key: string, after: number, ms: number): string =>
+  `window.${NAME} ? window.${NAME}.waitTalk(${safeKey(key)}, ${Number(after)}, ${Math.max(0, Math.round(ms))}) : null`

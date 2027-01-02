@@ -97,6 +97,24 @@ describe('a list that Outlook loaded', () => {
     known.mark('k0', { starred: false })
     expect(known.exact(row(0)).starred).toBe(false)
   })
+  it('matches subsequent scroll batches by keys alone for the verified folder', () => {
+    const other = numbers(500, 510).map((n) => data(n))
+    const known = loaded(
+      packet(0, 25, 90),
+      packet(24, 74, 90),
+      packet(0, 10, 10, { folder: 'g', rows: other }),
+    )
+    const first = known.listOf([row(0), row(1)], NOW)
+    expect(first?.folder).toBe('f')
+    const second = known.listByKeys(['k40', 'k41'], first!.folder, NOW)
+    expect(keysOf(second)).toEqual(keys(0, 74))
+    expect(second?.total).toBe(90)
+    // Wrong folder, non-contiguous keys, or stale timestamp are rejected.
+    expect(known.listByKeys(['k40', 'k41'], 'g', NOW)).toBeNull()
+    expect(known.listByKeys(['k40', 'k42'], 'f', NOW)).toBeNull()
+    expect(known.listByKeys(['k40', 'k41'], 'f', NOW + 1)).toBeNull()
+    expect(known.listByKeys([], 'f', NOW)).toBeNull()
+  })
   it('takes nothing that makes no sense', () => {
     const odd = [null, 5, {}, { ...packet(0, 5, 5), folder: 3 }, packet(0, 5, 3)]
     const broken = packet(0, 2, 2, { rows: [data(0), data(1, { date: 'soon' })] })
@@ -162,6 +180,24 @@ describe('a conversation that Outlook loaded', () => {
     expect(partsOf(item(1, { files, attached: false }))[0]?.files).toEqual([])
     const odd = [null, { name: 5 }, { name: 'a', type: {}, size: -1 }]
     expect(partsOf(item(1, { files: odd }))[0]?.files).toEqual([{ name: 'a', type: '', size: 0 }])
+  })
+  it('matches subsequent scroll batches by keys alone for the verified folder', () => {
+    const other = numbers(500, 510).map((n) => data(n))
+    const known = loaded(
+      packet(0, 25, 90),
+      packet(24, 74, 90),
+      packet(0, 10, 10, { folder: 'g', rows: other }),
+    )
+    const first = known.listOf([row(0), row(1)], NOW)
+    expect(first?.folder).toBe('f')
+    const second = known.listByKeys(['k40', 'k41'], first!.folder, NOW)
+    expect(keysOf(second)).toEqual(keys(0, 74))
+    expect(second?.total).toBe(90)
+    // Wrong folder, non-contiguous keys, or stale timestamp are rejected.
+    expect(known.listByKeys(['k40', 'k41'], 'g', NOW)).toBeNull()
+    expect(known.listByKeys(['k40', 'k42'], 'f', NOW)).toBeNull()
+    expect(known.listByKeys(['k40', 'k41'], 'f', NOW + 1)).toBeNull()
+    expect(known.listByKeys([], 'f', NOW)).toBeNull()
   })
   it('takes nothing that makes no sense', () => {
     for (const raw of [null, [], {}, { at: 'x', items: [item(1)] }, { at: NOW, items: [] }])

@@ -1159,6 +1159,7 @@ const testData = jobPart(
     redraws: { lang: 'nl', count: 6, tree: true, data: true, redraws: 2 },
     stuck: { lang: 'nl', count: 6, tree: true, data: true, stuck: 4 },
     pair: { lang: 'nl', count: 6, tree: true, pair: true },
+    bulk: { lang: 'nl', count: 30, tree: true, data: true, multiSelect: true, readOnOpen: true },
     data: { lang: 'nl', count: 60, tree: true, tabs: true, data: true, hover: true },
   },
   [],
@@ -1458,6 +1459,66 @@ const testData = jobPart(
       await page.run('data', 'move', back)
       assert(inbox.includes(mail) && !junk.includes(mail), 'it is not back')
     })
+    await step(
+      'archive, move and rapid deletes stay in the awake page, and bulk uses multi-select',
+      async () => {
+        const { inbox, archive, trash, nested } = server.user('bulk')
+        await page.show('bulk')
+        await page.until('bulk', 'ready')
+        await page.evaluate('window.atrium.mailWebHide()')
+        const beforePages = (await mailPages()).length
+        // Single archive via context menu in awake page without opening or marking as read.
+        const toArchive = inbox[0]
+        const a0 = Date.now()
+        await page.run('bulk', 'archive', { key: toArchive.key })
+        const archiveMs = Date.now() - a0
+        assert(archive.includes(toArchive) && !inbox.includes(toArchive), 'archived')
+        assert(toArchive.unread === true, 'archive opened the mail')
+        // Single move to nested folder via context menu in awake page without opening.
+        const toMove = inbox[0]
+        const m0 = Date.now()
+        await page.run('bulk', 'move', { key: toMove.key, to: 'Postvak IN > Customers > Halden' })
+        const moveMs = Date.now() - m0
+        assert(nested.Halden.includes(toMove) && !inbox.includes(toMove), 'moved')
+        assert(toMove.unread === true, 'move opened the mail')
+        // 4 concurrent single deletes queue cleanly in the awake page without spawning another page.
+        const rapid = inbox.slice(0, 4)
+        const r0 = Date.now()
+        await Promise.all(rapid.map((m) => page.run('bulk', 'trash', { key: m.key })))
+        const rapidMs = Date.now() - r0
+        assert(
+          rapid.every((m) => trash.includes(m) && !inbox.includes(m)),
+          'rapid deletes',
+        )
+        // Bulk move of 5 mails in one dialog via multi-select checkboxes.
+        const batchMove = inbox.slice(0, 5)
+        const bm0 = Date.now()
+        const bm = await page.run('bulk', 'move', {
+          keys: batchMove.map((m) => ({ key: m.key })),
+          to: 'Postvak IN > Customers > Halden',
+        })
+        const bmMs = Date.now() - bm0
+        same([bm.done.length, bm.left], [5, []], 'batch move')
+        assert(
+          batchMove.every((m) => nested.Halden.includes(m) && !inbox.includes(m)),
+          'batch moved',
+        )
+        // Bulk trash of 5 mails in one toolbar click via multi-select checkboxes.
+        const batchTrash = inbox.slice(0, 5)
+        const bt0 = Date.now()
+        const bt = await page.run('bulk', 'trash', {
+          keys: batchTrash.map((m) => ({ key: m.key })),
+        })
+        const btMs = Date.now() - bt0
+        same([bt.done.length, bt.left], [5, []], 'batch trash')
+        assert(
+          batchTrash.every((m) => trash.includes(m) && !inbox.includes(m)),
+          'batch trashed',
+        )
+        same((await mailPages()).length, beforePages, 'no extra page spawned')
+        return `archive ${archiveMs} ms, move ${moveMs} ms, 4 rapid trash ${rapidMs} ms, 5 batch move ${bmMs} ms, 5 batch trash ${btMs} ms`
+      },
+    )
     await step('a mail opens with an answer, and never over another one', async () => {
       const { inbox } = server.user('data')
       const open = (m, how) =>

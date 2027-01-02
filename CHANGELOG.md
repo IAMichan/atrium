@@ -400,6 +400,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Reading, listing, archiving, deleting and moving mail in an Outlook web mailbox is much faster: inbox actions and rapid deletes stay in the page that is already open without opening a mail, bulk actions use multi-select when available, and opening folders or loading lists reacts right away instead of polling.
 - The bar above a photo, video or file is calmer: Copy image, Save, Forward and Close are always there, and Reply, Show in chat, Open in a window and the details are in a menu. On a phone the list of chats no longer shines through it.
 - Atrium on the web shows your chats sooner when you open it. Opening a chat or a folder in Outlook web mail also takes less time.
 - Atrium on the home screen of a phone opens where you were when the phone had stopped it in the background, for half an hour. Until now you were back at the list of chats ([docs/web.md](docs/web.md#on-a-phone)).

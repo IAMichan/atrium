@@ -230,3 +230,49 @@ func TestWebExactly(t *testing.T) {
 		t.Error("files in the archive")
 	}
 }
+
+func TestWebDoneMany(t *testing.T) {
+	s := open(t, t.TempDir())
+	box, err := s.Add(t.Context(), New{Provider: ProviderOutlook, Email: "a@org.example", Name: "Org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UnixMilli()
+	if err := s.PutWeb(t.Context(), box.ID, WebPage{
+		Tab: "focused",
+		Messages: []WebRow{
+			{Key: "k1", From: "Ann", Subject: "S1", Date: now - 1000, Unread: true},
+			{Key: "k2", From: "Bob", Subject: "S2", Date: now - 2000, Unread: true},
+			{Key: "k3", From: "Cat", Subject: "S3", Date: now - 3000, Unread: false},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWebUnread(t.Context(), box.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	zero := 0
+	if err := s.PutWebFolders(t.Context(), box.ID, []WebFolder{{Key: "Deleted Items", Name: "Deleted Items", Role: RoleTrash, Total: &zero}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WebDoneMany(t.Context(), box.ID, []string{"k1", "k2"}, Job{Action: JobTrash, Told: s.WebTold(box.ID)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := subjectsOf(s.mustList(t, Query{MailboxID: box.ID})); got != "S3" {
+		t.Errorf("remaining messages: %s", got)
+	}
+	gotBox, err := s.Mailbox(t.Context(), box.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotBox.Unread != 0 {
+		t.Errorf("unread count after trashing 2 unread mails = %d, want 0", gotBox.Unread)
+	}
+	var trashTotal int
+	if err := s.db.r.QueryRowContext(t.Context(), `SELECT total FROM web_folders WHERE mailbox_id = ? AND role = ?`, box.ID, RoleTrash).Scan(&trashTotal); err != nil {
+		t.Fatal(err)
+	}
+	if trashTotal != 2 {
+		t.Errorf("trash folder total = %d, want 2", trashTotal)
+	}
+}

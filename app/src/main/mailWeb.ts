@@ -23,6 +23,7 @@ import {
   Final,
   isAway,
   MailJob,
+  moveTarget,
   RECENT,
   SENT_PAGE_MS,
   type Away,
@@ -84,7 +85,7 @@ import {
  * How often to look at a page: while it opens, right after its list changed, on the screen, and
  * awake but out of sight.
  */
-const LOOK_MS = { loading: 250, changed: 400, visible: 1500, hidden: 3000 }
+const LOOK_MS = { loading: 120, changed: 200, visible: 1500, hidden: 3000 }
 /** A page out of sight with more unread mail may draw this long, to put the new mail in its list. */
 const NEWS_MS = 5000
 /** The hidden page looks for new mail that a page does not list at most once in this time. */
@@ -111,7 +112,7 @@ const OPEN_MS = 45_000
 /** After the chats are on the screen, and before most people have gone to their mail. */
 const FIRST_CHECK_MS = 2000
 /** Between two pages that open by themselves, so the computer stays quick. */
-const WAKE_GAP_MS = 400
+const WAKE_GAP_MS = 200
 const CHECK_PAGE_MS = 40_000
 /** Signing in to several mailboxes: until their pages ask for it, and until the mail is there after it. */
 const ASKS_MS = 20_000
@@ -208,6 +209,8 @@ interface Awake {
   used: boolean
   /** Atrium is reading its inbox. */
   reading: boolean
+  /** FIFO queue for serialized jobs on this awake page, preventing concurrent stampedes to helper. */
+  queue: Promise<unknown>
   /** Wakes waiters immediately when `reading` finishes instead of polling wait(100). */
   readingWaiters: (() => void)[]
   /** Negative-cache timestamp when `paints()` returned false. */
@@ -242,6 +245,9 @@ const moreUnread = (before: MailWebState, unread: number | null): boolean =>
 /** A new name is no reason to open the page again. */
 const samePage = (a: MailWebBox | undefined, b: MailWebBox): boolean =>
   a?.id === b.id && a.url === b.url && a.session === b.session
+
+const isOutsideInbox = (near?: MailWebJob['near']): boolean =>
+  !!near?.path || !!near?.text || (!!near?.folder && near.folder !== 'inbox')
 
 export interface MailWebOptions {
   mainWindow: () => BrowserWindow | null
@@ -818,20 +824,29 @@ export class MailWeb {
         (job.action === 'pictures' || job.action === 'file') &&
         !!job.key &&
         helper.lastKey === job.key
-      if (sent || job.action === 'search' || warmOpen) return this.runHidden(box, job, until)
+      const warmOther =
+        !!job.path || (!!job.folder && job.folder !== 'inbox') || isOutsideInbox(job.near)
+      if (sent || job.action === 'search' || warmOpen || warmOther) {
+        return this.runHidden(box, job, until)
+      }
     }
     const awake =
-      job.action === 'search' || inSentItems(job)
+      job.action === 'search' || inSentItems(job) || job.action === 'folders'
         ? this.browseAwake(box, job)
         : job.action === 'recent'
-          ? this.inAwake(box, Date.now() + RECENT_MS, true, (work) =>
-              work.run(job).catch(() => null),
+          ? this.inAwake(box, Date.now() + RECENT_MS, true, (work, facts) =>
+              work
+                .recent(RECENT, undefined, undefined, facts)
+                .then((parts) => ({ parts }))
+                .catch(() => null),
             )
           : job.whole
             ? this.readAwake(box, job)
             : job.action === 'pictures' || job.action === 'file'
               ? this.getAwake(box, job, until)
-              : this.quick(box, job, until)
+              : job.action === 'move'
+                ? this.moveAwake(box, job, until)
+                : this.quick(box, job, until)
     return (await awake) ?? this.runHidden(box, job, until)
   }
 
@@ -872,9 +887,25 @@ export class MailWeb {
     until: number,
   ): Promise<MailWebChanged> {
     const change = QUICK.find((action) => action === job.action)
-    const first = change
-      ? await this.inAwake(box, until, true, (work) => work.quickAll(keys, change))
-      : null
+    const inboxKeys = keys.filter((k) => !isOutsideInbox(k.near))
+    const warmHelper =
+      this.helper?.timer &&
+      !this.helper.pressedSend &&
+      !this.jobsWaiting &&
+      this.helper.page.alive &&
+      this.helper.page.kind === 'outlook' &&
+      samePage(this.helper.box, box) &&
+      this.helper.at === 'browsing'
+    const first =
+      inboxKeys.length === 0 || (warmHelper && inboxKeys.length < keys.length)
+        ? null
+        : change
+          ? await this.inAwake(box, until, true, (work) => work.quickAll(inboxKeys, change))
+          : job.action === 'move'
+            ? await this.inAwake(box, until, true, (work, facts) =>
+                work.moveAllHere(inboxKeys, moveTarget(job), facts),
+              )
+            : null
     if (first?.error && !first.failed) return first
     const done = [...(first?.done ?? [])]
     for (const one of keys.filter(({ key }) => first?.failed?.includes(key))) {
@@ -969,15 +1000,43 @@ export class MailWeb {
   ): Promise<{ done: true } | null> {
     const change = QUICK.find((action) => action === job.action)
     const { key } = job
-    if (!change || !key) return null
+    if (!change || !key || isOutsideInbox(job.near)) return null
     const part = job.near?.tab
-    // Nothing else may work there while it goes to the other part of the inbox.
+    // Serialize in the awake page so rapid deletes/archives queue cleanly instead of spawning a helper.
     try {
       const ms = Date.now() + QUICK_MS
-      return await this.inAwake(box, ms, !!part, (work) => work.quick(key, change, part))
+      return await this.inAwake(box, ms, true, (work) => work.quick(key, change, part))
     } catch (error) {
       if (!(error instanceof Doubt) || !isAway(change)) throw error
       return this.settle(box, job, { key, near: job.near }, change, until)
+    }
+  }
+
+  /** Moves one mail in the inbox of the awake page via its context menu, without opening it. */
+  private async moveAwake(
+    box: MailWebBox,
+    job: MailWebJob,
+    until: number,
+  ): Promise<{ done: true } | null> {
+    const { key } = job
+    if (!key || isOutsideInbox(job.near)) return null
+    const target = moveTarget(job)
+    const part = job.near?.tab
+    try {
+      const ms = Math.min(until, Date.now() + QUICK_MS)
+      return await this.inAwake(box, ms, true, (work, facts) =>
+        work.moveHere(key, target, part, facts),
+      )
+    } catch (error) {
+      // Missing folder or user refusal: fail immediately without retrying in a hidden page.
+      if (error instanceof Final) throw error
+      if (error instanceof Doubt) {
+        const from = part ? { tab: part } : {}
+        return this.runHidden(box, job, until, (work) =>
+          work.settleMove(key, target, from),
+        ) as Promise<{ done: true }>
+      }
+      return null
     }
   }
 
@@ -1030,20 +1089,31 @@ export class MailWeb {
   ): Promise<T | null> {
     const page = this.awake.get(box.id)
     if (!page || page.page.kind === 'gmail') return null
-    // Reading the inbox stops for a job, and another job is soon done.
+    if (page.backTimer) {
+      clearTimeout(page.backTimer)
+      page.backTimer = undefined
+    }
+    // Reading the inbox stops for a job, and queued jobs run FIFO on the same awake page.
     const hold = alone || page.reading
     if (hold) this.jobsWaiting += 1
-    try {
-      await this.waitReading(page, 2000)
-      return await this.workIn(page, until, alone, task)
-    } finally {
-      if (hold) this.jobsWaiting -= 1
-      // Mostly more follows for the same mail, such as marking it as read.
-      if (page.part) {
-        if (page.backTimer) clearTimeout(page.backTimer)
-        page.backTimer = setTimeout(() => void this.backToPart(page), BACK_AFTER_MS)
+    const run = async (): Promise<T | null> => {
+      try {
+        if (Date.now() > until - 2000) return null
+        await this.waitReading(page, 2000)
+        return await this.workIn(page, until, alone, task)
+      } finally {
+        if (hold) this.jobsWaiting -= 1
+        // Mostly more follows for the same mail, such as marking it as read.
+        if (page.part) {
+          if (page.backTimer) clearTimeout(page.backTimer)
+          page.backTimer = setTimeout(() => void this.backToPart(page), BACK_AFTER_MS)
+        }
       }
     }
+    if (!alone) return run()
+    const turn = page.queue.then(run, run)
+    page.queue = turn.catch(() => undefined)
+    return turn
   }
 
   /** Shows the part of the inbox again that was open before a job, once no other job waits. */
@@ -1128,54 +1198,64 @@ export class MailWeb {
   }
 
   /**
-   * Searches or visits Sent Items in an idle page, then returns to the inbox. Only an explicit
-   * read may open a message. The hidden page handles anything we cannot do here.
+   * Searches, lists folders, or visits Sent Items in an idle page, then returns to the inbox.
+   * Only an explicit read may open a message. The hidden page handles anything we cannot do here.
    */
   private async browseAwake(box: MailWebBox, job: MailWebJob): Promise<unknown> {
     const page = this.awake.get(box.id)
-    const sent = job.action !== 'search'
-    if (!page || page.page.kind === 'gmail' || (sent ? box.provider === 'owa' : job.folder))
+    const folders = job.action === 'folders'
+    const sent = !folders && job.action !== 'search'
+    if (
+      !page ||
+      page.page.kind === 'gmail' ||
+      (sent ? box.provider === 'owa' : !folders && job.folder)
+    )
       return null
     const taken = (): boolean => this.visible?.id === box.id || this.awake.get(box.id) !== page
-    // Reading the inbox stops for a job.
+    // Reading the inbox stops for a job, and serialized browse shares the awake FIFO queue.
     this.jobsWaiting += 1
-    try {
-      await this.waitReading(page, 2000)
-      if (taken() || page.reading || page.composing || page.windows.size > 0) return null
-      if (this.state(box.id).status !== 'ready') return null
-      this.setReading(page, true)
-      // Reading checks that Outlook replaced the rows and drew the requested key itself.
-      if (!(job.whole ? this.draw(page) : await this.drawNow(page, true))) {
-        this.setReading(page, false)
-        return null
-      }
+    const run = async (): Promise<unknown> => {
       try {
-        const leftFacts = await this.isLeftFacts(page)
-        if (!leftFacts || taken()) return null
-        const state: JobPage = {
-          ...{ page: page.page, at: 'inbox', pressedSend: false },
-          stopped: taken,
+        await this.waitReading(page, 2000)
+        if (taken() || page.reading || page.composing || page.windows.size > 0) return null
+        if (this.state(box.id).status !== 'ready') return null
+        this.setReading(page, true)
+        // Reading checks that Outlook replaced the rows and drew the requested key itself.
+        if (!(job.whole ? this.draw(page) : await this.drawNow(page, true))) {
+          this.setReading(page, false)
+          return null
         }
-        const ms = job.whole ? AWAKE_READ_MS : sent ? SENT_PAGE_MS : AWAKE_SEARCH_MS
-        const work = new MailJob(box, state, Date.now() + ms)
-        const result = job.whole
-          ? work.readSentHere(job.key ?? '', job.near?.path, leftFacts)
-          : sent
-            ? work.sentHere(job.limit ?? 25, job.path, leftFacts)
-            : work.run(job)
-        const found = await result.catch(() => null)
-        if (state.at !== 'inbox' && !taken()) {
-          const back = new MailJob(box, state, Date.now() + AWAKE_SEARCH_MS)
-          await back.toInbox(inboxKey(leftFacts) || undefined).catch(() => undefined)
+        try {
+          const leftFacts = await this.isLeftFacts(page)
+          if (!leftFacts || taken()) return null
+          const state: JobPage = {
+            ...{ page: page.page, at: 'inbox', pressedSend: false },
+            stopped: taken,
+          }
+          const ms = job.whole ? AWAKE_READ_MS : sent ? SENT_PAGE_MS : AWAKE_SEARCH_MS
+          const work = new MailJob(box, state, Date.now() + ms)
+          const result = job.whole
+            ? work.readSentHere(job.key ?? '', job.near?.path, leftFacts)
+            : sent
+              ? work.sentHere(job.limit ?? 25, job.path, leftFacts)
+              : work.run(job)
+          const found = await result.catch(() => null)
+          if (state.at !== 'inbox' && !taken()) {
+            const back = new MailJob(box, state, Date.now() + AWAKE_SEARCH_MS)
+            await back.toInbox(inboxKey(leftFacts) || undefined).catch(() => undefined)
+          }
+          return taken() ? null : found
+        } finally {
+          this.setReading(page, false)
+          this.drawn(page)
         }
-        return taken() ? null : found
       } finally {
-        this.setReading(page, false)
-        this.drawn(page)
+        this.jobsWaiting -= 1
       }
-    } finally {
-      this.jobsWaiting -= 1
     }
+    const turn = page.queue.then(run, run)
+    page.queue = turn.catch(() => undefined)
+    return turn
   }
 
   /** Whether Atrium may go through the inbox of a page: nobody looks at it or left something there. */
@@ -1196,6 +1276,8 @@ export class MailWeb {
     if (!page.used) return facts
     if (inboxTabs(facts)?.selected === 'other') return null
     const { kind } = page.page
+    const state = await page.page.call<{ top: boolean; selected: boolean }>('isIdleTop', kind)
+    if (state) return state.top && (page.opened || !state.selected) ? facts : null
     const [top, rows] = await Promise.all([
       page.page.call<boolean>('atTop', kind),
       page.page.call<RawRow[]>('rows', kind),
@@ -1232,7 +1314,16 @@ export class MailWeb {
           if (job.action === 'read' && job.key) helper.lastKey = job.key
           if (
             helper.page.kind === 'outlook' &&
-            (job.action === 'list' || job.action === 'search' || job.action === 'read')
+            (job.action === 'list' ||
+              job.action === 'search' ||
+              job.action === 'read' ||
+              job.action === 'move' ||
+              job.action === 'trash' ||
+              job.action === 'archive' ||
+              job.action === 'seen' ||
+              job.action === 'unread' ||
+              job.action === 'star' ||
+              job.action === 'unstar')
           )
             helper.keepUntil = Date.now() + FOLLOW_UP_MS
           // After a failure the next job gets a new page.
@@ -1393,6 +1484,7 @@ export class MailWeb {
       tabs: new Map(),
       used: false,
       reading: false,
+      queue: Promise.resolve(),
       readingWaiters: [],
       darkUntil: 0,
       opened: false,
@@ -1990,15 +2082,15 @@ export class MailWeb {
 
   /** For somebody who came while Atrium was reading the other part of the inbox. */
   private async toFirstPart(page: Awake): Promise<void> {
-    const [facts, rows] = await Promise.all([
+    const [facts, state] = await Promise.all([
       page.page.facts(),
-      page.page.call<RawRow[]>('rows', page.page.kind),
+      page.page.call<{ top: boolean; selected: boolean }>('isIdleTop', page.page.kind),
     ])
     // Never away from a mail that is open.
-    if (facts?.composing !== false || !rows || rows.some((row) => row.selected)) return
+    if (facts?.composing !== false || !state || state.selected) return
     if (this.awake.get(page.box.id) !== page) return
-    const state: JobPage = { page: page.page, at: 'inbox', pressedSend: false }
-    const work = new MailJob(page.box, state, Date.now() + BACK_MS)
+    const stateObj: JobPage = { page: page.page, at: 'inbox', pressedSend: false }
+    const work = new MailJob(page.box, stateObj, Date.now() + BACK_MS)
     await work.toPart('focused').catch(() => undefined)
   }
 
@@ -2067,7 +2159,7 @@ export class MailWeb {
         // The number can come a moment after the folders, unless inboxTotal is already rendered.
         const settled =
           Date.now() - readySince > (unread || inboxTotal(facts) !== undefined ? 0 : 1200)
-        return settled ? { status: 'asleep' as const, unread, folders } : null
+        return settled ? { status: 'asleep' as const, unread, folders, facts } : null
       }, until)
       if (found === 'interrupted') return false
       // Someone may have opened it meanwhile; then its own page knows better.
@@ -2075,7 +2167,10 @@ export class MailWeb {
         if (!this.awake.has(id)) this.set(id, state)
       }
       // The number waits for the mail that it counts, so that both are there at once.
-      if (found) tell(found.status === 'asleep' ? { status: found.status } : found)
+      if (found) {
+        const { status, unread, folders } = found
+        tell(status === 'asleep' ? { status } : { status, unread, folders })
+      }
       if (found?.status === 'asleep') {
         helper.at = 'inbox'
         let reading = true
@@ -2084,17 +2179,19 @@ export class MailWeb {
           return null
         }
         const parts = await Promise.race([
-          new MailJob(box, helper, Date.now() + RECENT_MS).recent(RECENT).catch(() => []),
+          new MailJob(box, helper, Date.now() + RECENT_MS)
+            .recent(RECENT, undefined, undefined, found.facts)
+            .catch(() => []),
           jobComes(),
         ])
         reading = false
         if (!parts) {
-          tell(found)
+          tell({ status: found.status, unread: found.unread, folders: found.folders })
           return false
         }
         if (!this.boxes.has(id)) return true
         for (const part of parts) this.options.recent({ id, ...part })
-        tell(found)
+        tell({ status: found.status, unread: found.unread, folders: found.folders })
         // What its own page told before is old now.
         const page = this.awake.get(id)
         if (page && page === own && parts.length > 0) {
