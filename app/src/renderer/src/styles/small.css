@@ -1385,9 +1385,19 @@
   }
 
   /* ---- Photos, videos and status updates ---- */
+  /* The bar lies right over the title of the page behind it, so nothing shines through. */
+  .lightbox:not(.reading) {
+    background: #08090c;
+  }
+
   .lightbox-bar {
     gap: 8px;
-    padding: 8px;
+    padding: 8px 8px 8px 16px;
+  }
+
+  /* The details have it too. */
+  .lightbox-size {
+    display: none;
   }
 
   .lightbox-tools {
@@ -1415,11 +1425,12 @@
     right: 8px;
   }
 
-  /* The details come below the photo, and their button takes the place of the face. */
-  .lightbox-bar:has(.lightbox-info) > .avatar {
+  /* The name and the time need the room of the face. */
+  .lightbox-bar > .avatar {
     display: none;
   }
 
+  /* The details come below the photo. */
   .lightbox-main {
     flex-direction: column;
   }

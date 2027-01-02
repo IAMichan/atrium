@@ -71,7 +71,12 @@
   min-height: 0;
 }
 
-.lightbox .icon-btn[aria-pressed='true'] {
+/* The menu has the colors of the theme, not those of the viewer around it. */
+.lightbox .menu {
+  color: var(--text);
+}
+
+.lightbox .icon-btn[aria-expanded='true'] {
   background: rgba(255, 255, 255, 0.14);
 }
 
@@ -91,6 +96,13 @@
   margin: 12px 0 8px;
   font-size: var(--fs-base);
   font-weight: var(--fw-semibold);
+}
+
+.viewer-details-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  margin-right: -8px;
 }
 
 .viewer-details dl {
