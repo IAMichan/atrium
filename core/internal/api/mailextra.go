@@ -520,11 +520,8 @@ func (s *Server) agentAnswerInvite(w http.ResponseWriter, r *http.Request) (any,
 		}
 		return map[string]any{"status": "sent", "invite": inv}, nil // it does not go out twice
 	}
-	if s.Agent.MailLevel() != agent.MailFull {
+	if s.Agent.MailLevel() != agent.MailFull || !s.mailSent.take(time.Now(), 1) {
 		return s.askPerson(agent.Request{Action: agent.ActionMailInvite, MailboxID: inv.MailboxID, Invite: inv, Answer: in.Answer, Lang: in.Lang})
-	}
-	if !s.mailSent.take(time.Now()) {
-		return nil, tooMuchMail()
 	}
 	inv, err = s.Mail.AnswerInvite(r.Context(), inv.MessageID, in.Answer, in.Lang, false)
 	return map[string]any{"status": "sent", "invite": inv}, err
@@ -557,16 +554,13 @@ func (s *Server) agentPlan(w http.ResponseWriter, r *http.Request) (any, error) 
 	if out, err = s.finished(r.Context(), out, box, false); err != nil {
 		return nil, err
 	}
-	if !s.sendsAlone(out) {
+	if !s.sendsAlone(out) || !s.mailSent.take(time.Now(), 1) {
 		ask, err := s.askToSend(r.Context(), out, box)
 		if err != nil {
 			return nil, err
 		}
 		ask.SendAt = in.SendAt
 		return s.askPerson(ask)
-	}
-	if !s.mailSent.take(time.Now()) {
-		return nil, tooMuchMail()
 	}
 	plan, err := s.Mail.Schedule(r.Context(), out, in.SendAt)
 	return map[string]any{"status": "planned", "mail": plan}, err
@@ -670,10 +664,6 @@ func (s *Server) agentPrepareAgain(w http.ResponseWriter, r *http.Request) (any,
 	return prepared(p), nil
 }
 
-func tooMuchMail() error {
-	return badRequest("That is more than 30 mails in an hour. Ask the user to go on by hand")
-}
-
 // agentReplan gives a planned mail another time, or sends it now. That is sending, so it asks like
 // sending does.
 func (s *Server) agentReplan(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -698,11 +688,8 @@ func (s *Server) agentReplan(w http.ResponseWriter, r *http.Request) (any, error
 	ask := agent.Request{Action: agent.ActionMailSend, MailboxID: p.MailboxID, Mail: &shown, MailFiles: p.Files, SendAt: in.SendAt, OutboxID: p.ID, OutboxRev: p.Rev}
 	// Sending again what was maybe sent is never up to an agent, and neither are files: it can have
 	// added those itself.
-	if s.Agent.MailLevel() != agent.MailFull || p.State == mail.OutUnsure || len(p.Files) > 0 {
+	if s.Agent.MailLevel() != agent.MailFull || p.State == mail.OutUnsure || len(p.Files) > 0 || !s.mailSent.take(time.Now(), 1) {
 		return s.askPerson(ask)
-	}
-	if !s.mailSent.take(time.Now()) {
-		return nil, tooMuchMail()
 	}
 	if err = s.sendAgreed(r.Context(), ask, mail.Mailbox{}); err != nil {
 		return nil, err

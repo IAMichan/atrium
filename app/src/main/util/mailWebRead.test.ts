@@ -20,6 +20,7 @@ import {
   readFacts,
   saysSaved,
   saysSent,
+  saysWait,
   sentFolder,
   showsInbox,
   typedIn,
@@ -516,6 +517,14 @@ describe('questions of the page before it sends', () => {
     expect(
       goesOnWith({ text: 'You may have forgotten to attach a file.', buttons: ['OK'] }),
     ).toBeNull()
+  })
+  it('waits for a picture that is still on its way, and for nothing else', () => {
+    const text =
+      'Wacht op verzending Inlineafbeeldingen worden nog steeds geladen. U kunt het bericht verzenden nadat dit is voltooid.'
+    expect(saysWait({ text, buttons: ['OK'] })).toBe(true)
+    expect(saysWait({ text: 'Inline images are still loading.', buttons: ['OK'] })).toBe(true)
+    expect(saysWait({ text, buttons: ['Verzenden', 'Annuleren'] })).toBe(false)
+    expect(saysWait({ text: 'This mail has a credit card number.', buttons: ['OK'] })).toBe(false)
   })
   it('finds the buttons for a new mail and to throw one away, not those of a conversation', () => {
     const is = (command: 'newMail' | 'discard', name: string): boolean =>

@@ -71,7 +71,7 @@ func (s *Server) changeWeb(ctx context.Context, ids []string, change mail.Job) e
 			said = append(said, text)
 		}
 	}
-	return badRequest(fmt.Sprintf("%d of %d are done, the rest is not. %s", done, total, strings.Join(said, ". ")))
+	return badRequest(fmt.Sprintf("%d of %d are done for certain. Look at the others before you try again. %s", done, total, strings.Join(said, ". ")))
 }
 
 // changeInBox changes messages of one mailbox and says how many are done. One that does not work does

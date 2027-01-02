@@ -220,7 +220,10 @@ function helpers(page, port) {
     run: (mailbox_id, action, more = {}) =>
       call(
         `mailWebRun(${JSON.stringify({ id: `j${Math.random()}`, mailbox_id, action, ...more })})`,
-      ),
+      ).then((answer) => {
+        if (answer?.final) throw new Error(answer.error)
+        return answer
+      }),
     refused: async (promise, pattern) => {
       const message = await promise.then(
         (value) => `it gave ${JSON.stringify(value)}`,
@@ -1154,6 +1157,7 @@ const testData = jobPart(
     plain: { lang: 'nl', count: 12, tree: true, late: true },
     twice: { lang: 'en', count: 6, tree: true, data: true, twice: 'Subject 1 ', files: 'window' },
     redraws: { lang: 'nl', count: 6, tree: true, data: true, redraws: 2 },
+    stuck: { lang: 'nl', count: 6, tree: true, data: true, stuck: 4 },
     pair: { lang: 'nl', count: 6, tree: true, pair: true },
     data: { lang: 'nl', count: 60, tree: true, tabs: true, data: true, hover: true },
   },
@@ -1394,6 +1398,14 @@ const testData = jobPart(
       const to = 'Postvak IN > Customers > Halden'
       const from = Date.now()
       await page.run('redraws', 'move', { key: mail.key, to })
+      assert(nested.Halden.includes(mail) && !inbox.includes(mail), 'it is not in the folder')
+      return `${Date.now() - from} ms`
+    })
+    await step('to a folder, also when no menu of the page opens until it is new', async () => {
+      const { inbox, nested } = server.user('stuck')
+      const [mail] = inbox
+      const from = Date.now()
+      await page.run('stuck', 'move', { key: mail.key, to: 'Postvak IN > Customers > Halden' })
       assert(nested.Halden.includes(mail) && !inbox.includes(mail), 'it is not in the folder')
       return `${Date.now() - from} ms`
     })
@@ -2265,6 +2277,8 @@ const testSilent = jobPart(
   9356,
   {
     nl: { lang: 'nl', cc: 'typed', oneLine: true },
+    pastes: { lang: 'nl', cc: 'typed', pastes: true },
+    presence: { lang: 'nl', cc: 'typed', pastes: true, presence: true },
     de: { lang: 'de', names: true, sent: 'silent' },
   },
   [],
@@ -2287,6 +2301,18 @@ const testSilent = jobPart(
       same(last().cc, ['c@example.com', 'd@example.com'], 'cc')
       asWritten(last().body)
     })
+    await step('send where only a pasted address becomes a person', async () => {
+      const from = Date.now()
+      const cc = [{ email: 'c@example.com' }, { email: 'd@example.com' }]
+      await page.run('pastes', 'send', mail(5, { cc }))
+      same([last().to, last().cc], [['jan@example.com'], cc.map((c) => c.email)], 'people')
+      return `${Date.now() - from} ms`
+    })
+    await step('whether somebody is there is no part of the address', async () => {
+      const cc = [{ email: 'c@example.com' }, { email: 'd@example.com' }]
+      await page.run('presence', 'send', mail(6, { cc }))
+      same([last().to, last().cc], [['jan@example.com'], cc.map((c) => c.email)], 'people')
+    })
     await step('a page that says nothing: the mail is looked up in Sent (German)', async () => {
       await page.run('de', 'send', mail(3))
       same(server.user('de').sent.length, 2, 'sent')
@@ -2304,6 +2330,7 @@ const testSure = jobPart(
   {
     ...{ quiet: { sent: 'silent' }, slow: { wait: 3000, sent: 'silent' } },
     reminds: { asks: 'You may have forgotten to attach a file.' },
+    loads: { loads: 5000 },
     policy: { asks: 'This mail has a credit card number. Your organisation does not allow that.' },
     plain: { noNew: true },
     resets: { resets: true },
@@ -2342,6 +2369,12 @@ const testSure = jobPart(
       const before = server.sends.length
       await timed('reminds', mail(3))
       same(server.sends.length, before + 1, 'sent')
+    })
+    await step('a picture that is still on its way is waited for', async () => {
+      const before = server.sends.length
+      const seconds = await timed('loads', mail(3))
+      same(server.sends.length, before + 1, 'sent')
+      return `${seconds} s`
     })
     await step('a question of the page does, and the answer says what it is', async () => {
       const before = server.sends.length

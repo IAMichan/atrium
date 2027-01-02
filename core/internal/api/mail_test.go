@@ -227,7 +227,7 @@ func TestWhatAnAgentMayDoWithMail(t *testing.T) {
 	list := map[string]any{}
 	sent := func() int {
 		var page mailPage
-		call(t, ts, "GET", "/v1/mail/messages?role=sent", nil, &page)
+		call(t, ts, "GET", "/v1/mail/messages?role=sent&limit=200", nil, &page)
 		return len(page.Messages)
 	}
 	works := func(level, name string, args map[string]any, want bool) {
@@ -284,14 +284,19 @@ func TestWhatAnAgentMayDoWithMail(t *testing.T) {
 	}
 
 	setAgent(t, ts, "full")
-	limited := false
-	for range 31 {
-		if text, failed := c.mail("send_mail", send, nil); failed {
-			limited = strings.Contains(text, "30 mails")
+	// Up to a hundred an hour go by themselves. Then the person is asked, and nothing is lost.
+	asked := 0
+	for i := range 101 {
+		var answer struct{ Status string }
+		if text, failed := c.mail("send_mail", send, &answer); failed {
+			t.Fatalf("mail %d: %s", i+1, text)
+		}
+		if answer.Status == "waiting" {
+			asked++
 		}
 	}
-	if !limited {
-		t.Error("no limit on sending")
+	if asked != 1 {
+		t.Errorf("%d questions", asked)
 	}
 
 	// Removing asks, at every level.
@@ -583,8 +588,14 @@ func TestAnAgentUsesAllMailOfWebMailboxes(t *testing.T) {
 	if j := <-jobs; j.Key == "" || !j.ReplyAll || j.Near == nil || j.Mail.Text != "Yes" || j.Mail.ReplyTo != "" {
 		t.Errorf("answer: %+v", j)
 	}
+	if text, failed := c.mail("send_mail", map[string]any{"mailbox_id": boxes["one"], "reply_to_id": id, "to": []string{"ann@example.com"}, "text": "Yes"}, nil); failed {
+		t.Fatalf("an answer that goes out: %s", text)
+	}
+	if j := <-jobs; j.Action != mail.JobSend || j.Key == "" || j.ReplyAll || len(j.Mail.To) != 1 || j.Mail.To[0].Email != "ann@example.com" {
+		t.Errorf("an answer that goes out: %+v", j)
+	}
 	for tool, in := range map[string]map[string]any{
-		"send_mail":  {"mailbox_id": boxes["one"], "reply_to_id": id, "to": []string{"x@example.com"}, "subject": "Hi", "text": "Yes"},
+		"send_mail":  {"mailbox_id": boxes["two"], "reply_to_id": id, "to": []string{"ann@example.com"}, "text": "Yes"},
 		"draft_mail": {"mailbox_id": boxes["two"], "reply_to_id": id, "text": "Yes"},
 		"list_mail":  {"folder": "somewhere"},
 	} {

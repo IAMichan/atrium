@@ -219,7 +219,11 @@ function emailsIn(root, skip) {
   for (const el of [root, ...all('*', root)]) {
     if (skip && skip.contains(el)) continue
     if (/^(SCRIPT|STYLE)$/.test(el.tagName)) continue
-    for (const a of ['title', 'aria-label', 'email', 'data-hovercard-id', 'data-email', 'data-tooltip']) add(attr(el, a))
+    for (const a of ['title', 'email', 'data-hovercard-id', 'data-email', 'data-tooltip']) add(attr(el, a))
+    // Outlook puts whether somebody is there right before the address: "unknownann@example.com".
+    const label = clean(attr(el, 'aria-label'))
+    const text = el.isContentEditable ? '' : clean(el.textContent)
+    if (!text || !label.endsWith(text)) add(label)
     if (/^(INPUT|TEXTAREA)$/.test(el.tagName)) add(el.value)
     for (const n of el.childNodes) if (n.nodeType === 3) add(n.data)
   }
@@ -1077,7 +1081,11 @@ return {
     body.dispatchEvent(new InputEvent('input', { bubbles: true }))
     return true
   },
-  addPeople(kind, text) {
+  /**
+   * Puts addresses in a field. Outlook only makes people of them when they are pasted: typed, it takes
+   * all of it for one address that is not right. Typing is for a page that does nothing with that.
+   */
+  addPeople(kind, text, how) {
     let field = recipientInput(kind)
     if (!field) {
       pressNamed(buttons(), '^' + kind + '$')
@@ -1087,10 +1095,16 @@ return {
     if (field.isContentEditable) {
       getSelection().selectAllChildren(field)
       getSelection().collapseToEnd()
+      if (how !== 'type') {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', text)
+        const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true, composed: true })
+        if (!field.dispatchEvent(paste)) return 'pasted'
+      }
     }
-    document.execCommand('insertText', false, text)
+    document.execCommand('insertText', false, text + ';')
     sendKey(field, 'Enter', 13)
-    return true
+    return 'typed'
   },
   /** Has the page make people of the addresses that are typed in a field, in one of the ways a person does. */
   takePeople(kind, how) {

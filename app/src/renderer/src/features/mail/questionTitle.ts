@@ -11,6 +11,11 @@ export function mailQuestionTitle(request: AgentRequest): string {
         : 'Send this planned mail now?'
     return request.send_at ? 'Send this mail later?' : 'Send this mail?'
   }
+  if (request.action === 'mail_send_many') {
+    const mails = request.mails?.length ?? 0
+    if (mails === 1) return request.send_at ? 'Send this mail later?' : 'Send this mail?'
+    return request.send_at ? `Send ${mails} mails later?` : `Send ${mails} mails?`
+  }
   if (request.action === 'mail_rule')
     return request.rule?.id ? 'Change this mail rule?' : 'Make this mail rule?'
   if (request.action === 'mail_rule_remove') return 'Remove this mail rule?'

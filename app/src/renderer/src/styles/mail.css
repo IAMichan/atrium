@@ -1610,6 +1610,11 @@ button.mail-file:hover:not(:disabled) {
   user-select: text;
 }
 
+.mail-ask-one {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .mail-ask-list {
   margin: 0;
   padding-left: 18px;

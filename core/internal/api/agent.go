@@ -321,7 +321,8 @@ func (s *Server) agentAsk(w http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Server) agentCheck(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, cancel := context.WithTimeout(r.Context(), agentWait)
 	defer cancel()
-	return agentResult(s.agentRequests.Wait(ctx, r.PathValue("id")))
+	out, err := s.agentRequests.Wait(ctx, r.PathValue("id"))
+	return agentResult(short(out), err)
 }
 
 func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error) {

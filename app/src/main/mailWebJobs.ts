@@ -46,6 +46,7 @@ import {
   readFacts,
   saysSaved,
   saysSent,
+  saysWait,
   sentFolder,
   showsInbox,
   signatureAfter,
@@ -107,6 +108,9 @@ const SENT_LIST_MS = 9000
 const PRESS_AGAIN_MS = 3000
 /** How long a window that asks something has to stay before it counts. */
 const ASKS_MS = 1200
+/** How long a mail waits for its pictures to be at the server, and for how long between two tries. */
+const LOADS_MS = 15_000
+const LOADS_AGAIN_MS = 1000
 /** Sending starts only with this much time left to see what comes of it. */
 const SEND_NEEDS_MS = 20_000
 /** How often to look in the sent mail when the page says nothing, and how long between two looks. */
@@ -128,6 +132,8 @@ const FILE_SHOWN_MS = 8000
 /** How long the page may take to make people of the addresses, and between two ways to ask for it. */
 const PEOPLE_MS = 3000
 const PEOPLE_AGAIN_MS = 400
+/** How long pasted people take to show. */
+const PASTED_MS = 1500
 /** The last look before Send: how long the mail may be different, and when Atrium puts it back. */
 const LAST_LOOK_MS = 6000
 const PUT_BACK_MS = 1200
@@ -1763,7 +1769,13 @@ export class MailJob {
     )
     // The button works for the mail that is selected.
     await this.pressRow(key)
-    if (!(await this.askFolder(key))) throw noButton
+    // Nothing moved yet, so it can start again in a new page: this one can be busy with something else.
+    const startAgain = (): Promise<{ done: true }> => {
+      if (!again || this.until - Date.now() < AWAY_AGAIN_MS) throw noButton
+      this.state.at = 'new'
+      return this.move(key, to, from ?? near, false)
+    }
+    if (!(await this.askFolder(key))) return startAgain()
     try {
       if ((await this.choose(folder)) === 'here') {
         await this.page.call('moveButton', COMMANDS.cancel)
@@ -1780,7 +1792,7 @@ export class MailJob {
     await this.page.call('remember', kind)
     if (!(await this.page.call<boolean>('moveButton', COMMANDS.moveNow))) {
       await this.page.call('moveButton', COMMANDS.cancel)
-      throw noButton
+      return startAgain()
     }
     let agreed = false
     const gone = async (): Promise<boolean> => {
@@ -2635,6 +2647,7 @@ export class MailJob {
 
     let reminded = false
     const question = { text: '', since: 0 }
+    const loads = { since: 0, closed: 0 }
     const end = await this.page.poll(
       async (): Promise<'sent' | 'asks' | null> => {
         const now = await this.page.call<Notices>('notices')
@@ -2644,6 +2657,16 @@ export class MailJob {
         const asks = (await this.questions()).find(({ text }) => !asked.includes(text))
         if (!asks) {
           question.text = ''
+          if (loads.closed && Date.now() - loads.closed > LOADS_AGAIN_MS) {
+            // The page said that nothing went, and the mail is still open.
+            loads.closed = 0
+            await this.page.call('send', COMMANDS.send)
+          }
+          return null
+        }
+        if (saysWait(asks) && Date.now() - (loads.since ||= Date.now()) < LOADS_MS) {
+          if (await this.page.call<boolean>('answer', asks.text, COMMANDS.understood))
+            loads.closed = Date.now()
           return null
         }
         const goOn = reminded ? null : goesOnWith(asks)
@@ -2961,8 +2984,20 @@ export class MailJob {
       const page = await this.page.call<ComposeFacts>('compose')
       // Only an empty field: adding to a half filled one could address someone twice.
       if (page && (page[kind].people > 0 || page[kind].emails.length > 0)) continue
-      const people = `${mail[kind].map((p) => p.email).join('; ')};`
-      await this.page.poll(() => this.page.call<boolean>('addPeople', kind, people), this.by(2000))
+      const people = mail[kind].map((p) => p.email).join('; ')
+      const add = (how: 'paste' | 'type'): Promise<string | false | null> =>
+        this.page.poll(
+          () => this.page.call<string | false>('addPeople', kind, people, how),
+          this.by(2000),
+        )
+      if ((await add('paste')) !== 'pasted') continue
+      const field = async (): Promise<ComposeFacts['to'] | undefined> =>
+        (await this.page.call<ComposeFacts>('compose'))?.[kind]
+      const isIn = (now?: ComposeFacts['to']): boolean =>
+        !!now && (now.people > 0 || now.emails.length > 0)
+      if (await this.page.poll(async () => isIn(await field()), this.by(PASTED_MS))) continue
+      // The page said that it took them, and nothing came.
+      if ((await field()) && !isIn(await field())) await add('type')
     }
   }
 

@@ -88,10 +88,13 @@ type Service struct {
 	web      map[string]string // state of web mailboxes, as the app reports it
 	webTold  map[string]int    // how often the page of each told its count
 	busy     map[string]bool   // mail of the outbox and reminders that something happens to
+	lanes    map[string]bool   // where a mail of the outbox is being sent, see lane
 	looked   map[string]bool   // unsure mail that was looked for in the sent mail
 	logosNow map[string]bool   // sites that are looked at for a logo
 	moving   map[string]bool   // mailboxes on their way to an always-on Atrium
 	stop     context.CancelFunc
+
+	batches sync.Mutex // held while mails that belong together are put in the outbox
 
 	found  foundMail
 	nudged chan struct{}

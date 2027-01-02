@@ -400,6 +400,12 @@ export interface MailWebDoubt {
   error: string
 }
 
+/** The answer to a job to send that did not go out, and where trying again would end the same. */
+export interface MailWebFinal {
+  final: true
+  error: string
+}
+
 /** A folder as the page of a web mailbox shows it. */
 export interface MailWebFolder {
   /** What to give back to open it: in Outlook its name after those of the folders it is in. */
@@ -695,7 +701,7 @@ export interface AtriumBridge {
   mailWebCheck(): void
   /** Forgets the sign-in of a mailbox on this computer. */
   mailWebSignOut(id: string): Promise<void>
-  /** Does a job in the page and gives what came out, or a MailWebDoubt. Rejects with a readable reason. */
+  /** Does a job in the page and gives what came out, or a MailWebDoubt or MailWebFinal. Rejects with a readable reason. */
   mailWebRun(job: MailWebJob): Promise<unknown>
   /** How they are now, for a window that opened later. */
   mailWebStates?(): Promise<MailWebState[]>

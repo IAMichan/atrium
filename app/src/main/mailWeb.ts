@@ -6,6 +6,7 @@ import type {
   MailWebBox,
   MailWebChanged,
   MailWebDoubt,
+  MailWebFinal,
   MailWebFolderChange,
   MailWebJob,
   MailWebPhotos,
@@ -1243,8 +1244,11 @@ export class MailWeb {
             const message = error instanceof Error ? error.message : String(error)
             return { maybeSent: true, error: message } satisfies MailWebDoubt
           }
+          if (job.action === 'send' && error instanceof Final) {
+            return { final: true, error: error.message } satisfies MailWebFinal
+          }
           // Before Send nothing can go out twice, and in a new page it mostly works.
-          const again = job.action === 'send' && !careful && !(error instanceof Final)
+          const again = job.action === 'send' && !careful
           if (!again || !net.isOnline() || until - Date.now() < AGAIN_NEEDS_MS) throw error
           drafts = helper.drafts
         } finally {
