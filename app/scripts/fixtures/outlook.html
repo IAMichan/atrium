@@ -514,6 +514,8 @@
           everywhere = false,
           part = 0,
           reading = decodeURIComponent(/\/id\/(.+)$/.exec(location.pathname)?.[1] ?? '')
+        const checked = new Set()
+        const targetsOf = () => (checked.size ? [...checked] : selected ? [selected] : [])
         const tree = el('div', { role: 'tree' })
         const list = el('div', { class: 'q1', role: 'listbox', 'aria-label': 'Message list' })
         const pane = el('div', { role: 'main', style: 'width:600px' })
@@ -532,7 +534,10 @@
         const tool = (label, op) =>
           el(
             'button',
-            { 'aria-label': label, onclick: () => selected && change(op, selected) },
+            {
+              'aria-label': label,
+              onclick: () => targetsOf().length && changeMany(op, targetsOf()),
+            },
             label,
           )
         const search = el('input', {
@@ -632,15 +637,16 @@
                   'aria-label': w.move,
                   'aria-haspopup': 'menu',
                   onclick: () => {
-                    if (!selected || redrawn()) return
+                    const who = targetsOf()
+                    if (!who.length || redrawn()) return
                     const item = (name, onclick) => el('div', { role: 'menuitem', onclick }, name)
                     const menu = el(
                       'div',
                       { role: 'menu' },
-                      item(w.inbox, () => change('move', selected, 'inbox')),
+                      item(w.inbox, () => changeMany('move', who, 'inbox')),
                       item(w.moveOther, () => {
                         menu.remove()
-                        setTimeout(() => askFolder(selected), 200)
+                        setTimeout(() => askFolder(who), 200)
                       }),
                     )
                     document.body.append(menu)
@@ -749,25 +755,35 @@
           return gone < settings.stuck
         }
         async function change(op, key, to) {
-          // Like the real one: a draft that is open saves itself again, so it does not go.
-          if (op === 'trash' && reading === key && state.drafts.some((m) => m.key === key)) return
-          await act({ op, key, to })
+          return changeMany(op, [key], to)
+        }
+        async function changeMany(op, keys, to) {
+          for (const key of keys) {
+            // Like the real one: a draft that is open saves itself again, so it does not go.
+            if (op === 'trash' && reading === key && state.drafts.some((m) => m.key === key))
+              continue
+            await act({ op, key, to })
+            const stays = query && op === 'move'
+            if (query && /^(archive|trash)$/.test(op)) gone.add(key)
+            if (/^(archive|trash|move)$/.test(op) && !stays) checked.delete(key)
+          }
           await load()
-          // Only for the mail that was selected, another one goes with that one still open.
-          const stays = query && op === 'move'
-          if (query && /^(archive|trash)$/.test(op)) gone.add(key)
-          if (/^(archive|trash|move)$/.test(op) && selected === key && !stays)
+          if (
+            /^(archive|trash|move)$/.test(op) &&
+            keys.includes(selected) &&
+            !(query && op === 'move')
+          )
             selected = visible()[0]?.key
           draw()
         }
         // Out of the junk it asks once more, with a tick to trust the sender. Atrium has to take that away:
         // with it nothing moves here, so that a test sees it.
-        function askSure(key, to) {
+        function askSure(keys, to) {
           const tick = el('input', { type: 'checkbox', checked: '' })
           const shut = () => sure.remove()
           const go = () => {
             shut()
-            if (!tick.checked) change('move', key, to)
+            if (!tick.checked) changeMany('move', keys, to)
           }
           const sure = el(
             'div',
@@ -783,9 +799,10 @@
         // it is pressed, and the button only works after that. The folder of the mail itself is off.
         // Like the real one, the focus is what chooses a folder: a press only moves the focus there,
         // which a hidden page does not hear about.
-        function askFolder(key) {
+        function askFolder(keyOrKeys) {
+          const keys = Array.isArray(keyOrKeys) ? keyOrKeys : [keyOrKeys]
           let chosen = null
-          const home = folderOf(key)
+          const home = folderOf(keys[0])
           const shut = () => dialog.remove()
           const go = el(
             'button',
@@ -793,8 +810,8 @@
               disabled: '',
               onclick: () => {
                 shut()
-                if (/junk/.test(home)) return askSure(key, chosen)
-                change('move', key, chosen)
+                if (/junk/.test(home)) return askSure(keys, chosen)
+                changeMany('move', keys, chosen)
               },
             },
             w.moveNow,
@@ -935,6 +952,20 @@
                   ),
                 ),
             },
+            ...(settings.multiSelect
+              ? [
+                  el('div', {
+                    role: 'checkbox',
+                    'aria-checked': String(checked.has(m.key)),
+                    onclick: (e) => {
+                      e.stopPropagation()
+                      selected = undefined
+                      checked.has(m.key) ? checked.delete(m.key) : checked.add(m.key)
+                      draw()
+                    },
+                  }),
+                ]
+              : []),
             el('div', { role: 'img', 'aria-label': m.from }, 'S'),
             el(
               'div',
@@ -992,7 +1023,12 @@
             }
           let above = null
           for (const [key, [m, i]] of want) {
-            const sign = JSON.stringify([m, selected === key, query && folderOf(key)])
+            const sign = JSON.stringify([
+              m,
+              selected === key,
+              checked.has(key),
+              query && folderOf(key),
+            ])
             let e = rows.get(key)
             if (!e || e.sign !== sign) {
               const next = row(m)

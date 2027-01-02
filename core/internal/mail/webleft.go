@@ -123,14 +123,14 @@ func (s *Service) leaving(ctx context.Context, mailboxID, key string, change Job
 	return nil
 }
 
-// comeBack puts the line of a message in the inbox again, until the page shows its list.
-func (s *Service) comeBack(ctx context.Context, mailboxID, key string) error {
+// comeBackTx puts the line of a message in the inbox again inside an existing transaction.
+func (s *Service) comeBackTx(ctx context.Context, tx *sql.Tx, mailboxID, key string) error {
 	w, ok := s.left.get(WebID(mailboxID, key))
 	s.WebSeenAt(mailboxID, key)
 	if !ok || w.line == nil {
 		return nil
 	}
-	_, err := s.db.w.ExecContext(ctx, `INSERT OR IGNORE INTO web_messages (mailbox_id, key, checked, `+leftCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO web_messages (mailbox_id, key, checked, `+leftCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		append([]any{mailboxID, key, time.Now().UnixMilli()}, w.line...)...)
 	return err
 }

@@ -114,18 +114,19 @@ func (s *Server) changeInBox(ctx context.Context, box string, keys []string, cha
 			return done, badRequest("The page gave an answer that Atrium does not understand")
 		}
 		before := len(left)
-		var rest []string
+		var finished, rest []string
 		for _, key := range left {
-			if !slices.Contains(out.Done, key) {
-				if !slices.Contains(out.Failed, key) {
-					rest = append(rest, key)
-				}
-				continue
+			if slices.Contains(out.Done, key) {
+				finished = append(finished, key)
+			} else if !slices.Contains(out.Failed, key) {
+				rest = append(rest, key)
 			}
-			if err = s.Mail.WebDone(keep, box, key, change); err != nil {
+		}
+		if len(finished) > 0 {
+			if err = s.Mail.WebDoneMany(keep, box, finished, change); err != nil {
 				return done, err
 			}
-			done++
+			done += len(finished)
 		}
 		left = rest
 		if out.Error != "" && problem == nil {

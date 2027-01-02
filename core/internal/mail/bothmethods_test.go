@@ -18,7 +18,7 @@ var onlyHere = strings.Fields(`
 	LookedAtWeb MicrosoftApp OnChange OnNew Password Pictures PlacedRules PlannedData PutPhotos PutWeb
 	PutWebFolders ReadWeb RefreshWeb RefreshWebRole Release RenewSignIn Scored SearchServer
 	SendWebDraft SenderLogos SenderPhotos SetEmailCase SetIndexing SetLogo SetMicrosoftApp SetSession
-	SetSyncedPassword SetWebUnread SetZone SignInState Start StartBoxes WebArchived WebDone WebFolder
+	SetSyncedPassword SetWebUnread SetZone SignInState Start StartBoxes WebArchived WebDone WebDoneMany WebFolder
 	WebFolders WebInTrash WebKept WebLeft WebNear WebSeen WebSeenAt WebTold`)
 
 // Both embeds Service, so a method that is new there works at once and is silently only about the mail

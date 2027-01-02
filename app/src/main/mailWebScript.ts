@@ -64,6 +64,8 @@ function sendKey(el, name, code, ctrl) {
 // Folders
 
 const treeRows = () => all('[role=treeitem]').filter((el) => !el.closest('[role=dialog]')).slice(0, 1200)
+const treeSnap = () => treeRows().map((el) => attr(el, 'aria-selected') + ':' + attr(el, 'aria-expanded') + ':' + rowTitle(el)).join('|')
+let lastTreeSnap = null
 /**
  * What a row says by itself, without the rows inside it. Each piece apart: the name, the number and
  * "unread" next to each other would else be one word.
@@ -302,23 +304,33 @@ function keyOf(kind, el) {
 }
 /** The texts of a row in reading order, one per block; words marked by a search stay together. */
 function leaves(row) {
+  const styles = new Map()
+  const styleOf = (el) => {
+    let s = styles.get(el)
+    if (!s) {
+      s = getComputedStyle(el)
+      styles.set(el, s)
+    }
+    return s
+  }
   const collect = (skip) => {
     const blocks = new Map()
     const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
     while (walk.nextNode()) {
       const parent = walk.currentNode.parentElement
-      if (!parent || !clean(walk.currentNode.data) || parent.getClientRects().length === 0) continue
-      const style = getComputedStyle(parent)
-      if (style.visibility === 'hidden') continue
+      if (!parent || !clean(walk.currentNode.data)) continue
       const out = parent.closest(skip)
       if (out && out !== row && row.contains(out)) continue
+      if (parent.getClientRects().length === 0) continue
+      const style = styleOf(parent)
+      if (style.visibility === 'hidden') continue
       const box = parent.getBoundingClientRect()
       if (box.width <= 1 || box.height <= 1) continue
       let block = parent
       let blockStyle = style
       while (block !== row && !attr(block, 'title') && blockStyle.display === 'inline') {
         block = block.parentElement
-        if (block !== row && !attr(block, 'title')) blockStyle = getComputedStyle(block)
+        if (block !== row && !attr(block, 'title')) blockStyle = styleOf(block)
       }
       const titled = parent.closest('[title]')
       const have = blocks.get(block)
@@ -424,6 +436,51 @@ function listBox(kind) {
   return el
 }
 
+function rawRow(kind, el) {
+  return {
+    key: keyOf(kind, el),
+    label: clean(attr(el, 'aria-label')).slice(0, 500),
+    selected: attr(el, 'aria-selected') === 'true',
+    leaves: leaves(el).slice(0, 12),
+    buttons: kind === 'gmail' ? [] : buttons(el).slice(0, 12).flatMap(names).map((s) => s.slice(0, 100)),
+    ...(kind === 'gmail' ? gmailRow(el) : {}),
+  }
+}
+const rowCheckbox = (el) => el.querySelector('[role=checkbox],input[type=checkbox]')
+const isChecked = (cb) => !!cb && (cb.tagName === 'INPUT' ? !!cb.checked : attr(cb, 'aria-checked') === 'true')
+const menuButtons = () => all('[role=menu] [role=menuitem],[role=menu] button')
+const toolbarButtons = () => buttons().filter((el) => !el.closest('[role=option],[role=tree],[role=menu],[role=dialog]'))
+const capMs = (ms, max = 6000) => Math.max(0, Math.min(Number(ms) || 0, max))
+/** Runs check immediately and on DOM mutations until it returns a truthy value or ms elapses. */
+function watchDom(root, check, ms, fallback, opts) {
+  const first = check()
+  if (first) return Promise.resolve(first)
+  const cap = capMs(ms)
+  if (!cap || !root) return Promise.resolve(fallback())
+  return new Promise((resolve) => {
+    let scheduled = false
+    const done = (value) => {
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve(value)
+    }
+    const run = () => {
+      scheduled = false
+      const hit = check()
+      if (hit) done(hit)
+    }
+    const schedule = () => {
+      if (!scheduled) {
+        scheduled = true
+        setTimeout(run, 8)
+      }
+    }
+    const observer = new MutationObserver(schedule)
+    const timer = setTimeout(() => done(check() || fallback()), cap)
+    observer.observe(root, opts || { childList: true, subtree: true, attributes: true })
+  })
+}
+
 return {
   facts(kind) {
     const inbox = kind === 'gmail' && all('a[href*="#inbox"]').find(shown)
@@ -459,14 +516,23 @@ return {
     }
   },
   rows(kind) {
-    return rowElements(kind).map((el) => ({
-      key: keyOf(kind, el),
-      label: clean(attr(el, 'aria-label')).slice(0, 500),
-      selected: attr(el, 'aria-selected') === 'true',
-      leaves: leaves(el).slice(0, 12),
-      buttons: kind === 'gmail' ? [] : buttons(el).slice(0, 12).flatMap(names).map((s) => s.slice(0, 100)),
-      ...(kind === 'gmail' ? gmailRow(el) : {}),
-    }))
+    return rowElements(kind).map((el) => rawRow(kind, el))
+  },
+  rowKeys(kind) {
+    return rowElements(kind).map((el) => keyOf(kind, el))
+  },
+  hasRow(kind, id) {
+    return !!find(kind, id)
+  },
+  rowOf(kind, id) {
+    const el = find(kind, id)
+    return el ? rawRow(kind, el) : null
+  },
+  isComposing: () => !!bodyEditor(),
+  isIdleTop(kind) {
+    const el = listBox(kind)
+    if (el && el.scrollTop >= 5) return { top: false, selected: false }
+    return { top: true, selected: rowElements(kind).some((row) => attr(row, 'aria-selected') === 'true') }
   },
   atTop(kind) {
     const el = listBox(kind)
@@ -500,6 +566,7 @@ return {
     const items = treeRows()
     const el = says(items[Number(index)]) ? items[Number(index)] : items.find(says)
     if (!wanted || !el) return false
+    lastTreeSnap = treeSnap()
     if (how === 'open') {
       press(el)
       return true
@@ -512,6 +579,78 @@ return {
       sendKey(el, how === 'expand' ? 'ArrowRight' : 'ArrowLeft', how === 'expand' ? 39 : 37)
     }
     return true
+  },
+  /** Expands all given closed folders in one pass, returning the keys that were pressed. */
+  expandFolders(keysJson) {
+    const keys = JSON.parse(keysJson)
+    const items = treeRows()
+    const pressed = []
+    lastTreeSnap = treeSnap()
+    for (const key of keys) {
+      const [index, ...rest] = String(key).split('|')
+      const wanted = clean(rest.join('|'))
+      const says = (el) => !!el && [rowTitle(el), attr(el, 'aria-label'), ownText(el)].some((text) => clean(text) === wanted)
+      const el = says(items[Number(index)]) ? items[Number(index)] : items.find(says)
+      if (!wanted || !el) continue
+      if (attr(el, 'aria-expanded') === 'true') continue
+      const arrow = el.querySelector('button,[role=button]')
+      if (arrow && arrow.closest('[role=treeitem]') === el) arrow.click()
+      else {
+        el.focus()
+        sendKey(el, 'ArrowRight', 39)
+      }
+      pressed.push(key)
+    }
+    return pressed
+  },
+  /** Wakes as soon as the folder tree mutates (expand, collapse, or selection change). */
+  waitTreeChange(ms) {
+    const root = document.querySelector('[role=tree]') || document.body
+    const before = lastTreeSnap !== null ? lastTreeSnap : treeSnap()
+    lastTreeSnap = null
+    return watchDom(root, () => (treeSnap() !== before ? true : false), ms, () => false)
+  },
+  /** Wakes as soon as the list shows new rows (or stays empty while idle) after a tab or folder switch. */
+  waitListChange(kind, oldKeysJson, requireReplaced, ms) {
+    const old = new Set(oldKeysJson ? JSON.parse(oldKeysJson) : [])
+    const root = listBox(kind) || document.body
+    const limit = Number(ms) || 500
+    let emptyTimer = null
+    return new Promise((resolve) => {
+      let settled = false
+      const done = (val) => {
+        if (settled) return
+        settled = true
+        observer.disconnect()
+        clearTimeout(timer)
+        if (emptyTimer) clearTimeout(emptyTimer)
+        resolve(val)
+      }
+      const check = () => {
+        const els = rowElements(kind)
+        if (!els.length) {
+          if (!this.busy()) {
+            if (!emptyTimer) emptyTimer = setTimeout(() => { if (!rowElements(kind).length && !this.busy()) done(true) }, Math.min(150, limit))
+          } else if (emptyTimer) {
+            clearTimeout(emptyTimer)
+            emptyTimer = null
+          }
+          return
+        }
+        if (emptyTimer) {
+          clearTimeout(emptyTimer)
+          emptyTimer = null
+        }
+        if (requireReplaced && els.some((el) => known.has(el))) return
+        if (!requireReplaced && !els.some((el) => !known.has(el))) return
+        if (old.size && els.some((el) => old.has(keyOf(kind, el)))) return
+        done(true)
+      }
+      const observer = new MutationObserver(check)
+      const timer = setTimeout(() => done(false), limit)
+      observer.observe(root, { childList: true, subtree: true, attributes: true })
+      check()
+    })
   },
   /** One of the parts of the inbox, by the name it has in facts. */
   pressTab(name) {
@@ -617,12 +756,23 @@ return {
     const el = listBox(kind)
     if (el) el.scrollTop -= el.clientHeight / 2
   },
-  open(kind, id) {
+  open(kind, id, rememberFirst) {
     const row = find(kind, id)
     if (!row) return false
+    if (rememberFirst) this.remember(kind)
     const inner = all('*', row).filter((el) => !el.children.length && clean(el.textContent) && shown(el) && !el.closest('button,[role=button],[role=checkbox],[role=img]'))
     press(inner[1] || inner[0] || row)
     return true
+  },
+  /** Lightweight check of whether a conversation is selected/open, without reading innerText. */
+  messageState(kind, id) {
+    const list = openText(kind)
+    const selected = rowElements(kind).filter((el) => attr(el, 'aria-selected') === 'true')
+    const isSelected = selected.length === 1 && keyOf(kind, selected[0]) === id
+    const here = kind === 'gmail'
+      ? (location.hash.includes(id) || all('h1,h2,h3,[role=heading]').some((el) => shown(el) && attr(el, 'data-legacy-thread-id') === id)) && list.length > 0
+      : isSelected || decodeURIComponent(location.href).includes(id)
+    return { selected: isSelected, here, fresh: list.some((el) => !known.has(el)) }
   },
   message(kind, id) {
     const list = openText(kind)
@@ -682,16 +832,249 @@ return {
     return { html: html.length < 6000000 ? html : '', draft: list.some((el) => el.isContentEditable) }
   },
   /** A button of the row itself, or one of the toolbar while only this message is selected. */
-  command(kind, id, pattern, act) {
+  command(kind, id, pattern, act, rememberFirst) {
     const row = find(kind, id)
+    const run = (list, a) => {
+      const re = new RegExp(pattern, 'iu')
+      const able = list.filter((el) => shown(el) && !el.disabled && attr(el, 'aria-disabled') !== 'true')
+      const el = (a && able.find((e) => attr(e, 'act') === a)) || able.find((e) => names(e).some((n) => re.test(n)))
+      if (!el) return false
+      if (rememberFirst) this.remember(kind)
+      press(el)
+      return true
+    }
     if (kind !== 'gmail') {
       if (!row) return false
       row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-      if (pressNamed(buttons(row), pattern)) return true
+      if (run(buttons(row))) return true
       const selected = rowElements(kind).filter((el) => attr(el, 'aria-selected') === 'true')
       if (selected.length !== 1 || selected[0] !== row) return false
     }
-    return pressNamed(buttons().filter((el) => !el.closest('[role=option],[role=tree],[role=menu],[role=dialog]')), pattern, act)
+    return run(toolbarButtons(), act)
+  },
+  /**
+   * Acts on a row without opening it: first its hover button (or toolbar if already sole-selected and
+   * toolbarAllowed), then its context menu. Returns 'hover' | 'menu' | 'missing' | 'none'.
+   */
+  async quickAction(kind, id, pattern, rememberFirst, hoverMs, menuMs, toolbarAllowed) {
+    const row = find(kind, id)
+    if (!row) return 'missing'
+    const re = new RegExp(pattern, 'iu')
+    const pick = (list) =>
+      list.filter((el) => shown(el) && !el.disabled && attr(el, 'aria-disabled') !== 'true').find((e) => names(e).some((n) => re.test(n)))
+    const clickIt = (el, how) => {
+      if (rememberFirst) this.remember(kind)
+      press(el)
+      return how
+    }
+    row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    let hit = pick(buttons(row))
+    if (hit) return clickIt(hit, 'hover')
+    if (toolbarAllowed) {
+      const selected = rowElements(kind).filter((el) => attr(el, 'aria-selected') === 'true')
+      if (selected.length === 1 && selected[0] === row) {
+        hit = pick(toolbarButtons())
+        if (hit) return clickIt(hit, 'hover')
+      }
+    }
+    if (capMs(hoverMs, 1000) > 0 && buttons(row).length === 0) {
+      hit = await watchDom(row, () => pick(buttons(row)) || false, hoverMs, () => null)
+      if (hit) return clickIt(hit, 'hover')
+    }
+    if (capMs(menuMs, 3000) <= 0) return 'none'
+    const r = row.getBoundingClientRect()
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.x + 40, clientY: r.y + r.height / 2 }))
+    let menuAt = 0
+    const menuHit = await watchDom(
+      document.body,
+      () => {
+        const btn = pick(menuButtons())
+        if (btn) return { btn }
+        if (all('[role=menu]').some(shown)) {
+          menuAt ||= Date.now()
+          if (Date.now() - menuAt > 120) return { miss: true }
+        }
+        return false
+      },
+      menuMs,
+      () => null,
+    )
+    if (menuHit && menuHit.btn) return clickIt(menuHit.btn, 'menu')
+    this.escape()
+    return 'none'
+  },
+  /** Waits via MutationObserver until a menu item matches and presses it. Fast-fails if no menu opens. */
+  waitMenu(pattern, timeoutMs, noMenuMs) {
+    const start = Date.now()
+    const limitNoMenu = capMs(noMenuMs, 2000)
+    const re = new RegExp(pattern, 'iu')
+    const pick = () =>
+      menuButtons().filter((el) => shown(el) && !el.disabled && attr(el, 'aria-disabled') !== 'true').find((e) => names(e).some((n) => re.test(n)))
+    const sawMenu = () => all('[role=menu]').some(shown)
+    const first = pick()
+    if (first) {
+      press(first)
+      return Promise.resolve('pressed')
+    }
+    return new Promise((resolve) => {
+      let scheduled = false
+      let menuSeen = sawMenu()
+      const done = (v) => {
+        observer.disconnect()
+        clearTimeout(timer)
+        clearTimeout(early)
+        resolve(v)
+      }
+      const check = () => {
+        scheduled = false
+        if (sawMenu()) menuSeen = true
+        const hit = pick()
+        if (hit) {
+          press(hit)
+          done('pressed')
+        } else if (!menuSeen && limitNoMenu && Date.now() - start >= limitNoMenu) {
+          done('no-menu')
+        }
+      }
+      const schedule = () => {
+        if (!scheduled) {
+          scheduled = true
+          setTimeout(check, 8)
+        }
+      }
+      const observer = new MutationObserver(schedule)
+      const timer = setTimeout(() => done(menuSeen ? 'timeout' : 'no-menu'), capMs(timeoutMs))
+      const early = limitNoMenu ? setTimeout(() => { if (!menuSeen) check() }, limitNoMenu) : null
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true })
+    })
+  },
+  /** Waits via MutationObserver until all given keys leave the list (or move in search), confirming Junk dialogs. */
+  waitGone(kind, idsJson, timeoutMs, confirmFolder, searchMoveName) {
+    const ids = JSON.parse(idsJson)
+    const root = confirmFolder ? document.body : listBox(kind) || document.body
+    const goneNow = () => {
+      const present = new Set(rowElements(kind).map((el) => keyOf(kind, el)))
+      return ids.filter((id) => !present.has(id) || (searchMoveName && this.rowSays(kind, id, searchMoveName)))
+    }
+    const check = () => {
+      if (confirmFolder) this.confirmMove(confirmFolder)
+      const gone = goneNow()
+      return gone.length === ids.length ? gone : false
+    }
+    const first = check()
+    if (first) return Promise.resolve(first)
+    const cap = capMs(timeoutMs)
+    if (!cap || !root) return Promise.resolve(goneNow())
+    return new Promise((resolve) => {
+      let scheduled = false
+      let confirmTimer = null
+      const done = (value) => {
+        observer.disconnect()
+        clearTimeout(timer)
+        clearTimeout(confirmTimer)
+        resolve(value)
+      }
+      const run = () => {
+        scheduled = false
+        if (confirmFolder) {
+          const confirmed = this.confirmMove(confirmFolder)
+          if (!confirmed && !confirmTimer && questions().length) {
+            // Checkbox was just unticked: wait briefly for React to commit before pressing OK.
+            confirmTimer = setTimeout(() => {
+              confirmTimer = null
+              run()
+            }, 50)
+          }
+        }
+        const gone = goneNow()
+        if (gone.length === ids.length) done(gone)
+      }
+      const schedule = () => {
+        if (!scheduled) {
+          scheduled = true
+          setTimeout(run, 8)
+        }
+      }
+      const observer = new MutationObserver(schedule)
+      const timer = setTimeout(() => done(goneNow()), cap)
+      observer.observe(root, { childList: true, subtree: true, attributes: true })
+    })
+  },
+  /** Wakes as soon as a row mutates (for seen/unread/star/unstar) or disappears. */
+  waitRowMutation(kind, id, prevLabel, prevButtonsJson, timeoutMs) {
+    const root = listBox(kind) || document.body
+    const check = () => {
+      const el = find(kind, id)
+      if (!el) return true
+      if (clean(attr(el, 'aria-label')).slice(0, 500) !== prevLabel) return true
+      if (prevButtonsJson) {
+        const now = JSON.stringify(buttons(el).slice(0, 12).flatMap(names).map((s) => s.slice(0, 100)))
+        if (now !== prevButtonsJson) return true
+      }
+      return false
+    }
+    return watchDom(root, check, timeoutMs, () => false)
+  },
+  /** Multi-selects visible rows via their checkboxes when supported. Strictly verifies only wanted keys are selected. */
+  async checkRows(kind, keysJson) {
+    if (kind === 'gmail') return { supported: false, keys: [] }
+    const wanted = new Set(JSON.parse(keysJson))
+    const rows = rowElements(kind)
+    if (rows.some((el) => isChecked(rowCheckbox(el)))) return { supported: false, keys: [] }
+    const targets = rows.filter((el) => wanted.has(keyOf(kind, el)))
+    if (targets.length < 2) return { supported: false, keys: [] }
+    targets[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    if (!rowCheckbox(targets[0])) return { supported: false, keys: [] }
+    const clicked = []
+    for (const el of targets) {
+      el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      const cb = rowCheckbox(el)
+      if (!cb) continue
+      press(cb)
+      clicked.push(keyOf(kind, el))
+    }
+    if (clicked.length < 2) {
+      this.clearChecks(kind)
+      return { supported: false, keys: [] }
+    }
+    const clickedSet = new Set(clicked)
+    await watchDom(
+      listBox(kind) || document.body,
+      () => {
+        const now = rowElements(kind)
+        const checked = now.filter((el) => isChecked(rowCheckbox(el)))
+        return checked.length >= clickedSet.size
+      },
+      300,
+      () => false,
+    )
+    const now = rowElements(kind)
+    const active = now.filter((el) => isChecked(rowCheckbox(el)) || attr(el, 'aria-selected') === 'true')
+    const checked = now.filter((el) => isChecked(rowCheckbox(el))).map((el) => keyOf(kind, el))
+    const safe = checked.length >= 2 && active.every((el) => wanted.has(keyOf(kind, el)))
+    if (!safe) {
+      this.clearChecks(kind)
+      return { supported: false, keys: [] }
+    }
+    return { supported: true, keys: checked }
+  },
+  clearChecks(kind) {
+    for (const el of rowElements(kind)) {
+      const cb = rowCheckbox(el)
+      if (isChecked(cb)) press(cb)
+    }
+    return true
+  },
+  toolbarCommand(kind, pattern, rememberFirst) {
+    const re = new RegExp(pattern, 'iu')
+    const el = toolbarButtons()
+      .filter((e) => shown(e) && !e.disabled && attr(e, 'aria-disabled') !== 'true')
+      .find((e) => names(e).some((n) => re.test(n)))
+    if (!el) return false
+    if (rememberFirst) this.remember(kind)
+    press(el)
+    return true
   },
   menu(kind, id) {
     const row = find(kind, id)
@@ -707,7 +1090,10 @@ return {
     return row ? all('*', row).some(same) : null
   },
   /** A button of the page itself or of the open mail, not of a message in the list. */
-  button: (pattern) => pressNamed(all('button,[role=button],[role=link],[role=menuitem]').filter((el) => !el.closest('[role=option],[role=tree],[role=menu],[role=dialog],[role=document]')), pattern),
+  button(pattern) {
+    lastTreeSnap = treeSnap()
+    return pressNamed(all('button,[role=button],[role=link],[role=menuitem]').filter((el) => !el.closest('[role=option],[role=tree],[role=menu],[role=dialog],[role=document]')), pattern)
+  },
   menuCommand: (pattern) => pressNamed(all('[role=menu] [role=menuitem],[role=menu] button'), pattern),
   /** The pictures inside the open mail, and whether the page has got them yet. */
   pictures(kind, wanted) {
@@ -835,9 +1221,26 @@ return {
     if (!document.hasFocus()) el.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }))
     return true
   },
-  moveButton(pattern) {
+  /** Waits via MutationObserver until the move dialog appears or changes from prevSig. */
+  waitMoveDialog(pattern, prevSig, ms) {
+    const read = () => this.moveDialog(pattern)
+    return watchDom(
+      document.body,
+      () => {
+        const now = read()
+        if (!now) return false
+        const sig = JSON.stringify(now)
+        return sig !== prevSig ? now : false
+      },
+      ms,
+      read,
+    )
+  },
+  moveButton(pattern, rememberKind) {
     const dialog = folderDialog()
-    return !!dialog && pressNamed(buttons(dialog).filter((el) => !el.closest('[role=treeitem]')), pattern)
+    if (!dialog) return false
+    if (rememberKind) this.remember(rememberKind)
+    return pressNamed(buttons(dialog).filter((el) => !el.closest('[role=treeitem]')), pattern)
   },
   /**
    * Outlook asks once more before a mail leaves the junk, and has ticked there that mail of its sender
@@ -1160,6 +1563,11 @@ export type MailCall =
   | 'facts'
   | 'paints'
   | 'rows'
+  | 'rowKeys'
+  | 'hasRow'
+  | 'rowOf'
+  | 'isComposing'
+  | 'isIdleTop'
   | 'busy'
   | 'waiting'
   | 'waitForSearch'
@@ -1169,6 +1577,9 @@ export type MailCall =
   | 'extent'
   | 'pressTab'
   | 'pressFolder'
+  | 'expandFolders'
+  | 'waitTreeChange'
+  | 'waitListChange'
   | 'remember'
   | 'renewed'
   | 'replaced'
@@ -1177,9 +1588,17 @@ export type MailCall =
   | 'nudge'
   | 'open'
   | 'message'
+  | 'messageState'
   | 'waitMessage'
   | 'html'
   | 'command'
+  | 'quickAction'
+  | 'waitMenu'
+  | 'waitGone'
+  | 'waitRowMutation'
+  | 'checkRows'
+  | 'clearChecks'
+  | 'toolbarCommand'
   | 'button'
   | 'menu'
   | 'menuCommand'
@@ -1191,6 +1610,7 @@ export type MailCall =
   | 'fileMenu'
   | 'files'
   | 'moveDialog'
+  | 'waitMoveDialog'
   | 'moveRow'
   | 'moveButton'
   | 'confirmMove'

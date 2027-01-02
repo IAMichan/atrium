@@ -281,13 +281,31 @@ func (s *Service) readFolder(ctx context.Context, mailboxID string) (bool, error
 // sense, and the oldest time.
 func putLines(ctx context.Context, tx *sql.Tx, mailboxID, path string, rows []WebRow) (keys []string, oldest int64, err error) {
 	var name string
-	var existing bool
-	if err := tx.QueryRowContext(ctx, `SELECT name, EXISTS (SELECT 1 FROM web_lines WHERE mailbox_id = ?1 AND path = ?2)
-		FROM web_folders WHERE mailbox_id = ?1 AND path = ?2`, mailboxID, path).Scan(&name, &existing); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT name FROM web_folders WHERE mailbox_id = ?1 AND path = ?2`, mailboxID, path).Scan(&name); err != nil {
 		return nil, 0, missing(err)
 	}
-	// In a new folder only a repeated key can have a previous line to check.
-	seen := make(map[string]bool)
+	type existingLine struct {
+		n                                   int64
+		fromName, fromEmail, subject, start string
+		date                                int64
+		unread, files, starred              bool
+	}
+	have := make(map[string]existingLine)
+	cur, err := tx.QueryContext(ctx, `SELECT key, n, from_name, from_email, subject, snippet, date, unread, files, starred FROM web_lines WHERE mailbox_id = ? AND path = ?`, mailboxID, path)
+	if err != nil {
+		return nil, 0, err
+	}
+	for cur.Next() {
+		var key string
+		var e existingLine
+		if err = cur.Scan(&key, &e.n, &e.fromName, &e.fromEmail, &e.subject, &e.start, &e.date, &e.unread, &e.files, &e.starred); err != nil {
+			break
+		}
+		have[key] = e
+	}
+	if err = cmp.Or(err, cur.Err(), cur.Close()); err != nil {
+		return nil, 0, err
+	}
 	keys = make([]string, 0, len(rows))
 	for _, m := range rows {
 		if m.Key == "" || len(m.Key) > 2048 || strings.ContainsFunc(m.Key, unicode.IsControl) {
@@ -298,26 +316,26 @@ func putLines(ctx context.Context, tx *sql.Tx, mailboxID, path string, rows []We
 			oldest = m.Date
 		}
 		from := splitSender(m.From)
-		subject, start := clip(oneLine(m.Subject), 500), clip(oneLine(m.Snippet), 500)
-		var n int64
+		subject, start, date := clip(oneLine(m.Subject), 500), clip(oneLine(m.Snippet), 500), max(0, m.Date)
 		var files, starred bool
-		if existing || seen[m.Key] {
-			var same bool
-			err := tx.QueryRowContext(ctx, `SELECT n, from_name = ? AND from_email = ? AND subject = ? AND snippet = ? AND date = ? AND unread = ? AND files = COALESCE(?, files) AND starred = COALESCE(?, starred), files, starred FROM web_lines WHERE mailbox_id = ? AND path = ? AND key = ?`,
-				from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, m.Files, m.Starred, mailboxID, path, m.Key).Scan(&n, &same, &files, &starred)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return nil, 0, err
+		if old, ok := have[m.Key]; ok {
+			files, starred = old.files, old.starred
+			wantFiles := files
+			if m.Files != nil {
+				wantFiles = *m.Files
 			}
-			if same {
+			wantStarred := starred
+			if m.Starred != nil {
+				wantStarred = *m.Starred
+			}
+			if old.fromName == from.Name && old.fromEmail == from.Email && old.subject == subject &&
+				old.start == start && old.date == date && old.unread == m.Unread &&
+				old.files == wantFiles && old.starred == wantStarred {
 				continue
 			}
-			if err == nil {
-				if _, err = tx.ExecContext(ctx, `DELETE FROM web_lines WHERE n = ?`, n); err != nil {
-					return nil, 0, err
-				}
+			if _, err = tx.ExecContext(ctx, `DELETE FROM web_lines WHERE n = ?`, old.n); err != nil {
+				return nil, 0, err
 			}
-		} else {
-			seen[m.Key] = true
 		}
 		if m.Files != nil {
 			files = *m.Files
@@ -326,17 +344,19 @@ func putLines(ctx context.Context, tx *sql.Tx, mailboxID, path string, rows []We
 			starred = *m.Starred
 		}
 		added, err := tx.ExecContext(ctx, `INSERT INTO web_lines (mailbox_id, path, key, from_name, from_email, subject, snippet, date, unread, files, starred) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			mailboxID, path, m.Key, from.Name, from.Email, subject, start, max(0, m.Date), m.Unread, files, starred)
+			mailboxID, path, m.Key, from.Name, from.Email, subject, start, date, m.Unread, files, starred)
 		if err != nil {
 			return nil, 0, err
 		}
-		if n, err = added.LastInsertId(); err != nil {
+		n, err := added.LastInsertId()
+		if err != nil {
 			return nil, 0, err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO web_fts (rowid, subject, sender, body, folder) VALUES (?, ?, ?, ?, ?)`,
 			n, subject, strings.TrimSpace(from.Name+" "+from.Email), start, name); err != nil {
 			return nil, 0, err
 		}
+		have[m.Key] = existingLine{n, from.Name, from.Email, subject, start, date, m.Unread, files, starred}
 	}
 	return keys, oldest, nil
 }

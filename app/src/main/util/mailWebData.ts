@@ -193,11 +193,32 @@ export class MailData {
     }
   }
 
+  private toMailRows(list: List): { folder: string; rows: MailRow[]; total: number } {
+    return {
+      folder: list.folder,
+      total: list.total,
+      rows: list.rows.map((data) => ({
+        key: data.key,
+        from: senderOf(data),
+        subject: data.subject,
+        snippet: data.snippet,
+        date_text: dateText(data.date),
+        date: data.date,
+        unread: data.unread,
+        files: data.files,
+        ...(data.starred !== undefined && { starred: data.starred }),
+      })),
+    }
+  }
+
   /**
    * The list of which the page shows these rows, when that was loaded after `since`. It can be
    * longer than what is in view, and shorter than its total while the page has not loaded the rest.
    */
-  listOf(shown: MailRow[], since: number): { rows: MailRow[]; total: number } | null {
+  listOf(
+    shown: MailRow[],
+    since: number,
+  ): { folder: string; rows: MailRow[]; total: number } | null {
     if (shown.length === 0) return null
     const list = this.lists.findLast((l) => {
       if (l.at < since) return false
@@ -212,20 +233,26 @@ export class MailData {
       return !!data && showsSender(row, data)
     })
     if (named.length * 2 < shown.length) return null
-    return {
-      total: list.total,
-      rows: list.rows.map((data) => ({
-        key: data.key,
-        from: senderOf(data),
-        subject: data.subject,
-        snippet: data.snippet,
-        date_text: dateText(data.date),
-        date: data.date,
-        unread: data.unread,
-        files: data.files,
-        ...(data.starred !== undefined && { starred: data.starred }),
-      })),
-    }
+    return this.toMailRows(list)
+  }
+
+  /**
+   * Matches the same folder list on subsequent scroll steps by visible keys alone, avoiding
+   * re-scraping leaves of every row after `listOf` already verified the folder's display mode.
+   */
+  listByKeys(
+    keys: string[],
+    folder: string,
+    since: number,
+  ): { folder: string; rows: MailRow[]; total: number } | null {
+    if (keys.length === 0 || !folder) return null
+    const list = this.lists.findLast((l) => {
+      if (l.folder !== folder || l.at < since) return false
+      const places = new Map(l.rows.map((row, i) => [row.key, i]))
+      const at = keys.map((key) => places.get(key) ?? NaN)
+      return Math.max(...at) - Math.min(...at) === keys.length - 1
+    })
+    return list ? this.toMailRows(list) : null
   }
 
   /** Outlook hands its mail to this page in a way that Atrium can see. */

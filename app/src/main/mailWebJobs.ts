@@ -278,8 +278,8 @@ export interface JobPage {
 }
 
 /** Where a mail has to go: the whole key of a folder, or one that every mailbox has. */
-type Target = { key: string } | { place: MovePlace }
-const target = ({ to, folder }: MailWebJob): Target =>
+export type Target = { key: string } | { place: MovePlace }
+export const moveTarget = ({ to, folder }: MailWebJob): Target =>
   to ? { key: to } : { place: folder === 'junk' ? 'junk' : 'inbox' }
 
 const datesOf = (rows: MailRow[]): Map<string, number> =>
@@ -335,8 +335,8 @@ export class MailJob {
       case 'file':
         return this.file(job.key ?? '', job.name ?? '', job.near, job.item)
       case 'move':
-        if (job.keys) return this.moveAll(job.keys, target(job))
-        return this.move(job.key ?? '', target(job), job.near)
+        if (job.keys) return this.moveAll(job.keys, moveTarget(job))
+        return this.move(job.key ?? '', moveTarget(job), job.near)
       default:
         if (job.keys) return this.changeAll(job.keys, job.action)
         return this.change(job.key ?? '', job.action, job.near)
@@ -385,6 +385,67 @@ export class MailJob {
     return this.page.rows(this.lang)
   }
 
+  /** Wakes as soon as the list empties or changes, for waitListChange. */
+  private async waitTree(ms = 500): Promise<void> {
+    await this.page.call<boolean>(
+      'waitTreeChange',
+      String(Math.min(ms, Math.max(50, this.until - Date.now()))),
+    )
+  }
+
+  private async waitList(
+    oldKeys: readonly string[],
+    requireReplaced: boolean,
+    ms = 800,
+  ): Promise<void> {
+    await this.page.call<boolean>(
+      'waitListChange',
+      this.page.kind,
+      oldKeys.length ? JSON.stringify(oldKeys) : '',
+      requireReplaced,
+      String(Math.min(ms, Math.max(50, this.until - Date.now()))),
+    )
+  }
+
+  private async isComposing(): Promise<boolean> {
+    const fast = await this.page.call<boolean>('isComposing')
+    if (fast !== null) return fast
+    return !!(await this.page.call<ComposeFacts>('compose'))?.open
+  }
+
+  private async messageState(
+    key: string,
+  ): Promise<{ selected: boolean; here: boolean; fresh: boolean } | null> {
+    const fast = await this.page.call<{ selected: boolean; here: boolean; fresh: boolean }>(
+      'messageState',
+      this.page.kind,
+      key,
+    )
+    if (fast !== null) return fast
+    return this.page.call<{ selected: boolean; here: boolean; fresh: boolean }>(
+      'message',
+      this.page.kind,
+      key,
+    )
+  }
+
+  /** Fast single-row lookup in view without scraping leaves of every other row. */
+  private async rowInView(key: string): Promise<MailRow | undefined> {
+    const one = await this.page.rowOf(key, this.lang)
+    if (one) return one
+    const has = await this.page.call<boolean>('hasRow', this.page.kind, key)
+    if (has === false) return undefined
+    return (await this.rows())?.find((r) => r.key === key)
+  }
+
+  /** Keys currently in view, falling back to full rows when the helper is unavailable. */
+  private async keysInView(): Promise<string[] | null> {
+    const keys = await this.page.rowKeys()
+    if (keys !== null) return keys
+    const rows = await this.rows()
+    return rows ? rows.map((r) => r.key) : null
+  }
+
   /** The rows once they stay the same for a moment. */
   private async settledRows(
     accept?: (rows: MailRow[]) => Promise<boolean>,
@@ -430,6 +491,17 @@ export class MailJob {
       if (settleMs === 0 && notBusy) return now
       await wait(notBusy ? settleMs : 120)
       this.goOn()
+      // Confirm list stability by key order when not busy, avoiding a second full leaves scrape.
+      if (notBusy) {
+        const nextKeys = await this.page.rowKeys()
+        if (nextKeys !== null) {
+          if (nextKeys.length !== now.length || nextKeys.some((k, i) => k !== now[i]?.key)) {
+            return null
+          }
+          if (accept && !(await accept(now))) return null
+          return now
+        }
+      }
       const next = await this.rows()
       if (!next || next.length !== now.length || next.some((row, i) => row.key !== now[i]?.key))
         return null
@@ -447,6 +519,7 @@ export class MailJob {
       const facts = knownInboxKey ? null : await this.page.facts()
       const key = knownInboxKey || (facts && inboxKey(facts))
       if (key && (await this.page.call<boolean>('pressFolder', key, 'open'))) {
+        await this.waitTree(400)
         const there = await this.page.poll(async () => {
           const now = await this.page.facts()
           return now && showsInbox(this.box, now) ? now : null
@@ -485,6 +558,7 @@ export class MailJob {
             await this.page.call('remember', this.page.kind)
             this.state.at = 'browsing'
             if (await this.page.call<boolean>('pressFolder', step.press, 'open')) {
+              await this.waitTree(500)
               const opened = await this.page.poll(async () => {
                 const now = await this.page.facts()
                 return (
@@ -492,6 +566,7 @@ export class MailJob {
                 )
               }, this.by(3000))
               if (opened) {
+                await this.waitList([], false, 500)
                 return this.settledRows(
                   async (now) =>
                     now.length === 0 ||
@@ -537,6 +612,7 @@ export class MailJob {
     this.goOn()
     if (!(await this.page.call<boolean>('pressFolder', step.press, 'open'))) return null
     this.state.at = 'browsing'
+    await this.waitTree(400)
     const selected = async (): Promise<boolean> => {
       this.goOn()
       const current = await this.page.facts()
@@ -556,16 +632,16 @@ export class MailJob {
   ): Promise<MailWebWhole | null> {
     const selected = await this.openSent(path, 1, initialFacts)
     if (!selected) return null
-    const rows = await this.page.poll(
+    await this.waitList([], true, 500)
+    const row = await this.page.poll(
       async () => {
         this.goOn()
         if (!(await this.page.call<boolean>('replaced', this.page.kind))) return null
-        return this.rows()
+        return (await this.rowInView(key)) ?? false
       },
       this.by(500),
       TALK_STEP_MS,
     )
-    const row = rows?.find((r) => r.key === key)
     if (!row || !(await selected())) return null
     return this.wholeOfRow(row)
   }
@@ -675,6 +751,7 @@ export class MailJob {
         await this.page.call('remember', this.page.kind)
         this.state.at = 'browsing'
         if (await toFolder(this.page, asked, 'open', this.by(FIND_MS))) {
+          await this.waitTree(500)
           const opened = await this.page.poll(async () => {
             const now = await this.page.facts()
             return (
@@ -685,6 +762,7 @@ export class MailJob {
             )
           }, this.by(FIND_MS))
           if (opened) {
+            await this.waitList([], false, 500)
             return this.settledRows(
               async (now) =>
                 now.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind)),
@@ -703,9 +781,11 @@ export class MailJob {
     await this.page.call('remember', this.page.kind)
     this.state.at = 'browsing'
     await toFolder(this.page, key, 'open', this.by(FIND_MS))
+    await this.waitTree(500)
     if (!(await this.page.poll(selected, this.by(FIND_MS)))) {
       throw new Error(`The page of ${this.box.name} did not open that folder.`)
     }
+    await this.waitList([], false, 500)
     return this.settledRows(
       async (now) => {
         return now.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind))
@@ -727,14 +807,14 @@ export class MailJob {
     name: string,
     before: readonly Pick<MailRow, 'key'>[] = [],
   ): Promise<MailRow[]> {
-    const old = new Set(
-      (before.length ? before : ((await this.rows()) ?? [])).map((row) => row.key),
-    )
+    const oldKeys = before.length ? before.map((row) => row.key) : ((await this.keysInView()) ?? [])
+    const old = new Set(oldKeys)
     const from = Date.now()
     await this.page.call('remember', this.page.kind)
     if (!(await this.page.call<boolean>('pressTab', name))) {
       throw new Error(`The list of ${this.box.name} did not appear. Try again in a moment.`)
     }
+    await this.waitList(oldKeys, false, 1200)
     return this.settledRows(
       async (now) => {
         // A mail is in one part only. When it went to the other meanwhile, new rows are enough.
@@ -863,6 +943,7 @@ export class MailJob {
     limit: number,
     ms = FIND_MS,
     patience?: number,
+    initialFacts?: PageFacts,
   ): Promise<Omit<MailWebRecent, 'id'>[]> {
     const part = async (
       tab: MailWebRecent['tab'],
@@ -885,7 +966,10 @@ export class MailJob {
       return { tab, complete, messages: rows.slice(0, limit) }
     }
     const alreadyInbox = this.state.at === 'inbox'
-    const inboxFacts = await this.toInbox()
+    const inboxFacts =
+      alreadyInbox && initialFacts
+        ? ((this.lang = initialFacts.lang), initialFacts)
+        : await this.toInbox()
     const scrolled = await this.page.call<boolean>('scroll', this.page.kind, true)
     const first = await this.settledRows(
       undefined,
@@ -939,8 +1023,7 @@ export class MailJob {
       await wait(200)
       return
     }
-    await wait(30)
-    await this.page.poll(async () => !this.page.contents.isLoadingMainFrame(), this.until)
+    await this.page.waitLoaded(this.until)
   }
 
   /**
@@ -960,13 +1043,23 @@ export class MailJob {
   ): Promise<{ rows: MailRow[]; all: boolean | null; scrolled: boolean }> {
     const found = new Map<string, MailRow>()
     let total: number | null = null
+    let matchedFolder = ''
     let scrolled = false
     const add = (shown: MailRow[]): void => {
       const list = source === 'list' ? this.page.data.listOf(shown, this.since) : null
-      if (list) ({ total } = list)
+      if (list) ({ total, folder: matchedFolder } = list)
       for (const row of [...shown, ...(list?.rows ?? [])]) {
         if (!found.has(row.key)) found.set(row.key, row)
       }
+    }
+    const addByKeys = (keys: string[]): boolean => {
+      const list = matchedFolder ? this.page.data.listByKeys(keys, matchedFolder, this.since) : null
+      if (!list) return false
+      total = list.total
+      for (const row of list.rows) {
+        if (!found.has(row.key)) found.set(row.key, row)
+      }
+      return true
     }
     add(first)
     let stuck = 0
@@ -991,12 +1084,24 @@ export class MailJob {
       if (!moved && patient && stuck > 0) await this.page.call('nudge', kind)
       // A hidden page can reach the last loaded row before Outlook adds the next batch.
       if (!moved && source === 'sent' && !this.state.helper) break
-      if (!moved) await wait(source === 'sent' ? 100 : 250)
+      if (!moved) {
+        if (total !== null) await this.page.waitList(250)
+        else await wait(source === 'sent' ? 80 : 180)
+      }
       const size = found.size
-      const next = (await this.rows()) ?? []
-      // We scroll less than one screen. A gap means Outlook skipped rows. Retry on a fresh page.
-      if (source === 'sent' && !next.some((row) => found.has(row.key))) break
-      add(next)
+      if (matchedFolder && source === 'list') {
+        await this.page.takeLists()
+        const keys = await this.page.rowKeys()
+        if (!keys || !addByKeys(keys)) {
+          const next = (await this.rows()) ?? []
+          add(next)
+        }
+      } else {
+        const next = (await this.rows()) ?? []
+        // We scroll less than one screen. A gap means Outlook skipped rows. Retry on a fresh page.
+        if (source === 'sent' && !next.some((row) => found.has(row.key))) break
+        add(next)
+      }
       stuck = found.size > size ? 0 : stuck + 1
       if (stuck === 0) newest = Date.now()
     }
@@ -1025,7 +1130,7 @@ export class MailJob {
   private async resumeFolder(folder?: MailWebPlace, path?: string): Promise<MailRow[] | null> {
     if (!this.state.helper || this.state.at !== 'browsing' || this.page.kind !== 'outlook')
       return null
-    if (!path && folder !== 'sent') return null
+    if (!path && (!folder || folder === 'inbox')) return null
     const facts = await this.page.facts()
     if (!facts || facts.composing || facts.searching || showsInbox(this.box, facts)) return null
     if (folder === 'sent' && (!sentFolder(facts)?.selected || !atSentItems(this.box, facts.url)))
@@ -1037,6 +1142,8 @@ export class MailJob {
         )
       )
         return null
+    } else if (folder && folder !== 'sent') {
+      if (!foldersOf(this.box, facts).some((f) => f.selected && f.role === folder)) return null
     }
     this.lang = facts.lang
     await this.page.call('scroll', this.page.kind, true)
@@ -1157,9 +1264,9 @@ export class MailJob {
     const rows = await this.page.poll(
       async () => {
         this.goOn()
-        const now = await this.rows()
-        if (!now) return null
-        if (now.length === 0) {
+        const keysNow = await this.keysInView()
+        if (!keysNow) return null
+        if (keysNow.length === 0) {
           before = ''
           const waiting = await this.page.call<boolean>('waiting')
           if (waiting !== false) {
@@ -1171,20 +1278,28 @@ export class MailJob {
             return null
           }
           // After widening the search the old empty notice may still be on screen.
-          if (sawWaiting && (await this.page.call<boolean>('says', NO_RESULTS))) return now
+          if (sawWaiting && (await this.page.call<boolean>('says', NO_RESULTS))) return []
           emptySince ||= Date.now()
-          return emptySince && Date.now() - emptySince > NONE_MS ? now : null
+          return emptySince && Date.now() - emptySince > NONE_MS ? [] : null
         }
         emptySince = 0
         // Rows of before must never pass for results.
         if (!(await this.page.call<boolean>('renewed', this.page.kind))) return null
-        const keys = now.map((row) => row.key).join()
+        const keys = keysNow.join()
+        if (sawWaiting && (await this.page.call<boolean>('busy')) === false) {
+          const parsed = await this.rows()
+          if (parsed && parsed.length > 0 && parsed.map((r) => r.key).join() === keys) return parsed
+          before = keys
+          return null
+        }
         const same = keys === before
         before = keys
-        if (same) return now
-        // After an explicit loading state the next poll can check the new rows promptly.
-        // Keep the longer settling time when the page gave no such signal.
-        if (!sawWaiting || (await this.page.call('busy')) !== false) await wait(35)
+        if (same) {
+          const parsed = await this.rows()
+          if (parsed && parsed.map((r) => r.key).join() === keys) return parsed
+          return null
+        }
+        if ((await this.page.call('busy')) !== false) await wait(35)
         return null
       },
       this.by(SEARCH_MS),
@@ -1194,6 +1309,34 @@ export class MailJob {
     throw new Error(`The page of ${this.box.name} took too long to search. Try again in a moment.`)
   }
 
+  /** Scrolls down using only row keys until `key` is visible, then parses just that one row. */
+  private async scrollToKey(first: MailRow[], key: string, ms = FIND_MS): Promise<MailRow | null> {
+    const immediate = first.find((row) => row.key === key)
+    if (immediate) return immediate
+    const until = this.by(ms)
+    const { kind } = this.page
+    const initialKeys = await this.page.rowKeys()
+    if (initialKeys === null) {
+      const { rows } = await this.collect(first, (found) => found.has(key), until, 0, 'visible')
+      return rows.find((row) => row.key === key) ?? null
+    }
+    const seen = new Set(initialKeys)
+    if (seen.has(key)) return (await this.rowInView(key)) ?? null
+    if (this.state.helper && this.page.alive) this.page.contents.setFrameRate(SCROLL_FPS)
+    let stuck = 0
+    while (stuck < 3 && Date.now() < until && !this.state.stopped?.()) {
+      const moved = await this.page.call<boolean | 'none'>('scroll', kind, false)
+      if (moved === 'none') break
+      if (!moved) await wait(160)
+      const before = seen.size
+      const next = (await this.page.rowKeys()) ?? []
+      if (next.includes(key)) return (await this.rowInView(key)) ?? null
+      for (const k of next) seen.add(k)
+      stuck = seen.size > before ? 0 : stuck + 1
+    }
+    return null
+  }
+
   /** Finds a message in what the page shows, then where it was seen, and else in the inbox. */
   private async locate(
     key: string,
@@ -1201,14 +1344,11 @@ export class MailJob {
     resume = false,
   ): Promise<MailRow | null> {
     if (this.state.at !== 'new') {
-      const here = (await this.rows())?.find((row) => row.key === key)
+      const here = await this.rowInView(key)
       if (here) return here
     }
-    const look = async (first: MailRow[], ms = FIND_MS): Promise<MailRow | null> => {
-      const until = this.by(ms)
-      const { rows } = await this.collect(first, (found) => found.has(key), until, 0, 'visible')
-      return rows.find((row) => row.key === key) ?? null
-    }
+    const look = (first: MailRow[], ms = FIND_MS): Promise<MailRow | null> =>
+      this.scrollToKey(first, key, ms)
     if (resume && near && !near.text) {
       const rows = await this.resumeFolder(near.folder, near.path)
       const match = rows && (await look(rows, SENT_PAGE_MS))
@@ -1249,7 +1389,7 @@ export class MailJob {
   async answer(key: string, near: MailWebJob['near'], how: MailWebAnswer): Promise<boolean> {
     const { kind } = this.page
     if (kind === 'gmail') await this.openByAddress(key, near)
-    const open = await this.page.call<{ here: boolean }>('message', kind, key)
+    const open = await this.messageState(key)
     const press = kind !== 'gmail' && !open?.here
     if (press) {
       if (!(await this.locate(key, near))) return false
@@ -1259,7 +1399,7 @@ export class MailJob {
     await this.message(key, press)
     this.goOn()
     // A draft opens to write in, and then there is nothing to answer.
-    if ((await this.page.call<ComposeFacts>('compose'))?.open !== false) return false
+    if (await this.isComposing()) return false
     const start = (pattern: string): Promise<boolean | null> =>
       this.page.poll(async () => {
         this.goOn()
@@ -1272,9 +1412,8 @@ export class MailJob {
 
   private async pressRow(key: string): Promise<void> {
     this.state.opened = true
-    await this.page.call('remember', this.page.kind)
     this.goOn()
-    await this.page.call('open', this.page.kind, key)
+    await this.page.call('open', this.page.kind, key, true)
   }
 
   /**
@@ -1302,15 +1441,13 @@ export class MailJob {
       if (talk && isWhole(talk, this.page.data.dateOf(key))) return wholeOf('', talk.parts)
     }
     this.lang = (initialFacts ?? (await this.page.facts()))?.lang ?? ''
-    const inView = async (): Promise<MailRow | undefined> =>
-      (await this.rows())?.find((r) => r.key === key)
-    const row = await inView()
+    const row = await this.rowInView(key)
     if (row) return this.wholeOfRow(row)
     // Below the rows in view the list still says when its newest mail came.
     const talk = await this.page.talk(key)
     if (talk && isWhole(talk, this.page.data.dateOf(key))) return wholeOf('', talk.parts)
     await this.toPart(part)
-    const there = await inView()
+    const there = await this.rowInView(key)
     return there ? this.wholeOfRow(there) : null
   }
 
@@ -1319,11 +1456,7 @@ export class MailJob {
     const known = await this.page.talk(key)
     if (known && isWhole(known, date)) return wholeOf(subject, known.parts)
     this.goOn()
-    const open = await this.page.call<{ here: boolean; fresh: boolean }>(
-      'message',
-      this.page.kind,
-      key,
-    )
+    const open = await this.messageState(key)
     const shows = !!open?.here && open.fresh
     if (!shows) await this.pressRow(key)
     const fresh = !shows && !open?.here
@@ -1341,16 +1474,21 @@ export class MailJob {
       }
     }
     let late = known
-    const talk = await this.page.poll(
-      async () => {
-        this.goOn()
-        const next = await this.page.talk(key, late?.at ?? 0)
-        if (next) late = next
-        return next && isWhole(next, date) ? next : null
-      },
-      until,
-      TALK_STEP_MS,
-    )
+    let talk: Talk | null = null
+    while (this.page.alive && Date.now() < until) {
+      this.goOn()
+      const left = until - Date.now()
+      const next = await this.page.waitTalk(key, late?.at ?? 0, Math.min(400, left))
+      if (next) {
+        late = next
+        if (isWhole(next, date)) {
+          talk = next
+          break
+        }
+      } else if (Date.now() >= until) {
+        break
+      }
+    }
     if (talk) return wholeOf(subject, talk.parts)
     // It came just now, so its date only looks older than what the row says.
     if (late && late !== known && isWhole(late, 0)) return wholeOf(subject, late.parts)
@@ -1439,8 +1577,7 @@ export class MailJob {
 
   /** Makes the page show a mail, of which the text does not matter. */
   private async bring(key: string): Promise<void> {
-    const look = (): Promise<{ here: boolean; fresh: boolean } | null> =>
-      this.page.call('message', this.page.kind, key)
+    const look = () => this.messageState(key)
     const was = await look()
     if (was?.here && was.fresh) return
     await this.pressRow(key)
@@ -1470,8 +1607,11 @@ export class MailJob {
   ): Promise<T | null> {
     try {
       this.lang = (await this.page.facts())?.lang ?? ''
-      const inView = async (): Promise<boolean> =>
-        !!(await this.rows())?.some((row) => row.key === key)
+      const inView = async (): Promise<boolean> => {
+        const has = await this.page.call<boolean>('hasRow', this.page.kind, key)
+        if (has !== null) return has
+        return !!(await this.rows())?.some((row) => row.key === key)
+      }
       if (!(await inView())) {
         await this.toPart(part)
         if (!(await inView())) return null
@@ -1496,11 +1636,7 @@ export class MailJob {
   ): Promise<{ pictures: MailWebPicture[] }> {
     // The helper often still shows the message whose text it just returned.
     if (this.page.kind === 'gmail') throw this.noFiles()
-    const open = await this.page.call<{ selected: boolean; fresh: boolean }>(
-      'message',
-      this.page.kind,
-      key,
-    )
+    const open = await this.messageState(key)
     if (!open?.selected || !open.fresh) await this.bringNear(key, near)
     return this.shownPictures(cids)
   }
@@ -1591,11 +1727,7 @@ export class MailJob {
 
   /** Opens a mail with a press on its row, and gives its text. */
   private async openRow(key: string): Promise<{ subject: string; text: string }> {
-    const open = await this.page.call<{ here: boolean; fresh: boolean }>(
-      'message',
-      this.page.kind,
-      key,
-    )
+    const open = await this.messageState(key)
     // After a mail went away the next one is selected, while the page can still show the old one.
     const shows = !!open?.here && open.fresh
     if (!shows) await this.pressRow(key)
@@ -1644,6 +1776,134 @@ export class MailJob {
     return message
   }
 
+  private rowHasAction = new Map<Change, boolean>()
+  private multiSelect: boolean | null = null
+
+  /** Waits via MutationObserver for one or more rows to leave the list (or move in search). */
+  private async waitRemoved(
+    keys: string[],
+    ms = EFFECT_MS,
+    confirmFolder = '',
+    searchMoveName = '',
+  ): Promise<string[] | null> {
+    const budget = Math.min(ms, Math.max(0, this.until - Date.now()))
+    if (budget <= 0) return []
+    return this.page.call<string[]>(
+      'waitGone',
+      this.page.kind,
+      JSON.stringify(keys),
+      String(budget),
+      confirmFolder,
+      searchMoveName,
+    )
+  }
+
+  /** Confirms a single row left the list, using MutationObserver with fallback to polling. */
+  private async confirmAway(key: string, change: Away, ms = EFFECT_MS): Promise<boolean> {
+    const gone = await this.waitRemoved([key], ms)
+    if (gone !== null) return gone.includes(key)
+    return !!(await this.page.poll(() => this.did(key, change), this.by(ms)))
+  }
+
+  /** Confirms a non-away row state change (seen/unread/star/unstar) with MutationObserver. */
+  private async confirmState(key: string, change: Change, ms = EFFECT_MS): Promise<{ done: true }> {
+    const until = this.by(ms)
+    const { kind } = this.page
+    while (this.page.alive && Date.now() < until) {
+      const row = await this.rowInView(key)
+      if (this.isSo(row, change)) return { done: true }
+      const raw = await this.page.call<{ label: string; buttons?: string[] } | null>(
+        'rowOf',
+        kind,
+        key,
+      )
+      if (raw === null) {
+        if (await this.page.poll(() => this.did(key, change), until)) return { done: true }
+        break
+      }
+      const left = Math.min(1500, Math.max(0, until - Date.now()))
+      if (left <= 0) break
+      const mutated = await this.page.call<boolean>(
+        'waitRowMutation',
+        kind,
+        key,
+        raw.label,
+        change === 'star' || change === 'unstar' ? JSON.stringify(raw.buttons ?? []) : '',
+        String(left),
+      )
+      if (mutated === null) {
+        if (await this.page.poll(() => this.did(key, change), until)) return { done: true }
+        break
+      }
+    }
+    throw this.unsure()
+  }
+
+  /**
+   * Attempts to apply `change` to multiple currently visible rows at once via Outlook's row
+   * checkboxes and toolbar. Returns the keys confirmed done, or empty when checkboxes are absent
+   * or cannot be verified safely.
+   */
+  private async tryBatchChange(keys: Several, change: Change): Promise<string[]> {
+    if (
+      this.multiSelect === false ||
+      this.page.kind !== 'outlook' ||
+      change === 'star' ||
+      change === 'unstar' ||
+      keys.length < 2
+    ) {
+      return []
+    }
+    const { kind } = this.page
+    const visible = await this.keysInView()
+    if (!visible) return []
+    const visibleSet = new Set(visible)
+    const candidates = keys.map((k) => k.key).filter((k) => visibleSet.has(k))
+    if (candidates.length < 2) return []
+    const picked = await this.page.call<{ supported: boolean; keys: string[] }>(
+      'checkRows',
+      kind,
+      JSON.stringify(candidates),
+    )
+    if (!picked?.supported || picked.keys.length < 2) {
+      if (picked && !picked.supported && candidates.length >= 2) this.multiSelect = false
+      return []
+    }
+    this.multiSelect = true
+    try {
+      const pressed = await this.page.call<boolean>(
+        'toolbarCommand',
+        kind,
+        COMMANDS[change],
+        isAway(change),
+      )
+      if (!pressed) {
+        await this.page.call('clearChecks', kind)
+        return []
+      }
+      if (isAway(change)) {
+        const gone = (await this.waitRemoved(picked.keys, EFFECT_MS)) ?? []
+        if (gone.length < picked.keys.length) await this.page.call('clearChecks', kind)
+        return gone
+      }
+      const done: string[] = []
+      const until = this.by(EFFECT_MS)
+      await this.page.poll(async () => {
+        for (const k of picked.keys) {
+          if (done.includes(k)) continue
+          const row = await this.rowInView(k)
+          if (this.isSo(row, change)) done.push(k)
+        }
+        return done.length === picked.keys.length
+      }, until)
+      await this.page.call('clearChecks', kind)
+      return done
+    } catch {
+      await this.page.call('clearChecks', kind).catch(() => undefined)
+      return []
+    }
+  }
+
   private async change(
     key: string,
     change: Change,
@@ -1652,27 +1912,28 @@ export class MailJob {
   ): Promise<{ done: true }> {
     if (this.page.kind === 'gmail') return this.changeInGmail(key, change, near)
     // A draft that is open does not go away: it opens or saves itself again. So close it first.
-    if ((await this.page.call<ComposeFacts>('compose'))?.open) this.state.at = 'new'
+    if (await this.isComposing()) this.state.at = 'new'
     const row = await this.locate(key, near)
     if (!row) throw this.notFound()
     if (this.isSo(row, change)) return { done: true }
+    const facts = await this.page.facts()
     if (change === 'trash') {
       // A search also finds what is in the trash, and there Delete is for good.
-      if (!near?.text && (await this.isInTrash(key))) return { done: true }
-      if (await this.showsDrafts()) return this.trashDraft(key)
+      if (!near?.text && (await this.isInTrash(key, facts))) return { done: true }
+      if (this.showsDrafts(facts)) return this.trashDraft(key)
     }
-    const from = isAway(change) ? await this.placeNow() : null
+    const from = isAway(change) ? this.placeFrom(facts) : null
     const done = (): Promise<boolean> => this.did(key, change)
     // A flag has its button on the row. Opening the mail for it could mark it as read.
     const pressed =
       change === 'star' || change === 'unstar'
         ? await this.page.poll(() => this.pressOn(key, change), this.by(3000))
-        : await this.pressCommand(key, change, done)
+        : await this.pressCommand(key, change, done, !!facts?.searching)
     if (!pressed) {
       throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
     }
-    if (!isAway(change)) return this.confirm(done)
-    if (await this.page.poll(done, this.by(EFFECT_MS))) return { done: true }
+    if (!isAway(change)) return this.confirmState(key, change)
+    if (await this.confirmAway(key, change, EFFECT_MS)) return { done: true }
     return this.settle(key, change, from, again)
   }
 
@@ -1694,15 +1955,14 @@ export class MailJob {
     throw this.unsure()
   }
 
-  private async isInTrash(key: string): Promise<boolean> {
-    const facts = await this.page.facts()
-    if (!facts?.searching) return false
-    const trash = foldersOf(this.box, facts).find(({ role }) => role === 'trash')
+  private async isInTrash(key: string, facts?: PageFacts | null): Promise<boolean> {
+    const current = facts === undefined ? await this.page.facts() : facts
+    if (!current?.searching) return false
+    const trash = foldersOf(this.box, current).find(({ role }) => role === 'trash')
     return !!trash && !!(await this.page.call<boolean>('rowSays', this.page.kind, key, trash.name))
   }
 
-  private async showsDrafts(): Promise<boolean> {
-    const facts = await this.page.facts()
+  private showsDrafts(facts: PageFacts | null): boolean {
     return !!facts && !facts.searching && !!draftsFolder(facts)?.selected
   }
 
@@ -1714,7 +1974,7 @@ export class MailJob {
     const gone = (): Promise<boolean> => this.did(key, 'trash')
     const press = async (): Promise<boolean> =>
       (await this.pressOnRow(key)) || (await this.pressCommand(key, 'trash', gone))
-    if ((await press()) && (await this.page.poll(gone, this.by(DRAFT_GONE_MS)))) {
+    if ((await press()) && (await this.confirmAway(key, 'trash', DRAFT_GONE_MS))) {
       return { done: true }
     }
     this.state.at = 'new'
@@ -1722,13 +1982,29 @@ export class MailJob {
     if (!(await press())) {
       throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
     }
-    return this.confirm(gone, DRAFT_GONE_MS)
+    if (await this.confirmAway(key, 'trash', DRAFT_GONE_MS)) return { done: true }
+    throw this.unsure()
   }
 
   private rowHasTrash = true
   /** Throws away with the button of the row or else its menu, so that nothing opens. */
   private async pressOnRow(key: string): Promise<boolean> {
-    // The button can come a moment after the pointer is on the row. Rows are all the same in that.
+    const fast = await this.page.call<'hover' | 'menu' | 'missing' | 'none'>(
+      'quickAction',
+      this.page.kind,
+      key,
+      COMMANDS.trash,
+      true,
+      String(this.rowHasTrash ? 150 : 0),
+      '1200',
+      false,
+    )
+    if (fast === 'hover' || fast === 'menu') {
+      this.rowHasTrash = fast === 'hover'
+      return true
+    }
+    if (fast !== null) return false
+    // Fallback for pages without quickAction.
     const until = this.by(this.rowHasTrash ? 1000 : 0)
     this.rowHasTrash = !!(await this.page.poll(() => this.pressOn(key, 'trash'), until))
     if (this.rowHasTrash) return true
@@ -1740,12 +2016,220 @@ export class MailJob {
     return false
   }
 
-  private moveAll(keys: Several, to: Target): Promise<MailWebChanged> {
-    return this.several(
-      keys,
+  /**
+   * Attempts to move multiple visible rows in one Move dialog via Outlook's row checkboxes.
+   * Returns confirmed moved keys, or empty when checkboxes are unsupported.
+   */
+  private async tryBatchMove(
+    keys: Several,
+    folder: string,
+    from: MailWebNear | null,
+    searching: boolean,
+  ): Promise<string[]> {
+    if (this.multiSelect === false || this.page.kind !== 'outlook' || keys.length < 2) return []
+    const { kind } = this.page
+    const visible = await this.keysInView()
+    if (!visible) return []
+    const visibleSet = new Set(visible)
+    const candidates = keys.map((k) => k.key).filter((k) => visibleSet.has(k))
+    if (candidates.length < 2) return []
+    const picked = await this.page.call<{ supported: boolean; keys: string[] }>(
+      'checkRows',
+      kind,
+      JSON.stringify(candidates),
+    )
+    if (!picked?.supported || picked.keys.length < 2) {
+      if (picked && !picked.supported && candidates.length >= 2) this.multiSelect = false
+      return []
+    }
+    this.multiSelect = true
+    const cleanup = async (): Promise<void> => {
+      await this.page.call('moveButton', COMMANDS.cancel).catch(() => undefined)
+      await this.page.call('escape').catch(() => undefined)
+      await this.page.call('clearChecks', kind).catch(() => undefined)
+    }
+    try {
+      const opened = await this.page.call<boolean>('toolbarCommand', kind, COMMANDS.moveTo, false)
+      const menu = opened && (await this.waitMenuItem(COMMANDS.otherFolder, 1200, 450))
+      if (!menu) {
+        await cleanup()
+        return []
+      }
+      const result = await this.choose(folder)
+      if (result === 'here') {
+        await cleanup()
+        return picked.keys
+      }
+      const name = folder.split(INSIDE).at(-1)!
+      if (!(await this.page.call<boolean>('moveButton', COMMANDS.moveNow, kind))) {
+        await cleanup()
+        return []
+      }
+      const confirmName = from?.folder === 'junk' || searching ? name : name
+      const gone =
+        (await this.waitRemoved(picked.keys, EFFECT_MS, confirmName, searching ? name : '')) ?? []
+      if (gone.length < picked.keys.length) await this.page.call('clearChecks', kind)
+      return gone
+    } catch (error) {
+      await cleanup()
+      if (error instanceof Final) throw error
+      return []
+    }
+  }
+
+  private async moveAll(keys: Several, to: Target): Promise<MailWebChanged> {
+    const done: string[] = []
+    let folder = 'key' in to ? to.key : ''
+    if (this.page.kind === 'outlook' && keys.length >= 2 && this.state.at !== 'new') {
+      const facts = await this.page.facts()
+      if (facts && !facts.composing) {
+        folder ||= this.nameFrom(facts, 'place' in to ? to.place : 'inbox')
+        if (folder) {
+          const moved = await this.tryBatchMove(
+            keys,
+            folder,
+            this.placeFrom(facts),
+            facts.searching,
+          )
+          done.push(...moved)
+        }
+      }
+    }
+    const remaining = keys.filter(({ key }) => !done.includes(key))
+    if (remaining.length === 0) return { done, left: [] }
+    const rest = await this.several(
+      remaining,
       async (left) => (await this.nextOf(left)) ?? left[0],
       ({ key, near }) => this.move(key, to, near),
     )
+    return {
+      done: [...done, ...rest.done],
+      left: rest.left,
+      ...(rest.error && { error: rest.error }),
+      ...(rest.failed && { failed: rest.failed }),
+    }
+  }
+
+  /**
+   * Moves one mail in the inbox of the awake page via its context menu, without opening it.
+   * Returns null when the mail is not in view or the page cannot open the move dialog.
+   */
+  async moveHere(
+    key: string,
+    to: Target,
+    part?: Part,
+    initialFacts?: PageFacts,
+  ): Promise<{ done: true } | null> {
+    const { kind } = this.page
+    if (kind !== 'outlook') return null
+    const facts = initialFacts ?? (await this.page.facts())
+    if (!facts || facts.composing || facts.searching) return null
+    this.lang = facts.lang
+    const folder = 'key' in to ? to.key : this.nameFrom(facts, to.place)
+    if (!folder) return null
+    let inView = (await this.page.call<boolean>('hasRow', kind, key)) === true
+    if (!inView && part) {
+      const there = await this.toPart(part).then(
+        () => true,
+        () => false,
+      )
+      if (there) inView = (await this.page.call<boolean>('hasRow', kind, key)) === true
+    }
+    if (!inView) return null
+    const cleanup = async (): Promise<void> => {
+      await this.page.call('moveButton', COMMANDS.cancel).catch(() => undefined)
+      await this.page.call('escape').catch(() => undefined)
+    }
+    try {
+      if (!(await this.askFolder(key, true))) {
+        await cleanup()
+        return null
+      }
+      if ((await this.choose(folder)) === 'here') {
+        await this.page.call('moveButton', COMMANDS.cancel)
+        return { done: true }
+      }
+      const name = folder.split(INSIDE).at(-1)!
+      if (!(await this.page.call<boolean>('moveButton', COMMANDS.moveNow, kind))) {
+        await cleanup()
+        return null
+      }
+      const gone = await this.waitRemoved([key], EFFECT_MS, name)
+      if (gone?.includes(key)) return { done: true }
+      throw this.unsure()
+    } catch (error) {
+      await cleanup()
+      if (this.state.stopped?.()) return null
+      throw error
+    }
+  }
+
+  /**
+   * Moves as many visible inbox mails as possible in the awake page without opening any mail.
+   * Uses multi-select checkboxes when available, otherwise fast context-menu moves.
+   */
+  async moveAllHere(
+    keys: Several,
+    to: Target,
+    initialFacts?: PageFacts,
+  ): Promise<MailWebChanged | null> {
+    const facts = initialFacts ?? (await this.page.facts())
+    if (!facts || facts.composing || facts.searching) return null
+    this.lang = facts.lang
+    const folder = 'key' in to ? to.key : this.nameFrom(facts, to.place)
+    if (!folder) return null
+    const done: string[] = []
+    const been = new Set<Part>()
+    const pickInView = async (left: Several): Promise<Several[number] | undefined> => {
+      const visible = new Set((await this.keysInView()) ?? [])
+      return left.find(({ key }) => visible.has(key))
+    }
+    const inOtherPart = async (left: Several): Promise<Several[number] | undefined> => {
+      const selected = (await this.tabs())?.selected
+      const part = left
+        .map(({ near }) => near?.tab)
+        .find((t) => t && t !== selected && !been.has(t))
+      if (!selected || !part) return undefined
+      been.add(part)
+      await this.toPart(part)
+      return pickInView(left)
+    }
+    // Try multi-select batch move on currently visible rows first.
+    if (keys.length >= 2) {
+      const moved = await this.tryBatchMove(keys, folder, this.placeFrom(facts), false)
+      done.push(...moved)
+    }
+    const remaining = keys.filter(({ key }) => !done.includes(key))
+    if (remaining.length === 0) return { done, left: [] }
+    const rest = await this.several(
+      remaining,
+      async (left) => (await pickInView(left)) ?? (await inOtherPart(left).catch(() => undefined)),
+      async ({ key }) => this.moveHere(key, { key: folder }),
+    )
+    if (done.length === 0 && rest.done.length === 0 && !rest.error) return null
+    return {
+      done: [...done, ...rest.done],
+      left: rest.left,
+      ...(rest.error && { error: rest.error }),
+      ...(rest.failed && { failed: rest.failed }),
+    }
+  }
+
+  /** Looks whether a mail moved after Move was pressed in the awake page, retrying once if still in place. */
+  async settleMove(
+    key: string,
+    to: Target,
+    from: MailWebNear | null,
+    again = true,
+  ): Promise<{ done: true }> {
+    const there: MailWebNear =
+      'key' in to ? { path: to.key } : to.place === 'inbox' ? {} : { folder: to.place }
+    const went = from ? await this.wentTo(key, there, from).catch(() => null) : null
+    if (went) return { done: true }
+    if (went === false && again && this.until - Date.now() > AWAY_AGAIN_MS) {
+      return this.move(key, to, from ?? undefined, false)
+    }
+    throw this.unsure()
   }
 
   /**
@@ -1761,23 +2245,25 @@ export class MailJob {
     const { kind } = this.page
     if (kind === 'gmail')
       throw new Error('In Gmail on the web Atrium cannot move mail to a folder.')
-    if ((await this.page.call<ComposeFacts>('compose'))?.open) this.state.at = 'new'
+    if (await this.isComposing()) this.state.at = 'new'
     if (!(await this.locate(key, near))) throw this.notFound()
-    const folder = 'key' in to ? to.key : await this.nameOf(to.place)
+    const facts = await this.page.facts()
+    const folder = 'key' in to ? to.key : this.nameFrom(facts, to.place)
     if (!folder) throw new Error(`Atrium did not find that folder in ${this.box.name}.`)
-    const from = await this.placeNow()
+    const from = this.placeFrom(facts)
+    const searching = !!facts?.searching
     const noButton = new Error(
       `Atrium did not find how to move a mail in the page of ${this.box.name}.`,
     )
-    // The button works for the mail that is selected.
-    await this.pressRow(key)
     // Nothing moved yet, so it can start again in a new page: this one can be busy with something else.
     const startAgain = (): Promise<{ done: true }> => {
       if (!again || this.until - Date.now() < AWAY_AGAIN_MS) throw noButton
       this.state.at = 'new'
       return this.move(key, to, from ?? near, false)
     }
-    if (!(await this.askFolder(key))) return startAgain()
+    // In search results the toolbar has no Move button, so go straight to the row context menu.
+    if (!searching) await this.pressRow(key)
+    if (!(await this.askFolder(key, searching))) return startAgain()
     try {
       if ((await this.choose(folder)) === 'here') {
         await this.page.call('moveButton', COMMANDS.cancel)
@@ -1790,20 +2276,24 @@ export class MailJob {
     // What a search found stays in the list. Then only the name of its folder changes there.
     const name = folder.split(INSIDE).at(-1)!
     const says = (): Promise<boolean | null> => this.page.call<boolean>('rowSays', kind, key, name)
-    const isNew = (await this.isSearching()) && (await says()) === false
-    await this.page.call('remember', kind)
-    if (!(await this.page.call<boolean>('moveButton', COMMANDS.moveNow))) {
+    const isNew = searching && (await says()) === false
+    if (!(await this.page.call<boolean>('moveButton', COMMANDS.moveNow, kind))) {
       await this.page.call('moveButton', COMMANDS.cancel)
       return startAgain()
     }
-    let agreed = false
-    const gone = async (): Promise<boolean> => {
-      agreed ||= !!(await this.page.call<boolean>('confirmMove', name))
-      const rows = await this.rows()
-      if (rows && !rows.some((row) => row.key === key)) return true
-      return isNew && !!(await says())
+    const goneFast = await this.waitRemoved([key], EFFECT_MS, name, isNew ? name : '')
+    if (goneFast !== null) {
+      if (goneFast.includes(key)) return { done: true }
+    } else {
+      let agreed = false
+      const gone = async (): Promise<boolean> => {
+        agreed ||= !!(await this.page.call<boolean>('confirmMove', name))
+        const rows = await this.rows()
+        if (rows && !rows.some((row) => row.key === key)) return true
+        return isNew && !!(await says())
+      }
+      if (await this.page.poll(gone, this.by(EFFECT_MS))) return { done: true }
     }
-    if (await this.page.poll(gone, this.by(EFFECT_MS))) return { done: true }
     // Outlook can keep showing a mail that it did move, such as right after an answer went out.
     const there = 'key' in to || to.place !== 'inbox' ? { path: folder } : {}
     const went = from || isNew ? await this.wentTo(key, there, from).catch(() => null) : null
@@ -1815,8 +2305,7 @@ export class MailJob {
   }
 
   /** The folder that is open, as a place to look for a mail. null for what a search found. */
-  private async placeNow(): Promise<MailWebNear | null> {
-    const facts = await this.page.facts()
+  private placeFrom(facts: PageFacts | null): MailWebNear | null {
     if (!facts || facts.searching) return null
     if (showsInbox(this.box, facts)) {
       const tab = inboxTabs(facts)?.selected
@@ -1840,32 +2329,45 @@ export class MailJob {
     return (await this.locate(key, there)) ? true : null
   }
 
+  /** Waits via MutationObserver for a menu item and clicks it, failing fast when no menu opened. */
+  private async waitMenuItem(pattern: string, ms: number, noMenuMs = 450): Promise<boolean> {
+    const budget = Math.min(ms, Math.max(50, this.until - Date.now()))
+    const res = await this.page.call<'pressed' | 'no-menu' | 'timeout'>(
+      'waitMenu',
+      pattern,
+      String(budget),
+      String(Math.min(noMenuMs, budget)),
+    )
+    if (res !== null) return res === 'pressed'
+    return !!(await this.page.poll(
+      () => this.page.call<boolean>('menuCommand', pattern),
+      this.by(ms),
+    ))
+  }
+
   /**
    * Opens the window that asks for a folder, with the button of the toolbar or else the menu of the
    * row. Outlook draws both again when something changes, such as right after an answer went out, and
    * a menu that was open is gone then. Nothing moves before a folder is chosen, so it can try again.
    */
-  private async askFolder(key: string): Promise<boolean> {
+  private async askFolder(key: string, menuOnly = false): Promise<boolean> {
     const { kind } = this.page
-    const inMenu = (pattern: string, ms: number): Promise<boolean | null> =>
-      this.page.poll(() => this.page.call<boolean>('menuCommand', pattern), this.by(ms))
-    const fromBar = async (): Promise<boolean | null> =>
-      this.page.poll(
+    const fromBar = async (): Promise<boolean> => {
+      const clicked = await this.page.poll(
         () => this.page.call<boolean>('command', kind, key, COMMANDS.moveTo),
-        await this.barUntil(),
+        this.by(BAR_MS),
       )
-    const fromRow = async (): Promise<boolean | null> => {
-      await this.page.call('menu', kind, key)
-      return inMenu(COMMANDS.moveTo, MENU_MS)
+      return !!clicked && (await this.waitMenuItem(COMMANDS.otherFolder, 1500, 450))
     }
-    for (const [open, ms] of [
-      [fromBar, BAR_MS],
-      [fromRow, MENU_MS],
-      [fromBar, BAR_MS],
-      [fromRow, MENU_MS],
-    ] as const) {
+    const fromRow = async (): Promise<boolean> => {
+      if (!(await this.page.call<boolean>('menu', kind, key))) return false
+      if (!(await this.waitMenuItem(COMMANDS.moveTo, 1500, 450))) return false
+      return this.waitMenuItem(COMMANDS.otherFolder, 2000, 600)
+    }
+    const attempts = menuOnly ? [fromRow, fromRow] : [fromBar, fromRow, fromBar, fromRow]
+    for (const attempt of attempts) {
       this.goOn()
-      if ((await open()) && (await inMenu(COMMANDS.otherFolder, ms))) return true
+      if (await attempt()) return true
       await this.page.call('escape')
     }
     return false
@@ -1876,13 +2378,12 @@ export class MailJob {
   }
 
   /** While Outlook searches, its toolbar is about the search and has nothing for a mail. */
-  private async barUntil(): Promise<number> {
-    return (await this.isSearching()) ? Date.now() : this.by(BAR_MS)
+  private async barUntil(searching?: boolean): Promise<number> {
+    return (searching ?? (await this.isSearching())) ? Date.now() : this.by(BAR_MS)
   }
 
   /** What the page calls one of its own folders. */
-  private async nameOf(place: MovePlace): Promise<string> {
-    const facts = await this.page.facts()
+  private nameFrom(facts: PageFacts | null, place: MovePlace): string {
     if (!facts) return ''
     if (place === 'inbox') return inboxName(facts)
     return foldersOf(this.box, facts).find((folder) => folder.role === place)?.key ?? ''
@@ -1893,28 +2394,59 @@ export class MailJob {
     type Dialog = { ready: boolean; rows: (MoveRow & { current: boolean })[] }
     const look = (): Promise<Dialog | null> =>
       this.page.call<Dialog>('moveDialog', COMMANDS.moveNow)
+    const waitDialog = async (prevSig: string, ms: number): Promise<Dialog | null> => {
+      const budget = Math.min(ms, Math.max(50, this.until - Date.now()))
+      const fast = await this.page.call<Dialog | null>(
+        'waitMoveDialog',
+        COMMANDS.moveNow,
+        prevSig,
+        String(budget),
+      )
+      return fast !== null ? fast : look()
+    }
     const unsure = new Error(
       `Atrium could not choose the folder “${folder}” for sure in the page of ${this.box.name}. Nothing was moved.`,
     )
     let missing = 0
     let last = { row: -1, at: 0 }
-    const step = await this.page.poll(async () => {
+    let prevSig = ''
+    const findUntil = this.by(FIND_MS)
+    let step:
+      'here' | 'missing' | { row: number; how: 'choose'; title: string; now: Dialog } | null = null
+    while (this.page.alive && Date.now() < findUntil) {
       this.goOn()
-      const now = await look()
-      if (!now) return null
+      const now = await waitDialog(prevSig, Math.min(600, findUntil - Date.now()))
+      if (!now) {
+        await wait(25)
+        continue
+      }
+      prevSig = JSON.stringify(now)
       const next = moveStep(now.rows, folder)
-      if (next === 'here') return next
+      if (next === 'here') {
+        step = 'here'
+        break
+      }
       if (!next) {
         missing ||= Date.now()
-        return Date.now() - missing > NO_FOLDER_MS ? 'missing' : null
+        if (Date.now() - missing > NO_FOLDER_MS) {
+          step = 'missing'
+          break
+        }
+        await wait(40)
+        continue
       }
       missing = 0
-      if (next.how === 'choose') return { ...next, title: now.rows[next.row]!.title, now }
-      if (last.row === next.row && Date.now() - last.at < NO_FOLDER_MS) return null
+      if (next.how === 'choose') {
+        step = { row: next.row, how: 'choose', title: now.rows[next.row]!.title, now }
+        break
+      }
+      if (last.row === next.row && Date.now() - last.at < NO_FOLDER_MS) {
+        await wait(40)
+        continue
+      }
       last = { row: next.row, at: Date.now() }
       await this.page.call('moveRow', String(next.row), now.rows[next.row]!.title, 'expand')
-      return null
-    }, this.by(FIND_MS))
+    }
     if (step === 'here') return step
     if (step === 'missing') {
       throw new Final(`There is no folder “${folder}” in ${this.box.name}. Nothing was moved.`)
@@ -1924,14 +2456,23 @@ export class MailJob {
     if (!(await this.page.call<boolean>('moveRow', String(step.row), step.title, 'choose'))) {
       throw unsure
     }
-    const chosen = await this.page.poll(async () => {
-      const now = await look()
-      if (!now?.ready) return null
-      const next = moveStep(now.rows, folder)
-      if (!next || next === 'here' || next.how !== 'choose') return null
-      const current = now.rows.flatMap((row, i) => (row.current ? [i] : []))
-      return current.length === 1 && current[0] === next.row
-    }, this.by(MENU_MS))
+    const chooseUntil = this.by(MENU_MS)
+    let chosen = false
+    while (this.page.alive && Date.now() < chooseUntil) {
+      const now = await waitDialog(prevSig, Math.min(500, chooseUntil - Date.now()))
+      if (!now) break
+      prevSig = JSON.stringify(now)
+      if (now.ready) {
+        const next = moveStep(now.rows, folder)
+        if (next && next !== 'here' && next.how === 'choose') {
+          const current = now.rows.flatMap((row, i) => (row.current ? [i] : []))
+          if (current.length === 1 && current[0] === next.row) {
+            chosen = true
+            break
+          }
+        }
+      }
+    }
     if (!chosen) throw unsure
     return 'chosen'
   }
@@ -1939,7 +2480,7 @@ export class MailJob {
   /** The next one to change: first what is in the page now, whatever the order was. */
   private async nextOf(left: Several): Promise<Several[number] | undefined> {
     if (this.state.at === 'new' || this.page.kind === 'gmail') return undefined
-    const shown = new Set((await this.rows())?.map((row) => row.key))
+    const shown = new Set((await this.keysInView()) ?? [])
     return left.find(({ key }) => shown.has(key))
   }
 
@@ -1977,28 +2518,44 @@ export class MailJob {
     return { done, left: left().map(({ key }) => key), ...(error && { error, failed }) }
   }
 
-  /** Changes mails one after another, until the time is up. */
-  private changeAll(keys: Several, change: Change): Promise<MailWebChanged> {
-    return this.several(
-      keys,
+  /** Changes mails one after another, or in a multi-select batch when checkboxes exist. */
+  private async changeAll(keys: Several, change: Change): Promise<MailWebChanged> {
+    const done: string[] = []
+    if (this.page.kind === 'outlook' && keys.length >= 2 && this.state.at !== 'new') {
+      const batch = await this.tryBatchChange(keys, change)
+      done.push(...batch)
+    }
+    const remaining = keys.filter(({ key }) => !done.includes(key))
+    if (remaining.length === 0) return { done, left: [] }
+    const rest = await this.several(
+      remaining,
       async (left) => (await this.nextOf(left)) ?? left[0],
       ({ key, near }) => this.change(key, change, near),
     )
+    return {
+      done: [...done, ...rest.done],
+      left: rest.left,
+      ...(rest.error && { error: rest.error }),
+      ...(rest.failed && { failed: rest.failed }),
+    }
   }
 
   /**
-   * As many as can be done with the buttons of the rows in view. The rows below come up when others
-   * go away. Without such a button for the one, there is none for the next either.
+   * As many as can be done with the buttons of the rows in view, their context menu, or checkboxes.
+   * The rows below come up when others go away.
    */
-  quickAll(keys: Several, change: Change): Promise<MailWebChanged> {
+  async quickAll(keys: Several, change: Change): Promise<MailWebChanged> {
+    const done: string[] = []
+    if (keys.length >= 2) {
+      const batch = await this.tryBatchChange(keys, change)
+      done.push(...batch)
+    }
+    const remaining = keys.filter(({ key }) => !done.includes(key))
+    if (remaining.length === 0) return { done, left: [] }
     const been = new Set<Part>()
-    let foundRow: MailRow | undefined
     const pickInView = async (left: Several): Promise<Several[number] | undefined> => {
-      const rows = await this.rows()
-      const byKey = new Map(rows?.map((r) => [r.key, r]))
-      const hit = left.find(({ key }) => byKey.has(key))
-      foundRow = hit ? byKey.get(hit.key) : undefined
-      return hit
+      const visible = new Set((await this.keysInView()) ?? [])
+      return left.find(({ key }) => visible.has(key))
     }
     const inOtherPart = async (left: Several): Promise<Several[number] | undefined> => {
       const selected = (await this.tabs())?.selected
@@ -2008,39 +2565,87 @@ export class MailJob {
       if (!selected || !part) return undefined
       been.add(part)
       await this.toPart(part)
+      // Try batching on the other tab too!
+      const batch = await this.tryBatchChange(left, change)
+      if (batch.length > 0) {
+        done.push(...batch)
+        return pickInView(left.filter(({ key }) => !done.includes(key)))
+      }
       return pickInView(left)
     }
-    return this.several(
-      keys,
-      async (left) => (await pickInView(left)) ?? (await inOtherPart(left).catch(() => undefined)),
-      ({ key }) => {
-        const row = foundRow
-        foundRow = undefined
-        return this.quick(key, change, undefined, row)
+    const rest = await this.several(
+      remaining,
+      async (left) => {
+        const todo = left.filter(({ key }) => !done.includes(key))
+        return (await pickInView(todo)) ?? (await inOtherPart(todo).catch(() => undefined))
       },
+      ({ key }) => this.quick(key, change),
     )
+    return {
+      done: [...done, ...rest.done],
+      left: rest.left.filter((key) => !done.includes(key)),
+      ...(rest.error && { error: rest.error }),
+      ...(rest.failed && { failed: rest.failed }),
+    }
   }
 
-  /** Only with the buttons of the row, so that no mail opens. null when nothing was pressed. */
+  /**
+   * Acts on a row in view without opening it: first its hover button, then its context menu
+   * (for non-flag actions). null when not in view or nothing could be pressed.
+   */
   async quick(
     key: string,
     change: Change,
     part?: Part,
     knownRow?: MailRow,
   ): Promise<{ done: true } | null> {
-    const inView = async (): Promise<MailRow | undefined> =>
-      (await this.rows())?.find((r) => r.key === key)
-    let row = knownRow ?? (await inView())
-    if (!row && part) {
-      const there = await this.toPart(part).then(
-        () => true,
-        () => false,
-      )
-      if (there) row = await inView()
+    const away = isAway(change)
+    let row = knownRow
+    if (away) {
+      let present =
+        !!knownRow || (await this.page.call<boolean>('hasRow', this.page.kind, key)) === true
+      if (!present && part) {
+        const there = await this.toPart(part).then(
+          () => true,
+          () => false,
+        )
+        if (there) present = (await this.page.call<boolean>('hasRow', this.page.kind, key)) === true
+      }
+      if (!present) return null
+    } else {
+      row ??= await this.rowInView(key)
+      if (!row && part) {
+        const there = await this.toPart(part).then(
+          () => true,
+          () => false,
+        )
+        if (there) row = await this.rowInView(key)
+      }
+      if (!row) return null
+      if (this.isSo(row, change)) return { done: true }
     }
-    if (!row) return null
-    if (this.isSo(row, change)) return { done: true }
-    // The buttons can come a moment after the pointer is on the row.
+    const star = change === 'star' || change === 'unstar'
+    const tryHover = this.rowHasAction.get(change) !== false
+    const fast = await this.page.call<'hover' | 'menu' | 'missing' | 'none'>(
+      'quickAction',
+      this.page.kind,
+      key,
+      COMMANDS[change],
+      away,
+      String(tryHover ? (star ? 200 : 120) : 0),
+      String(star ? 0 : 600),
+      !star,
+    )
+    if (fast === 'hover' || fast === 'menu') {
+      this.rowHasAction.set(change, fast === 'hover')
+      if (away) {
+        if (await this.confirmAway(key, change, EFFECT_MS)) return { done: true }
+        throw this.unsure()
+      }
+      return this.confirmState(key, change)
+    }
+    if (fast !== null) return null
+    // Fallback for pages without quickAction.
     const pressed = await this.page.poll(() => this.pressOn(key, change), this.by(400), 20)
     return pressed ? this.confirm(() => this.did(key, change)) : null
   }
@@ -2052,6 +2657,10 @@ export class MailJob {
   }
 
   private async did(key: string, change: Change): Promise<boolean> {
+    if (isAway(change)) {
+      const has = await this.page.call<boolean>('hasRow', this.page.kind, key)
+      if (has !== null) return !has
+    }
     const rows = await this.rows()
     return (
       !!rows &&
@@ -2075,9 +2684,14 @@ export class MailJob {
 
   /** What the page shows now is old once the mail is gone, so nobody reads it as the next one. */
   private async pressOn(key: string, change: Change): Promise<boolean | null> {
-    const { kind } = this.page
-    if (isAway(change)) await this.page.call('remember', kind)
-    return this.page.call<boolean>('command', kind, key, COMMANDS[change])
+    return this.page.call<boolean>(
+      'command',
+      this.page.kind,
+      key,
+      COMMANDS[change],
+      '',
+      isAway(change),
+    )
   }
 
   /** Presses the command once: a second press could hit the next message. */
@@ -2085,23 +2699,37 @@ export class MailJob {
     key: string,
     change: Change,
     done: () => Promise<boolean>,
+    searching?: boolean,
   ): Promise<boolean> {
     const { kind } = this.page
     const pattern = COMMANDS[change]
-    if (await this.pressOn(key, change)) return true
+    const away = isAway(change)
+    // Try row hover button (or toolbar if already sole-selected), then context menu without opening.
+    const fast = await this.page.call<'hover' | 'menu' | 'missing' | 'none'>(
+      'quickAction',
+      kind,
+      key,
+      pattern,
+      away,
+      String(this.rowHasAction.get(change) !== false ? 80 : 0),
+      '600',
+      true,
+    )
+    if (fast === 'hover' || fast === 'menu') {
+      this.rowHasAction.set(change, fast === 'hover')
+      return true
+    }
+    if (fast === null && (await this.pressOn(key, change))) return true
     await this.page.call('open', kind, key)
     const pressed = await this.page.poll(
       async () =>
         // Opening a mail may already have marked it as read.
         (change === 'seen' && (await done())) || (await this.pressOn(key, change)),
-      await this.barUntil(),
+      await this.barUntil(searching),
     )
     if (pressed) return true
     await this.page.call('menu', kind, key)
-    return !!(await this.page.poll(
-      () => this.page.call<boolean>('menuCommand', pattern),
-      this.by(3000),
-    ))
+    return this.waitMenuItem(pattern, 3000, 800)
   }
 
   private async changeInGmail(
@@ -2125,7 +2753,7 @@ export class MailJob {
     }
     // Each of these closes the mail and goes back to the list.
     const left = await this.page.poll(async () => {
-      const now = await this.page.call<{ here: boolean }>('message', 'gmail', key)
+      const now = await this.messageState(key)
       return !!now && !now.here
     }, this.by(EFFECT_MS))
     if (left) return { done: true }
@@ -2872,10 +3500,7 @@ export class MailJob {
     if (!row) throw new Final(`That draft is not in ${this.box.name} any more.`)
     this.goOn()
     const look = (): Promise<[DraftFacts | null, { here: boolean } | null]> =>
-      Promise.all([
-        this.page.call<DraftFacts>('draft', false),
-        this.page.call<{ here: boolean }>('message', this.page.kind, key),
-      ])
+      Promise.all([this.page.call<DraftFacts>('draft', false), this.messageState(key)])
     const [shown, was] = await look()
     if (!shown?.fresh || !was?.here) await this.pressRow(key)
     const from = Date.now()

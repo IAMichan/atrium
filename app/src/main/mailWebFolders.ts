@@ -43,16 +43,33 @@ export async function toFolder(
     if (!step) {
       missingSince ||= Date.now()
       if (Date.now() - missingSince > MISSING_MS) return 'no'
-      if (last.at === 0 && (await openTree(page, facts))) last = { press: '', at: Date.now() }
+      if (last.at === 0 && (await openTree(page, facts))) {
+        last = { press: '', at: Date.now() }
+        await page.call<boolean>(
+          'waitTreeChange',
+          String(Math.min(600, Math.max(50, until - Date.now()))),
+        )
+      }
       return null
     }
     missingSince = 0
-    if (last.press === step.press + step.how && Date.now() - last.at < AGAIN_MS) return null
+    if (last.press === step.press + step.how && Date.now() - last.at < AGAIN_MS) {
+      await page.call<boolean>(
+        'waitTreeChange',
+        String(Math.min(400, Math.max(50, until - Date.now()))),
+      )
+      return null
+    }
     const pressed = await page.call<boolean>('pressFolder', step.press, step.how)
     // The number in its name can change between looking and pressing: then look again.
     if (!pressed) return null
     last = { press: step.press + step.how, at: Date.now() }
-    return step.how === 'open' ? 'yes' : null
+    if (step.how === 'open') return 'yes'
+    await page.call<boolean>(
+      'waitTreeChange',
+      String(Math.min(500, Math.max(50, until - Date.now()))),
+    )
+    return null
   }, until)
   return answer === 'yes'
 }
@@ -66,32 +83,45 @@ export async function openAll(
   const opened: string[] = []
   const tried = new Set<string>()
   let folders: MailWebFolder[] = []
-  const waitMore = async (before: number, maxMs: number): Promise<void> => {
-    await page.poll(
-      async () => {
-        const now = await page.facts()
-        return now && foldersOf(box, now).length > before ? true : null
-      },
-      Math.min(until, Date.now() + maxMs),
-      100,
-    )
-  }
   while (page.alive && Date.now() < until) {
     const facts = await page.facts()
-    if (facts && page.kind === 'outlook' && !tried.has('') && (await openTree(page, facts))) {
+    if (!facts) break
+    if (page.kind === 'outlook' && !tried.has('') && (await openTree(page, facts))) {
       tried.add('')
-      await waitMore(foldersOf(box, facts).length, 600)
+      await page.call<boolean>(
+        'waitTreeChange',
+        String(Math.min(600, Math.max(50, until - Date.now()))),
+      )
       continue
     }
-    if (facts) folders = foldersOf(box, facts)
-    const closed = folders.find((f) => f.open === false && !tried.has(f.key))
-    if (!closed) break
-    tried.add(closed.key)
-    const before = folders.length
-    if (await toFolder(page, closed.key, 'expand', Math.min(until, Date.now() + EXPAND_MS))) {
-      opened.push(closed.key)
-      // Wait only until children appear (or a short cap), instead of a fixed 300 ms sleep.
-      await waitMore(before, 250)
+    folders = foldersOf(box, facts)
+    const closed = folders.filter((f) => f.open === false && !tried.has(f.key))
+    if (closed.length === 0) break
+    // Batch-expand all closed folders visible at the current depth in one script call.
+    const steps: { key: string; press: string }[] = []
+    for (const f of closed) {
+      tried.add(f.key)
+      const step = stepTo(facts, f.key, 'expand')
+      if (step && step !== 'there') steps.push({ key: f.key, press: step.press })
+    }
+    if (steps.length === 0) break
+    const pressed = await page.call<string[]>(
+      'expandFolders',
+      JSON.stringify(steps.map((s) => s.press)),
+    )
+    if (pressed && pressed.length > 0) {
+      const hit = new Set(pressed)
+      for (const s of steps) if (hit.has(s.press)) opened.push(s.key)
+      await page.call<boolean>(
+        'waitTreeChange',
+        String(Math.min(500, Math.max(50, until - Date.now()))),
+      )
+      continue
+    }
+    // Fallback for pages where expandFolders is unavailable.
+    const first = closed[0]!
+    if (await toFolder(page, first.key, 'expand', Math.min(until, Date.now() + EXPAND_MS))) {
+      opened.push(first.key)
     }
   }
   return { folders, opened }
