@@ -10,10 +10,12 @@ import {
   Image as ImageIcon,
   Info,
   MessageSquare,
+  MoreHorizontal,
   Music,
   Play,
   Reply,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   useCallback,
@@ -24,6 +26,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { Avatar } from '@/components/Avatar'
+import { Popover } from '@/components/Popover'
+import { usePhone } from '@/hooks/useNarrow'
 import { bridgeError } from '@/lib/ai'
 import { displayName, readerName } from '@/lib/files'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
@@ -128,6 +132,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   const item = items[at]
   useAhead(items, at)
   const chat = useStore((s) => (item ? s.chats[item.message.chat_id] : undefined))
+  const phone = usePhone()
   const wantsDetails = useStore((s) => s.prefs.viewerDetails)
 
   const go = useCallback(
@@ -138,7 +143,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   // A button that is gone, such as Next on the last one, takes the focus and so the keys with it.
   useEffect(() => {
     if (document.activeElement === document.body) ref.current?.focus()
-  }, [at, item?.attachment, ref])
+  }, [at, item?.attachment, wantsDetails, ref])
 
   if (!item) return null
   const { message, attachment } = item
@@ -168,7 +173,8 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
       }
       return
     }
-    if (mod || event.altKey) return
+    // The menu has the other keys while it is open.
+    if (mod || event.altKey || (event.target as HTMLElement).closest('.menu, .bottom-sheet')) return
     const tag = (event.target as HTMLElement).tagName
     if (tag !== 'INPUT' && event.key.toLowerCase() === 'i') {
       event.preventDefault()
@@ -252,21 +258,13 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
           </b>
           <span className="truncate">
             {formatDayLabel(message.timestamp, Date.now())}, {formatClock(message.timestamp)}
-            {attachment.size ? ` · ${formatFileSize(attachment.size)}` : ''}
+            {attachment.size ? (
+              <span className="lightbox-size"> · {formatFileSize(attachment.size)}</span>
+            ) : null}
             {count > 1 && ` · ${at + 1} of ${count}`}
           </span>
         </div>
         <div className="lightbox-tools">
-          <button
-            type="button"
-            className="icon-btn lightbox-info"
-            aria-label="Details"
-            title="Details (I)"
-            aria-pressed={wantsDetails}
-            onClick={toggleDetails}
-          >
-            <Info size={18} />
-          </button>
           {picture && (
             <button
               type="button"
@@ -276,17 +274,6 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
               onClick={() => void copyPicture(attachment)}
             >
               <Copy size={18} />
-            </button>
-          )}
-          {readable && window.atrium && (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Open in a window"
-              title="Open in a window"
-              onClick={openWindow}
-            >
-              <AppWindow size={18} />
             </button>
           )}
           {here && (
@@ -300,17 +287,6 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
               <Download size={18} />
             </button>
           )}
-          {canReply && (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Reply"
-              title="Reply"
-              onClick={reply}
-            >
-              <Reply size={18} />
-            </button>
-          )}
           {canForward && (
             <button
               type="button"
@@ -322,15 +298,50 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
               <Forward size={18} />
             </button>
           )}
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Show in chat"
-            title="Show in chat"
-            onClick={showInChat}
+          <Popover
+            label="More actions"
+            trigger={(p) => (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="More actions"
+                title="More actions"
+                {...p}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            )}
           >
-            <MessageSquare size={18} />
-          </button>
+            {(closeMenu) => {
+              const entry = (Icon: LucideIcon, label: string, run: () => void, hint?: string) => (
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    closeMenu()
+                    run()
+                  }}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{label}</span>
+                  {hint && <span className="hint">{hint}</span>}
+                </button>
+              )
+              return (
+                <>
+                  {canReply && entry(Reply, 'Reply', reply)}
+                  {entry(MessageSquare, 'Show in chat', showInChat)}
+                  {readable && window.atrium && entry(AppWindow, 'Open in a window', openWindow)}
+                  {entry(
+                    Info,
+                    wantsDetails ? 'Hide details' : 'Show details',
+                    toggleDetails,
+                    phone ? undefined : 'I',
+                  )}
+                </>
+              )
+            }}
+          </Popover>
           <button
             type="button"
             className="icon-btn"

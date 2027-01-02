@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Attachment } from '@/api/types'
 import { useStore } from '@/store'
@@ -36,6 +36,15 @@ export function DetailsPanel<T>({ attachment, read, usual, more }: Props<T>) {
   const size = done?.size ?? attachment.size
   return (
     <aside className="viewer-details" aria-label="Details">
+      <button
+        type="button"
+        className="icon-btn small viewer-details-close"
+        aria-label="Hide details"
+        title="Hide details"
+        onClick={() => useStore.getState().setPref('viewerDetails', false)}
+      >
+        <X size={16} />
+      </button>
       {usual(done?.file ?? null, size)}
       <button
         type="button"
