@@ -68,6 +68,7 @@ import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
 import { T3CODE } from '@/lib/coders'
+import { isAppleTouch } from '@/web/installed'
 import { useCoder } from './coder/useCoder'
 import { hotkeyActions } from './commands'
 import { errorMessage } from './dialogs/kit'
@@ -1413,8 +1414,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
               <button
                 type="button"
                 className="tool-btn round photo-btn"
-                aria-label={touch ? 'Take a photo' : 'Photo or video'}
-                title={touch ? 'Take a photo' : 'Photo or video'}
+                aria-label={touch && !isAppleTouch() ? 'Take a photo' : 'Photo or video'}
+                title={touch && !isAppleTouch() ? 'Take a photo' : 'Photo or video'}
                 onClick={() => (touch ? cameraPicker : mediaPicker).current?.click()}
               >
                 {touch ? <Camera size={20} /> : <ImageIcon size={18} />}
@@ -1472,7 +1473,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         <input
           ref={cameraPicker}
           type="file"
-          accept="image/*"
+          // The camera of iOS then films too. Other phones would ask where to get it from instead.
+          accept={isAppleTouch() ? 'image/*,video/*' : 'image/*'}
           capture="environment"
           hidden
           tabIndex={-1}

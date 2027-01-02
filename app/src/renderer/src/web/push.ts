@@ -5,15 +5,19 @@ import { uiLanguage } from '@/lib/i18n'
 import { atriumInUse } from '@/lib/front'
 import { keepLogos } from '@/lib/noticeIcon'
 import { isEventLink, openEventLink } from '@/lib/openEventLink'
+import { showsLetters } from '@/lib/letters'
 import { openNotifiedChat, whenThere } from '@/lib/openNotified'
 import { onAskEventPush, onShown } from '@/lib/shown'
 import { useStore } from '@/store'
 import { isAppleTouch, isInstalled } from './installed'
+import { followPhone, isPhoneApp } from './phone'
+import { makePhoneAddress, NOT_ALLOWED, phoneAddress, type PushAddress } from './phonePush'
 import { loadSession, staysSignedIn } from './session'
 import { countsHere } from './unread'
 
 // Notifications while Atrium is not open. The browser makes an address and a key, and the person's
-// own Atrium sends sealed messages there (core/internal/push); sw.js shows them.
+// own Atrium sends sealed messages there (core/internal/push); sw.js shows them. In the app for iPhone
+// and iPad the app makes the address and shows them (phonePush.ts).
 
 /** What this browser can do, and why not when it cannot. */
 export type PushSupport =
@@ -28,10 +32,14 @@ export type PushSupport =
   | 'none'
 
 export function pushSupport(): PushSupport {
+  if (isPhoneApp()) {
+    if (!staysSignedIn()) return 'stay'
+    return permission() === 'denied' ? 'blocked-ios' : 'ok'
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
     return isAppleTouch() && !isInstalled() ? 'install' : 'none'
   if (!staysSignedIn()) return 'stay'
-  if (Notification.permission !== 'denied') return 'ok'
+  if (permission() !== 'denied') return 'ok'
   return isAppleTouch() ? 'blocked-ios' : 'blocked'
 }
 
@@ -48,7 +56,9 @@ export function watchPushSupport(changed: () => void): () => void {
   }
 }
 
-const pushAllowed = (): boolean => Notification.permission === 'granted'
+const permission = (): NotificationPermission =>
+  window.atriumPhone?.permission ?? Notification.permission
+const pushAllowed = (): boolean => permission() === 'granted'
 
 /**
  * Asks the person, unless they said yes before. Safari can answer "denied" to the question while the
@@ -56,6 +66,7 @@ const pushAllowed = (): boolean => Notification.permission === 'granted'
  */
 async function allowed(): Promise<boolean> {
   if (pushAllowed()) return true
+  if (isPhoneApp()) return permission() !== 'denied' // it asks when it makes the address
   const answer = await Notification.requestPermission()
   return answer === 'granted' || pushAllowed()
 }
@@ -82,7 +93,8 @@ function inTime<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
-async function subscription(): Promise<PushSubscription | null> {
+async function subscription(): Promise<PushAddress | null> {
+  if (isPhoneApp()) return phoneAddress()
   const registration = await navigator.serviceWorker?.getRegistration()
   return (await registration?.pushManager?.getSubscription()) ?? null
 }
@@ -158,29 +170,46 @@ function remember(told: string, { preview, mail, events }: PushWish): void {
 /** Turns it on, or changes it. Has to follow a click: the browser asks the person. */
 export async function pushOn(want: PushWish): Promise<void> {
   if (!loadSession()) throw new Error('Sign in again first')
-  if (!(await allowed())) throw new Error('The browser does not allow notifications for Atrium')
+  if (!(await allowed())) throw new Error(NOT_ALLOWED)
   await subscribe(want)
+}
+
+/** How to get the address that there is, and how to make one. */
+interface Addresses {
+  get: () => Promise<PushAddress | null>
+  make: () => Promise<PushAddress>
+}
+
+async function browserAddress(key: Uint8Array<ArrayBuffer>): Promise<Addresses> {
+  const { pushManager } = await inTime(navigator.serviceWorker.ready)
+  return {
+    get: () => pushManager.getSubscription(),
+    make: () => pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }),
+  }
 }
 
 /** Makes an address for this Atrium, when there is none yet, and tells it. */
 async function subscribe(want: PushWish): Promise<void> {
   const session = loadSession()
   if (!session) throw new Error('Sign in again first')
-  const key = bytesOf(await getClient().pushKey())
-  const { pushManager } = await inTime(navigator.serviceWorker.ready)
-  let sub = await inTime(pushManager.getSubscription())
+  const raw = await getClient().pushKey()
+  const key = bytesOf(raw)
+  const { get, make }: Addresses = isPhoneApp()
+    ? { get: phoneAddress, make: () => makePhoneAddress(raw) }
+    : await browserAddress(key)
+  let sub = await inTime(get())
   if (sub && !sameKey(sub.options.applicationServerKey, key)) {
     // Made for another computer. An address belongs to one of them.
     await sub.unsubscribe()
     sub = null
   }
-  sub ??= await inTime(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }))
+  sub ??= await inTime(make())
   await tell(sub, session.deviceId, want)
   remember(sub.endpoint, want)
 }
 
 const tell = (
-  sub: PushSubscription,
+  sub: PushAddress,
   session: string,
   { preview, mail, events }: PushWish,
 ): Promise<void> =>
@@ -228,9 +257,9 @@ async function followChanges(): Promise<void> {
  * Turns notifications on again that stopped without anybody asking for it: the browser lost its address,
  * or made it for another Atrium than the one that is open now, such as before the chats went to the Cloud.
  */
-async function comeBack(sub: PushSubscription | null): Promise<void> {
+async function comeBack(sub: PushAddress | null): Promise<void> {
   const want = wish()
-  if (!want || pushSupport() !== 'ok' || Notification.permission !== 'granted') return
+  if (!want || pushSupport() !== 'ok' || !pushAllowed()) return
   // This Atrium had the address and no longer uses it: they were turned off there, for every browser.
   if (sub?.endpoint === want.told) {
     const key = bytesOf(await getClient().pushKey())
@@ -297,11 +326,14 @@ async function takePressed(): Promise<Pressed | null> {
 /** Opens the chat or mail of a notification that was pressed, also one that started this page. */
 export function followNotifications(): () => void {
   followChanges().catch(() => undefined) // the next start tries again
+  const logos = (): void =>
+    void keepLogos(!showsLetters(useStore.getState().prefs)).catch(() => undefined)
   const stopFollowing = useStore.subscribe((s, old) => {
     if (s.prefs.calendarAlert !== old.prefs.calendarAlert) followChanges().catch(() => undefined)
+    if (s.prefs.logoTone !== old.prefs.logoTone) logos()
   })
   onAskEventPush(async () => (await pushState()).events === true)
-  keepLogos().catch(() => undefined)
+  logos()
   // An older Atrium does not know this. Then sw.js asks below.
   onShown((ids) => void tellShown(ids).catch(() => undefined))
   const open = (chat: unknown): void => {
@@ -311,6 +343,7 @@ export function followNotifications(): () => void {
     if (typeof link === 'string' && /^mail(box)?:./.test(link))
       useStore.getState().openMailLink(link)
   }
+  // At the start there is no mail or calendar yet to open it in.
   const openEvent = (link: string): void =>
     void whenThere(
       (s) => s.loaded && !s.copied,
@@ -351,11 +384,22 @@ export function followNotifications(): () => void {
     if (type === 'open-chat' || type === 'open-mail' || type === 'open-event') openPressed(e.data)
   }
   workers?.addEventListener('message', onMessage)
+  const stopPhone = followPhone({
+    inUse: () => atriumInUse() && useStore.getState().streamOpen,
+    open: ({ chat, mail, event, start }) => {
+      if (start === 'new-chat') useStore.getState().openDialog({ type: 'new-chat' })
+      else if (start === 'search') useStore.getState().setPaletteOpen(true)
+      else if (event) openEvent(event)
+      else if (mail) whenMailIsThere(() => openMail(mail))
+      else open(chat)
+    },
+  })
   return () => {
     onShown(undefined)
     onAskEventPush(undefined)
     stopFollowing()
     document.removeEventListener('visibilitychange', look)
+    stopPhone()
     workers?.removeEventListener('message', onMessage)
   }
 }

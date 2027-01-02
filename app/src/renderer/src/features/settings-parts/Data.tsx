@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import type { Chat, Storage } from '@/api/types'
 import { formatFileSize } from '@/lib/time'
 import { saveBlob } from '@/lib/saveBlob'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { matches } from '../commands'
 import { errorMessage } from '../dialogs/kit'
@@ -61,7 +62,9 @@ function StorageGroup() {
           storage
             ? elsewhere
               ? `${formatFileSize(storage.media_bytes)} on the computer with your chats, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message. Clean up in Atrium on that computer.`
-              : `${formatFileSize(storage.media_bytes)} on this computer, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
+              : isWebVersion
+                ? `${formatFileSize(storage.media_bytes)} with your chats, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
+                : `${formatFileSize(storage.media_bytes)} on this computer, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
             : error
               ? undefined
               : 'Reading…'

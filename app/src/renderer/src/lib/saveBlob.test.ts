@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const at = vi.hoisted(() => ({
   apple: true,
+  app: false,
   showToast: vi.fn(),
   downloadBlob: vi.fn(),
 }))
@@ -9,9 +10,10 @@ vi.mock('./web', () => ({ isWebVersion: true }))
 vi.mock('./screen', () => ({ isTouch: () => true }))
 vi.mock('./files', () => ({ downloadBlob: at.downloadBlob }))
 vi.mock('@/web/installed', () => ({ isAppleTouch: () => at.apple }))
+vi.mock('@/web/phone', () => ({ isPhoneApp: () => at.app }))
 vi.mock('@/store', () => ({ useStore: { getState: () => ({ showToast: at.showToast }) } }))
 
-import { canShareFiles, fileOf, saveBlob, shareFiles } from './saveBlob'
+import { canShareFiles, fileOf, saveBlob, saveFiles, savesTogether, shareFiles } from './saveBlob'
 
 const photo = new Blob(['x'], { type: 'image/jpeg' })
 const refuse = (name: string) => () => Promise.reject(new DOMException('no', name))
@@ -20,6 +22,7 @@ const canShare = vi.fn(() => true)
 
 beforeEach(() => {
   at.apple = true
+  at.app = false
   share.mockResolvedValue(undefined)
   canShare.mockReturnValue(true)
   vi.stubGlobal('navigator', { share, canShare })
@@ -68,6 +71,7 @@ describe('on another phone', () => {
   beforeEach(() => void (at.apple = false))
   it('downloads, and shares apart from that', async () => {
     expect(canShareFiles()).toBe(true)
+    expect(savesTogether()).toBe(false)
     await saveBlob(photo, 'a.jpg')
     expect(at.downloadBlob).toHaveBeenCalledOnce()
     expect(share).not.toHaveBeenCalled()
@@ -78,5 +82,31 @@ describe('on another phone', () => {
     canShare.mockReturnValue(false)
     await shareFiles([fileOf(photo, 'a.jpg')])
     expect(at.showToast).toHaveBeenCalledOnce()
+  })
+})
+
+describe('in the app for iPhone and iPad', () => {
+  it('downloads, because the app opens the share menu itself', async () => {
+    at.app = true
+    expect(canShareFiles()).toBe(false)
+    expect(savesTogether()).toBe(true)
+    expect(await saveBlob(photo, 'a.jpg')).toBe(true)
+    expect(at.downloadBlob).toHaveBeenCalledOnce()
+    expect(share).not.toHaveBeenCalled()
+  })
+  it('starts the downloads one after the other, or the app only gets the last', async () => {
+    vi.useFakeTimers()
+    try {
+      at.app = true
+      const saved = saveFiles(['a.jpg', 'b.jpg', 'c.jpg'].map((name) => fileOf(photo, name)))
+      expect(at.downloadBlob).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(at.downloadBlob).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(await saved).toBe(true)
+      expect(at.downloadBlob.mock.calls.map((call) => call[1])).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

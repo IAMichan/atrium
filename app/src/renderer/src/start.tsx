@@ -17,6 +17,7 @@ import { useHands } from '@/lib/handsfree'
 import { chooseBrowser, watchLinks } from '@/lib/openLink'
 import { isPane, leads } from '@/lib/page'
 import { isOver, isSplit, startSplit } from '@/lib/split'
+import { isPhoneApp } from '@/web/phone'
 import { reloadPage } from '@/lib/webUpdate'
 import { watchSwipedLinks } from '@/lib/swipedLinks'
 import { watchSpeech } from '@/lib/voiceText'
@@ -50,13 +51,15 @@ useStore.subscribe((s) => chooseBrowser(s.prefs.linkBrowser))
 watchSwipedLinks()
 watchLinks()
 watchArrowKeys()
-// A computer only sleeps later than a phone, so there it is for who looks at a picture.
+// A computer only sleeps later than a phone, and the app for iPhone and iPad goes on with the screen
+// off, so there it is for who looks at a picture.
+const sleeps = isTouch() && !isPhoneApp()
 useCalls.subscribe(({ mine, starting, calls }) => {
   const call = mine && calls[mine.id]
   const pictures = !!mine?.camera || !!mine?.screen || !!call?.video || !!call?.peer_video
-  stayAwake('call', isTouch() ? !!mine || !!starting : pictures)
+  stayAwake('call', sleeps ? !!mine || !!starting : pictures)
 })
-useHands.subscribe(({ on }) => stayAwake('hands', on && isTouch()))
+useHands.subscribe(({ on }) => stayAwake('hands', on && sleeps))
 watchSpeech()
 followFront(leads(useStore.getState()), () => {
   const s = useStore.getState()

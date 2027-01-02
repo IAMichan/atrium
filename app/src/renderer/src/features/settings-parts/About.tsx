@@ -9,6 +9,7 @@ import { releaseUrl, updateText } from '@/lib/update'
 import { isWebVersion } from '@/lib/web'
 import { checkWebUpdate, ownBuild, reloadPage, useWebUpdate } from '@/lib/webUpdate'
 import { useStore } from '@/store'
+import { isPhoneApp } from '@/web/phone'
 import { WhatsNew } from './WhatsNew'
 import { FoldRow, Group, Row, Switch } from './kit'
 
@@ -46,7 +47,9 @@ export function AboutSettings() {
       <div className="about">
         <AppLogo size={48} />
         <p>
-          <b>{isWebVersion ? 'Atrium in the browser' : `Atrium ${version}`}</b>
+          <b>
+            {isPhoneApp() ? 'Atrium' : isWebVersion ? 'Atrium in the browser' : `Atrium ${version}`}
+          </b>
           <br />
           {ownBuild && (
             <>
@@ -63,8 +66,26 @@ export function AboutSettings() {
         <Row
           id="licence"
           title="Licence"
-          hint={`Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`}
+          hint={
+            isWebVersion
+              ? `Free software under the ${LICENSE_NAME} license, without tracking. Atrium is independent: the networks did not make or approve it.`
+              : `Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`
+          }
         />
+        <Row
+          id="privacy-policy"
+          title="Privacy policy"
+          hint="What Atrium keeps, what leaves your device and how you remove it."
+        >
+          <a
+            className="btn"
+            href={`${REPO_URL}/blob/main/docs/privacy.md`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Read it
+          </a>
+        </Row>
         <Row id="source" title="Source code" hint="Read it, change it, share it.">
           <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer">
             Open on GitHub

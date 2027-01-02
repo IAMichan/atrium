@@ -68,6 +68,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Swipe a message to the left to see its info: who read it, who got it and when, as far as the network tells. It works with a finger and with two fingers on a trackpad, where a swipe to the left answered before; to the right still answers. Turn it off in Settings, Mouse and touch, **Swipe for message info** ([docs/web.md](docs/web.md)).
 - Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
+- An app for iPhone and iPad, not in the App Store yet. It has the same screens as Atrium in the browser. Notifications show who wrote with their photo and go away when you read the chat elsewhere, calls keep their sound in the background, and Atrium is in the share menu, in a widget, in Siri and Shortcuts and in the search of the device. It does not connect networks: do that on your computer ([docs/ios.md](docs/ios.md)). It shows a letter instead of the logo of a network. Its notifications need the newest version of both your Atrium and the sync server.
+- **Letters** as a choice for the logos of the networks in Settings, Appearance: a letter in grey instead of the logo, and no logo in notifications.
+- `atriumd serve -demo` shows made-up chats from a server, for who has to try Atrium without a computer ([docs/always-on.md](docs/always-on.md#a-demo)).
+- **Privacy policy** in Settings, About opens what Atrium keeps and what leaves your device.
+- The camera button in a chat also films on an iPhone and iPad, in the browser too. Not yet tried on a real one.
 - Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - On a phone or tablet, dialogs such as **Change event** have a button next to **Cancel** that closes the keyboard, so that you see the rest of the form ([docs/web.md](docs/web.md)).
 - You can give your phones and browsers a name, so that you know which is which in the list of devices: in the browser itself, or in the app on your computer, both in Settings, Devices and Cloud ([docs/web.md](docs/web.md)).
@@ -574,6 +579,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In a browser, every computer in the map of Settings, Accounts has a switch for its mail, also while the mail of another computer shows. Turning it on shows that one instead ([docs/web.md](docs/web.md#what-shows-where)).
 - After you close, swipe away or select a mail, no mail in the list stays marked. The mark only shows where you are with the arrow keys.
 - The number on the icon of Atrium on your home screen stays right while Atrium is closed: it goes up with a new message and down when you read the chat elsewhere. While Atrium starts it no longer goes to 0 or an old number first.
+- A chat that you open from a notification no longer opens behind the search or the window for a new chat.
+- Atrium in the browser opens again without internet in Safari 27. It showed an error page there.
 - You make fewer mistakes when you type fast with the keyboard of Atrium on a phone. As on an iPhone, the next word can still put the one before it right, a tap on the edge of **Delete** or **Shift** gives the letter you were going for instead of erasing or capitals, and a quick tap that slips stays on its key. It no longer learns a typing error as something you write often ([docs/web.md](docs/web.md#the-keyboard-of-atrium)).
 - Pressing a notification on an iPhone opens its chat, also when the phone wakes Atrium without saying which one it was.
 - Atrium on your home screen asks the browser to keep its data when the device gets full, so that this does not sign you out.

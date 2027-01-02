@@ -1,4 +1,5 @@
 import { isAppleTouch, isInstalled } from '@/web/installed'
+import { isPhoneApp } from '@/web/phone'
 import { isWebVersion } from './web'
 
 /** Who opens a link from Atrium on the home screen: a small browser over Atrium, or a real one. */
@@ -22,8 +23,12 @@ const ADDRESS: Record<Exclude<LinkBrowser, 'atrium'>, (url: URL) => string | nul
 /** The map has an app of its own, which a browser would only stand in front of. */
 const OWN_APP = 'maps.apple.com'
 
-/** Whether there is something to choose: everywhere else links already open in the browser. */
-export const canChooseBrowser = (): boolean => isWebVersion && isAppleTouch() && isInstalled()
+/**
+ * Whether there is something to choose: everywhere else links already open in the browser, also from
+ * the app for iPhone and iPad.
+ */
+export const canChooseBrowser = (): boolean =>
+  isWebVersion && isAppleTouch() && isInstalled() && !isPhoneApp()
 
 let chosen: LinkBrowser = 'atrium'
 

@@ -170,6 +170,10 @@
   text-align: left;
 }
 
+.web-pane > .auth-switch {
+  margin-top: var(--space-4);
+}
+
 .web-pane .auth-links {
   justify-content: flex-start;
 }

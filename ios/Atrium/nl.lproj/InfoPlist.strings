@@ -1,0 +1,6 @@
+"NSCameraUsageDescription" = "Atrium gebruikt de camera voor foto’s en video’s die je verstuurt en voor videogesprekken.";
+"NSMicrophoneUsageDescription" = "Atrium gebruikt de microfoon voor spraakberichten, gesprekken en video’s, en als je een tekst inspreekt of handsfree gebruikt.";
+"NSLocationWhenInUseUsageDescription" = "Atrium gebruikt je locatie alleen als je die in een chat verstuurt.";
+"NSPhotoLibraryAddUsageDescription" = "Atrium zet de foto’s en video’s die je bewaart in je bibliotheek.";
+"NSSpeechRecognitionUsageDescription" = "Atrium maakt tekst van wat je zegt als je een bericht inspreekt. Apple kan de opname verwerken.";
+"NSLocalNetworkUsageDescription" = "Atrium verbindt gesprekken rechtstreeks met je eigen computer als die op hetzelfde netwerk zit.";

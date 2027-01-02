@@ -1,5 +1,6 @@
 import { useStore } from '@/store'
 import { isAppleTouch } from '@/web/installed'
+import { isPhoneApp } from '@/web/phone'
 import { downloadBlob } from './files'
 import { isTouch } from './screen'
 import { isWebVersion } from './web'
@@ -24,14 +25,22 @@ export function fileOf(blob: Blob, name: string): File {
 
 /**
  * An iPhone or iPad saves with its share menu, where Save Image puts a photo with the others. A
- * download from the home screen opens a page there that is hard to leave.
+ * download from the home screen opens a page there that is hard to leave. The app for them opens
+ * that menu by itself for a download.
  */
 export const savesByShare = (): boolean =>
-  isWebVersion && isAppleTouch() && typeof navigator.share === 'function'
+  isWebVersion && isAppleTouch() && !isPhoneApp() && typeof navigator.share === 'function'
+
+/** Files that are saved at once go together: into one share menu, and not one after the other. */
+export const savesTogether = (): boolean => savesByShare() || isPhoneApp()
 
 /** Whether there is a share menu for files besides saving them. */
 export const canShareFiles = (): boolean =>
-  isWebVersion && isTouch() && !savesByShare() && typeof navigator.canShare === 'function'
+  isWebVersion &&
+  isTouch() &&
+  !savesByShare() &&
+  !isPhoneApp() &&
+  typeof navigator.canShare === 'function'
 
 /** Opens the share menu. False when it cannot take these; giving up is an answer too. */
 async function share(files: File[], again: string): Promise<'done' | 'stopped' | 'no'> {
@@ -53,13 +62,20 @@ async function share(files: File[], again: string): Promise<'done' | 'stopped' |
   }
 }
 
+/** Shorter than the app waits for the next one (ios/Atrium/Files.swift). */
+const BETWEEN_MS = 200
+
 /** Saves files that are here. False when the person gave up, or has to tap once more. */
 export async function saveFiles(files: File[]): Promise<boolean> {
   if (savesByShare()) {
     const how = await share(files, 'Save')
     if (how !== 'no') return how === 'done'
   }
-  for (const file of files) downloadBlob(file, file.name)
+  for (const [i, file] of files.entries()) {
+    // Of downloads that start at the same moment, the app for iPhone and iPad only gets the last.
+    if (i > 0) await new Promise((done) => setTimeout(done, BETWEEN_MS))
+    downloadBlob(file, file.name)
+  }
   return true
 }
 

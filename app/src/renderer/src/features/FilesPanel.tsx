@@ -2,12 +2,13 @@ import { Tab, Tabs } from '@/components/Tabs'
 import { Spinner } from '@/components/Spinner'
 import { CloudDownload, Download, Link2, Search } from 'lucide-react'
 import { displayName } from '@/lib/files'
-import { savesByShare } from '@/lib/saveBlob'
+import { savesTogether } from '@/lib/saveBlob'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { VList } from 'virtua'
 import { getClient } from '@/api/session'
 import type { Attachment, Message } from '@/api/types'
 import { useStore } from '@/store'
+import { isPhoneApp } from '@/web/phone'
 import type { MediaItem } from '@/store/types'
 import { td } from '@/lib/i18n'
 import { linksIn, webUrl } from '@/lib/links'
@@ -133,14 +134,16 @@ async function saveAll(chatIds: string[], tab: 'media' | 'files', q: string): Pr
     return showToast('Could not load older messages', { tone: 'error' })
   }
   // A browser downloads them one by one, so only the desktop has a most.
-  const most = window.atrium ? SAVE_AT_ONCE : savesByShare() ? SHARE_AT_ONCE : Infinity
+  const most = window.atrium ? SAVE_AT_ONCE : savesTogether() ? SHARE_AT_ONCE : Infinity
   const { list, total } = savable(messages, tab, most)
   const files = namedFiles(list)
   const tell = (count: number): void =>
     showToast(savedText(count, total), { tone: count === total ? 'done' : 'info' })
   if (files.length === 0) return tell(0)
   if (!window.atrium) {
-    if (await saveAttachments(files)) tell(files.length)
+    const saved = await saveAttachments(files)
+    // In the app for iPhone and iPad the share menu only opens now, and somebody can still close it.
+    if (saved && !(isPhoneApp() && files.length === total)) tell(files.length)
     return
   }
   const { mediaUrl } = getClient()

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -237,6 +238,66 @@ func TestAlwaysOn(t *testing.T) {
 		t.Fatal("erased a folder that is not ours")
 	}
 	if _, err := os.Stat(keep); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The demo for who has to try the app: made-up chats, and it comes back by itself after a restart.
+func TestDemoOnAServer(t *testing.T) {
+	url, dir := syncServer(t), t.TempDir()
+	e := desk(t, url, "review")
+	if out, err := signIn(t, dir, url, "review", e); err != nil {
+		t.Fatal(out, err)
+	}
+	c := &webaccess.Client{Log: zerolog.Nop(), Engine: e}
+	for range 2 {
+		ctx, cancel := context.WithCancel(context.Background())
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServeDemoHelper$")
+		cmd.Env = append(os.Environ(), "ATRIUM_TEST_DEMO="+dir)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		body := ""
+		for end := time.Now().Add(40 * time.Second); !strings.Contains(body, "Sanne Verhoef"); time.Sleep(200 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("the sample chats never came", body)
+			}
+			found, _ := c.Sources(ctx)
+			if len(found) == 0 {
+				continue
+			}
+			if err := e.SetFollow(&sync.Follow{ID: found[0].ID, Name: found[0].Name}); err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			if err := c.Forward(w, httptest.NewRequest("GET", "/v1/chats", nil)); err == nil {
+				body = w.Body.String()
+			}
+		}
+		cancel()
+		_ = cmd.Wait()
+	}
+	st, _, err := openStore(context.Background(), dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.UpsertAccount(context.Background(), "a1", store.AccountPatch{Network: "whatsapp"})
+	_ = st.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = nothingReal(context.Background(), dir); err == nil {
+		t.Fatal("it mixes the sample with real chats")
+	}
+}
+
+// TestServeDemoHelper is the server of the test above, as a program of its own so that it can be stopped.
+func TestServeDemoHelper(t *testing.T) {
+	dir := os.Getenv("ATRIUM_TEST_DEMO")
+	if dir == "" {
+		t.Skip("only for TestDemoOnAServer")
+	}
+	if err := run(options{dataDir: dir, addr: "127.0.0.1:0", logLevel: "disabled", alwaysOn: true, demo: true}); err != nil {
 		t.Fatal(err)
 	}
 }

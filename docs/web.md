@@ -8,6 +8,9 @@ server. It talks to the Atrium app on your computer, through the [sync server](s
 connection that is encrypted from the browser to the computer. So **that computer has to be on,
 with Atrium running**.
 
+For an iPhone or iPad there is also [an app](ios.md) with the same screens. What that one does in another way is
+there, such as that it does not connect networks; the rest of this page counts for it too.
+
 ## Turning it on
 
 1. In the Atrium app on your computer, sign in under Settings, Your Atrium account.
@@ -424,7 +427,7 @@ that you are sharing. The browsers of phones have no way to share a screen, so t
 
 The screen of a phone stays on during a call and while hands-free is on, because a phone that locks puts the page to sleep.
 On the home screen of an iPhone this needs iOS 18.4 or later. On a computer, in the app too, the screen stays on in a call
-with a picture.
+with a picture. So it does in the [app for iPhone and iPad](ios.md), where a call goes on with the screen off.
 
 While a voice message plays, the lock screen of a phone shows who it is from, with buttons to pause, jump and go to the next one.
 A computer shows the same with its volume or media keys. Of a [locked chat](privacy.md#on-your-screen) it does not say who.
@@ -596,6 +599,8 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   as the network tells. A link under your finger does not open then. Settings, Mouse and touch, turns each of them off.
 - Swipe a notification in Atrium itself up to put it away. The short messages at the bottom, such as the one
   with **Undo**, go down. Settings, Mouse and touch, **Swipe notifications away** also has to a side, or both.
+- The camera button takes a photo. On an iPhone and iPad it films too; on Android it takes photos only, because the browser would
+  otherwise ask where to get the file from instead of opening the camera. A video goes through the plus button there.
 - The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
   or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
   a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a
@@ -684,7 +689,8 @@ to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay sig
 there, because without it closing the app would sign you out.
 
 On an iPhone or iPad a link then opens in a small browser over Atrium. With **Open links in** in Settings, General
-you choose Safari, Chrome, Firefox, Edge or Brave itself. The setting is only there in Atrium on the home screen:
+you choose Safari, Chrome, Firefox, Edge or Brave itself. The setting is only there in Atrium on the home screen,
+not in the [app](ios.md), which opens links in your browser by itself:
 
 - Atrium cannot see which browsers you have. When a link does not open, choose another one.
 - Safari needs iOS 17 or later, and does not take links that start with `http://`: those open as before. It uses an

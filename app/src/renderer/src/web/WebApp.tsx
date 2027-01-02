@@ -11,6 +11,8 @@ import { followTheme, protectStorage } from './installed'
 import { followLastPage } from './lastPage'
 import { followMoved } from './moved'
 import { followMainWindow } from './ownWindow'
+import { followBar } from './phoneBar'
+import { followRecents, forgetRecents } from './phoneRecents'
 import { followNotifications } from './push'
 import { loadSession, staysSignedIn } from './session-lite'
 import { followShared, forgetOldShared } from './shared'
@@ -32,6 +34,7 @@ export function WebApp() {
   const picked = useRef<string | null>(null)
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
+  useEffect(followBar, [])
   useEffect(forgetOldShared, [])
   useEffect(() => (isPane ? undefined : solo ? followMainWindow() : watchWebUpdate()), [solo])
   useEffect(() => (main ? followBackButton() : undefined), [main])
@@ -42,9 +45,11 @@ export function WebApp() {
   useEffect(() => {
     if (main && staysSignedIn()) void protectStorage()
   }, [main])
+  useEffect(() => (main ? followRecents() : undefined), [main])
   useEffect(() => (main ? followMoved(picked.current) : undefined), [main])
   useEffect(() => {
     if (session) leaveDoor()
+    else forgetRecents()
   }, [session])
   if (ready) return <App />
   return (

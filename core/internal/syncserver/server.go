@@ -67,6 +67,7 @@ type Server struct {
 	proxySeen time.Time // when a forwarded header last came from an untrusted peer
 
 	pictures pictures
+	apple    *apple // nil when this server has no key of Apple
 	slots    *slots
 	bodies   *slots        // the bytes of large requests that are here, or still coming in
 	partTime time.Duration // see partTime
@@ -128,7 +129,7 @@ func New(cfg Config) (*Server, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	s := &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity, relay: newRelay(), slots: newSlots(), bodies: newBodies(), partTime: partTime,
+	s := &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity, relay: newRelay(), slots: newSlots(), bodies: newBodies(), partTime: partTime, apple: newApple(cfg.Apple),
 		waiters: map[string][]chan struct{}{}, fails: map[string]*failure{}, chal: map[string]challenge{}}
 	switch {
 	case cfg.PageURL == "":
@@ -428,7 +429,7 @@ func sessionLimit(pattern string) int {
 	switch {
 	case strings.Contains(pattern, "/v1/changes"):
 		return 300
-	case strings.Contains(pattern, "/v1/push"):
+	case strings.Contains(pattern, "/v1/push"), pattern == "POST /v1/apple/{id}":
 		return 240
 	case strings.Contains(pattern, "/v1/rekey/stage"):
 		return 120
@@ -497,6 +498,14 @@ func (s *Server) Handler() http.Handler {
 		route("POST /v1/passkey/challenge", 20, s.passkeyChallenge)
 		route("POST /v1/passkey/login", 10, s.passkeyLogin)
 		current("POST /v1/passkeys", s.addPasskey)
+		if s.cfg.Apple != nil {
+			mux.HandleFunc("GET /.well-known/apple-app-site-association", s.appleSite)
+		}
+		if s.apple != nil {
+			current("POST /v1/apple", s.addApple)
+			current("DELETE /v1/apple/{id}", s.removeApple)
+			current("POST /v1/apple/{id}", s.sendApple)
+		}
 	}
 	route("GET /v1/auth", 60, s.authInfo)
 	route("POST /v1/identity", 20, s.whoIs)

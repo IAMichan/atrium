@@ -40,7 +40,7 @@ function OnlyInCloud() {
       <Row
         id="hf-on"
         title="Works with your chats in the Cloud"
-        hint="This browser shows the chats of a computer, and hands-free of a computer only works in the app on it."
+        hint="You see the chats of a computer here, and hands-free of a computer only works in the app on it."
       >
         <button
           type="button"
@@ -116,8 +116,8 @@ function Browser() {
         title="Hands-free"
         hint={
           keys
-            ? `${showCombo(keys)} starts talking. The browser asks whether Atrium may use your microphone.`
-            : 'The browser asks whether Atrium may use your microphone.'
+            ? `${showCombo(keys)} starts talking. Atrium first asks to use your microphone.`
+            : 'Atrium first asks to use your microphone.'
         }
         checked={on}
         onChange={toggle}

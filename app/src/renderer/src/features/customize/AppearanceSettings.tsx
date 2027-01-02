@@ -48,6 +48,7 @@ import { defaultPrefs, type ChatBackground, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { isPhoneApp } from '@/web/phone'
 import { Group, Row, Segmented, Switch } from '../settings-parts/kit'
 import { Ticks } from '../thread-parts/sent'
 import {
@@ -352,6 +353,7 @@ function IconPicker() {
 
 /** Where the icon changes: that differs for each system. */
 function iconHint(): string {
+  if (isPhoneApp()) return 'In Atrium itself. The icon on your home screen stays as it is.'
   if (isWebVersion)
     return 'On the tab of your browser, and in the app on your computer. An icon on a home screen stays as it is.'
   if (window.atrium?.platform === 'darwin')
@@ -902,7 +904,7 @@ export function AppearanceSettings() {
       <Preview />
 
       <Group title="Colour">
-        <Row id="theme" title="Theme" hint="System follows your computer, day and night." stacked>
+        <Row id="theme" title="Theme" hint="System follows your device, day and night." stacked>
           <ThemePicker />
         </Row>
         <Row
@@ -1071,9 +1073,15 @@ export function AppearanceSettings() {
         >
           <EmojiPicker />
         </Row>
-        <Row id="logos" title="Network logos" hint="The small logos next to names.">
+        <Row
+          id="logos"
+          title={isPhoneApp() ? 'Network letters' : 'Network logos'}
+          hint={
+            isPhoneApp() ? 'The small letters next to names.' : 'The small logos next to names.'
+          }
+        >
           <Segmented
-            label="Network logos"
+            label={isPhoneApp() ? 'Network letters' : 'Network logos'}
             value={logos}
             options={[
               { value: 'small', label: 'Small' },
@@ -1083,21 +1091,24 @@ export function AppearanceSettings() {
             onChange={set('logoSize')}
           />
         </Row>
-        <Row
-          id="logo-tone"
-          title="Logo colours"
-          hint="Quiet shows them in one colour, so names and faces stand out."
-        >
-          <Segmented
-            label="Logo colours"
-            value={logoTone}
-            options={[
-              { value: 'color', label: 'In colour' },
-              { value: 'quiet', label: 'Quiet' },
-            ]}
-            onChange={set('logoTone')}
-          />
-        </Row>
+        {!isPhoneApp() && (
+          <Row
+            id="logo-tone"
+            title="Logo colours"
+            hint="Quiet shows them in one colour, so names and faces stand out. Letters shows a letter instead of a logo."
+          >
+            <Segmented
+              label="Logo colours"
+              value={logoTone}
+              options={[
+                { value: 'color', label: 'In colour' },
+                { value: 'quiet', label: 'Quiet' },
+                { value: 'letters', label: 'Letters' },
+              ]}
+              onChange={set('logoTone')}
+            />
+          </Row>
+        )}
         <Switch
           id="account-photos"
           title="Photos of your accounts"

@@ -99,6 +99,12 @@ AI agents on the computer work in the chats that the app shows, so in those of t
 What they may do, and the questions they ask you, stay on the computer: see
 [ai-agents.md](ai-agents.md#with-the-cloud).
 
+## A demo
+
+`atriumd login`, and then `atriumd serve -demo`, shows made-up chats to who signs in to that account, such as somebody who has to try
+Atrium without a computer. It connects no network, and refuses a folder that has one. The sample data is new at every start, so restart it
+once a day. Use an account that is only for this: everybody who has its password can write in it.
+
 ## Stopping
 
 Sign the server out in the app, in Settings, Devices and Cloud. It ends its connections right away, stops

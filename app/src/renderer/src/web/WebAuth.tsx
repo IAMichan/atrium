@@ -50,6 +50,7 @@ import {
 } from './session'
 import { Tunnel } from './tunnel'
 import { isInstalled } from './installed'
+import { isPhoneApp } from './phone'
 
 /** Only for who is not signed in, so nobody else waits for it. Without it there is still a way in. */
 const Landing = lazy<ComponentType<{ onSignIn: () => void }>>(() =>
@@ -105,7 +106,7 @@ export function WebAuth({
       <main className={arcade ? 'web-gate split' : 'web-gate'}>
         <div className="web-pane scroll">
           <h1 className="web-brand">
-            {session ? (
+            {session || isPhoneApp() ? (
               <>
                 <AppLogo size={32} />
                 Atrium
@@ -232,6 +233,9 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
           instead={passkey}
           onEmail={info.method === 'infaris' ? () => setEmail(true) : undefined}
         />
+      )}
+      {isPhoneApp() && (
+        <p className="auth-switch">No account yet? You make one in Atrium on your computer.</p>
       )}
       {info.moved && <OtherAddress {...info.moved} />}
     </>

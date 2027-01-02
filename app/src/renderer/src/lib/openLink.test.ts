@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const at = vi.hoisted(() => ({ home: true }))
+const at = vi.hoisted(() => ({ home: true, app: false }))
 vi.mock('./web', () => ({ isWebVersion: true }))
 vi.mock('@/web/installed', () => ({ isAppleTouch: () => true, isInstalled: () => at.home }))
+vi.mock('@/web/phone', () => ({ isPhoneApp: () => at.app }))
 
 import { browserUrl, chooseBrowser, openLink, type LinkBrowser } from './openLink'
 
@@ -46,6 +47,7 @@ describe('openLink', () => {
   beforeEach(() => {
     page.href = OWN
     at.home = true
+    at.app = false
     vi.stubGlobal('location', page)
     vi.stubGlobal('window', { open })
   })
@@ -75,6 +77,13 @@ describe('openLink', () => {
     at.home = false
     openLink('https://a.example/')
     expect(open).toHaveBeenCalledTimes(2)
+    expect(page.href).toBe(OWN)
+  })
+  it('leaves it to the app for iPhone and iPad', () => {
+    chooseBrowser('safari')
+    at.app = true
+    openLink('https://a.example/')
+    expect(open).toHaveBeenCalledOnce()
     expect(page.href).toBe(OWN)
   })
 })

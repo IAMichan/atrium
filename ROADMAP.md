@@ -15,11 +15,11 @@ This roadmap shows the direction, not promises. Dates are not fixed.
 - Discord is in, on a connector its authors still call work in progress. Follow it closely.
 - Optional end-to-end encrypted sync between your own devices, through a server run by Infaris or your own ([docs/sync.md](docs/sync.md)): harden it and document self-hosting.
 - Encrypted messages and mail at rest, with the key in the OS keychain, as the network sign-ins on Windows and Linux are already.
+- The app for iPhone and iPad is built: try it on real devices and bring it to the App Store ([docs/ios.md](docs/ios.md)).
 
 ## Later
 
-- A mobile companion that acts as a remote screen for your own desktop core over a secure tunnel.
-- Push notifications for that app. For Atrium in the browser they are in, also on a phone ([docs/web.md](docs/web.md#notifications)); test them on real phones.
+- The full screen of a phone call in the app for iPhone, and the same app for Android.
 - More languages for the interface. English, Dutch, German, French and Spanish are in, the last three without a check by a native speaker yet; see "Translations" in [CONTRIBUTING.md](CONTRIBUTING.md) for adding one.
 
 ## Non-goals

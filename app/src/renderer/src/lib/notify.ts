@@ -1,6 +1,7 @@
 import type { NotifyPayload } from '@shared/ipc'
 import { isUnder } from '@shared/noticeTag'
 import { getClient } from '@/api/session'
+import { askPhone, isPhoneApp } from '@/web/phone'
 import { isLocked } from './appLock'
 import { dropNotice } from './notices'
 import { noticeIcon, noticePhoto, type Face } from './noticeIcon'
@@ -54,6 +55,13 @@ export function notify(
  * browsers can be told that at the time (core/internal/push/read.go).
  */
 export async function clearRead(isRead: (chat: string) => boolean): Promise<void> {
+  if (isPhoneApp()) {
+    const read = (await askPhone('shown')).filter(
+      ({ data }) => data.chat && !data.loose && isRead(data.chat),
+    )
+    if (read.length) await askPhone('clear', { ids: read.map((n) => n.id) })
+    return
+  }
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
   const registration = await workers?.getRegistration()
   for (const note of (await registration?.getNotifications?.()) ?? []) {
@@ -67,6 +75,11 @@ export function clearNotification(tag: string): void {
   for (const one of [...latest.keys()]) if (isUnder(one, tag)) latest.delete(one)
   dropNotice(tag)
   if (window.atrium) return window.atrium.clearNotification?.(tag)
+  if (isPhoneApp())
+    return void askPhone('shown')
+      .then((list) => list.filter((n) => isUnder(n.tag, tag)).map((n) => n.id))
+      .then((ids) => (ids.length ? askPhone('clear', { ids }) : null))
+      .catch(() => undefined)
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
   void workers
     ?.getRegistration()

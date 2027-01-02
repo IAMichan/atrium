@@ -69,7 +69,7 @@ export function jobsFor(files, packers = false) {
   // The installers of main are built and tried by the Beta workflow.
   const installers = packers || !!files?.some((f) => INSTALLERS.test(f))
   if (!files || files.some((f) => CI.test(f))) {
-    return { workflows: true, core: true, app: true, smoke: true, image: true, installers }
+    return { workflows: true, core: true, app: true, smoke: true, image: true, ios: true, installers }
   }
   const some = (test) => files.some(test)
   const core = (f) => f.startsWith('core/') && !DOCS.test(f)
@@ -90,6 +90,8 @@ export function jobsFor(files, packers = false) {
         ((core(f) || app(f)) && !DOCS.test(f) && !TESTS.test(f) && !TOOLS.test(f)),
     ),
     image: some((f) => GO_SETUP.test(f) || (IMAGE.test(f) && !DOCS.test(f) && !TESTS.test(f))),
+    // The texts and pictures for the App Store are not built.
+    ios: some((f) => f.startsWith('ios/') && !f.startsWith('ios/store/') && !DOCS.test(f)),
     installers,
   }
 }

@@ -644,7 +644,7 @@ func testWhichAccountAndWhoseFace(t *testing.T) {
 	for _, text := range []string{"Hi", strings.Repeat("🎉<&", 100)} {
 		n := news{chat: &chat, via: "WhatsApp", msg: &model.Message{Text: text, Sender: model.Sender{Name: strings.Repeat("é", 60)}}}
 		out := n.note(true, wordsIn("en"))
-		plain, err := out.plain()
+		plain, err := out.plain(maxPlain)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -652,12 +652,12 @@ func testWhichAccountAndWhoseFace(t *testing.T) {
 		if text == "Hi" && out.Icon == "" {
 			t.Error("no photo")
 		}
-		if plain, err = out.plain(); err != nil || len(plain) > maxPlain || !json.Valid(plain) || out.Icon != "" && !bytes.Contains(plain, []byte(out.Icon)) {
+		if plain, err = out.plain(maxPlain); err != nil || len(plain) > maxPlain || !json.Valid(plain) || out.Icon != "" && !bytes.Contains(plain, []byte(out.Icon)) {
 			t.Error(len(plain), err)
 		}
 	}
 	long := note{Title: "a", Body: strings.Repeat("\x01", 2000), Icon: "b"}
-	if plain, err := long.plain(); err != nil || len(plain) > maxPlain {
+	if plain, err := long.plain(maxPlain); err != nil || len(plain) > maxPlain {
 		t.Error(len(plain), err)
 	}
 }

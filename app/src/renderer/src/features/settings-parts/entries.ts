@@ -4,6 +4,7 @@ import { HOTKEYS } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
 import { canChooseBrowser } from '@/lib/openLink'
 import { isWebVersion } from '@/lib/web'
+import { isPhoneApp } from '@/web/phone'
 import type { SettingEntry } from './kit'
 
 /** Settings of the program on the computer, or of what only that computer may change. */
@@ -243,12 +244,17 @@ const ENTRIES: SettingEntry[] = [
     title: 'Emoji style',
     words: 'emoticons smileys apple iphone google noto microsoft twitter twemoji font',
   },
-  { id: 'logos', section: 'appearance', title: 'Network logos', words: 'badges icons size' },
+  {
+    id: 'logos',
+    section: 'appearance',
+    title: isPhoneApp() ? 'Network letters' : 'Network logos',
+    words: 'badges icons size',
+  },
   {
     id: 'logo-tone',
     section: 'appearance',
     title: 'Logo colours',
-    words: 'badges icons quiet grey monochrome brand',
+    words: 'badges icons quiet grey monochrome brand letters plain',
   },
   {
     id: 'account-photos',
@@ -870,6 +876,7 @@ const ENTRIES: SettingEntry[] = [
     words: 'changelog changes release notes',
   },
   { id: 'licence', section: 'about', title: 'Licence', words: 'agpl open source' },
+  { id: 'privacy-policy', section: 'about', title: 'Privacy policy', words: 'data gdpr delete' },
   {
     id: 'notices',
     section: 'about',
@@ -889,6 +896,7 @@ export const SETTING_ENTRIES = ENTRIES.filter(
   (e) =>
     (e.id !== 'haptics' || hapticsBy() !== null) &&
     (e.id !== 'own-keyboard' || isTouch()) &&
+    (e.id !== 'logo-tone' || !isPhoneApp()) &&
     (e.id !== 'link-browser' || canChooseBrowser()) &&
     // Linux has no way to ask for it.
     (e.id !== 'hide-from-capture' || globalThis.window?.atrium?.platform !== 'linux') &&

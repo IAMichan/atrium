@@ -1,5 +1,6 @@
 import type { Mailbox } from '@/api/mail'
 import { getClient } from '@/api/session'
+import { askPhone, isPhoneApp } from '@/web/phone'
 import { clearNotification } from './notify'
 
 /** What a notification of mail is about, to know when all of that was read. */
@@ -36,16 +37,26 @@ const registration = (): Promise<ServiceWorkerRegistration | undefined> =>
   (navigator.serviceWorker as ServiceWorkerContainer | undefined)?.getRegistration() ??
   Promise.resolve(undefined)
 
+/** A notification of the browser, or of the app for iPhone and iPad. */
+type Shown = Pick<Notification, 'data' | 'close'>
+
 /** What a push message was about (web-public/sw.js, core/internal/push/letters.go). */
-function noticeOf(note: Notification): [string, MailNotice] | undefined {
+function noticeOf(note: Shown): [string, MailNotice] | undefined {
   const { mail, ids } = (note.data ?? {}) as { mail?: string; ids?: string[] }
   if (mail?.startsWith('mail:')) return [mail, { ids: [mail.slice('mail:'.length)] }]
   if (!mail?.startsWith('mailbox:')) return undefined
   return [mail, { ids: ids ?? [], box: mail.slice('mailbox:'.length) }]
 }
 
-const shown = async (tag?: string): Promise<Notification[]> =>
-  (await (await registration())?.getNotifications?.(tag ? { tag } : undefined)) ?? []
+async function shown(tag?: string): Promise<Shown[]> {
+  if (!isPhoneApp())
+    return (await (await registration())?.getNotifications?.(tag ? { tag } : undefined)) ?? []
+  const list = (await askPhone('shown')).filter((n) => !tag || n.tag === tag)
+  return list.map(({ id, data }) => ({
+    data,
+    close: () => void askPhone('clear', { ids: [id] }).catch(() => undefined),
+  }))
+}
 
 /**
  * Takes the notifications away of mail that was read, moved or removed, here or on another screen.

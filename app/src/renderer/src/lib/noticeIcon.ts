@@ -78,6 +78,7 @@ async function photo(url: string): Promise<ImageBitmap | null> {
  */
 export async function noticeIcon(face: Face, src: string | undefined): Promise<string | undefined> {
   try {
+    const logos = document.documentElement.dataset.logoTone !== 'letters'
     const [el, ctx] = canvas(SIZE)
     const image = src ? await photo(src) : null
     ctx.save()
@@ -98,7 +99,7 @@ export async function noticeIcon(face: Face, src: string | undefined): Promise<s
       ctx.fillText(initials(face.name) ?? '#', SIZE / 2, SIZE / 2 + 3)
     }
     ctx.restore()
-    if (LOGOS[face.network]) {
+    if (logos && LOGOS[face.network]) {
       const at = SIZE - BADGE
       ctx.globalCompositeOperation = 'destination-out'
       ctx.beginPath()
@@ -144,7 +145,8 @@ export async function noticePhoto(src: string): Promise<string | undefined> {
 const KEPT = 'atrium-logos-1'
 
 /** Keeps the logos for the notifications of this browser, which come while no page is open. */
-export async function keepLogos(): Promise<void> {
+export async function keepLogos(logos: boolean): Promise<void> {
+  if (!logos) return void (await caches.delete(KEPT))
   const cache = await caches.open(KEPT)
   const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
   for (const network of Object.keys(LOGOS)) {

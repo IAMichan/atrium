@@ -462,6 +462,13 @@ textarea::placeholder {
   fill: currentColor;
 }
 
+/* Letters: nothing of the brand, so the tile has no colour of it either. */
+:root[data-logo-tone='letters'] .net-badge {
+  background: var(--soft);
+  box-shadow: none;
+  color: var(--bg);
+}
+
 /* On a photo the mark sits in a round cut-out of the page. */
 :root[data-logo-tone='quiet'] .avatar-badges .net-badge {
   border-radius: 50% !important;

@@ -1,8 +1,13 @@
 import { keepLook } from './look'
+import { isPhoneApp } from './phone'
 import { followManifest, followPicture } from './startScreen'
 
-/** True when Atrium was opened from its icon on the home screen, without the bars of a browser. */
+/**
+ * True when Atrium was opened from its icon on the home screen, without the bars of a browser. The app
+ * for iPhone and iPad is that too.
+ */
 export const isInstalled = (): boolean =>
+  isPhoneApp() ||
   window.matchMedia('(display-mode: standalone)').matches ||
   (navigator as { standalone?: boolean }).standalone === true
 
@@ -49,7 +54,7 @@ export function followTheme(): () => void {
         keepLook(bg)
         const scheme = root.dataset.theme === 'dark' ? 'dark' : 'light'
         followManifest(bg, scheme, root.lang)
-        if (isAppleTouch()) followPicture(scheme)
+        if (isAppleTouch() && !isPhoneApp()) followPicture(scheme)
       }
     }, 300)
   }

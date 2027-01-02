@@ -14,6 +14,7 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { mailBeside } from '@/store/selectors'
 import { Inbox } from './Inbox'
+import { isPhoneApp } from '@/web/phone'
 import { OnComputerOnly } from './OnComputerOnly'
 import { ProxyBanner } from './ProxyBanner'
 import { Rail } from './Rail'
@@ -135,7 +136,7 @@ export function Shell() {
             <main className="stage">
               <SampleOnly />
             </main>
-          ) : (elsewhere && view === 'add-account') ||
+          ) : ((elsewhere || isPhoneApp()) && view === 'add-account') ||
             ((elsewhere || isWebVersion) && view === 'move-accounts') ? (
             <OnComputerOnly />
           ) : view === 'add-account' ? (

@@ -28,6 +28,7 @@ import { Overlays } from './features/Overlays'
 import { ChatPane, Shell, TitleBar } from './features/Shell'
 import { isWebVersion } from '@/lib/web'
 import { isTouch } from '@/lib/screen'
+import { isPhoneApp, tellPhone } from '@/web/phone'
 
 const AgentRequests = later(() => import('./features/AgentRequests').then((m) => m.AgentRequests))
 const AgentWaiting = later(() => import('./features/AgentRequests').then((m) => m.AgentWaiting))
@@ -262,9 +263,20 @@ function SystemHooks(): null {
   useEffect(() => {
     if (!main || (isWebVersion && !counted)) return
     const unread = unreadBadgeTotal(chatList(chats).all, labels, Date.now(), channels)
-    if (!isWebVersion) window.atrium?.setBadgeCount(unread)
+    if (!isWebVersion) {
+      window.atrium?.setBadgeCount(unread)
+      return
+    }
     // On the icon of a page that was put on the home screen or in the taskbar (web/unread.ts).
-    else void navigator.setAppBadge?.(unread).catch(() => undefined)
+    void navigator.setAppBadge?.(unread).catch(() => undefined)
+    tellPhone('badge', { count: unread })
+    if (!isPhoneApp()) return
+    // The app counts on by itself while the page sleeps, so it starts from what is right.
+    const leave = (): void => {
+      if (document.hidden && useStore.getState().streamOpen) tellPhone('badge', { count: unread })
+    }
+    document.addEventListener('visibilitychange', leave)
+    return () => document.removeEventListener('visibilitychange', leave)
   }, [chats, labels, channels, main, counted])
 
   useEffect(

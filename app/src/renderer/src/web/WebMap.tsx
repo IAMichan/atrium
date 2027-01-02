@@ -22,6 +22,7 @@ import { keepPlace } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import { hiddenHere, NO_DESK } from './desk'
 import { theHome, type Surveyed } from './home'
+import { isPhoneApp } from './phone'
 import { switchComputer } from './session'
 
 const LOOK_AGAIN = 30_000
@@ -246,7 +247,7 @@ export function useWebView(): WebView {
         : null
     return {
       kind: phone ? 'phone' : 'computer',
-      title: phone ? 'This phone' : 'This browser',
+      title: phone ? 'This phone' : isPhoneApp() ? 'This device' : 'This browser',
       text: !main?.alwaysOn
         ? (together ??
           'Everything here comes from your computer. It has to be on, with Atrium running.')

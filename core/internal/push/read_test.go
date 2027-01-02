@@ -192,7 +192,7 @@ func TestTheIdsOfMailGoBeforeItsText(t *testing.T) {
 	for range 40 {
 		n.IDs = append(n.IDs, strings.Repeat("a", 150))
 	}
-	plain, err := n.plain()
+	plain, err := n.plain(maxPlain)
 	if err != nil || len(plain) > maxPlain || strings.Contains(string(plain), "aaa") || !strings.Contains(string(plain), "Ann, Bob") {
 		t.Errorf("%d bytes: %s, %v", len(plain), plain, err)
 	}

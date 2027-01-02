@@ -1,8 +1,10 @@
+import { isPhoneApp, tellPhone } from '@/web/phone'
+
 /**
  * Small ticks that you feel in a phone. Android has the Vibration API. Safari does not: there the
  * only thing that ticks is a switch (`<input type="checkbox" switch>`). Up to iOS 26.4 a script may
  * click its label; from 26.5 only a finger can, so there taps tick (components/Tick.tsx) and
- * swipes do not.
+ * swipes do not. The app for iPhone ticks by itself (web/phone.ts).
  */
 const TICK_MS = 8
 /** Two firmer ones: that did not work. */
@@ -27,9 +29,9 @@ export function watchAllowed(tell: () => void): () => void {
 }
 
 /** How this device can tick, null when it cannot. An iPad has no motor. */
-export function hapticsBy(): 'vibrate' | 'switch' | null {
+export function hapticsBy(): 'vibrate' | 'app' | 'switch' | null {
   if (typeof navigator === 'undefined' || typeof matchMedia === 'undefined') return null
-  if (/iPhone/.test(navigator.userAgent ?? '')) return 'switch'
+  if (/iPhone/.test(navigator.userAgent ?? '')) return isPhoneApp() ? 'app' : 'switch'
   // Chrome on a computer has the function too, without anything that moves.
   return 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches ? 'vibrate' : null
 }
@@ -69,12 +71,13 @@ export function hapticSwitch(): string {
 /** One tick, now: something was chosen or changed, or letting go counts from here. */
 export const haptic = (): void => play(TICK_MS)
 
-/** That did not work. An iPhone has only the one tick. */
+/** That did not work. An iPhone has only the one tick for a page. */
 export const hapticError = (): void => play(ERROR_MS)
 
 function play(pattern: number | number[]): void {
   const by = allowed ? hapticsBy() : null
   if (by === 'vibrate') navigator.vibrate(pattern)
+  else if (by === 'app') tellPhone('haptic', { error: pattern === ERROR_MS })
   else if (by === 'switch')
     document.querySelector<HTMLElement>(`label[hidden][for="${hapticSwitch()}"]`)?.click()
 }
@@ -91,12 +94,13 @@ export function hapticOnRelease(): void {
 const CHOICE = `:is([aria-pressed], [aria-checked], [role='tab'],
   input[type='checkbox'], input[type='radio']):not([aria-haspopup])`
 
-/** Android: a tap on a choice, or on a button with a <Tick /> in it. */
+/** Android and the app: a tap on a choice, or on a button with a <Tick /> in it. */
 export function watchTicks(root: Document = document): void {
   root.addEventListener(
     'click',
     (event) => {
-      if (!allowed || hapticsBy() !== 'vibrate') return
+      const by = allowed ? hapticsBy() : null
+      if (by !== 'vibrate' && by !== 'app') return
       const tapped = (event.target as Element | null)?.closest?.('button, [role], input')
       if (tapped?.matches(CHOICE) || tapped?.querySelector(':scope > .tick')) haptic()
     },

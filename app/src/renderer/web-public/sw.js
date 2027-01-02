@@ -27,11 +27,13 @@ const PRESSED = 'atrium-pressed'
 self.addEventListener('install', (event) => {
   void self.skipWaiting()
   // The page itself does not wait for this worker to start. Only some browsers can do this; in
-  // the others `kept` below does the same.
+  // the others `kept` below does the same. Safari 27 goes past the page in the cache this way, so
+  // that Atrium does not open offline.
+  const page = navigator.userAgent.includes('Chrome/') ? { cacheName: APP } : 'fetch-event'
   event
     .addRoutes?.([
       { condition: { urlPattern: '/share', requestMethod: 'POST' }, source: 'fetch-event' },
-      { condition: { requestMode: 'navigate', urlPattern: '/' }, source: { cacheName: APP } },
+      { condition: { requestMode: 'navigate', urlPattern: '/' }, source: page },
       { condition: { urlPattern: '/assets/*' }, source: { cacheName: APP } },
       { condition: { requestMode: 'navigate' }, source: 'network' },
     ])
