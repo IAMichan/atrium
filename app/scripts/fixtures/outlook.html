@@ -232,10 +232,13 @@
               .split(';')
               .map((s) => s.trim())
               .filter(Boolean)
-              .forEach((s) => settings.cc !== 'never' && e.append(settings.pastes ? wrong(s) : pill(s)))
+              .forEach(
+                (s) => settings.cc !== 'never' && e.append(settings.pastes ? wrong(s) : pill(s)),
+              )
           }
           // `pastes`: like the real one in 2027, which takes what is typed for one wrong address.
-          const wrong = (text) => el('span', { 'aria-label': `Ongeldige geadresseerde${text}` }, text)
+          const wrong = (text) =>
+            el('span', { 'aria-label': `Ongeldige geadresseerde${text}` }, text)
           if (settings.pastes)
             e.onpaste = (event) => {
               event.preventDefault()
