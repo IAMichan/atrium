@@ -110,7 +110,9 @@ const PRESS_AGAIN_MS = 3000
 const ASKS_MS = 1200
 /** How long a mail waits for its pictures to be at the server, and for how long between two tries. */
 const LOADS_MS = 15_000
-const LOADS_AGAIN_MS = 1000
+const LOADS_AGAIN_MS = 200
+/** The list of sent mail can stay old while the mail is out. After this long it is opened once more. */
+const SENT_STALE_MS = 1000
 /** Sending starts only with this much time left to see what comes of it. */
 const SEND_NEEDS_MS = 20_000
 /** How often to look in the sent mail when the page says nothing, and how long between two looks. */
@@ -2462,6 +2464,19 @@ export class MailJob {
     return this.settledRows(() => this.toSent(), undefined, until)
   }
 
+  /** Opens the inbox in the page as it is, so that the sent mail comes as a new list after that. */
+  private async leaveSent(): Promise<boolean> {
+    const facts = await this.page.facts()
+    const inbox = facts && !facts.composing && inboxKey(facts)
+    if (!inbox || !(await this.page.call<boolean>('pressFolder', inbox, 'open'))) return false
+    await this.page.poll(async () => {
+      const now = await this.page.facts()
+      return !!now && !sentFolder(now)?.selected
+    }, this.by(1500))
+    this.sentPressed = 0
+    return true
+  }
+
   private sentPressed = 0
   /** True once the page lists the sent mail and nothing of the folder before it. */
   private async toSent(): Promise<boolean> {
@@ -2648,12 +2663,19 @@ export class MailJob {
     let reminded = false
     const question = { text: '', since: 0 }
     const loads = { since: 0, closed: 0 }
+    let waits = 0
     const end = await this.page.poll(
       async (): Promise<'sent' | 'asks' | null> => {
         const now = await this.page.call<Notices>('notices')
         if (!now) return null
         if (says && saysSent(now)) return 'sent'
-        if (!now.composing) return beside && (await isThere()) ? 'sent' : null
+        if (!now.composing) {
+          if (!beside) return null
+          if (await isThere()) return 'sent'
+          waits ||= Date.now()
+          if (Date.now() - waits > SENT_STALE_MS && (await this.leaveSent())) waits = Date.now()
+          return null
+        }
         const asks = (await this.questions()).find(({ text }) => !asked.includes(text))
         if (!asks) {
           question.text = ''
