@@ -100,6 +100,16 @@ type Job struct {
 	Told int `json:"-"`
 }
 
+// Sign gives a job that writes a mail the signature of its mailbox, for when the page has none.
+func (j *Job) Sign(signature Signature) {
+	j.Signature, j.Picture = signature.Full(), signature.Picture
+	if j.Formatted, j.Pictures = signature.Nodes(); len(j.Formatted) > 0 && j.Mail != nil {
+		out := *j.Mail
+		out.Text = signature.Unsigned(out.Text)
+		j.Mail = &out
+	}
+}
+
 // JobKey is one of several messages.
 type JobKey struct {
 	Key  string `json:"key"`
@@ -293,13 +303,6 @@ func (q *Jobs) File(id string, n int) (OutputFile, error) {
 // Finish passes on the answer of the app. A job that nobody waits for any more is not found.
 // With maybeSent the app pressed Send and did not see what came of it.
 func (q *Jobs) Finish(id string, data json.RawMessage, problem string, maybeSent bool) error {
-	q.mu.Lock()
-	ch := q.open[id]
-	delete(q.open, id)
-	q.mu.Unlock()
-	if ch == nil {
-		return ErrNotFound
-	}
 	a := answer{data: data}
 	if problem != "" {
 		a.err = &Invalid{clip(oneLine(problem), 300)}
@@ -307,6 +310,28 @@ func (q *Jobs) Finish(id string, data json.RawMessage, problem string, maybeSent
 			a.err = &doubt{clip(oneLine(problem), 300)}
 		}
 	}
+	return q.end(id, a)
+}
+
+func (q *Jobs) end(id string, a answer) error {
+	q.mu.Lock()
+	ch := q.open[id]
+	delete(q.open, id)
+	q.mu.Unlock()
+	if ch == nil {
+		return ErrNotFound
+	}
 	ch <- a
 	return nil
 }
+
+// Refuse ends a job that the page does not do, and that would end the same with another try.
+func (q *Jobs) Refuse(id, problem string) error {
+	return q.end(id, answer{err: &final{Invalid{clip(oneLine(problem), 300)}}})
+}
+
+// final is a refusal of the page that another try does not change, such as a question for the person. Its
+// draft can still be open there, so each try would leave one more.
+type final struct{ Invalid }
+
+func (f *final) Unwrap() error { return &f.Invalid }

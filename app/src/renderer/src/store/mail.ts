@@ -1,5 +1,11 @@
 import { isWebVersion } from '@/lib/web'
-import type { MailWebJob, MailWebSettings, MailWebState, MailWebDoubt } from '@shared/ipc'
+import type {
+  MailWebDoubt,
+  MailWebFinal,
+  MailWebJob,
+  MailWebSettings,
+  MailWebState,
+} from '@shared/ipc'
 import { getClient } from '@/api/session'
 import type {
   MailBody,
@@ -349,6 +355,8 @@ const DONE: Record<MailRole, [string, (n: number) => string]> = {
 
 const isDoubt = (data: unknown): data is MailWebDoubt =>
   typeof data === 'object' && data !== null && 'maybeSent' in data
+const isFinal = (data: unknown): data is MailWebFinal =>
+  typeof data === 'object' && data !== null && 'final' in data
 
 export function createMailActions(set: SetState, get: Get): MailActions {
   const mail = (): MailState => get().mail
@@ -967,7 +975,11 @@ export function createMailActions(set: SetState, get: Get): MailActions {
             })
             .then(
               (data) =>
-                isDoubt(data) ? { error: data.error, maybe_sent: true } : { data: data ?? null },
+                isDoubt(data)
+                  ? { error: data.error, maybe_sent: true }
+                  : isFinal(data)
+                    ? { error: data.error, final: true }
+                    : { data: data ?? null },
               (e: unknown) => ({ error: reason(e, 'The page did not do what was asked.') }),
             )
     await getClient()

@@ -274,6 +274,8 @@ type Outgoing struct {
 	DraftID string `json:"draft_id,omitempty"`
 	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
 	RemindDays int `json:"remind_days,omitempty"`
+	// Bulk is for one of many that go out together: other mail does not have to wait for it.
+	Bulk bool `json:"bulk,omitempty"`
 
 	thread   *thread // what it answers, for a mail from the outbox
 	calendar []byte  // the answer to an invitation, see invite.go

@@ -29,6 +29,8 @@ const (
 	ActionMailRemove = "mail_remove"
 	ActionMailSend   = "mail_send"
 
+	ActionMailSendMany = "mail_send_many"
+
 	ActionMailRule       = "mail_rule" // make or change a rule
 	ActionMailRuleRemove = "mail_rule_remove"
 	ActionMailLeave      = "mail_unsubscribe"
@@ -83,8 +85,13 @@ type Request struct {
 	// MailFiles are the files that go along, and Send is Mail with what is in them.
 	MailFiles []mail.PlannedFile `json:"mail_files,omitempty"`
 	Send      *mail.Outgoing     `json:"-"`
-	Mailboxes []mail.New         `json:"mailboxes,omitempty"`
-	MailboxID string             `json:"mailbox_id,omitempty"`
+	// Mails are many mails to send in one go, Pause the seconds between two of them, and SendMany the
+	// same mails with their files.
+	Mails     []ManyMail      `json:"mails,omitempty"`
+	Pause     int             `json:"pause_seconds,omitempty"`
+	SendMany  []mail.Outgoing `json:"-"`
+	Mailboxes []mail.New      `json:"mailboxes,omitempty"`
+	MailboxID string          `json:"mailbox_id,omitempty"`
 	// SendAt is when Mail goes out; 0 is right after the yes. OutboxID is the planned mail that gets
 	// this time, and OutboxRev the version of it that the person sees.
 	SendAt    int64  `json:"send_at,omitempty"`
@@ -111,6 +118,17 @@ type Request struct {
 	// Result is the answer of the API after ActionAct was done, Error why something failed.
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
+}
+
+// ManyMail is one of many mails that the person is asked about.
+type ManyMail struct {
+	To         []mail.Address     `json:"to"`
+	Cc         []mail.Address     `json:"cc,omitempty"`
+	Bcc        []mail.Address     `json:"bcc,omitempty"`
+	Subject    string             `json:"subject"`
+	Text       string             `json:"text"`
+	Files      []mail.PlannedFile `json:"files,omitempty"`
+	RemindDays int                `json:"remind_days,omitempty"`
 }
 
 // CalendarAsk is a calendar account to connect. The address of a server is not in it: the person
@@ -337,6 +355,16 @@ func (q *Requests) Fail(id, problem string) (Request, error) {
 	return q.Set(id, StatusFailed, "")
 }
 
+// Done closes a request that was accepted and worked, with what came of it.
+func (q *Requests) Done(id string, result json.RawMessage) (Request, error) {
+	q.mu.Lock()
+	if e := q.find(id); e != nil {
+		e.Result = result
+	}
+	q.mu.Unlock()
+	return q.Set(id, StatusDone, "")
+}
+
 // Set changes the status. accountID is the account that was added, if any.
 func (q *Requests) Set(id, status, accountID string) (Request, error) {
 	q.mu.Lock()
@@ -395,7 +423,7 @@ func (q *Requests) set(e *entry, status, accountID string) {
 	e.changed = make(chan struct{})
 	if !e.open() {
 		e.timer.Stop()
-		e.run, e.Send = nil, nil // these can hold files
+		e.run, e.Send, e.SendMany = nil, nil, nil // these can hold files
 		time.AfterFunc(keepFor, func() { q.forget(id) })
 	}
 	q.publish(e.Request)

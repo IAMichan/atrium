@@ -32,7 +32,7 @@ const MAIL_HINTS: Record<MailLevel, string> = {
   off: 'Agents see which mailboxes you have, but no mail.',
   read: 'Agents can list, search and read your mail. They change nothing.',
   ask: 'Agents can also archive, delete and make drafts. Before a mail goes out, Atrium shows it to you and asks.',
-  full: 'Agents can do all of that and send mail in your name without asking, at most 30 an hour. Atrium still asks before a mail with files goes out. A mail that was sent cannot be taken back.',
+  full: 'Agents can do all of that and send mail in your name without asking, up to 100 an hour. Above that, and before a mail with files goes out, Atrium still asks. A mail that was sent cannot be taken back.',
 }
 
 const CALENDAR_HINTS: Record<CalendarLevel, string> = {

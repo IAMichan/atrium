@@ -21,7 +21,7 @@ import (
 
 const (
 	sendWindow = time.Hour
-	sendMax    = 30 // mails an agent can send in that time without a question
+	sendMax    = 100 // mails an agent can send in that time without a question
 )
 
 // sendLimit stops an agent that keeps on sending.
@@ -30,7 +30,9 @@ type sendLimit struct {
 	sent []time.Time
 }
 
-func (l *sendLimit) take(now time.Time) bool {
+// take counts n mails that go out without a question. False when that is more than an agent may: then the
+// person is asked, and nothing is counted.
+func (l *sendLimit) take(now time.Time, n int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	kept := l.sent[:0]
@@ -40,10 +42,12 @@ func (l *sendLimit) take(now time.Time) bool {
 		}
 	}
 	l.sent = kept
-	if len(l.sent) >= sendMax {
+	if len(l.sent)+n > sendMax {
 		return false
 	}
-	l.sent = append(l.sent, now)
+	for range n {
+		l.sent = append(l.sent, now)
+	}
 	return true
 }
 
@@ -161,6 +165,8 @@ func (s *Server) agentMailRoutes(mux *http.ServeMux, route func(string, handlerF
 	route("POST /v1/agent/mail/change", needs(changing, s.agentChangeMail))
 	route("POST /v1/agent/mail/drafts", needs(changing, s.agentDraft))
 	route("POST /v1/agent/mail/send", needs(changing, s.agentSend))
+	route("POST /v1/agent/mail/batches", needs(changing, s.agentSendMany))
+	route("GET /v1/agent/mail/batches/{id}", needs(reading, s.agentBatch))
 	s.agentMailExtra(route, needs)
 }
 
@@ -185,7 +191,7 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 	if q.Limit <= 0 {
 		q.Limit = 25
 	}
-	q.Limit = min(q.Limit, 100)
+	q.Limit = min(q.Limit, 200)
 	if q.Role != "" && !slices.Contains([]string{mail.RoleInbox, mail.RoleSent, mail.RoleDrafts, mail.RoleArchive, mail.RoleJunk, mail.RoleTrash}, q.Role) {
 		return nil, badRequest("The folder is inbox, sent, drafts, archive, junk or trash")
 	}
@@ -729,13 +735,29 @@ func (s *Server) addressAnswer(ctx context.Context, out *mail.Outgoing, all bool
 	return nil
 }
 
-// agentMail reads and checks a mail of an agent.
-func (s *Server) agentMail(w http.ResponseWriter, r *http.Request) (mail.Outgoing, mail.Mailbox, error) {
-	var out mail.Outgoing
-	if err := decodeLarge(w, r, &out); err != nil {
-		return out, mail.Mailbox{}, err
+// checkWebAnswer checks an answer that goes out from the page of a web mailbox. The page fills in the
+// people, and it only goes when those are the ones of out: that is who the person is asked about.
+func (s *Server) checkWebAnswer(ctx context.Context, out mail.Outgoing) (mail.Outgoing, mail.Mailbox, error) {
+	about := out.ReplyTo
+	boxID, key, _ := mail.SplitWebID(about)
+	switch {
+	case out.MailboxID != "" && out.MailboxID != boxID:
+		return out, mail.Mailbox{}, badRequest("That message is in another mailbox. An answer goes out from the mailbox that the message is in")
+	case out.Forward != "":
+		return out, mail.Mailbox{}, badRequest("Answer a mail or forward it, not both")
+	case strings.TrimSpace(out.Text) == "":
+		return out, mail.Mailbox{}, badRequest("Give the text of the answer")
 	}
-	return s.checkAgentMail(r.Context(), out, false)
+	out.MailboxID, out.ReplyTo = boxID, ""
+	out, box, err := s.checkAgentMail(ctx, out, false)
+	if err != nil {
+		return out, box, err
+	}
+	if near := s.near(ctx, boxID, key); near != nil && near.Subject != "" {
+		out.Subject = model.ReplySubject(near.Subject) // the page keeps the one of the mail
+	}
+	out.ReplyTo = about
+	return out, box, nil
 }
 
 func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bool) (mail.Outgoing, mail.Mailbox, error) {
@@ -745,7 +767,7 @@ func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bo
 		return out, mail.Mailbox{}, badRequest("Mail of a web mailbox can only be forwarded as a draft. Use draft_mail with forward_id, and ask the user to send it")
 	}
 	if _, _, ok := mail.SplitWebID(out.ReplyTo); ok {
-		return out, mail.Mailbox{}, badRequest("In a web mailbox an answer can only be a draft. Use draft_mail with reply_to_id, and ask the user to send it")
+		return out, mail.Mailbox{}, badRequest("An answer in a web mailbox goes out at once with send_mail, or stays a draft with draft_mail. It cannot be planned or go along with others")
 	}
 	var err error
 	if out.Forward != "" {
@@ -764,17 +786,30 @@ func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bo
 }
 
 func (s *Server) agentSend(w http.ResponseWriter, r *http.Request) (any, error) {
-	out, box, err := s.agentMail(w, r)
+	var out mail.Outgoing
+	err := decodeLarge(w, r, &out)
+	if err != nil {
+		return nil, err
+	}
+	var box mail.Mailbox
+	if _, _, ok := mail.SplitWebID(out.ReplyTo); ok {
+		out, box, err = s.checkWebAnswer(r.Context(), out)
+	} else {
+		out, box, err = s.checkAgentMail(r.Context(), out, false)
+	}
+	if err == nil && out.Subject == "" && out.ReplyTo != "" && box.Kind != mail.KindWeb {
+		about, gone := s.Mail.Get(r.Context(), out.ReplyTo)
+		if err = gone; err == nil {
+			out.Subject = model.ReplySubject(about.Subject)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	if out, err = s.finished(r.Context(), out, box, false); err != nil {
 		return nil, err
 	}
-	if s.sendsAlone(out) {
-		if !s.mailSent.take(time.Now()) {
-			return nil, tooMuchMail()
-		}
+	if s.sendsAlone(out) && s.mailSent.take(time.Now(), 1) {
 		by, err := s.sendMail(r.Context(), out, box)
 		if err != nil {
 			return nil, err
@@ -828,6 +863,10 @@ func (s *Server) finished(ctx context.Context, out mail.Outgoing, box mail.Mailb
 
 // sendMail sends a mail and tells who put the signature under it, see withSignature.
 func (s *Server) sendMail(ctx context.Context, out mail.Outgoing, box mail.Mailbox) (any, error) {
+	if _, _, ok := mail.SplitWebID(out.ReplyTo); ok {
+		_, err := s.writeWeb(ctx, out, len(out.To)+len(out.Cc) > 1, mail.JobSend)
+		return nil, err
+	}
 	if box.Kind == mail.KindWeb {
 		done, err := s.signedJob(ctx, mail.Job{MailboxID: box.ID, Action: mail.JobSend, Mail: &out})
 		return done["signature"], err
@@ -920,6 +959,11 @@ func (s *Server) acceptAgentMail(ctx context.Context, id string) (any, error) {
 		var box mail.Mailbox
 		if box, err = s.Mail.Mailbox(ctx, ask.MailboxID); err == nil {
 			err = s.sendAgreed(ctx, ask, box)
+		}
+	case agent.ActionMailSendMany:
+		var result json.RawMessage
+		if result, err = s.agreedMany(ctx, ask); err == nil {
+			return agentResult(s.agentRequests.Done(id, result))
 		}
 	case agent.ActionMailRemove:
 		err = s.Mail.Remove(ctx, ask.MailboxID)

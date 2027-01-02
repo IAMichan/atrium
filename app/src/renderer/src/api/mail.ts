@@ -790,7 +790,9 @@ export function mailClient(http: Http) {
     takeJob: (id: string) => post<void>(`/v1/mail/jobs/${enc(id)}/take`),
     /** Somebody writes a mail from this web mailbox, so its page can open already. */
     warm: (mailbox: string) => post<void>(box(mailbox, '/warm')),
-    finishJob: (id: string, answer: { data: unknown } | { error: string; maybe_sent?: boolean }) =>
-      post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
+    finishJob: (
+      id: string,
+      answer: { data: unknown } | { error: string; maybe_sent?: boolean; final?: boolean },
+    ) => post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }
 }

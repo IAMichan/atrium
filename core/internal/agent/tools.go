@@ -31,12 +31,20 @@ type tool struct {
 	run           func(ctx context.Context, c *client, a args) (any, error)
 }
 
+// maxAnswer is how many characters of an answer a client may give its model. Without this, Claude Code puts
+// a long answer in a file and shows only the start of it.
+const maxAnswer = 500_000
+
 // describe is the tool as MCP lists it.
 func (t tool) describe() map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"name": t.name, "title": t.title, "description": t.help, "inputSchema": inputSchema(t.params),
 		"annotations": map[string]any{"readOnlyHint": t.reads, "destructiveHint": t.destroys, "openWorldHint": t.public},
 	}
+	if t.reads {
+		out["_meta"] = map[string]any{"anthropic/maxResultSizeChars": maxAnswer}
+	}
+	return out
 }
 
 // do checks the arguments, runs the tool and makes the answer readable.
@@ -53,7 +61,7 @@ func (t tool) do(ctx context.Context, c *client, raw json.RawMessage) (any, erro
 }
 
 var tools = slices.Concat(accountTools, statusTools, readTools, moreReadTools, sendTools, moreSendTools, otherTools, organizeTools, ruleTools,
-	groupTools, moreGroupTools, calendarTools, mailTools, mailToolsExtra, appTools)
+	groupTools, moreGroupTools, calendarTools, mailTools, manyTools, mailToolsExtra, appTools)
 
 func findTool(name string) (tool, bool) {
 	i := slices.IndexFunc(tools, func(t tool) bool { return t.name == name })

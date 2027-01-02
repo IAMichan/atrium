@@ -21,9 +21,12 @@ const (
 	OutSent    = "sent"   // only in events, just like cancelled
 	OutGone    = "cancelled"
 
-	maxOutbox  = 200
+	maxOutbox  = 500
 	maxAhead   = 2 * 366 * 24 * time.Hour
 	keepTrying = 3 * 24 * time.Hour
+	// pageTries is how often a mail is tried in the page of a web mailbox that did not take it. It says
+	// then that nothing was sent, which is often only a slow page.
+	pageTries = 3
 )
 
 // Planned is a mail in the outbox.
@@ -283,6 +286,7 @@ func (s *Service) publishPlanned(ctx context.Context, id string) (*Planned, erro
 }
 
 func (s *Service) publishGone(p *Planned, state string) {
+	s.leftBatch(p, state)
 	s.hub.Publish("mail.outbox", map[string]string{"id": p.ID, "mailbox_id": p.MailboxID, "state": state})
 }
 
@@ -445,23 +449,63 @@ func (s *Service) SendPlanned(ctx context.Context, id string, rev int64) error {
 	if _, err = s.db.w.ExecContext(ctx, `UPDATE outbox SET state = ?, send_at = ?, try_at = 0, tries = 0, first_try = 0, error = '' WHERE id = ?`, OutWaiting, time.Now().UnixMilli(), id); err != nil {
 		return err
 	}
-	return s.sendPlanned(context.WithoutCancel(ctx), id)
+	return s.sendPlanned(context.WithoutCancel(ctx), id, false)
 }
 
-// sendDue starts everything whose time has come and gives the time of the next one.
+// lane is where a mail goes out one at a time. The pages of all web mailboxes share one, because the app
+// does their work in turn, and a mail server closes the door for who comes with a hundred at once.
+func lane(kind, mailboxID string) string {
+	if kind == KindWeb {
+		return KindWeb
+	}
+	return mailboxID
+}
+
+// enter takes a lane for one mail. leave frees it, and then the next one goes.
+func (s *Service) enter(lane string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lanes[lane] {
+		return false
+	}
+	if s.lanes == nil {
+		s.lanes = map[string]bool{}
+	}
+	s.lanes[lane] = true
+	return true
+}
+
+func (s *Service) leave(lane string) {
+	s.mu.Lock()
+	delete(s.lanes, lane)
+	s.mu.Unlock()
+	s.nudge()
+}
+
+// leaveQuietly frees a lane that nothing was done in, so there is no reason to look again.
+func (s *Service) leaveQuietly(lane string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.lanes, lane)
+}
+
+// sendDue starts what has to go now, one mail in every lane, and gives the time of the next one. Mail of
+// a batch lets other mail go first.
 func (s *Service) sendDue(ctx context.Context, now time.Time) (next int64, err error) {
-	rows, err := s.db.r.QueryContext(ctx, `SELECT id, state, MAX(send_at, try_at), message_id FROM outbox WHERE state IN (?, ?)`, OutWaiting, OutUnsure)
+	rows, err := s.db.r.QueryContext(ctx, `SELECT o.id, o.state, MAX(o.send_at, o.try_at) AS at, o.message_id, o.mailbox_id, COALESCE(m.kind, '')
+		FROM outbox o LEFT JOIN mailboxes m ON m.id = o.mailbox_id WHERE o.state IN (?, ?)
+		ORDER BY json_extract(o.mail, '$.bulk') IS NOT NULL, at, o.created, o.id`, OutWaiting, OutUnsure)
 	if err != nil {
 		return 0, err
 	}
 	type item struct {
-		id, state, messageID string
-		at                   int64
+		id, state, messageID, mailboxID, kind string
+		at                                    int64
 	}
 	var list []item
 	for rows.Next() {
 		var i item
-		if err = rows.Scan(&i.id, &i.state, &i.at, &i.messageID); err != nil {
+		if err = rows.Scan(&i.id, &i.state, &i.at, &i.messageID, &i.mailboxID, &i.kind); err != nil {
 			break
 		}
 		list = append(list, i)
@@ -484,16 +528,22 @@ func (s *Service) sendDue(ctx context.Context, now time.Time) (next int64, err e
 			}
 			continue
 		}
+		lane := lane(i.kind, i.mailboxID)
+		if !s.enter(lane) {
+			continue // leave makes the loop look again
+		}
 		if !s.hold(i.id) {
+			s.leaveQuietly(lane)
 			continue // letGo makes the loop look again
 		}
 		s.background(func(ctx context.Context) {
+			defer s.leave(lane)
 			defer s.letGo(i.id)
 			// Between the list and the hold somebody can have given it another time.
 			if p, err := s.OutboxItem(ctx, i.id); err != nil || p.SendAt > time.Now().UnixMilli() {
 				return
 			}
-			if err := s.sendPlanned(ctx, i.id); err != nil {
+			if err := s.sendPlanned(ctx, i.id, true); err != nil {
 				s.log.Warn().Str("mail", i.id).Msg("A planned mail did not go out")
 			}
 		})
@@ -568,8 +618,9 @@ func (s *Service) claim(ctx context.Context, p *Planned, messageID string) error
 	return nil
 }
 
-// sendPlanned sends a mail that waits. The caller holds it.
-func (s *Service) sendPlanned(ctx context.Context, id string) error {
+// sendPlanned sends a mail that waits. The caller holds it. With again it is tried once more by itself when
+// the page of a web mailbox did not take it; somebody who waits for it hears that, and decides.
+func (s *Service) sendPlanned(ctx context.Context, id string, again bool) error {
 	p, err := s.OutboxItem(ctx, id)
 	if err != nil {
 		return err
@@ -580,6 +631,7 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 	if s.isMoving(p.MailboxID) {
 		return errMoving
 	}
+	inPage := false
 	err = func() error {
 		out := p.Mail
 		if out.Files, err = s.plannedData(ctx, id); err != nil {
@@ -593,7 +645,16 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 			if err = s.claim(ctx, p, ""); err != nil {
 				return err
 			}
-			_, err = s.jobs.Run(ctx, Job{MailboxID: box.ID, Action: JobSend, Mail: &out})
+			job := Job{MailboxID: box.ID, Action: JobSend, Mail: &out}
+			if out.HTML == "" && !out.Signed { // nobody saw a signature under it yet
+				signature, err := s.Signature(ctx, box.ID)
+				if err != nil {
+					return err
+				}
+				job.Sign(signature)
+			}
+			_, err = s.jobs.Run(ctx, job)
+			inPage = true
 			return err
 		}
 		c, err := s.compose(ctx, out, false)
@@ -618,11 +679,13 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 	}
 	var wrong *Invalid
 	var refused *refusal
+	var asks *final
 	state, tryAt, now := OutWaiting, int64(0), time.Now()
 	switch {
 	case errors.Is(err, errUnsure):
 		state = OutUnsure
 	case errors.As(err, &refused) && refused.temporary:
+	case again && inPage && !errors.As(err, &asks) && p.tries+1 < pageTries:
 	case errors.As(err, &wrong), errors.Is(err, ErrPassword), errors.Is(err, ErrNotFound):
 		state = OutFailed
 	}

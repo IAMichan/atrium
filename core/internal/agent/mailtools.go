@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"mime"
@@ -14,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
@@ -70,6 +68,10 @@ type mailInput struct {
 	Notify    *bool      `json:"notify"`
 	Group     *string    `json:"group"`
 	Mailboxes []mail.New `json:"mailboxes"`
+
+	Mails   []oneOfMany `json:"mails"`
+	Pause   int         `json:"pause_seconds"`
+	BatchID string      `json:"batch_id"`
 }
 
 type props map[string]any
@@ -121,7 +123,7 @@ func newMailTool[T any](name, title, description string, input, annotations map[
 	}
 	t.reads, _ = annotations["readOnlyHint"].(bool)
 	t.destroys, _ = annotations["destructiveHint"].(bool)
-	t.public = name == "send_mail" || name == "schedule_mail" || name == "unsubscribe_mail"
+	t.public = name == "send_mail" || name == "send_mails" || name == "schedule_mail" || name == "unsubscribe_mail"
 	if t.reads {
 		t.mail = MailRead
 	}
@@ -184,7 +186,7 @@ var writeProps = props{
 	"text":        typed("string", "Plain text. Web addresses become links."),
 	"forward_id":  typed("string", "The id of a mail to forward: its text comes below yours and its files go along. Leave out reply_to_id. Mail of a web mailbox can only be forwarded with draft_mail."),
 	"files":       listOf("string", "Full paths of files on this computer to attach, at most 25 MB together. Only files that the user asked to send."),
-	"reply_to_id": typed("string", "The id of the message this answers. Not for a web mailbox: there an answer is a draft, see draft_mail."),
+	"reply_to_id": typed("string", "The id of the message this answers. In a web mailbox give in to and cc exactly who the answer is for: it only goes out when the page fills in the same people."),
 }
 
 // search puts the filters in the words, in the way that a person types them.
@@ -254,39 +256,6 @@ func (in mailInput) attached(c *client) (mail.Outgoing, error) {
 	return out, nil
 }
 
-// readMails gets the text of several mails. One that does not work does not hold up the others.
-func readMails(ctx context.Context, c *client, ids []string) (any, error) {
-	if len(ids) == 0 || len(ids) > maxReads {
-		return nil, fmt.Errorf("give 1 to %d ids", maxReads)
-	}
-	out := make([]any, len(ids))
-	var wg sync.WaitGroup
-	turn := make(chan struct{}, readsAtOnce)
-	first := make(map[string]int, len(ids))
-	for i, id := range ids {
-		if _, seen := first[id]; seen {
-			continue
-		}
-		first[id] = i
-		wg.Go(func() {
-			turn <- struct{}{}
-			defer func() { <-turn }()
-			m, err := c.call(ctx, "GET", "/mail/messages/"+url.PathEscape(id), nil)
-			if err != nil {
-				m = map[string]any{"id": id, "error": err.Error()}
-			}
-			out[i] = m
-		})
-	}
-	wg.Wait()
-	for i, id := range ids {
-		out[i] = out[first[id]]
-	}
-	return map[string]any{"mails": out}, nil
-}
-
-const maxReads = 20
-
 var mailTools = []tool{
 	managed(mailTool("list_mailboxes", "List mailboxes",
 		"The mailboxes in Atrium in the order of the list, with their unread count, state and the group they are in, and in \"allowed\" what you may do with mail: off, read, ask (sending needs a yes from the user) or full. \"not_shared\" is how many mailboxes the user keeps from you.",
@@ -310,7 +279,7 @@ var mailTools = []tool{
 			"has_files":     typed("boolean", "Only mail with files."),
 			"unread_only":   typed("boolean", "Only unread mail."),
 			"starred_only":  typed("boolean", "Only mail with a star."),
-			"limit":         typed("integer", "At most 100, default 25."),
+			"limit":         typed("integer", "At most 200, default 25; of a web mailbox at most 100."),
 			"before":        typed("integer", "For the next page: the date of the last message. A web mailbox has no next page: ask for more with limit."),
 			"before_id":     typed("string", "For the next page: the id of the last message."),
 		}), hints(true, false),
@@ -356,7 +325,7 @@ var mailTools = []tool{
 			return c.call(ctx, "GET", "/mail/messages/"+url.PathEscape(in.ID), nil)
 		}),
 	mailTool("read_mails", "Read several mails",
-		"The same as read_mail for at most 20 mails in one call, in the order of ids. Use it to summarize or compare mail. One that could not be read has an \"error\". Many mails of a web mailbox that were not read before can take too long: do a few at a time there.",
+		"The same as read_mail for at most 100 mails in one call, in the order of ids. Use it instead of many calls of read_mail, such as to summarize or compare mail. One that could not be read has an \"error\". With \"not_read\" there was no time or room for those ids any more: call it again with them. A mail of a web mailbox that was not read before takes a few seconds.",
 		object([]string{"ids"}, props{"ids": listOf("string", "Ids from list_mail.")}), hints(true, false),
 		func(ctx context.Context, c *client, in mailInput) (any, error) { return readMails(ctx, c, in.IDs) }),
 	mailTool("download_mail_file", "Download a file of a mail",
@@ -494,9 +463,12 @@ var mailTools = []tool{
 			}{out, in.All, in.DraftID, in.Quote})
 		}),
 	mailTool("send_mail", "Send a mail",
-		"Sends a mail. Only when the user asked for it. When the user has to agree first, this returns a request with status \"waiting\": tell them to look in Atrium and follow it with check_request. A mail with files always waits for the user, also when they allow sending without asking. The signature of the user is added by itself. \"signature\" in the answer tells whether it is there: when it is \"none\", tell the user.",
-		object([]string{"mailbox_id", "to", "subject", "text"}, with(writeProps, props{"remind_days": remindProp})), hints(false, true),
+		"Sends a mail. Only when the user asked for it. For more than one mail use send_mails. When the user has to agree first, this returns a request with status \"waiting\": tell them to look in Atrium and follow it with check_request. A mail with files always waits for the user, also when they allow sending without asking. The signature of the user is added by itself. \"signature\" in the answer tells whether it is there: when it is \"none\", tell the user.",
+		object([]string{"mailbox_id", "to", "text"}, with(writeProps, props{"remind_days": remindProp})), hints(false, true),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
+			if strings.TrimSpace(in.Subject) == "" && in.ReplyTo == "" && in.Forward == "" {
+				return nil, errors.New("give a subject. Only an answer or a forwarded mail can do without")
+			}
 			out, err := in.attached(c)
 			if err != nil {
 				return nil, err

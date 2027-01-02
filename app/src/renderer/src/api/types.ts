@@ -9,6 +9,7 @@ import type {
   MailRule,
   NewMailbox,
   OutgoingMail,
+  MailAddress,
 } from './mail'
 
 export type NetworkID =
@@ -947,6 +948,7 @@ export interface AgentRequest {
     | 'mail_add'
     | 'mail_remove'
     | 'mail_send'
+    | 'mail_send_many'
     | `mail_${string}`
   /** Empty for a move, which can have many networks, and for mail. */
   network: NetworkID
@@ -961,6 +963,9 @@ export interface AgentRequest {
   act?: AgentAct
   /** For mail_send: the whole mail, and the mailbox it goes out from. */
   mail?: OutgoingMail
+  /** For mail_send_many: every mail, and the seconds between two of them. */
+  mails?: AgentManyMail[]
+  pause_seconds?: number
   /** The files that go along with it. */
   mail_files?: { name: string; type: string; size: number }[]
   /** When that goes out; empty is right after the yes. */
@@ -988,6 +993,17 @@ export interface AgentRequest {
   /** Why it did not work after a yes. */
   error?: string
   created_at: number
+}
+
+/** One of the mails that an AI agent wants to send in one go. */
+export interface AgentManyMail {
+  to: MailAddress[]
+  cc?: MailAddress[]
+  bcc?: MailAddress[]
+  subject: string
+  text: string
+  files?: { name: string; type: string; size: number }[]
+  remind_days?: number
 }
 
 /** Something an AI agent wants to do that other people can notice. */

@@ -461,9 +461,14 @@ func (s *Server) finishMailJob(w http.ResponseWriter, r *http.Request) (any, err
 		Error string          `json:"error"`
 		// MaybeSent: Send was pressed, and the page did not show what came of it.
 		MaybeSent bool `json:"maybe_sent"`
+		// Final: nothing was sent, and trying again would end the same.
+		Final bool `json:"final"`
 	}
 	if err := decodeAll(http.MaxBytesReader(w, r.Body, maxJobBody), &in); err != nil {
 		return nil, badRequest("Invalid JSON body")
+	}
+	if in.Final && in.Error != "" && !in.MaybeSent {
+		return nil, s.Mail.Jobs().Refuse(r.PathValue("id"), in.Error)
 	}
 	return nil, s.Mail.Jobs().Finish(r.PathValue("id"), in.Data, in.Error, in.MaybeSent)
 }

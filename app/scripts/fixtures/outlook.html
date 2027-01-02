@@ -203,6 +203,12 @@
             email.split('@')[0],
           )
           if (!settings.names) p.title = email
+          // `presence`: whether somebody is there comes a moment later, glued to the address.
+          if (settings.presence) {
+            p.textContent = `${email} <${email}>`
+            p.removeAttribute('title')
+            p.setAttribute('aria-label', `unknown${email} <${email}>`)
+          }
           return p
         }
         const well = (kind, label) => {
@@ -226,8 +232,16 @@
               .split(';')
               .map((s) => s.trim())
               .filter(Boolean)
-              .forEach((s) => settings.cc !== 'never' && e.append(pill(s)))
+              .forEach((s) => settings.cc !== 'never' && e.append(settings.pastes ? wrong(s) : pill(s)))
           }
+          // `pastes`: like the real one in 2027, which takes what is typed for one wrong address.
+          const wrong = (text) => el('span', { 'aria-label': `Ongeldige geadresseerde${text}` }, text)
+          if (settings.pastes)
+            e.onpaste = (event) => {
+              event.preventDefault()
+              const emails = event.clipboardData.getData('text/plain').split(/[;,]/)
+              setTimeout(() => e.append(...emails.map((s) => pill(s.trim()))), 150)
+            }
           return e
         }
         const to = well('to', w.to)
@@ -252,7 +266,7 @@
         const status = el(answer ? 'span' : 'div', answer ? {} : { role: 'status' })
         const people = (kind) =>
           [...document.querySelectorAll(`[data-kind=${kind}] [contenteditable=false]`)].map(
-            (p) => p.title || p.textContent,
+            (p) => p.title || p.textContent.split(' <')[0],
           )
         const mail = () => ({
           to: people('to'),
@@ -288,6 +302,7 @@
             changed()
           }, ms)
         }
+        const opened = Date.now()
         const form = el(
           'div',
           { role: 'main' },
@@ -300,6 +315,20 @@
                 title: `${w.send} (Ctrl+Enter)`,
                 'aria-label': w.send,
                 onclick: async () => {
+                  // The picture of the signature is not at the server yet: only OK, and nothing went.
+                  if (settings.loads && Date.now() - opened < settings.loads) {
+                    const wait = el(
+                      'div',
+                      { role: 'alertdialog' },
+                      el(
+                        'p',
+                        {},
+                        'Wacht op verzending Inlineafbeeldingen worden nog steeds geladen. U kunt het bericht verzenden nadat dit is voltooid.',
+                      ),
+                      el('button', { onclick: () => wait.remove() }, 'OK'),
+                    )
+                    return document.body.append(wait)
+                  }
                   if (settings.asks) {
                     const shut = () => dialog.remove()
                     const go = async () => {
@@ -706,7 +735,13 @@
         }
         // The first menus are gone at once, as when the real one draws its toolbar and list again.
         let redraws = settings.redraws ?? 0
-        const redrawn = () => redraws > 0 && redraws-- > 0
+        const redrawn = () => {
+          if (!settings.stuck) return redraws > 0 && redraws-- > 0
+          // `stuck`: a page where no menu stays, which only a new page gets out of.
+          const gone = Number(localStorage.getItem('stuck'))
+          localStorage.setItem('stuck', gone + 1)
+          return gone < settings.stuck
+        }
         async function change(op, key, to) {
           // Like the real one: a draft that is open saves itself again, so it does not go.
           if (op === 'trash' && reading === key && state.drafts.some((m) => m.key === key)) return

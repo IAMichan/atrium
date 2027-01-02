@@ -66,6 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- AI agents can send up to 100 mails in one go, each with its own people, name and files. You get one question that shows all of them, they go out one after another, and the agent sees what happened to each one. Without asking, an agent may now send 100 mails an hour; above that Atrium asks you instead of refusing ([docs/ai-agents.md](docs/ai-agents.md)).
+- AI agents can read 100 mails and list 200 in one go, get longer answers, and can send an answer from a web mailbox instead of only making a draft.
 - Swipe a message to the left to see its info: who read it, who got it and when, as far as the network tells. It works with a finger and with two fingers on a trackpad, where a swipe to the left answered before; to the right still answers. Turn it off in Settings, Mouse and touch, **Swipe for message info** ([docs/web.md](docs/web.md)).
 - Read your newest chats in Atrium in the browser without a connection, such as in a train or while your computer is off. Turn on **Read your newest chats without a connection** in Settings, Devices and Cloud, in that browser. It keeps the newest messages of the 20 chats at the top there, encrypted, and is off by default ([docs/web.md](docs/web.md#reading-without-a-connection)).
 - Profile photos are there at once when you open Atrium in the browser again. They are kept in that browser, encrypted, together with the chat list ([docs/web.md](docs/web.md#the-chat-list-right-away)).
@@ -569,6 +571,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Outlook on the web, people in To and Cc are filled in again. The page no longer took typed addresses, so sending was slow and a mail with a Cc failed ([docs/mail.md](docs/mail.md)).
+- A mail from Outlook on the web waits until the picture of your signature is there, instead of failing on it, and the status of a contact next to the address no longer stops a mail.
+- Moving a mail in Outlook on the web tries once more in a new page when the page does not show its move button or menu.
+- The explanation that AI agents get about Atrium is shorter, so that programs such as Claude Code no longer cut off the part about mail.
 - AI agents and `atriumd mail file` can save a file of a mail in a mailbox that is in the Cloud. They said that it was not there ([docs/ai-agents.md](docs/ai-agents.md#with-the-cloud)).
 - On a touch screen, the plus and the camera next to the message field are as large as the microphone again, and the camera no longer leaves an empty space while you write.
 - In a browser, every computer in the map of Settings, Accounts has a switch for its mail, also while the mail of another computer shows. Turning it on shows that one instead ([docs/web.md](docs/web.md#what-shows-where)).

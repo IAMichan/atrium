@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import type { AgentRequest } from '@/api/types'
+import type { AgentManyMail, AgentRequest } from '@/api/types'
 import type { MailAnswer, MailInvite, MailRule } from '@/api/mail'
 import { td } from '@/lib/i18n'
 import { ANSWERS, answerLabel, repeatText, whenText } from '@/lib/invite'
@@ -20,6 +20,8 @@ function isComplete(r: AgentRequest): boolean {
       return true
     case 'mail_send':
       return !!r.mail
+    case 'mail_send_many':
+      return !!r.mails?.length
     case 'mail_signature':
       return !!r.signature
     case 'mail_folder_remove':
@@ -68,7 +70,8 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
   )
   const wanted = request.mailboxes ?? []
   const add = request.action === 'mail_add'
-  const send = request.action === 'mail_send'
+  const many = request.action === 'mail_send_many'
+  const send = request.action === 'mail_send' || many
   const password = wanted.some((m) => m.provider === 'gmail' || m.provider === 'imap')
   // The same as NeedsForm in the core: a shared mailbox opens with a sign-in that is there.
   const form = add && (password || wanted.some((m) => m.provider === 'microsoft' && !m.session_of))
@@ -95,9 +98,18 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
       if (status === 'failed')
         showToast(problem ? td(problem) : 'That did not work', { tone: 'error' })
       else
-        showToast(request.send_at ? 'Planned' : send ? 'Sent' : (DONE[request.action] ?? 'Done'), {
-          tone: 'done',
-        })
+        showToast(
+          request.send_at
+            ? 'Planned'
+            : many
+              ? 'The mails go out now'
+              : send
+                ? 'Sent'
+                : (DONE[request.action] ?? 'Done'),
+          {
+            tone: 'done',
+          },
+        )
     })
   }
 
@@ -106,6 +118,10 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
     text = request.send_at
       ? 'This mail is in your outbox. Your AI agent asks to send it at another time.'
       : 'This mail is in your outbox. Your AI agent asks to send it now. After sending it cannot be taken back.'
+  else if (many)
+    text = request.send_at
+      ? `Your AI agent wrote these and wants to send them later from ${box ? `${box.name} (${box.email})` : 'your mailbox'}. Until then you find them in your outbox.`
+      : `Your AI agent wrote these and wants to send them from ${box ? `${box.name} (${box.email})` : 'your mailbox'}. Read them first: after sending they cannot be taken back.`
   else if (send && request.send_at)
     text = `Your AI agent wrote this and wants to send it later from ${box ? `${box.name} (${box.email})` : 'your mailbox'}. Until then you find it in your outbox.`
   else if (request.action === 'mail_rule')
@@ -257,6 +273,8 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
             </>
           )}
         </div>
+      ) : many && request.mails ? (
+        <ManyShown request={request} mails={request.mails} from={box ? senderLine(box) : ''} />
       ) : request.signature ? (
         <SignatureShown signature={request.signature} />
       ) : request.folder ? (
@@ -306,6 +324,87 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
         </ul>
       ) : null}
     </Modal>
+  )
+}
+
+/** Mails with the same words are shown once, with everyone who gets them. */
+function sameMails(mails: AgentManyMail[]): AgentManyMail[][] {
+  const groups = new Map<string, AgentManyMail[]>()
+  for (const m of mails) {
+    const key = JSON.stringify([m.subject, m.text, m.files, m.remind_days])
+    groups.set(key, [...(groups.get(key) ?? []), m])
+  }
+  return [...groups.values()]
+}
+
+/** Everything that goes out after one yes. */
+function ManyShown({
+  request,
+  mails,
+  from,
+}: {
+  request: AgentRequest
+  mails: AgentManyMail[]
+  from: string
+}) {
+  const pause = request.pause_seconds ?? 0
+  return (
+    <div className="mail-ask">
+      <dl className="mail-people">
+        <dt>From</dt>
+        <dd>{from || request.mailbox_id}</dd>
+        {!!request.send_at && (
+          <>
+            <dt>Goes out</dt>
+            <dd>{mailWhen(request.send_at)}</dd>
+          </>
+        )}
+      </dl>
+      <p className="dlg-note">
+        {pause > 0
+          ? `They go out one after another, with ${pause} seconds in between.`
+          : 'They go out one after another.'}
+      </p>
+      {sameMails(mails).map((same, i) => {
+        const mail = same[0]!
+        const files = (mail.files ?? []).map((f) => `${f.name} (${formatFileSize(f.size)})`)
+        return (
+          <section key={i} className="mail-ask mail-ask-one">
+            <dl className="mail-people">
+              <dt>To</dt>
+              <dd>
+                {same.map((m, n) => (
+                  <div key={n}>
+                    {m.to.map(formatAddress).join(', ') || '–'}
+                    {!!m.cc?.length && (
+                      <div className="dlg-meta">{`Cc: ${m.cc.map(formatAddress).join(', ')}`}</div>
+                    )}
+                    {!!m.bcc?.length && (
+                      <div className="dlg-meta">{`Bcc: ${m.bcc.map(formatAddress).join(', ')}`}</div>
+                    )}
+                  </div>
+                ))}
+              </dd>
+              <dt>Subject</dt>
+              <dd>{mail.subject || 'No subject'}</dd>
+            </dl>
+            {files.length > 0 && <p className="dlg-note">{`With ${files.join(', ')}.`}</p>}
+            {!!mail.remind_days && (
+              <p className="dlg-note">{`You get a reminder when nobody answers in ${mail.remind_days} days.`}</p>
+            )}
+            <pre className="mail-ask-text">{mail.text}</pre>
+          </section>
+        )
+      })}
+      {request.signed && (
+        <>
+          <p className="dlg-note">
+            Your signature comes below it. That is the one of the web page, or else this one:
+          </p>
+          <pre className="mail-ask-text">{request.signed}</pre>
+        </>
+      )}
+    </div>
   )
 }
 

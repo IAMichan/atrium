@@ -72,7 +72,7 @@ While the app shows the chats of an always-on Atrium that has mailboxes, every r
 | `POST /v1/mail/move` | `{ids, role?, folder_id?}` | `role` is `archive`, `trash`, `junk` or `inbox`. For Outlook on the web also a `folder_id`, which is the path of the folder, such as `Inbox > Clients > Ann`. |
 | `POST /v1/mail/send` | `Outgoing`, `reply_all?` | For a web mailbox the app does it in the page, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/drafts` | `Outgoing`, `reply_all?` | The same |
-| `POST /v1/mail/jobs/{id}` | `{data}` or `{error}`, at most 44 MB | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
+| `POST /v1/mail/jobs/{id}` | `{data}` or `{error, maybe_sent?, final?}`, at most 44 MB. `final`: nothing was sent, and another try would end the same | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/jobs/{id}/take` | | The app calls this right before it does a `send`. An error means that the core gave up on that job already: do not send it. A `send` that nobody takes within 30 seconds fails with `offline`, and nothing was sent |
 | `POST /v1/mail/mailboxes/{id}/warm` | | Somebody writes a mail from this web mailbox: the app gets its page ready. Does nothing for other mailboxes |
 
@@ -142,7 +142,7 @@ These kinds of `mail.job` have an answer of their own:
 | Route | Body or query | Answer |
 | --- | --- | --- |
 | `GET /v1/mail/outbox` | | A list of `Planned`, the first to go first |
-| `POST /v1/mail/outbox` | `Outgoing` with `send_at` | `Planned`. A time that passed, or 0, is now. At most two years ahead, 200 mails. |
+| `POST /v1/mail/outbox` | `Outgoing` with `send_at` | `Planned`. A time that passed, or 0, is now. At most two years ahead, 500 mails. |
 | `GET /v1/mail/outbox/{id}` | | `Planned` |
 | `PATCH /v1/mail/outbox/{id}` | `{send_at?, mail?, keep_files?, rev?}` | `Planned` |
 | `DELETE /v1/mail/outbox/{id}` | `draft=1` keeps it with the drafts | |
@@ -356,9 +356,9 @@ An agent uses the same functions under `/v1/agent/mail`, with its own key; see [
 | Level | Routes |
 | --- | --- |
 | Any, also off | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}` (`sender` from `ask`), `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`) |
-| `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/messages/{id}/file` (`name=`), `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
+| `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/messages/{id}/file` (`name=`), `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`, `/batches/{id}`; `POST /rules/try`, `/templates/{id}/fill` |
 | `ask` | `POST /change` (`{ids, change, folder_id?}`), `/tidy`, `/drafts`, `/prepared` (`Outgoing` with `reply_all?` and `quote?`: a mail in the outbox with the state `review`), `/mailboxes/{id}/folders` (`{name, parent_id?}`, also by name), `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH /mailboxes/{id}/folders/{folder}` (`{name}`; gives the folder, with another id); `PATCH /prepared/{id}` (`Outgoing` with the `rev` that was read; what is empty stays, and another `rev` is refused); `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `PUT /rules/order` (`{ids}`); `DELETE /outbox/{id}` (always keeps it with the drafts) |
-| `ask`, with a question | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now), `PUT /mailboxes/{id}/signature`. At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again, and a mail with files, always ask. |
+| `ask`, with a question | `POST /send`, `POST /batches`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now), `PUT /mailboxes/{id}/signature`. At level `full` these work at once, up to 100 mails an hour, and above that they ask; sending an `unsure` mail again, and a mail with files, always ask. |
 | `ask`, always with a question | `POST /rules`, `DELETE /rules/{id}`, `POST /messages/{id}/unsubscribe`, `DELETE /mailboxes/{id}/folders/{folder}` (an empty folder goes at once: `{status: "removed", name}`) |
 
 A question is an `agent.request`. The person answers with `POST /v1/agent-requests/{id}`, and `accepted` makes the core do exactly what it stored:
@@ -367,6 +367,7 @@ A question is an `agent.request`. The person answers with `POST /v1/agent-reques
 | --- | --- |
 | `mail_signature` | `signature`: `{text, was?, pictures?}`. At `ask` only; what is stored is what was shown. |
 | `mail_send` | `mail`; `signed` is the signature that a web mailbox can still put under it; `send_at` when it is for later; `outbox_id` when it changes a planned mail. `mail_files` (`[{name, type, size}]`) are the files that go along. When that mail changed in the meantime the request fails. |
+| `mail_send_many` | `mails`: `[{to, cc?, bcc?, subject, text, files?, remind_days?}]`, every mail that goes out. `mailbox_id`, `send_at`, `pause_seconds` and `signed` count for all of them. The agent gets the request without `mails`; after the yes its `result` is the batch. |
 | `mail_rule` | `rule` (with an `id`: a change) and `rule_hits`, how much mail in the inbox it would hit now |
 | `mail_rule_remove` | `rule` |
 | `mail_unsubscribe` | `unsubscribe`: a `Leaving`. Only the `way` that was shown is used. When the way is `web` there is no question: the agent gets the `url` for the person. |
@@ -376,12 +377,16 @@ A question is an `agent.request`. The person answers with `POST /v1/agent-reques
 
 `/send`, `/outbox` and `/drafts` take `files` (`[{name, type, data}]`, base64, 25 MB together) and `forward_id`. The text of the forwarded mail then comes below `text`, and its files go along; without a `subject` it gets the one of that mail with `Fwd:`. A mail of a web mailbox can only be forwarded with `/drafts`.
 
-Ids of web mailboxes look like `web:<mailbox>:<key>` and work in the list, reading, `change` and `/drafts`; not in the functions from [Overview](#overview) on.
+`POST /batches` sends many mails: `{mailbox_id, mails, files?, send_at?, pause_seconds?}`, with 1 to 100 `Outgoing` in `mails`, `files` that go along with each of them, and a pause of at most 600 seconds. All files together are at most 250 MB. Every mail is checked before the first one goes. It gives `{batch_id, status, total, count, mails, note}`, and so does `GET /batches/{id}`, without the note. `status` is `sending` or `done`, `count` counts the mails for each state, and `mails` is `[{id?, to, subject, state, send_at?, error?}]`. The states are those of the outbox, with `sent`, `cancelled`, and `left` for a mail that left the outbox without this computer knowing how. The newest 30 batches are kept.
+
+`/send` takes the `id` of a mail of a web mailbox as `reply_to_id` too. `to` and `cc` have to be exactly who the page fills in; otherwise nothing goes out.
+
+Ids of web mailboxes look like `web:<mailbox>:<key>` and work in the list, reading, `change`, `/send` and `/drafts`; not in the functions from [Overview](#overview) on.
 
 - `GET /messages/{id}` for Outlook on the web gives the whole conversation at once: `{id, mailbox_id, web, subject, from, date, date_text, unread, folder?, text, mails, attachments?, hidden_pictures?}`. `text` has all mails, the oldest first, with a line above each that says who wrote it and when. `mails` is `[{id, from, to?, cc?, date?, unread?, files?}]`, where `files` are names. With an `id` from `mails` it gives that one. Of a long conversation the oldest text is left out after 100,000 bytes. Gmail on the web gives what its page shows: `subject`, `from`, `date_text` and `text`.
 - `GET /messages/{id}/file?name=` gives one file. `name` can be left out when there is only one. In Outlook on the web it looks in the whole conversation.
 - `POST /tidy` changes what a filter finds in one folder: `{change, apply?, mailbox_id?, folder?, folder_id?, query?, unread?, starred?, to_folder_id?}`, with the words of a search in `query`. Without `apply` nothing changes. It gives `{count, more?, unread, starred, newest?, oldest?, senders: [{name?, email, count}], examples: [{id, from, subject, date}], applied, partly_searched?, not_included?}`, for at most 1000 mails. `apply` needs a filter. Not for web mailboxes, which are named in `not_included`.
-- `POST /change` takes at most 25 messages of web mailboxes. When it does not work for all, the error says how many are done.
+- `POST /change` takes at most 25 messages of web mailboxes. When it does not work for all, the error says how many are done for certain.
 
 - `GET /messages` with `q` looks further when nothing is known here, or with `server=1`: on the mail servers and in the pages of web mailboxes. With `role` it lists that folder, also in web mailboxes. `not_searched` (`[{mailbox_id?, name, error}]`) has the mailboxes where that did not work.
 - `POST /drafts` with `reply_to_id` and without people fills in who the answer is for; `reply_all` adds the others. In a web mailbox the page does that, so there `to`, `cc`, `bcc` and `subject` have to be empty. The answer is `{status, to}`.

@@ -187,6 +187,7 @@ export const COMMANDS = {
   // In a question of the page that is only a reminder.
   sendAnyway:
     '^(send|verzenden|versturen|senden|envoyer|enviar|invia)( anyway| toch| trotzdem| quand même| de todos modos| comunque)?$|^(toch|trotzdem) (verzenden|versturen|senden)$',
+  understood: '^(ok|oké)$',
   send: '^(send|verzenden|versturen|senden|envoyer|enviar|invia)$',
   // Where a draft first opens to read.
   goOnWriting:
@@ -249,6 +250,24 @@ export function goesOnWith({ text, buttons }: Question): string | null {
   if (!REMINDER.some((pattern) => pattern.test(text))) return null
   const send = buttons.filter((name) => new RegExp(COMMANDS.sendAnyway, 'iu').test(name))
   return send.length === 1 ? send[0]! : null
+}
+
+/** Outlook does not send a mail while the picture of a signature is still on its way to its server. */
+const LOADING = [
+  /\binline ?(images?|pictures?)\b.{0,60}\b(loading|uploading|loaded|uploaded)\b/i,
+  /\binline ?-?afbeeldingen\b.{0,60}\b(geladen|geüpload)/i,
+  /\binline ?-?bilder\b.{0,60}\b(geladen|hochgeladen)/i,
+  /\bimages? (incorporée|insérée|en ligne|intégrée)s?\b.{0,60}\bcharg/i,
+  /\bimágenes (insertadas|incorporadas|en línea|alineadas)\b.{0,60}\bcarg/i,
+]
+
+/** Whether the page only says that it cannot send yet, with nothing to choose. */
+export function saysWait({ text, buttons }: Question): boolean {
+  return (
+    LOADING.some((pattern) => pattern.test(text)) &&
+    buttons.length === 1 &&
+    new RegExp(COMMANDS.understood, 'iu').test(buttons[0]!)
+  )
 }
 
 /** The same as one pattern, for the page: it can say so in plain text next to the mail. */
